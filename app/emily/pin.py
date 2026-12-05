@@ -1,7 +1,9 @@
-"""Parents' PIN: scrypt hash stored in .env (EMILY_ELTERN_PIN_HASH).
+"""Parents' PIN and recovery code as scrypt hashes.
 
+Normally the parents set the PIN in the browser (/eltern); it is stored in the data volume together with a
+recovery code. Older installations may still have EMILY_ELTERN_PIN_HASH in .env, created with
+    docker compose run --rm --no-deps app python -m emily.pin
 Format: scrypt:<n>:<r>:<p>:<salt hex>:<hash hex>  (no "$", so docker compose does not interpolate it).
-Create one with:  docker compose run --rm app python -m emily.pin
 """
 from __future__ import annotations
 
@@ -34,6 +36,20 @@ def verify_pin(pin: str, stored: str) -> bool:
 
 def valid_pin(pin: str) -> bool:
     return pin.isdigit() and 4 <= len(pin) <= 12
+
+
+# Recovery code: 20 characters without look-alikes (0/O, 1/I/L), about 99 bits, shown once in groups of 4.
+CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+
+def new_recovery_code() -> str:
+    raw = "".join(secrets.choice(CODE_ALPHABET) for _ in range(20))
+    return "-".join(raw[i:i + 4] for i in range(0, 20, 4))
+
+
+def normalize_code(code: str) -> str:
+    """Accept lower case, spaces and dashes; the hash is always over the 20 bare characters."""
+    return "".join(ch for ch in code.upper() if ch.isalnum())
 
 
 if __name__ == "__main__":

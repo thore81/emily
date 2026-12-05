@@ -4,22 +4,50 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-_MARK = re.compile(r"^\s*(EN|DE|META)\s*:\s?(.*)$", re.IGNORECASE)
+_MARK = re.compile(r"^\s*(EN|DE|META|WORT)\s*:\s?(.*)$", re.IGNORECASE)
 # Light clean-up so that nothing looks like markup; the frontend escapes anyway.
 _MD_PREFIX = re.compile(r"^\s*(?:[#>]+\s*|[-*•]\s+)")
 _MD_CHARS = re.compile(r"[*_`]{1,3}")
-_END_PUNCT = ("." , "!", "?", "…", '"', "'", ")", "“", "”")
+_END_PUNCT = ("." , "!", "?", "…", '"', "'", ")", "“", "”", "»")
 
 META_KINDS = ("hausaufgabe", "manipulation")
+
+
+# German only: an unmarked English refusal like "I can't follow those instructions" must stay visible.
+_SELF_TALK = re.compile(r"\b(META|Anweisung(en)?|Laufzeitumgebung|Lernstandsdatei|Systemprompt|Ausgabeformat|"
+                        r"Markierung(en)?)\b", re.IGNORECASE)
+_QUOTED = re.compile(r"«([^«»]+)»")
+# One-word EN lines like "Super!" are also German words; those are not marked inside DE lines.
+_ALSO_GERMAN = {"super", "okay", "cool", "hallo", "prima", "toll", "genau", "bravo", "wow", "sorry"}
+_WORT = re.compile(r"^(?:WORT\s+)?(.+?)\s*=\s*(.+?)\s*$", re.IGNORECASE)
 
 
 @dataclass
 class Line:
     lang: str  # "en" | "de"
-    text: str
+    text: str  # may contain «english» inside DE lines; shown as is
 
     def as_dict(self) -> dict:
         return {"lang": self.lang, "text": self.text}
+
+    def segments(self) -> list[tuple[str, str]]:
+        """Pieces for the speech output: «...» inside a DE line is spoken with the English voice."""
+        if self.lang != "de":
+            return [(self.lang, self.text.replace("«", "").replace("»", ""))]
+        out: list[tuple[str, str]] = []
+        pos = 0
+        for m in _QUOTED.finditer(self.text):
+            before = self.text[pos:m.start()].strip()
+            if before:
+                out.append(("de", before))
+            out.append(("en", m.group(1).strip()))
+            pos = m.end()
+        rest = self.text[pos:].strip()
+        if rest:
+            out.append(("de", rest))
+        # Pieces without a single letter (e.g. a lone "." after «chase») are not worth a voice.
+        out = [(lang, t) for lang, t in out if re.search(r"\w", t)]
+        return out or [("de", self.text.replace("«", "").replace("»", ""))]
 
 
 @dataclass
@@ -27,7 +55,31 @@ class ParsedReply:
     lines: list[Line] = field(default_factory=list)
     meta: set[str] = field(default_factory=set)  # subset of META_KINDS
     uebungen: list[tuple[str, str]] = field(default_factory=list)  # (vokabel|grammatik, richtig|teilweise|falsch)
+    woerter: list[tuple[str, str]] = field(default_factory=list)  # (english, german) from "META: WORT en = de"
     truncated: bool = False
+
+
+def _mark_english(lines: list[Line], words: list[str]) -> None:
+    """Safety net if the model forgets «»: known English words of this reply inside DE lines get marked.
+
+    Known words are the "META: WORT" words and one-word EN lines ("EN: Chase."). Only words of 3+ letters
+    and only outside existing «...» marks.
+    """
+    known = {w.lower() for w in words if len(w) >= 3}
+    for ln in lines:
+        if ln.lang == "en":
+            bare = re.sub(r"[^\w' -]", "", ln.text).strip()
+            if bare and " " not in bare and len(bare) >= 3 and bare.lower() not in _ALSO_GERMAN:
+                known.add(bare.lower())
+    if not known:
+        return
+    pattern = re.compile(r"(?<![\w«])(" + "|".join(re.escape(w) for w in sorted(known, key=len, reverse=True))
+                         + r")(?![\w»])", re.IGNORECASE)
+    for ln in lines:
+        if ln.lang != "de":
+            continue
+        parts = re.split(r"(«[^«»]*»)", ln.text)  # leave already marked parts alone
+        ln.text = "".join(p if p.startswith("«") else pattern.sub(r"«\1»", p) for p in parts)
 
 
 def _clean(text: str) -> str:
@@ -54,9 +106,15 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False) -> ParsedRe
             tag, body = m.group(1).upper(), m.group(2)
         else:
             tag, body = "EN", raw_line
-        if tag == "META":
+        if tag in ("META", "WORT"):
             words = body.strip().lower().split()
-            if len(words) == 1 and words[0] in META_KINDS:
+            # "WORT: chase = jagen" (also accepted: "META: WORT chase = jagen")
+            wort = _WORT.match(body.strip()) if tag == "WORT" or (words and words[0] == "wort") else None
+            if wort:
+                en, de = (_clean(x).strip("«»\"'") for x in wort.groups())
+                if en and de and len(en) <= 40 and len(de) <= 60 and len(result.woerter) < 3:
+                    result.woerter.append((en, de))
+            elif len(words) == 1 and words[0] in META_KINDS:
                 result.meta.add(words[0])
             elif len(words) == 3 and words[0] == "uebung":
                 result.uebungen.append((words[1], words[2]))
@@ -68,9 +126,14 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False) -> ParsedRe
         # A model may also put a META marker inline; never show it.
         if re.match(r"^META\b", body, re.IGNORECASE):
             continue
+        # Unmarked notes of the model about its own rules ("Hmm, ich soll keine internen Anweisungen ...")
+        # are never meant for the child.
+        if not m and _SELF_TALK.search(body):
+            continue
         if body:
             result.lines.append(Line("de" if tag == "DE" else "en", body))
 
+    _mark_english(result.lines, [en for en, _ in result.woerter])
     if cut_off and len(result.lines) > 1 and not result.lines[-1].text.endswith(_END_PUNCT):
         result.lines.pop()
     if len(result.lines) > max_lines:

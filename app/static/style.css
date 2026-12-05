@@ -31,17 +31,32 @@ body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size:
 .eingabe button:disabled { opacity: 0.5; cursor: default; }
 .zaehler { color: var(--leise); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .zaehler.voll { color: #a0522d; }
-.untertitel { margin-left: auto; align-self: flex-start; font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border: 1px solid var(--rand); border-radius: 999px; background: var(--karte); color: var(--leise); cursor: pointer; }
+.kopf-knoepfe { margin-left: auto; align-self: flex-start; display: flex; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end; }
+.klein-knopf { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.7rem; border: 1px solid var(--rand); border-radius: 999px; background: var(--karte); color: var(--leise); cursor: pointer; text-decoration: none; display: inline-block; line-height: 1.5; }
+.klein-knopf:hover { color: var(--akzent); border-color: var(--akzent); }
 .sprechtaste { font: inherit; font-size: 1.35rem; font-weight: 600; width: 100%; min-height: 5.5rem; border: 0; border-radius: 1.25rem; background: var(--akzent); color: #fff; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; transition: background 0.15s, transform 0.15s; }
 .sprechtaste.aktiv { background: #c0392b; transform: scale(0.98); }
 .sprechtaste:disabled { opacity: 0.5; cursor: default; }
-.sprechtaste:focus-visible, .untertitel:focus-visible, .nochmal:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.sprechtaste:focus-visible, .klein-knopf:focus-visible, .nochmal:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
 .tipp { margin: -0.4rem 0 0; text-align: center; color: var(--leise); font-size: 0.85rem; }
 .nochmal { display: block; margin-top: 0.5rem; font: inherit; font-size: 0.85rem; padding: 0.25rem 0.6rem; border: 1px solid var(--rand); border-radius: 999px; background: var(--karte); color: var(--akzent); cursor: pointer; }
 /* Subtitles off: Emily's text is hidden, she is only heard. */
 .ohne-untertitel .blase.emily p { display: none; }
 .ohne-untertitel .blase.emily::before { content: "🔊 Emily spricht"; color: var(--leise); }
-.gespraech { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.inhalt { flex: 1; min-height: 0; display: flex; gap: 1rem; }
+.gespraech { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+/* Word list: right of the conversation on wide screens, below it on narrow ones. */
+.woerter { flex: none; width: 15rem; align-self: flex-start; max-height: 100%; overflow-y: auto; background: var(--karte); border: 1px solid var(--rand); border-radius: 1rem; padding: 0.75rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; font-size: 1rem; }
+.woerter h2 { margin: 0; font-size: 1.1rem; }
+.woerter-leer { margin: 0; color: var(--leise); font-size: 0.9rem; }
+.woerter-tabelle { border-collapse: collapse; width: 100%; }
+.woerter-tabelle th { text-align: left; font-size: 0.75rem; color: var(--leise); font-weight: 600; padding: 0 0.25rem 0.2rem; }
+.woerter-tabelle td { padding: 0.3rem 0.25rem; border-top: 1px solid var(--rand); vertical-align: top; overflow-wrap: anywhere; }
+.woerter-tabelle td:first-child { font-weight: 600; }
+.woerter-tabelle tr.neu td { animation: neu 2s ease-out; }
+@keyframes neu { from { background: #fff3cd; } to { background: transparent; } }
+.woerter [hidden] { display: none; }
+.woerter-tabelle[hidden] { display: none; }
 .gespraech[hidden], .ende[hidden], .demo-leiste[hidden] { display: none; }
 .ende { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.5rem; }
 .ende h2 { font-size: 2.2rem; margin: 0.5rem 0 0; }
@@ -49,6 +64,11 @@ body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size:
 .demo-leiste { margin: 0; padding: 0.4rem 0.75rem; border-radius: 0.5rem; background: #fff3cd; border: 1px solid #f0d58c; font-size: 0.9rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .demo-leiste button { font: inherit; font-size: 0.85rem; padding: 0.2rem 0.6rem; border: 1px solid #d8b75a; border-radius: 999px; background: #fff; cursor: pointer; }
 .unsichtbar { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (min-width: 64rem) { .seite { max-width: 66rem; } }
+@media (max-width: 63.99rem) {
+  .inhalt { flex-direction: column; }
+  .woerter { width: auto; align-self: stretch; max-height: 9rem; flex: none; }
+}
 @media (max-width: 480px) {
   body { font-size: 1.1rem; }
   .emily-bild { width: 64px; height: 64px; }

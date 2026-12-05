@@ -18,7 +18,7 @@ from .lernstand import END_MESSAGE, merge_session
 from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder
 from .parser import Line, parse_reply
 from .privacy import filter_text, looks_like_manipulation
-from .speech import HttpSpeech, SpeechClient, SpeechError
+from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
 from .store import (CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
                     SettingsStore, UsageStore, today)
 
@@ -68,6 +68,8 @@ def _mark_cookies_secure(response: Response) -> None:
             raw[i] = (key, value + b"; Secure")
 
 
+MAX_WORDS = 40  # per session
+
 FALLBACK_LINES = {
     "error": [Line("en", "Oh, I can't hear you right now."), Line("de", "Emily ist gerade nicht erreichbar. Versuch es gleich noch einmal.")],
     "refusal": [Line("en", "Let's talk about something else. What do you like to do?")],
@@ -92,6 +94,7 @@ class Session:
     reply_id: int = 0  # id of Emily's latest reply; only its lines can be spoken
     reply_lines: list[Line] = field(default_factory=list)
     display: list[dict] = field(default_factory=list)  # what the browser shows after a reload
+    woerter: list[dict] = field(default_factory=list)  # new words of this session ({en, de}), memory only
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -263,6 +266,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         system = app.state.prompt.system_blocks(
             modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=app.state.lernstand.get(),
             restminuten=0, charakter=app.state.charakter.get(), lernstoff=app.state.lernstoff.get(),
+            wort_einzeln=cfg.get("wort_einzeln", True),
         )
         messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
         if messages[0]["role"] != "user":
@@ -316,6 +320,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             uebung_faellig=due,
             charakter=app.state.charakter.get(),
             lernstoff=lernstoff,
+            wort_einzeln=cfg.get("wort_einzeln", True),
         )
         if due:
             sess.turns_since_exercise = 0
@@ -341,12 +346,24 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         if sess.modus != "DEMO":
             app.state.counters.add(parsed.meta)
             app.state.uebungen.add(parsed.uebungen)
+        _add_words(sess, parsed.woerter)
         if not parsed.lines:
             return FALLBACK_LINES["empty"]
         # History holds the visible, marked lines only (no META, no thinking blocks).
         assistant_text = "\n".join(f"{ln.lang.upper()}: {ln.text}" for ln in parsed.lines)
         sess.history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": assistant_text}]
         return parsed.lines
+
+    def _add_words(sess: Session, words: list[tuple[str, str]]) -> None:
+        """Session word list for the child (right side, download). Lives only as long as the session."""
+        sperre = app.state.config.get().get("sperrliste") or []
+        seen = {w["en"].lower() for w in sess.woerter}
+        for en, de in words:
+            en, de = filter_text(en, sperre), filter_text(de, sperre)
+            if "[privat]" in en or "[privat]" in de or en.lower() in seen or len(sess.woerter) >= MAX_WORDS:
+                continue
+            sess.woerter.append({"en": en, "de": de})
+            seen.add(en.lower())
 
     def _remember_reply(sess: Session, lines: list[Line]) -> dict:
         sess.reply_id += 1
@@ -391,6 +408,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             "demo": bool(sess and sess.modus == "DEMO"),
             "ende": rest == 0,
             "verlauf": sess.display if sess else [],
+            "woerter": sess.woerter if sess else [],
         }
 
     @app.post("/api/puls")
@@ -430,14 +448,15 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
                 reply = _remember_reply(sess, lines)
                 if lines is FALLBACK_LINES["error"]:
                     # Not stored: the next reload tries the greeting again.
-                    resp = JSONResponse({"verlauf": [{k: v for k, v in reply.items() if k != "ton"}], "ton": reply["ton"]})
+                    resp = JSONResponse({"verlauf": [{k: v for k, v in reply.items() if k != "ton"}], "ton": reply["ton"],
+                                         "woerter": sess.woerter})
                     _set_cookie(resp, sess)
                     return resp
                 sess.display.append({k: v for k, v in reply.items() if k != "ton"})
-                resp = JSONResponse({"verlauf": sess.display, "ton": reply["ton"]})
+                resp = JSONResponse({"verlauf": sess.display, "ton": reply["ton"], "woerter": sess.woerter})
                 _set_cookie(resp, sess)
                 return resp
-        resp = JSONResponse({"verlauf": sess.display})
+        resp = JSONResponse({"verlauf": sess.display, "woerter": sess.woerter})
         _set_cookie(resp, sess)
         return resp
 
@@ -458,7 +477,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             if _rate_limited(sess):
                 return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
             safe_text, reply = await _turn(sess, text)
-        return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text}
+        return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "woerter": sess.woerter}
 
     @app.post(AUDIO_PATH)
     async def sprache(request: Request):
@@ -500,7 +519,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             safe_text, reply = await _turn(sess, text)
         log.info("voice stt_ms=%d audio_s=%.1f lang=%s turn_ms=%d", tr.ms, tr.sekunden, tr.sprache,
                  (time.perf_counter() - t0) * 1000)
-        return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text}
+        return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "woerter": sess.woerter}
 
     @app.get("/api/ton/{reply_id}/{n}")
     async def ton(reply_id: int, n: int, request: Request):
@@ -509,12 +528,22 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         if sess is None or reply_id != sess.reply_id or not 0 <= n < len(sess.reply_lines):
             return JSONResponse({"fehler": "Nicht gefunden."}, status_code=404)
         line = sess.reply_lines[n]
+        segs = line.segments()
         t0 = time.perf_counter()
+        speech = app.state.speech
         try:
-            wav = await app.state.speech.speak(line.lang, line.text)
+            if len(segs) == 1:
+                wav = await speech.speak(*segs[0])
+            else:
+                # DE line with «english» words: each piece with its own voice, joined into one WAV.
+                parts = await asyncio.gather(*(speech.speak(lang, text) for lang, text in segs))
+                try:
+                    wav = join_wavs(list(parts))
+                except ValueError:
+                    wav = await speech.speak(line.lang, " ".join(t for _, t in segs))
         except SpeechError:
             return JSONResponse({"fehler": "Die Sprachausgabe ist gerade nicht bereit."}, status_code=503)
-        log.info("tts n=%d lang=%s ms=%d", n, line.lang, (time.perf_counter() - t0) * 1000)
+        log.info("tts n=%d lang=%s teile=%d ms=%d", n, line.lang, len(segs), (time.perf_counter() - t0) * 1000)
         return Response(wav, media_type="audio/wav")
 
     from .eltern import register_eltern

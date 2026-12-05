@@ -17,16 +17,63 @@
       <button id="abmelden" type="button" class="leise" hidden>Abmelden</button>
     </header>
 
+    <!-- Erste Einrichtung: PIN anlegen -->
+    <section id="einrichtung" class="karte" hidden>
+      <h2>Eltern-PIN anlegen</h2>
+      <p>Willkommen! Lege eine PIN mit 4 bis 12 Ziffern fest. Mit ihr öffnest du später den Elternbereich.
+        Danach bekommst du einmalig einen Wiederherstellungscode für den Fall, dass du die PIN vergisst.</p>
+      <form id="einrichten-form" class="formular" autocomplete="off">
+        <label for="neu-pin1">Neue PIN</label>
+        <input id="neu-pin1" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
+        <label for="neu-pin2">PIN wiederholen</label>
+        <input id="neu-pin2" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
+        <button type="submit">PIN anlegen</button>
+      </form>
+      <p id="einrichten-fehler" class="fehler" role="alert"></p>
+    </section>
+
     <!-- Anmeldung -->
     <section id="anmeldung" class="karte" hidden>
       <h2>Anmelden</h2>
-      <p id="nicht-eingerichtet" class="warnung" hidden>Es ist noch keine Eltern-PIN eingerichtet. Anleitung im README, Abschnitt „Elternbereich“.</p>
       <form id="login-form" class="zeile" autocomplete="off">
         <label for="pin">PIN</label>
         <input id="pin" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password">
         <button type="submit">Anmelden</button>
       </form>
       <p id="login-fehler" class="fehler" role="alert"></p>
+      <button id="vergessen" type="button" class="leise">PIN vergessen?</button>
+    </section>
+
+    <!-- PIN vergessen: mit Wiederherstellungscode zurücksetzen -->
+    <section id="zuruecksetzen" class="karte" hidden>
+      <h2>PIN zurücksetzen</h2>
+      <p>Gib den Wiederherstellungscode ein, den du beim Anlegen der PIN ausgedruckt oder notiert hast, und wähle eine neue PIN.
+        Danach bekommst du einen neuen Code; der alte gilt nicht mehr.</p>
+      <p id="kein-code" class="warnung" hidden>Für diese Installation gibt es noch keinen Wiederherstellungscode
+        (die PIN wurde früher per Kommandozeile angelegt). Dann hilft nur der Weg im README, Abschnitt „PIN vergessen“.</p>
+      <form id="reset-form" class="formular" autocomplete="off">
+        <label for="reset-code">Wiederherstellungscode</label>
+        <input id="reset-code" type="text" maxlength="40" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX">
+        <label for="reset-pin1">Neue PIN</label>
+        <input id="reset-pin1" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
+        <label for="reset-pin2">PIN wiederholen</label>
+        <input id="reset-pin2" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
+        <button type="submit">Neue PIN speichern</button>
+      </form>
+      <p id="reset-fehler" class="fehler" role="alert"></p>
+      <div><button id="reset-abbrechen" type="button" class="leise">Zurück zur Anmeldung</button></div>
+    </section>
+
+    <!-- Wiederherstellungscode anzeigen (nur einmal) -->
+    <section id="code-anzeige" class="karte" hidden>
+      <h2>Dein Wiederherstellungscode</h2>
+      <p class="code" id="code-text"></p>
+      <p class="warnung">Drucke diese Seite aus oder schreibe den Code ab und bewahre ihn so auf, dass dein Kind ihn nicht findet.
+        Er wird nur jetzt angezeigt und nirgends im Klartext gespeichert. Mit ihm kannst du eine vergessene PIN neu setzen.</p>
+      <div class="zeile">
+        <button id="code-drucken" type="button" class="leise">Drucken</button>
+        <button id="code-weiter" type="button">Ich habe den Code aufbewahrt</button>
+      </div>
     </section>
 
     <div id="bereich" hidden>
@@ -190,6 +237,11 @@
             <label class="schalter"><input id="untertitel" type="checkbox"> Untertitel standardmäßig an</label>
           </div>
           <div class="zeile">
+            <label class="schalter"><input id="wort-einzeln" type="checkbox"> Neue Wörter erst einzeln vorsprechen</label>
+            <span class="leise-text">(„Chase.“ – „Das heißt jagen.“). Für Kinder, die schon sicherer sind, ausschalten:
+              dann erklärt die Figur das Wort direkt („«Chase» heißt jagen.“).</span>
+          </div>
+          <div class="zeile">
             <label for="stt-modell">Spracherkennung</label>
             <select id="stt-modell">
               <option value="small">genau (small): ca. 7–8 s bis zur Antwort</option>
@@ -201,6 +253,21 @@
           <label for="sperre">Sperrliste: Namen, die vor dem Senden durch [privat] ersetzt werden (einer pro Zeile)</label>
           <textarea id="sperre" rows="6"></textarea>
           <button id="einstellungen-speichern" type="button">Speichern</button>
+        </div>
+        <div class="karte">
+          <h2>PIN ändern</h2>
+          <p id="pin-hinweis" class="leise-text">Danach musst du dich auf allen Geräten neu anmelden.</p>
+          <form id="pin-form" class="formular" autocomplete="off">
+            <label for="pin-alt">Bisherige PIN</label>
+            <input id="pin-alt" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password">
+            <label for="pin-neu1">Neue PIN (4 bis 12 Ziffern)</label>
+            <input id="pin-neu1" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
+            <label for="pin-neu2">Neue PIN wiederholen</label>
+            <input id="pin-neu2" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
+            <label class="schalter"><input id="pin-neuer-code" type="checkbox"> Auch einen neuen Wiederherstellungscode erzeugen</label>
+            <button type="submit">PIN ändern</button>
+          </form>
+          <p id="pin-fehler" class="fehler" role="alert"></p>
         </div>
       </section>
 
@@ -219,7 +286,7 @@
       </section>
     </div>
 
-    <p class="fuss"><a href="/">Zur Kinderseite</a></p>
+    <p class="fuss"><a class="knopf" href="/">Zur Kinderseite</a></p>
   </main>
 </body>
 </html>

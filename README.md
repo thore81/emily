@@ -34,7 +34,8 @@ Noch offen ist eine Umzugsanleitung für ein NAS (Meilenstein 6).
 ## Was Emily kann
 
 **Für das Kind**
-* **Sprechen:** Sprechtaste (oder Leertaste) gedrückt halten, sprechen, loslassen. Emily antwortet hörbar. Englische Zeilen spricht eine britische Stimme, deutsche Hilfen eine deutsche Stimme.
+* **Sprechen:** Sprechtaste (oder Leertaste) gedrückt halten, sprechen, loslassen. Emily antwortet hörbar. Englische Zeilen spricht eine britische Stimme, deutsche Hilfen eine deutsche Stimme. Englische Wörter in einem deutschen Satz („«Chase» heißt jagen.“) spricht die englische Stimme.
+* **Wortliste:** Neue Wörter aus dem Gespräch sammeln sich rechts neben dem Gespräch (auf dem Handy darunter). Jede Sitzung beginnt mit einer leeren Liste. Mit „Übungsblatt speichern“ lädt das Kind eine Druckseite herunter: Wortliste, Zuordnen, „Wie heißt das auf Englisch?“, Buchstabensalat und Lösungen. Das Blatt entsteht im Browser; die Liste wird nirgends gespeichert.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S7). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
@@ -152,38 +153,37 @@ docker compose logs -f modelle-stt modelle-tts
 
 EMILY ist bereit, sobald `docker compose ps` die Dienste `app`, `stt` und `tts` als `healthy` anzeigt.
 
-### 4. Eltern-PIN anlegen
-
-Die PIN hat 4 bis 12 Ziffern. Sie wird nie im Klartext gespeichert, sondern nur als scrypt-Hash in `.env`.
-
-1. PIN-Werkzeug starten:
-
-   ```powershell
-   docker compose run --rm --no-deps app python -m emily.pin
-   ```
-
-2. Die PIN zweimal eingeben. Das Werkzeug gibt danach eine Zeile aus, zum Beispiel:
-
-   ```
-   EMILY_ELTERN_PIN_HASH=scrypt:32768:8:1:....
-   ```
-
-3. Diese Zeile in `.env` eintragen. Sie ersetzt die vorhandene leere Zeile `EMILY_ELTERN_PIN_HASH=`.
-
-4. Die App neu starten:
-
-   ```powershell
-   docker compose up -d app
-   ```
-
-PIN vergessen? Lege einfach mit denselben Schritten eine neue PIN an.
-
-### 5. Öffnen
+### 4. Öffnen und Eltern-PIN anlegen
 
 * Kinderseite: `http://localhost:8080`
-* Elternbereich: `http://localhost:8080/eltern`
+* Elternbereich: `http://localhost:8080/eltern` (auf der Kinderseite oben rechts: „Eltern“)
 
 Hast du `APP_PORT` geändert, nimm deinen Port statt 8080.
+
+Beim ersten Öffnen des Elternbereichs legst du die **Eltern-PIN** an (4 bis 12 Ziffern). Danach zeigt die Seite einmalig einen **Wiederherstellungscode** (20 Zeichen, z. B. `K7QM-3XPA-9TRB-W4HZ-5NEC`):
+
+* Drucke ihn aus oder schreibe ihn ab und bewahre ihn so auf, dass dein Kind ihn nicht findet.
+* Er wird nur in diesem Moment angezeigt. PIN und Code liegen nur als scrypt-Hash im Volume `data` (`eltern_pin.json`).
+
+Lege die PIN gleich nach der Installation an: Solange es keine PIN gibt, kann sie jeder anlegen, der `/eltern` öffnet.
+
+**PIN vergessen?** Unter `/eltern` auf „PIN vergessen?“ klicken, den Wiederherstellungscode eingeben (Groß-/Kleinschreibung und Bindestriche egal) und eine neue PIN wählen. Danach bekommst du einen neuen Code; der alte gilt nicht mehr. Falsche Codes zählen wie falsche PINs (nach 5 Versuchen 5 Minuten Sperre).
+
+**Code auch verloren?** Dann geht es nur am Rechner selbst: `eltern_pin.json` im Volume löschen und die PIN neu anlegen. Einstellungen, Lernstand und alles andere bleiben erhalten.
+
+```powershell
+docker compose exec app rm /data/eltern_pin.json
+```
+
+Steht in `.env` noch eine Zeile `EMILY_ELTERN_PIN_HASH=scrypt:…` (ältere Installationen), leere sie und starte die App mit `docker compose up -d app` neu, sonst gilt diese alte PIN.
+
+<details>
+<summary>Ältere Installationen: PIN in <code>.env</code></summary>
+
+Früher wurde die PIN per Kommandozeile erzeugt und als `EMILY_ELTERN_PIN_HASH` in `.env` eingetragen (`docker compose run --rm --no-deps app python -m emily.pin`). Das funktioniert weiter. Eine im Browser angelegte oder geänderte PIN hat aber Vorrang.
+
+Für so eine PIN gibt es noch keinen Wiederherstellungscode. Ändere sie einmal unter **Einstellungen › PIN ändern** (sie darf gleich bleiben), dann bekommst du einen Code. Danach kannst du die Zeile in `.env` leeren.
+</details>
 
 Über HTTP erlauben Browser das Mikrofon nur auf `localhost`. Deshalb ist der Port an `127.0.0.1` gebunden und nur auf diesem Rechner erreichbar. Für andere Geräte im Heimnetz gibt es den HTTPS-Zugang, siehe [Zugriff von anderen Geräten](#zugriff-von-anderen-geräten-https).
 
@@ -308,10 +308,11 @@ Ist im Browser ein Schloss ohne Warnung zu sehen, ist alles richtig. Beim ersten
 
 ## Elternbereich
 
-Melde dich unter `/eltern` mit der PIN an.
+Melde dich unter `/eltern` mit der PIN an. Auf der Kinderseite führt der Button „Eltern“ oben rechts dorthin, im Elternbereich unten der Button „Zur Kinderseite“ zurück.
 
 * Die Anmeldung gilt 15 Minuten.
-* Nach 5 falschen PINs ist die Anmeldung 5 Minuten gesperrt.
+* Nach 5 falschen PINs (oder Wiederherstellungscodes) ist die Anmeldung 5 Minuten gesperrt.
+* PIN vergessen: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-und-eltern-pin-anlegen).
 
 ### Übersicht
 
@@ -401,6 +402,7 @@ Ein eigener Charakter liegt nur im Volume `data` (`charakter.json`), nicht im Re
 |---|---|
 | Tageslimit | 1 bis 30 Minuten pro Tag (Standard 15) |
 | Untertitel standardmäßig an | Ob Emilys Text beim Start sichtbar ist. Das Kind kann ihn auf der Seite selbst umschalten. |
+| Neue Wörter erst einzeln vorsprechen | An (Standard): Auf den Stufen S1/S2 sagt die Figur ein neues Wort erst allein („Chase.“) und erklärt es dann („Das heißt jagen.“). Aus: Sie erklärt es direkt („«Chase» heißt jagen.“). Für Kinder, die schon sicherer sind, wirkt das Aus natürlicher. |
 | Spracherkennung | Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. |
 | Ortsliste | Was die Figur über die Region wissen darf, eine Angabe pro Zeile. Fehlt etwas, sagt sie „I'm not sure.“ |
 | Sperrliste | Namen, zum Beispiel von Freunden, Geschwistern oder der Schule, einer pro Zeile. Sie werden vor jedem Aufruf der Claude API durch `[privat]` ersetzt. |
@@ -411,6 +413,8 @@ Die beiden Spracherkennungen:
 * **schnell (base):** etwa 3–4 s bis zur Antwort, aber deutlich mehr Fehler bei Geräuschen oder undeutlicher Aussprache.
 
 Der Wechsel wirkt sofort, ohne Neustart.
+
+**PIN ändern:** bisherige PIN und zweimal die neue eingeben. Auf Wunsch gibt es dabei einen neuen Wiederherstellungscode. Danach musst du dich auf allen Geräten neu anmelden.
 
 ### Lernstand
 
@@ -455,7 +459,7 @@ Zu `EMILY_THINKING`:
 |---|---|---|
 | `EMILY_DAILY_MINUTES` | `15` | Tageslimit, solange im Elternbereich keines gespeichert ist |
 | `EMILY_SESSION_IDLE_MIN` | `10` | Hat die Seite so viele Minuten kein Lebenszeichen gesendet, endet die Sitzung und ihr Lernstand wird geschrieben. |
-| `EMILY_ELTERN_PIN_HASH` | – | PIN-Hash für den Elternbereich, siehe [Eltern-PIN anlegen](#4-eltern-pin-anlegen) |
+| `EMILY_ELTERN_PIN_HASH` | leer | Nur für ältere Installationen: PIN-Hash aus dem Kommandozeilen-Werkzeug. Normalerweise leer lassen und die PIN im Browser anlegen, siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-und-eltern-pin-anlegen). |
 
 ### Zugang
 
@@ -557,6 +561,7 @@ Vor jedem Aufruf der Claude API ersetzt ein Filter durch `[privat]`:
 |---|---|
 | `zaehler.json`, `nutzung.json`, `uebungen.json` | nur Zahlen pro Tag |
 | `einstellungen.json`, `lernstoff.json`, `charakter.json` | Einstellungen der Eltern |
+| `eltern_pin.json` | Eltern-PIN und Wiederherstellungscode, nur als scrypt-Hash |
 | `lernstand.json` | Lernstand |
 
 Sichere das Volume `data` regelmäßig, am besten zusammen mit `caddy_data`. Ohne `caddy_data` brauchen alle Geräte ein neues Stammzertifikat.
@@ -630,8 +635,9 @@ docker compose logs app stt
 | „Die Spracherkennung ist gerade nicht bereit“ | `docker compose ps`: `stt` muss `healthy` sein. Beim ersten Start auf `modelle-stt` warten. |
 | Browser bietet kein Mikrofon an | Seite über `http://localhost:…` oder `http://127.0.0.1:…` öffnen, nicht über die IP-Adresse. Mikrofon in den Browser-Einstellungen erlauben. |
 | Erkennung ungenau | Im Elternbereich „genau (small)“ wählen. Nah am Mikrofon sprechen und die Taste erst nach dem Satz loslassen. |
-| Elternbereich meldet „Es ist noch keine Eltern-PIN eingerichtet“ | [Eltern-PIN anlegen](#4-eltern-pin-anlegen), dann `docker compose up -d app` |
-| Elternbereich gesperrt | Nach 5 falschen PINs 5 Minuten warten. |
+| PIN vergessen | Unter `/eltern` „PIN vergessen?“ und den Wiederherstellungscode eingeben. Ohne Code: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-und-eltern-pin-anlegen). |
+| Elternbereich gesperrt | Nach 5 falschen PINs oder Codes 5 Minuten warten. |
+| Englische Wörter in deutschen Sätzen klingen deutsch | Die Figur soll sie in «» setzen. Fehlt das einmal, markiert die App Wörter aus der Wortliste selbst. Klingt es weiter seltsam, kurz notieren, welcher Satz es war. |
 | Browser warnt vor dem Zertifikat (`https://…:8443`) | Stammzertifikat auf diesem Gerät installieren und den Browser ganz neu starten. Stimmt die Adresse in der Adresszeile genau mit `EMILY_HOST_IP` oder einem Namen aus `EMILY_HOST_NAMES` überein? |
 | `https://…:8443` lädt gar nicht | `docker compose ps`: läuft `caddy`? Windows-Firewall für Docker im privaten Netzwerk erlauben. Erreicht das Gerät den Rechner überhaupt (pfSense-Regeln)? |
 | Nach einem Umzug oder neuer IP-Adresse passt das Zertifikat nicht | `EMILY_HOST_IP` anpassen, dann `docker compose up -d caddy` |

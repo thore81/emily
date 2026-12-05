@@ -35,6 +35,37 @@ class SpeechClient(Protocol):
     async def speak(self, lang: str, text: str) -> bytes: ...
 
 
+def join_wavs(parts: list[bytes], pause_ms: int = 60) -> bytes:
+    """One WAV from several (same format), with a short pause between them. ValueError if not possible."""
+    import io
+    import wave
+
+    params = None
+    frames = []
+    try:
+        for part in parts:
+            with wave.open(io.BytesIO(part), "rb") as w:
+                p = (w.getnchannels(), w.getsampwidth(), w.getframerate())
+                if params is None:
+                    params = p
+                elif p != params:
+                    raise ValueError("different wav formats")
+                frames.append(w.readframes(w.getnframes()))
+    except (wave.Error, EOFError) as e:
+        raise ValueError("not a wav") from e
+    if params is None:
+        raise ValueError("nothing to join")
+    channels, width, rate = params
+    silence = b"\x00" * (int(rate * pause_ms / 1000) * channels * width)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as w:
+        w.setnchannels(channels)
+        w.setsampwidth(width)
+        w.setframerate(rate)
+        w.writeframes(silence.join(frames))
+    return out.getvalue()
+
+
 class HttpSpeech:
     def __init__(self, stt_url: str, tts_url: str):
         self.stt_url = stt_url.rstrip("/")

@@ -88,6 +88,7 @@ DEFAULT_SETTINGS = {
     "sperrliste": [],
     "untertitel_standard": True,
     "stt_modell": None,  # None = default of the stt service (STT_MODEL)
+    "wort_einzeln": True,  # S1/S2: repeat a new English word on its own before explaining it
 }
 
 
@@ -113,6 +114,36 @@ class SettingsStore:
                 if k in values:
                     current[k] = values[k]
             _write(self.path, current)
+
+
+class PinStore:
+    """Parents' PIN and recovery code, both only as scrypt hashes (eltern_pin.json in the data volume).
+
+    A PIN set in the browser wins over EMILY_ELTERN_PIN_HASH from .env (older installations).
+    """
+
+    def __init__(self, data_dir: Path, env_hash: str = ""):
+        self.path = data_dir / "eltern_pin.json"
+        self.env_hash = env_hash
+
+    def _data(self) -> dict:
+        data = _read(self.path, {})
+        return data if isinstance(data, dict) else {}
+
+    def pin_hash(self) -> str:
+        return str(self._data().get("pin") or self.env_hash or "")
+
+    def code_hash(self) -> str:
+        return str(self._data().get("code") or "")
+
+    def save(self, pin_hash: str, code_hash: str | None = None) -> None:
+        """Store a new PIN hash; code_hash None keeps the existing recovery code."""
+        with _lock:
+            data = self._data()
+            data["pin"] = pin_hash
+            if code_hash is not None:
+                data["code"] = code_hash
+            _write(self.path, {"pin": data["pin"], "code": data.get("code", "")})
 
 
 class LernstandStore:

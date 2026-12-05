@@ -1,6 +1,6 @@
 """Parents' area: PIN login, overview, settings, school material, worksheet analysis, character.
 
-Everything here sits behind the parents' PIN (hash in .env). Nothing in here is reachable for the child
+Everything here sits behind the parents' PIN (hash in the data volume, or in .env for older installations). Nothing in here is reachable for the child
 without the PIN, and nothing returns the system prompt.
 """
 from __future__ import annotations
@@ -19,9 +19,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .config import Settings
 from .llm import LLMError
-from .pin import verify_pin
+from .pin import hash_pin, new_recovery_code, normalize_code, verify_pin
 from .privacy import filter_text
-from .store import DEFAULT_CHARAKTER, today
+from .store import DEFAULT_CHARAKTER, PinStore, today
 
 log = logging.getLogger("emily.eltern")
 
@@ -38,6 +38,27 @@ class LoginIn(BaseModel):
     pin: str = Field(max_length=12)
 
 
+NewPin = Field(pattern=r"^[0-9]{4,12}$")
+
+
+class PinNeuIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pin: str = NewPin
+
+
+class ResetIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(max_length=40)
+    pin: str = NewPin
+
+
+class PinAendernIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    alt: str = Field(max_length=12)
+    neu: str = NewPin
+    neuer_code: bool = False
+
+
 class EinstellungenIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tageslimit_min: int = Field(ge=1, le=30)
@@ -45,6 +66,7 @@ class EinstellungenIn(BaseModel):
     ortsliste: list[str] = Field(max_length=30)
     sperrliste: list[str] = Field(max_length=50)
     stt_modell: str = Field(default="small", pattern="^(base|small)$")
+    wort_einzeln: bool = True
 
 
 class AusnahmeIn(BaseModel):
@@ -89,7 +111,9 @@ def _clean_list(items: list[str], max_len: int) -> list[str]:
 
 def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today, limit_today) -> None:
     sessions: dict[str, float] = {}  # token -> expiry (absolute, 15 minutes after login)
-    fails = {"count": 0, "until": 0.0}
+    fails = {"count": 0, "until": 0.0}  # shared by login, PIN change and recovery code
+    pins = app.state.pins = PinStore(s.data_dir, s.pin_hash)
+    pin_lock = asyncio.Lock()
 
     def authorised(request: Request) -> bool:
         now = time.time()
@@ -107,33 +131,103 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
     async def eltern_seite():
         return FileResponse(s.static_dir / "eltern.html")
 
-    @app.get("/api/eltern/status")
-    async def eltern_status(request: Request):
-        return {"eingerichtet": bool(s.pin_hash), "angemeldet": authorised(request)}
-
-    @app.post("/api/eltern/login")
-    async def login(body: LoginIn):
-        if not s.pin_hash:
-            return JSONResponse({"fehler": "Es ist noch keine Eltern-PIN eingerichtet (siehe README)."}, status_code=503)
-        now = time.time()
-        if fails["until"] > now:
+    def locked() -> JSONResponse | None:
+        if fails["until"] > time.time():
             return JSONResponse({"fehler": "Zu viele Versuche. Bitte in ein paar Minuten noch einmal."}, status_code=429)
-        # scrypt is slow on purpose; run it off the event loop.
-        ok = await asyncio.to_thread(verify_pin, body.pin, s.pin_hash)
-        if not ok:
-            fails["count"] += 1
-            if fails["count"] >= MAX_FAILS:
-                fails.update(count=0, until=now + LOCK_SECONDS)
-            log.info("eltern_login ok=0")
-            return JSONResponse({"fehler": "Die PIN stimmt nicht."}, status_code=401)
+        return None
+
+    def failed() -> None:
+        fails["count"] += 1
+        if fails["count"] >= MAX_FAILS:
+            fails.update(count=0, until=time.time() + LOCK_SECONDS)
+
+    def logged_in(body: dict) -> JSONResponse:
+        """Response that opens a new parents' session (cookie valid for eltern_session_minutes)."""
         fails.update(count=0, until=0.0)
         token = secrets.token_urlsafe(32)
-        sessions[token] = now + s.eltern_session_minutes * 60
-        log.info("eltern_login ok=1")
-        resp = JSONResponse({"ok": True})
+        sessions[token] = time.time() + s.eltern_session_minutes * 60
+        resp = JSONResponse(body)
         resp.set_cookie(COOKIE, token, httponly=True, samesite="strict", secure=s.cookie_secure,
                         path="/api/eltern", max_age=s.eltern_session_minutes * 60)
         return resp
+
+    async def new_pin_and_code(pin: str) -> str:
+        """Store a new PIN together with a new recovery code; returns the code (shown once, never stored)."""
+        code = new_recovery_code()
+        pin_h, code_h = await asyncio.gather(asyncio.to_thread(hash_pin, pin),
+                                             asyncio.to_thread(hash_pin, normalize_code(code)))
+        pins.save(pin_h, code_h)
+        return code
+
+    @app.get("/api/eltern/status")
+    async def eltern_status(request: Request):
+        return {"eingerichtet": bool(pins.pin_hash()), "angemeldet": authorised(request),
+                "code_vorhanden": bool(pins.code_hash())}
+
+    @app.post("/api/eltern/einrichten")
+    async def einrichten(body: PinNeuIn):
+        """First start: set the PIN in the browser. Only possible while no PIN exists at all."""
+        async with pin_lock:
+            if pins.pin_hash():
+                return JSONResponse({"fehler": "Es gibt schon eine PIN."}, status_code=409)
+            code = await new_pin_and_code(body.pin)
+        sessions.clear()
+        log.info("eltern_pin eingerichtet")
+        return logged_in({"ok": True, "code": code})
+
+    @app.post("/api/eltern/zuruecksetzen")
+    async def zuruecksetzen(body: ResetIn):
+        """PIN forgotten: the recovery code sets a new PIN. The used code is replaced by a new one."""
+        if (r := locked()) is not None:
+            return r
+        code_h = pins.code_hash()
+        given = normalize_code(body.code)
+        ok = bool(code_h) and len(given) == 20 and await asyncio.to_thread(verify_pin, given, code_h)
+        if not ok:
+            failed()
+            log.info("eltern_reset ok=0")
+            return JSONResponse({"fehler": "Der Wiederherstellungscode stimmt nicht."}, status_code=401)
+        async with pin_lock:
+            code = await new_pin_and_code(body.pin)
+        sessions.clear()  # every device has to log in again with the new PIN
+        log.info("eltern_reset ok=1")
+        return logged_in({"ok": True, "code": code})
+
+    @app.post("/api/eltern/pin")
+    async def pin_aendern(request: Request, body: PinAendernIn):
+        """Change the PIN (current PIN required). A new recovery code on request, or if none exists yet."""
+        if not authorised(request):
+            return denied()
+        if (r := locked()) is not None:
+            return r
+        if not await asyncio.to_thread(verify_pin, body.alt, pins.pin_hash()):
+            failed()
+            return JSONResponse({"fehler": "Die bisherige PIN stimmt nicht."}, status_code=401)
+        async with pin_lock:
+            if body.neuer_code or not pins.code_hash():
+                code = await new_pin_and_code(body.neu)
+            else:
+                pins.save(await asyncio.to_thread(hash_pin, body.neu))
+                code = None
+        sessions.clear()
+        log.info("eltern_pin geaendert")
+        return logged_in({"ok": True, "code": code})
+
+    @app.post("/api/eltern/login")
+    async def login(body: LoginIn):
+        stored = pins.pin_hash()
+        if not stored:
+            return JSONResponse({"fehler": "Es ist noch keine Eltern-PIN eingerichtet."}, status_code=503)
+        if (r := locked()) is not None:
+            return r
+        # scrypt is slow on purpose; run it off the event loop.
+        ok = await asyncio.to_thread(verify_pin, body.pin, stored)
+        if not ok:
+            failed()
+            log.info("eltern_login ok=0")
+            return JSONResponse({"fehler": "Die PIN stimmt nicht."}, status_code=401)
+        log.info("eltern_login ok=1")
+        return logged_in({"ok": True})
 
     @app.post("/api/eltern/logout")
     async def logout(request: Request):
@@ -158,7 +252,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "uebungen": app.state.uebungen.last_days(30),
             "stufe": (lernstand or {}).get("aktuelle_stufe"),
             "lernstand": lernstand,
-            "einstellungen": {**{k: cfg[k] for k in ("tageslimit_min", "untertitel_standard", "ortsliste", "sperrliste")},
+            "einstellungen": {**{k: cfg[k] for k in ("tageslimit_min", "untertitel_standard", "ortsliste", "sperrliste", "wort_einzeln")},
                               "stt_modell": cfg.get("stt_modell") or s.stt_default},
         }
 
@@ -179,6 +273,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "ortsliste": _clean_list(body.ortsliste, 160),
             "sperrliste": _clean_list(body.sperrliste, 40),
             "stt_modell": body.stt_modell,
+            "wort_einzeln": body.wort_einzeln,
         })
         return {"ok": True}
 

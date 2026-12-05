@@ -31,19 +31,50 @@ function fehlerText(r) {
 
 // ---------- Anmeldung ----------
 
+const PANELE = ["einrichtung", "anmeldung", "zuruecksetzen", "code-anzeige", "bereich"];
+
+function zeigePanel(id) {
+  PANELE.forEach((p) => { $(p).hidden = p !== id; });
+  $("abmelden").hidden = id !== "bereich";
+}
+
 function zeigeAnmeldung() {
-  $("bereich").hidden = true;
-  $("abmelden").hidden = true;
-  $("anmeldung").hidden = false;
+  zeigePanel("anmeldung");
   $("pin").focus();
 }
 
 async function zeigeBereich() {
-  $("anmeldung").hidden = true;
-  $("bereich").hidden = false;
-  $("abmelden").hidden = false;
+  zeigePanel("bereich");
+  const st = await api("GET", "/api/eltern/status");
+  const ohneCode = !st.data.code_vorhanden;
+  $("pin-hinweis").textContent = ohneCode
+    ? "Es gibt noch keinen Wiederherstellungscode. Ändere die PIN einmal (sie darf auch gleich bleiben), dann bekommst du einen."
+    : "Danach musst du dich auf allen Geräten neu anmelden.";
+  $("pin-hinweis").classList.toggle("warnung", ohneCode);
   await ladeUebersicht();
 }
+
+// Shows the recovery code once; "weiter" opens the parents' area.
+function zeigeCode(code) {
+  $("code-text").textContent = code;
+  zeigePanel("code-anzeige");
+}
+
+$("code-drucken").addEventListener("click", () => window.print());
+$("code-weiter").addEventListener("click", async () => {
+  if (!window.confirm("Hast du den Code ausgedruckt oder abgeschrieben? Er wird nicht noch einmal angezeigt.")) return;
+  $("code-text").textContent = "";
+  await zeigeBereich();
+});
+
+function neuePin(feld1, feld2, fehlerFeld) {
+  const a = $(feld1).value, b = $(feld2).value;
+  if (!/^[0-9]{4,12}$/.test(a)) { $(fehlerFeld).textContent = "Die PIN muss aus 4 bis 12 Ziffern bestehen."; return null; }
+  if (a !== b) { $(fehlerFeld).textContent = "Die beiden PINs stimmen nicht überein."; return null; }
+  return a;
+}
+
+function leere(...ids) { ids.forEach((id) => { $(id).value = ""; }); }
 
 $("login-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -52,6 +83,52 @@ $("login-form").addEventListener("submit", async (ev) => {
   $("pin").value = "";
   if (r.ok) await zeigeBereich();
   else $("login-fehler").textContent = fehlerText(r);
+});
+
+$("einrichten-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("einrichten-fehler").textContent = "";
+  const pin = neuePin("neu-pin1", "neu-pin2", "einrichten-fehler");
+  if (pin === null) return;
+  const r = await api("POST", "/api/eltern/einrichten", { pin });
+  leere("neu-pin1", "neu-pin2");
+  if (r.ok) zeigeCode(r.data.code);
+  else $("einrichten-fehler").textContent = fehlerText(r);
+});
+
+$("vergessen").addEventListener("click", async () => {
+  const s = await api("GET", "/api/eltern/status");
+  $("kein-code").hidden = !!s.data.code_vorhanden;
+  $("reset-form").hidden = !s.data.code_vorhanden;
+  $("reset-fehler").textContent = "";
+  zeigePanel("zuruecksetzen");
+  if (s.data.code_vorhanden) $("reset-code").focus();
+});
+
+$("reset-abbrechen").addEventListener("click", () => { leere("reset-code", "reset-pin1", "reset-pin2"); zeigeAnmeldung(); });
+
+$("reset-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("reset-fehler").textContent = "";
+  const pin = neuePin("reset-pin1", "reset-pin2", "reset-fehler");
+  if (pin === null) return;
+  const r = await api("POST", "/api/eltern/zuruecksetzen", { code: $("reset-code").value, pin });
+  leere("reset-pin1", "reset-pin2");
+  if (r.ok) { leere("reset-code"); zeigeCode(r.data.code); }
+  else $("reset-fehler").textContent = fehlerText(r);
+});
+
+$("pin-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("pin-fehler").textContent = "";
+  const neu = neuePin("pin-neu1", "pin-neu2", "pin-fehler");
+  if (neu === null) return;
+  const r = await api("POST", "/api/eltern/pin", { alt: $("pin-alt").value, neu, neuer_code: $("pin-neuer-code").checked });
+  leere("pin-alt", "pin-neu1", "pin-neu2");
+  $("pin-neuer-code").checked = false;
+  if (!r.ok) { $("pin-fehler").textContent = fehlerText(r); return; }
+  if (r.data.code) zeigeCode(r.data.code);
+  else melde("Die PIN ist geändert.");
 });
 
 $("abmelden").addEventListener("click", async () => {
@@ -119,6 +196,7 @@ async function ladeUebersicht() {
   $("limit").value = e.tageslimit_min;
   $("untertitel").checked = !!e.untertitel_standard;
   $("stt-modell").value = e.stt_modell || "small";
+  $("wort-einzeln").checked = e.wort_einzeln !== false;
   $("orte").value = (e.ortsliste || []).join("\n");
   $("sperre").value = (e.sperrliste || []).join("\n");
 
@@ -145,6 +223,7 @@ $("einstellungen-speichern").addEventListener("click", async () => {
     tageslimit_min: Number($("limit").value),
     untertitel_standard: $("untertitel").checked,
     stt_modell: $("stt-modell").value,
+    wort_einzeln: $("wort-einzeln").checked,
     ortsliste: zeilenListe($("orte").value),
     sperrliste: zeilenListe($("sperre").value),
   });
@@ -396,9 +475,8 @@ $("ch-standard").addEventListener("click", async () => {
 (async () => {
   const r = await api("GET", "/api/eltern/status");
   if (!r.data.eingerichtet) {
-    $("anmeldung").hidden = false;
-    $("nicht-eingerichtet").hidden = false;
-    $("login-form").hidden = true;
+    zeigePanel("einrichtung");
+    $("neu-pin1").focus();
     return;
   }
   if (r.data.angemeldet) await zeigeBereich();

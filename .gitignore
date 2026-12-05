@@ -1,0 +1,15 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+# local test data and tooling
+app/tests/.tmpdata/
+.claude/
+*.log
+# never commit secrets
+.env.*
+!.env.example
+*.pem
+*.key

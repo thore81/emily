@@ -1,0 +1,406 @@
+"use strict";
+// Parents' area. All text is inserted with textContent; nothing from the server is parsed as HTML.
+
+const $ = (id) => document.getElementById(id);
+const meldung = $("meldung");
+
+async function api(method, url, body, headers) {
+  const opt = { method, credentials: "same-origin", headers: headers || {} };
+  if (body !== undefined) {
+    if (body instanceof Blob) opt.body = body;
+    else { opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
+  }
+  const r = await fetch(url, opt);
+  let data = {};
+  try { data = await r.json(); } catch (_) { /* no JSON */ }
+  if (r.status === 401 && !url.endsWith("/login")) zeigeAnmeldung();
+  return { ok: r.ok, status: r.status, data };
+}
+
+function melde(text, fehler) {
+  meldung.textContent = text;
+  meldung.classList.toggle("fehler", !!fehler);
+  if (!fehler) setTimeout(() => { if (meldung.textContent === text) meldung.textContent = ""; }, 4000);
+}
+
+function fehlerText(r) {
+  if (r.data && typeof r.data.fehler === "string") return r.data.fehler;
+  if (r.status === 422) return "Bitte die Eingaben prüfen.";
+  return "Das hat nicht geklappt.";
+}
+
+// ---------- Anmeldung ----------
+
+function zeigeAnmeldung() {
+  $("bereich").hidden = true;
+  $("abmelden").hidden = true;
+  $("anmeldung").hidden = false;
+  $("pin").focus();
+}
+
+async function zeigeBereich() {
+  $("anmeldung").hidden = true;
+  $("bereich").hidden = false;
+  $("abmelden").hidden = false;
+  await ladeUebersicht();
+}
+
+$("login-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("login-fehler").textContent = "";
+  const r = await api("POST", "/api/eltern/login", { pin: $("pin").value });
+  $("pin").value = "";
+  if (r.ok) await zeigeBereich();
+  else $("login-fehler").textContent = fehlerText(r);
+});
+
+$("abmelden").addEventListener("click", async () => {
+  await api("POST", "/api/eltern/logout", {});
+  zeigeAnmeldung();
+});
+
+// ---------- Reiter ----------
+
+const laden = { uebersicht: ladeUebersicht, bericht: ladeBericht, schulstoff: ladeSchulstoff, charakter: ladeCharakter,
+  einstellungen: ladeUebersicht, lernstand: ladeUebersicht };
+
+document.querySelectorAll("[data-reiter]").forEach((knopf) => {
+  knopf.addEventListener("click", async () => {
+    const ziel = knopf.dataset.reiter;
+    document.querySelectorAll("[data-reiter]").forEach((k) => k.classList.toggle("aktiv", k === knopf));
+    document.querySelectorAll(".reiter-inhalt").forEach((s) => { s.hidden = s.id !== ziel; });
+    meldung.textContent = "";
+    await laden[ziel]();
+  });
+});
+
+// ---------- Übersicht, Einstellungen, Lernstand ----------
+
+function zelle(tr, text) {
+  const td = document.createElement("td");
+  td.textContent = text;
+  tr.appendChild(td);
+}
+
+function uebung(u, art) {
+  const x = (u && u[art]) || {};
+  return `${x.richtig || 0} / ${x.teilweise || 0} / ${x.falsch || 0}`;
+}
+
+async function ladeUebersicht() {
+  const r = await api("GET", "/api/eltern/uebersicht");
+  if (!r.ok) return;
+  const d = r.data;
+  const limit = d.limit_heute === null ? "kein Limit (Ausnahme)" : `${d.limit_heute} Minuten`;
+  $("heute-text").textContent = `Heute genutzt: ${d.minuten_heute} Minuten. Tageslimit: ${limit}.`;
+  $("ausnahme").checked = d.ausnahme_heute;
+
+  const tbody = $("tage");
+  tbody.replaceChildren();
+  const tage = Object.keys(d.nutzung).sort().reverse();
+  let zeilen = 0;
+  for (const tag of tage) {
+    const z = d.zaehler[tag] || {};
+    const u = d.uebungen[tag];
+    if (!d.nutzung[tag] && !z.hausaufgabe && !z.manipulation && !u) continue;
+    const tr = document.createElement("tr");
+    zelle(tr, new Date(tag + "T12:00:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit" }));
+    zelle(tr, String(d.nutzung[tag] || 0));
+    zelle(tr, String(z.hausaufgabe || 0));
+    zelle(tr, String(z.manipulation || 0));
+    zelle(tr, uebung(u, "vokabel"));
+    zelle(tr, uebung(u, "grammatik"));
+    tbody.appendChild(tr);
+    zeilen += 1;
+  }
+  $("keine-tage").hidden = zeilen > 0;
+
+  const e = d.einstellungen;
+  $("limit").value = e.tageslimit_min;
+  $("untertitel").checked = !!e.untertitel_standard;
+  $("stt-modell").value = e.stt_modell || "small";
+  $("orte").value = (e.ortsliste || []).join("\n");
+  $("sperre").value = (e.sperrliste || []).join("\n");
+
+  $("stufe").textContent = d.stufe || "noch keine";
+  $("lernstand-json").textContent = d.lernstand ? JSON.stringify(d.lernstand, null, 2) : "Noch kein Lernstand gespeichert.";
+}
+
+$("ausnahme").addEventListener("change", async () => {
+  const r = await api("POST", "/api/eltern/ausnahme", { heute: $("ausnahme").checked });
+  if (r.ok) { melde($("ausnahme").checked ? "Heute gilt kein Zeitlimit." : "Das Tageslimit gilt wieder."); await ladeUebersicht(); }
+  else melde(fehlerText(r), true);
+});
+
+$("demo").addEventListener("click", async () => {
+  const r = await api("POST", "/api/eltern/demo", {});
+  if (r.ok) window.location.href = "/";
+  else melde(fehlerText(r), true);
+});
+
+const zeilenListe = (text) => text.split("\n").map((s) => s.trim()).filter(Boolean);
+
+$("einstellungen-speichern").addEventListener("click", async () => {
+  const r = await api("POST", "/api/eltern/einstellungen", {
+    tageslimit_min: Number($("limit").value),
+    untertitel_standard: $("untertitel").checked,
+    stt_modell: $("stt-modell").value,
+    ortsliste: zeilenListe($("orte").value),
+    sperrliste: zeilenListe($("sperre").value),
+  });
+  if (r.ok) { melde("Einstellungen gespeichert."); await ladeUebersicht(); }
+  else melde(r.status === 422 ? "Tageslimit 1 bis 30 Minuten, höchstens 30 Orte und 50 Namen." : fehlerText(r), true);
+});
+
+$("lernstand-loeschen").addEventListener("click", async () => {
+  if (!window.confirm("Lernstand wirklich löschen? Das lässt sich nicht rückgängig machen.")) return;
+  const r = await api("POST", "/api/eltern/lernstand/loeschen", {});
+  if (r.ok) { melde("Lernstand gelöscht."); await ladeUebersicht(); }
+  else melde(fehlerText(r), true);
+});
+
+// ---------- Bericht ----------
+
+const datumKurz = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+const ERGEBNIS = { richtig: "✓ richtig", teilweise: "~ teilweise", falsch: "✗ falsch" };
+
+function zeile(tbody, werte) {
+  const tr = document.createElement("tr");
+  werte.forEach((w) => zelle(tr, w));
+  tbody.appendChild(tr);
+}
+
+function punkte(ul, eintraege) {
+  ul.replaceChildren();
+  eintraege.forEach((e) => { const li = document.createElement("li"); li.textContent = e; ul.appendChild(li); });
+}
+
+async function ladeBericht() {
+  const r = await api("GET", "/api/eltern/bericht");
+  if (!r.ok) return;
+  const d = r.data;
+  $("b-stufe").textContent = d.stufe || "noch keine (wird nach der ersten Sitzung eingeschätzt)";
+  punkte($("b-wechsel"), d.stufenwechsel.map((w) => `${datumKurz(w.datum)}: ${w.von} → ${w.nach}${w.begruendung ? " – " + w.begruendung : ""}`));
+
+  for (const art of ["vokabel", "grammatik"]) {
+    const b = d.bilanz[art];
+    $(`b-quote-${art}`).textContent = b.quote === null ? "–" : `${b.quote} %`;
+    $(`b-detail-${art}`).textContent = b.gesamt ? `${b.gesamt} Übungen: ${b.richtig} richtig, ${b.teilweise} teilweise, ${b.falsch} falsch` : "noch keine";
+  }
+  const tu = $("b-uebungen");
+  tu.replaceChildren();
+  d.uebungen.forEach((u) => zeile(tu, [datumKurz(u.datum), u.art === "vokabel" ? "Vokabel" : "Grammatik", u.inhalt, ERGEBNIS[u.ergebnis] || u.ergebnis]));
+  $("b-keine-uebungen").hidden = d.uebungen.length > 0;
+
+  const tw = $("b-woerter");
+  tw.replaceChildren();
+  d.neue_woerter.forEach((w) => zeile(tw, [w.wort, w.verstanden, String(w.mal), datumKurz(w.zuletzt)]));
+  $("b-keine-woerter").hidden = d.neue_woerter.length > 0;
+  $("b-wiederholen").textContent = d.wiederholen.length ? d.wiederholen.join(", ") : "–";
+
+  punkte($("b-hilfe"), d.hilfe.map((h) => (h.mal > 1 ? `${h.bereich} (${h.mal}×)` : h.bereich)));
+  $("b-fehler").textContent = d.wiederkehrende_fehler.length ? d.wiederkehrende_fehler.join(", ") : "–";
+
+  const ts = $("b-sitzungen");
+  ts.replaceChildren();
+  d.sitzungen.forEach((s) => zeile(ts, [datumKurz(s.datum), String(s.dauer_min ?? "–"), (s.themen || []).join(", "),
+    s.verstaendnis || "–", s.antwortlaenge || "–", s.deutschanteil || "–", s.selbstkorrektur || "–"]));
+}
+
+// ---------- Schulstoff ----------
+
+function feld(wert, platzhalter, max) {
+  const i = document.createElement("input");
+  i.type = "text";
+  i.value = wert || "";
+  i.placeholder = platzhalter;
+  i.maxLength = max;
+  return i;
+}
+
+function eintrag(liste, felder) {
+  const div = document.createElement("div");
+  div.className = "eintrag";
+  felder.forEach((f) => div.appendChild(f));
+  const weg = document.createElement("button");
+  weg.type = "button";
+  weg.className = "leise";
+  weg.textContent = "✕";
+  weg.title = "Entfernen";
+  weg.addEventListener("click", () => div.remove());
+  div.appendChild(weg);
+  liste.appendChild(div);
+  return div;
+}
+
+const neu = {
+  vokabel: (v = {}) => eintrag($("vokabeln"), [feld(v.en, "englisch", 80), feld(v.de, "deutsch", 80)]),
+  thema: (t = "") => eintrag($("themen"), [feld(t, "Thema, z. B. Haustiere", 80)]),
+  grammatik: (g = {}) => eintrag($("grammatik"), [feld(g.thema, "Thema, z. B. simple past", 80), feld(g.hinweis, "Hinweis, z. B. regelmäßige Verben mit -ed", 160)]),
+};
+
+document.querySelectorAll("[data-neu]").forEach((k) => {
+  k.addEventListener("click", () => { const e = neu[k.dataset.neu](); e.querySelector("input").focus(); });
+});
+
+async function ladeSchulstoff() {
+  const r = await api("GET", "/api/eltern/lernstoff");
+  if (!r.ok) return;
+  ["vokabeln", "themen", "grammatik"].forEach((id) => $(id).replaceChildren());
+  r.data.vokabeln.forEach((v) => neu.vokabel(v));
+  r.data.themen.forEach((t) => neu.thema(t));
+  r.data.grammatik.forEach((g) => neu.grammatik(g));
+}
+
+function werte(id) {
+  return [...$(id).querySelectorAll(".eintrag")].map((e) => [...e.querySelectorAll("input")].map((i) => i.value.trim()));
+}
+
+async function speichereSchulstoff() {
+  const body = {
+    vokabeln: werte("vokabeln").filter(([en]) => en).map(([en, de]) => ({ en, de })),
+    themen: werte("themen").map(([t]) => t).filter(Boolean),
+    grammatik: werte("grammatik").filter(([t]) => t).map(([thema, hinweis]) => ({ thema, hinweis })),
+  };
+  const r = await api("POST", "/api/eltern/lernstoff", body);
+  if (r.ok) { melde("Schulstoff gespeichert."); await ladeSchulstoff(); }
+  else melde(r.status === 422 ? "Höchstens 80 Vokabeln, 20 Themen, 10 Grammatikthemen; Einträge bis 80 Zeichen." : fehlerText(r), true);
+}
+$("schulstoff-speichern").addEventListener("click", speichereSchulstoff);
+
+// Worksheet: downscale in the browser (also drops photo metadata such as GPS), then send once.
+$("bild").addEventListener("change", () => { $("analysieren").disabled = !$("bild").files.length; });
+
+async function verkleinere(datei) {
+  const bild = await createImageBitmap(datei);
+  const max = 2000;
+  const f = Math.min(1, max / Math.max(bild.width, bild.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bild.width * f);
+  canvas.height = Math.round(bild.height * f);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bild, 0, 0, canvas.width, canvas.height);
+  bild.close();
+  return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+}
+
+let vorschlag = null;
+
+function vorschlagsGruppe(titel, eintraege, text) {
+  if (!eintraege.length) return;
+  const box = document.createElement("div");
+  box.className = "analyse-gruppe";
+  const h = document.createElement("h3");
+  h.textContent = titel;
+  box.appendChild(h);
+  eintraege.forEach((e, i) => {
+    const label = document.createElement("label");
+    label.className = "vorschlag";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = true;
+    cb.dataset.gruppe = titel;
+    cb.dataset.index = String(i);
+    label.appendChild(cb);
+    label.appendChild(document.createTextNode(text(e)));
+    box.appendChild(label);
+  });
+  $("analyse-listen").appendChild(box);
+}
+
+const ARTEN = { vokabeln: "Vokabelseite", grammatik: "Grammatikseite", aufgabe: "Aufgabe / Arbeitsblatt", gemischt: "Gemischt", unklar: "Nicht erkannt" };
+
+$("analysieren").addEventListener("click", async () => {
+  const datei = $("bild").files[0];
+  if (!datei) return;
+  $("analysieren").disabled = true;
+  melde("Das Bild wird ausgewertet … (bis zu einer Minute)");
+  try {
+    const blob = await verkleinere(datei);
+    const r = await api("POST", "/api/eltern/arbeitsblatt", blob, { "Content-Type": "image/jpeg" });
+    if (!r.ok) { melde(fehlerText(r), true); return; }
+    vorschlag = r.data;
+    $("analyse-art").textContent = `Erkannt: ${ARTEN[vorschlag.art] || vorschlag.art}`;
+    $("analyse-zusammenfassung").textContent = vorschlag.zusammenfassung;
+    $("analyse-listen").replaceChildren();
+    vorschlagsGruppe("Vokabeln", vorschlag.vokabeln, (v) => (v.de ? `${v.en} – ${v.de}` : v.en));
+    vorschlagsGruppe("Themen", vorschlag.themen, (t) => t);
+    vorschlagsGruppe("Grammatik", vorschlag.grammatik, (g) => (g.hinweis ? `${g.thema} – ${g.hinweis}` : g.thema));
+    $("analyse").hidden = false;
+    $("uebernehmen").disabled = !(vorschlag.vokabeln.length || vorschlag.themen.length || vorschlag.grammatik.length);
+    melde("Bitte prüfen und auswählen, was übernommen werden soll.");
+  } catch (_) {
+    melde("Das Bild konnte nicht gelesen werden.", true);
+  } finally {
+    $("bild").value = "";
+    $("analysieren").disabled = true;
+  }
+});
+
+$("verwerfen").addEventListener("click", () => { vorschlag = null; $("analyse").hidden = true; });
+
+$("uebernehmen").addEventListener("click", async () => {
+  if (!vorschlag) return;
+  const gewaehlt = (gruppe, liste) => [...document.querySelectorAll(`input[data-gruppe="${gruppe}"]`)]
+    .filter((cb) => cb.checked).map((cb) => liste[Number(cb.dataset.index)]);
+  gewaehlt("Vokabeln", vorschlag.vokabeln).forEach((v) => neu.vokabel(v));
+  gewaehlt("Themen", vorschlag.themen).forEach((t) => neu.thema(t));
+  gewaehlt("Grammatik", vorschlag.grammatik).forEach((g) => neu.grammatik(g));
+  vorschlag = null;
+  $("analyse").hidden = true;
+  await speichereSchulstoff();
+});
+
+// ---------- Charakter ----------
+
+let standardCharakter = null;
+
+function zaehleCharakter() { $("ch-zaehler").textContent = String($("ch-text").value.length); }
+$("ch-text").addEventListener("input", zaehleCharakter);
+
+async function ladeCharakter() {
+  const r = await api("GET", "/api/eltern/charakter");
+  if (!r.ok) return;
+  $("ch-name").value = r.data.name;
+  $("ch-geschlecht").value = r.data.geschlecht;
+  $("ch-text").value = r.data.beschreibung;
+  standardCharakter = r.data.standard;
+  zaehleCharakter();
+}
+
+$("ch-speichern").addEventListener("click", async () => {
+  const r = await api("POST", "/api/eltern/charakter", {
+    name: $("ch-name").value.trim(),
+    geschlecht: $("ch-geschlecht").value,
+    beschreibung: $("ch-text").value,
+  });
+  if (r.ok) {
+    $("ch-text").value = r.data.beschreibung;
+    zaehleCharakter();
+    melde("Gespeichert. Das Gespräch auf der Kinderseite beginnt neu, damit der neue Charakter gilt.");
+  }
+  else melde(r.status === 422 && !r.data.fehler ? "Name 2 bis 20 Zeichen, Beschreibung 20 bis 2500 Zeichen." : fehlerText(r), true);
+});
+
+$("ch-standard").addEventListener("click", async () => {
+  if (!window.confirm("Name und Charakter auf Emily zurücksetzen?")) return;
+  const r = await api("POST", "/api/eltern/charakter/standard", {});
+  if (r.ok) { melde("Zurückgesetzt."); await ladeCharakter(); }
+  else melde(fehlerText(r), true);
+});
+
+// ---------- Start ----------
+
+(async () => {
+  const r = await api("GET", "/api/eltern/status");
+  if (!r.data.eingerichtet) {
+    $("anmeldung").hidden = false;
+    $("nicht-eingerichtet").hidden = false;
+    $("login-form").hidden = true;
+    return;
+  }
+  if (r.data.angemeldet) await zeigeBereich();
+  else zeigeAnmeldung();
+})();

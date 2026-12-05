@@ -1,0 +1,69 @@
+"""Clients for the internal speech services stt (faster-whisper) and tts (Piper).
+
+Audio is passed through in memory only and never stored. Only timings are logged.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass
+from typing import Protocol
+
+import httpx2
+
+log = logging.getLogger("emily.speech")
+
+
+@dataclass
+class Transcript:
+    text: str
+    sprache: str | None
+    sekunden: float
+    ms: int
+
+
+class SpeechError(Exception):
+    """kind: 'dauer' (too long), 'groesse', 'format', 'nicht_bereit' (service down)."""
+
+    def __init__(self, kind: str):
+        super().__init__(kind)
+        self.kind = kind
+
+
+class SpeechClient(Protocol):
+    async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None) -> Transcript: ...
+    async def speak(self, lang: str, text: str) -> bytes: ...
+
+
+class HttpSpeech:
+    def __init__(self, stt_url: str, tts_url: str):
+        self.stt_url = stt_url.rstrip("/")
+        self.tts_url = tts_url.rstrip("/")
+        self.client = httpx2.AsyncClient(timeout=httpx2.Timeout(30.0, connect=3.0))
+
+    async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None) -> Transcript:
+        t0 = time.perf_counter()
+        headers = {"content-type": content_type}
+        if modell:
+            headers["x-modell"] = modell
+        try:
+            r = await self.client.post(f"{self.stt_url}/transcribe", content=audio, headers=headers)
+        except Exception as e:
+            log.warning("stt_error type=%s", type(e).__name__)
+            raise SpeechError("nicht_bereit") from None
+        if r.status_code != 200:
+            kind = (r.json().get("fehler") if r.headers.get("content-type", "").startswith("application/json") else None)
+            raise SpeechError(kind or "nicht_bereit")
+        d = r.json()
+        return Transcript(d.get("text", ""), d.get("sprache"), float(d.get("sekunden", 0)),
+                          int((time.perf_counter() - t0) * 1000))
+
+    async def speak(self, lang: str, text: str) -> bytes:
+        try:
+            r = await self.client.post(f"{self.tts_url}/speak", json={"lang": lang, "text": text})
+        except Exception as e:
+            log.warning("tts_error type=%s", type(e).__name__)
+            raise SpeechError("nicht_bereit") from None
+        if r.status_code != 200:
+            raise SpeechError("nicht_bereit")
+        return r.content

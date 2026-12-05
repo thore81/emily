@@ -1,0 +1,107 @@
+name: emily
+
+# Shared hardening for all long-running services.
+x-hardening: &hardening
+  read_only: true
+  tmpfs:
+    - /tmp
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+
+x-stt-env: &stt-env
+  STT_MODEL: ${STT_MODEL:-small}
+  STT_MODELS: ${STT_MODELS:-base,small}
+  STT_LANGUAGE: ${STT_LANGUAGE:-}
+  STT_THREADS: ${STT_THREADS:-4}
+
+x-tts-env: &tts-env
+  TTS_VOICE_EN: ${TTS_VOICE_EN:-en_GB-cori-medium}
+  TTS_VOICE_DE: ${TTS_VOICE_DE:-de_DE-kerstin-medium}
+  TTS_LENGTH_SCALE: ${TTS_LENGTH_SCALE:-1.1}
+
+services:
+  app:
+    <<: *hardening
+    build: ./app
+    image: emily-app:latest
+    env_file: .env          # only the app container gets the API key
+    environment:
+      EMILY_DATA_DIR: /data
+      EMILY_STT_URL: http://stt:9000
+      EMILY_TTS_URL: http://tts:9001
+      TZ: Europe/Berlin
+    ports:
+      # Test access from this computer only. Change APP_BIND only if you know why.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8000"
+    volumes:
+      - data:/data
+    networks: [extern, intern]
+
+  stt:
+    <<: *hardening
+    build: ./stt
+    image: emily-stt:latest
+    environment: *stt-env
+    volumes:
+      - models:/models:ro
+    networks: [intern]       # no internet, no published port
+    depends_on:
+      modelle-stt:
+        condition: service_completed_successfully
+
+  tts:
+    <<: *hardening
+    build: ./tts
+    image: emily-tts:latest
+    environment: *tts-env
+    volumes:
+      - models:/models:ro
+    networks: [intern]       # no internet, no published port
+    depends_on:
+      modelle-tts:
+        condition: service_completed_successfully
+
+  # One-shot jobs: download models into the volume `models` if missing, then exit.
+  # They are the only stt/tts containers with internet access.
+  modelle-stt:
+    image: emily-stt:latest
+    build: ./stt
+    command: ["python", "server.py", "download"]
+    environment: *stt-env
+    volumes:
+      - models:/models
+    networks: [extern]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    restart: "no"
+
+  modelle-tts:
+    image: emily-tts:latest
+    build: ./tts
+    command: ["python", "server.py", "download"]
+    environment: *tts-env
+    volumes:
+      - models:/models
+    networks: [extern]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    restart: "no"
+
+  # Milestone 5: caddy (HTTPS, tls internal) on 8443
+
+networks:
+  extern: {}
+  intern:
+    internal: true
+
+volumes:
+  data:
+  models:
+  caddy_data:

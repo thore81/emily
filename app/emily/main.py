@@ -1,0 +1,510 @@
+"""Emily backend (milestone 3: text and voice chat, daily limit, parents' area)."""
+from __future__ import annotations
+
+import asyncio
+import logging
+import secrets
+import time
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict
+
+from .config import Settings, load_settings
+from .lernstand import END_MESSAGE, merge_session
+from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder
+from .parser import Line, parse_reply
+from .privacy import filter_text, looks_like_manipulation
+from .speech import HttpSpeech, SpeechClient, SpeechError
+from .store import (CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
+                    SettingsStore, UsageStore, today)
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("emily")
+# The SDK must never log request bodies or headers.
+logging.getLogger("anthropic").setLevel(logging.WARNING)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpx2").setLevel(logging.WARNING)
+
+COOKIE = "emily_sid"
+MAX_BODY_BYTES = 4096
+AUDIO_PATH = "/api/sprache"
+IMAGE_PATH = "/api/eltern/arbeitsblatt"
+IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+MAX_TICK_SECONDS = 60  # a gap longer than this between signs of life counts as at most one minute
+ENDE_TEXT = "Die Zeit für heute ist um. Bis morgen!"
+AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav"}
+SPEECH_ERRORS = {
+    "dauer": (413, "Das war zu lang. Höchstens 30 Sekunden."),
+    "groesse": (413, "Das war zu lang. Höchstens 30 Sekunden."),
+    "format": (415, "Die Aufnahme konnte nicht gelesen werden."),
+    "nicht_bereit": (503, "Die Spracherkennung ist gerade nicht bereit. Schreib doch einfach."),
+}
+START_MESSAGE = "[Laufzeitumgebung: Die Sitzung beginnt. Das Kind hat die App geöffnet. Begrüße es.]"
+
+CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "connect-src 'self'; media-src 'self' blob:; font-src 'self'; object-src 'none'; "
+    "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+)
+
+FALLBACK_LINES = {
+    "error": [Line("en", "Oh, I can't hear you right now."), Line("de", "Emily ist gerade nicht erreichbar. Versuch es gleich noch einmal.")],
+    "refusal": [Line("en", "Let's talk about something else. What do you like to do?")],
+    "empty": [Line("en", "Sorry, can you say that again?")],
+}
+
+
+@dataclass
+class Session:
+    sid: str
+    modus: str = "LERNEN"
+    started: float = field(default_factory=time.time)
+    last_active: float = field(default_factory=time.time)
+    last_message: float = 0.0
+    last_tick: float = field(default_factory=time.time)
+    turns_since_exercise: int = 0  # child turns since the last exercise (or exercise hint)
+    exercises_given: int = 0
+    child_turns: int = 0
+    seconds: float = 0.0  # counted usage of this session (for dauer_min in the Lernstand)
+    finalized: bool = False  # Lernstand written (or not needed)
+    history: list[dict] = field(default_factory=list)  # API messages (text only, no thinking blocks)
+    reply_id: int = 0  # id of Emily's latest reply; only its lines can be spoken
+    reply_lines: list[Line] = field(default_factory=list)
+    display: list[dict] = field(default_factory=list)  # what the browser shows after a reload
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+class ChatIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str
+
+
+class SessionStore:
+    def __init__(self, idle_minutes: int, on_end=None):
+        self.idle = idle_minutes * 60
+        self._s: dict[str, Session] = {}
+        self.on_end = on_end  # called with each session that ends (Lernstand)
+
+    def _end(self, sess: Session | None) -> None:
+        if sess is not None and self.on_end is not None:
+            self.on_end(sess)
+
+    def get(self, sid: str | None) -> Session | None:
+        self.cleanup()
+        s = self._s.get(sid or "")
+        if s:
+            s.last_active = time.time()
+        return s
+
+    def create(self, modus: str = "LERNEN") -> Session:
+        s = Session(secrets.token_urlsafe(32), modus=modus)
+        self._s[s.sid] = s
+        return s
+
+    def drop(self, sid: str | None) -> None:
+        self._end(self._s.pop(sid or "", None))
+
+    def drop_all(self) -> None:
+        for sess in list(self._s.values()):
+            self._end(sess)
+        self._s.clear()
+
+    def cleanup(self) -> None:
+        now = time.time()
+        for sid in [k for k, v in self._s.items() if now - v.last_active > self.idle]:
+            self._end(self._s.pop(sid))  # history is discarded with the session
+
+
+def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
+               speech: SpeechClient | None = None) -> FastAPI:
+    s = settings or load_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if app.state.llm is None:
+            try:
+                app.state.llm = AnthropicLLM(s)
+            except Exception as e:  # e.g. missing key; message deliberately not logged
+                log.error("llm_init_failed type=%s", type(e).__name__)
+
+        async def janitor():
+            # Ends idle sessions (no sign of life for EMILY_SESSION_IDLE_MIN) and writes their Lernstand.
+            while True:
+                await asyncio.sleep(60)
+                app.state.sessions.cleanup()
+
+        task = asyncio.create_task(janitor())
+        yield
+        task.cancel()
+        # Shutdown: finish the Lernstand of sessions still open (best effort).
+        pending = [sess for sess in app.state.sessions._s.values() if _needs_lernstand(sess)]
+        if pending:
+            await asyncio.gather(*(_finalize(sess) for sess in pending), return_exceptions=True)
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings = s
+    app.state.llm = llm
+    app.state.speech = speech or HttpSpeech(s.stt_url, s.tts_url)
+    app.state.prompt = PromptBuilder(s.prompt_file)
+    app.state.sessions = SessionStore(s.session_idle_minutes, on_end=lambda sess: _schedule_finalize(sess))
+    app.state.background = set()
+    app.state.counters = CounterStore(s.data_dir, s.tz)
+    app.state.config = SettingsStore(s.data_dir)
+    app.state.lernstand = LernstandStore(s.data_dir)
+    app.state.usage = UsageStore(s.data_dir, s.tz)
+    app.state.uebungen = ExerciseStore(s.data_dir, s.tz)
+    app.state.charakter = CharacterStore(s.data_dir)
+    app.state.lernstoff = MaterialStore(s.data_dir)
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
+            # Only the voice endpoint accepts audio, only the parents' worksheet endpoint accepts
+            # images. Everything else is JSON.
+            path = request.url.path
+            is_audio, is_image = path == AUDIO_PATH, path == IMAGE_PATH
+            allowed = AUDIO_TYPES if is_audio else IMAGE_TYPES if is_image else {"application/json"}
+            if ctype not in allowed:
+                return JSONResponse({"fehler": "Nicht erlaubt."}, status_code=415)
+            limit = (s.max_audio_bytes if is_audio else s.max_image_bytes if is_image
+                     else 65536 if path.startswith("/api/eltern/") else MAX_BODY_BYTES)
+            raw_len = request.headers.get("content-length")
+            if raw_len is None:
+                return JSONResponse({"fehler": "Länge fehlt."}, status_code=411)
+            try:
+                length = int(raw_len)
+            except ValueError:
+                length = limit + 1
+            if length > limit:
+                msg = ("Das war zu lang. Höchstens 30 Sekunden." if is_audio
+                       else "Das Bild ist zu groß (höchstens 4 MB)." if is_image else "Zu groß.")
+                return JSONResponse({"fehler": msg}, status_code=413)
+        response: Response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def _session(request: Request) -> Session | None:
+        return app.state.sessions.get(request.cookies.get(COOKIE))
+
+    def _set_cookie(resp: Response, sess: Session) -> None:
+        resp.set_cookie(COOKIE, sess.sid, httponly=True, samesite="strict", secure=s.cookie_secure, path="/")
+
+    def _limit_today() -> int | None:
+        """Daily limit in minutes, or None if the parents allowed an exception for today."""
+        cfg = app.state.config.get()
+        if cfg.get("ausnahme_datum") == today(s.tz).isoformat():
+            return None
+        try:
+            return max(1, min(30, int(cfg.get("tageslimit_min") or s.default_daily_minutes)))
+        except (TypeError, ValueError):
+            return s.default_daily_minutes
+
+    def _restminuten(sess: Session | None = None) -> int | None:
+        if sess is not None and sess.modus == "DEMO":
+            return None
+        limit = _limit_today()
+        if limit is None:
+            return None
+        left = limit * 60 - app.state.usage.seconds_today()
+        return max(0, int((left + 59) // 60))
+
+    def _tick(sess: Session) -> None:
+        """Count usage time server-side (per day, Europe/Berlin). DEMO sessions do not count."""
+        now = time.time()
+        if sess.modus != "DEMO":
+            delta = min(now - sess.last_tick, MAX_TICK_SECONDS)
+            app.state.usage.add(delta)
+            sess.seconds += delta
+        sess.last_tick = now
+
+    # ---------- Lernstand at the end of a session (milestone 4) ----------
+
+    def _needs_lernstand(sess: Session) -> bool:
+        return sess.modus == "LERNEN" and not sess.finalized and sess.child_turns >= 2
+
+    async def _finalize(sess: Session) -> None:
+        """One closing API call: structured Lernstand entries, cleaned, validated, merged. Never in DEMO."""
+        if not _needs_lernstand(sess):
+            return
+        sess.finalized = True
+        llm_client = app.state.llm
+        if llm_client is None or not hasattr(llm_client, "finish_session"):
+            return
+        cfg = app.state.config.get()
+        system = app.state.prompt.system_blocks(
+            modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=app.state.lernstand.get(),
+            restminuten=0, charakter=app.state.charakter.get(), lernstoff=app.state.lernstoff.get(),
+        )
+        messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
+        if messages[0]["role"] != "user":
+            messages = messages[1:]
+        try:
+            result = await llm_client.finish_session(system, messages)
+        except LLMError:
+            log.warning("lernstand_not_written")
+            return
+        merged = merge_session(app.state.lernstand.get(), result, today(s.tz).isoformat(),
+                               round(sess.seconds / 60), cfg.get("sperrliste") or [])
+        app.state.lernstand.save(merged)
+        log.info("lernstand_written sitzungen=%d", len(merged["sitzungen"]))
+
+    def _schedule_finalize(sess: Session) -> None:
+        if not _needs_lernstand(sess):
+            return
+        try:
+            task = asyncio.get_running_loop().create_task(_finalize(sess))
+        except RuntimeError:  # no running loop (e.g. shutdown)
+            return
+        app.state.background.add(task)
+        task.add_done_callback(app.state.background.discard)
+
+    def _zeit_um(sess: Session) -> bool:
+        return _restminuten(sess) == 0
+
+    def _ende(sess: Session | None = None) -> JSONResponse:
+        if sess is not None:
+            _schedule_finalize(sess)  # time is up: the session ends here
+        return JSONResponse({"ende": True, "fehler": ENDE_TEXT}, status_code=403)
+
+    async def _ask_emily(sess: Session, user_text: str, vorfilter: bool) -> list[Line]:
+        llm_client: LLMClient | None = app.state.llm
+        if llm_client is None:
+            return FALLBACK_LINES["error"]
+        cfg = app.state.config.get()
+        lernstoff = app.state.lernstoff.get()
+        has_material = any(lernstoff.get(k) for k in ("vokabeln", "themen", "grammatik"))
+        child_turn = user_text != START_MESSAGE
+        if child_turn and has_material:
+            sess.turns_since_exercise += 1
+        # First exercise on the 3rd child turn, then about every 4th (prompt section 12).
+        due = has_material and child_turn and sess.turns_since_exercise >= (3 if sess.exercises_given == 0 else 4)
+        system = app.state.prompt.system_blocks(
+            modus=sess.modus,
+            ortsliste=cfg.get("ortsliste") or [],
+            lernstand=app.state.lernstand.get(),
+            restminuten=_restminuten(sess),
+            vorfilter=vorfilter,
+            uebung_faellig=due,
+            charakter=app.state.charakter.get(),
+            lernstoff=lernstoff,
+        )
+        if due:
+            sess.turns_since_exercise = 0
+            sess.exercises_given += 1
+        messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": user_text}]
+        if messages[0]["role"] != "user":
+            messages = messages[1:]
+        try:
+            result = await llm_client.complete(system, messages)
+        except LLMError:
+            return FALLBACK_LINES["error"]
+
+        if result.stop_reason == "refusal":
+            log.info("chat api_ms=%d stop=refusal", result.api_ms)
+            return FALLBACK_LINES["refusal"]
+
+        parsed = parse_reply(result.text, s.max_visible_lines, cut_off=result.stop_reason == "max_tokens")
+        log.info(
+            "chat api_ms=%d stop=%s in_tok=%d out_tok=%d lines=%d meta=%d uebung=%d",
+            result.api_ms, result.stop_reason, result.input_tokens, result.output_tokens,
+            len(parsed.lines), len(parsed.meta), len(parsed.uebungen),
+        )
+        if sess.modus != "DEMO":
+            app.state.counters.add(parsed.meta)
+            app.state.uebungen.add(parsed.uebungen)
+        if not parsed.lines:
+            return FALLBACK_LINES["empty"]
+        # History holds the visible, marked lines only (no META, no thinking blocks).
+        assistant_text = "\n".join(f"{ln.lang.upper()}: {ln.text}" for ln in parsed.lines)
+        sess.history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": assistant_text}]
+        return parsed.lines
+
+    def _remember_reply(sess: Session, lines: list[Line]) -> dict:
+        sess.reply_id += 1
+        sess.reply_lines = list(lines)
+        return {"wer": "emily", "zeilen": [ln.as_dict() for ln in lines], "ton": sess.reply_id}
+
+    async def _turn(sess: Session, text: str) -> tuple[str, dict]:
+        """One child message -> Emily's reply. Caller holds sess.lock and has checked limits."""
+        vorfilter = looks_like_manipulation(text)
+        safe_text = filter_text(text, app.state.config.get().get("sperrliste") or [])
+        lines = await _ask_emily(sess, safe_text, vorfilter)
+        sess.child_turns += 1
+        reply = _remember_reply(sess, lines)
+        sess.display.append({"wer": "kind", "text": safe_text})
+        sess.display.append({k: v for k, v in reply.items() if k != "ton"})
+        return safe_text, reply
+
+    def _rate_limited(sess: Session) -> bool:
+        now = time.time()
+        if now - sess.last_message < s.min_seconds_between_messages:
+            return True
+        sess.last_message = now
+        return False
+
+    @app.get("/")
+    async def index():
+        return FileResponse(s.static_dir / "index.html")
+
+    @app.get("/healthz")
+    async def healthz():
+        return {"ok": True}
+
+    @app.get("/api/status")
+    async def status(request: Request):
+        sess = _session(request)
+        cfg = app.state.config.get()
+        rest = _restminuten(sess)
+        return {
+            "name": app.state.charakter.get()["name"],
+            "max_zeichen": s.max_input_chars,
+            "untertitel": bool(cfg.get("untertitel_standard", True)),
+            "demo": bool(sess and sess.modus == "DEMO"),
+            "ende": rest == 0,
+            "verlauf": sess.display if sess else [],
+        }
+
+    @app.post("/api/puls")
+    async def puls(request: Request):
+        """Sign of life every 30 s while the page is visible: counts usage time, no content."""
+        sess = _session(request)
+        if sess is None:
+            return JSONResponse({"fehler": "Bitte die Seite neu laden."}, status_code=409)
+        _tick(sess)
+        rest = _restminuten(sess)
+        if rest == 0:
+            _schedule_finalize(sess)
+        return {"ende": rest == 0, "bald": rest is not None and 0 < rest <= 2}
+
+    @app.post("/api/demo/ende")
+    async def demo_ende(request: Request):
+        sess = _session(request)
+        if sess is not None and sess.modus == "DEMO":
+            app.state.sessions.drop(sess.sid)
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(COOKIE, path="/")
+        return resp
+
+    @app.post("/api/start")
+    async def start(request: Request):
+        sess = _session(request) or app.state.sessions.create()
+        if _zeit_um(sess):
+            resp = _ende()
+            _set_cookie(resp, sess)
+            return resp
+        async with sess.lock:
+            sess.last_tick = time.time()  # time between page loads is not counted
+            if not sess.display:
+                if _rate_limited(sess):
+                    return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
+                lines = await _ask_emily(sess, START_MESSAGE, vorfilter=False)
+                reply = _remember_reply(sess, lines)
+                if lines is FALLBACK_LINES["error"]:
+                    # Not stored: the next reload tries the greeting again.
+                    resp = JSONResponse({"verlauf": [{k: v for k, v in reply.items() if k != "ton"}], "ton": reply["ton"]})
+                    _set_cookie(resp, sess)
+                    return resp
+                sess.display.append({k: v for k, v in reply.items() if k != "ton"})
+                resp = JSONResponse({"verlauf": sess.display, "ton": reply["ton"]})
+                _set_cookie(resp, sess)
+                return resp
+        resp = JSONResponse({"verlauf": sess.display})
+        _set_cookie(resp, sess)
+        return resp
+
+    @app.post("/api/chat")
+    async def chat(body: ChatIn, request: Request):
+        sess = _session(request)
+        if sess is None:
+            return JSONResponse({"fehler": "Bitte die Seite neu laden."}, status_code=409)
+        text = body.text.strip()
+        if not text:
+            return JSONResponse({"fehler": "Die Nachricht ist leer."}, status_code=422)
+        if len(text) > s.max_input_chars:
+            return JSONResponse({"fehler": f"Höchstens {s.max_input_chars} Zeichen."}, status_code=422)
+        async with sess.lock:
+            _tick(sess)
+            if _zeit_um(sess):
+                return _ende(sess)
+            if _rate_limited(sess):
+                return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
+            safe_text, reply = await _turn(sess, text)
+        return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text}
+
+    @app.post(AUDIO_PATH)
+    async def sprache(request: Request):
+        sess = _session(request)
+        if sess is None:
+            return JSONResponse({"fehler": "Bitte die Seite neu laden."}, status_code=409)
+        # Read with a hard cap, independent of the declared length.
+        chunks, size = [], 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > s.max_audio_bytes:
+                return JSONResponse({"fehler": SPEECH_ERRORS["groesse"][1]}, status_code=413)
+            chunks.append(chunk)
+        audio = b"".join(chunks)
+        del chunks
+        ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        async with sess.lock:
+            _tick(sess)
+            if _zeit_um(sess):
+                return _ende(sess)
+            if _rate_limited(sess):
+                return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
+            try:
+                tr = await app.state.speech.transcribe(audio, ctype, app.state.config.get().get("stt_modell"))
+            except SpeechError as e:
+                code, msg = SPEECH_ERRORS.get(e.kind, SPEECH_ERRORS["nicht_bereit"])
+                return JSONResponse({"fehler": msg}, status_code=code)
+            finally:
+                del audio  # audio is gone after recognition
+            if tr.sekunden > s.max_audio_seconds:
+                return JSONResponse({"fehler": SPEECH_ERRORS["dauer"][1]}, status_code=413)
+            text = tr.text.strip()
+            if not text:
+                sess.last_message = 0.0  # nothing was sent to Emily
+                return JSONResponse({"fehler": "Ich habe nichts gehört. Halte die Taste beim Sprechen gedrückt."}, status_code=422)
+            if len(text) > s.max_input_chars:
+                return JSONResponse({"fehler": "Das war zu lang. Sag es bitte kürzer."}, status_code=422)
+            t0 = time.perf_counter()
+            safe_text, reply = await _turn(sess, text)
+        log.info("voice stt_ms=%d audio_s=%.1f lang=%s turn_ms=%d", tr.ms, tr.sekunden, tr.sprache,
+                 (time.perf_counter() - t0) * 1000)
+        return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text}
+
+    @app.get("/api/ton/{reply_id}/{n}")
+    async def ton(reply_id: int, n: int, request: Request):
+        """Speech for line n of Emily's latest reply. Only Emily's own lines can be spoken."""
+        sess = _session(request)
+        if sess is None or reply_id != sess.reply_id or not 0 <= n < len(sess.reply_lines):
+            return JSONResponse({"fehler": "Nicht gefunden."}, status_code=404)
+        line = sess.reply_lines[n]
+        t0 = time.perf_counter()
+        try:
+            wav = await app.state.speech.speak(line.lang, line.text)
+        except SpeechError:
+            return JSONResponse({"fehler": "Die Sprachausgabe ist gerade nicht bereit."}, status_code=503)
+        log.info("tts n=%d lang=%s ms=%d", n, line.lang, (time.perf_counter() - t0) * 1000)
+        return Response(wav, media_type="audio/wav")
+
+    from .eltern import register_eltern
+
+    register_eltern(app, s, set_child_cookie=_set_cookie, usage_today=lambda: app.state.usage.seconds_today(),
+                    limit_today=_limit_today)
+
+    app.mount("/static", StaticFiles(directory=s.static_dir), name="static")
+    return app
+
+
+app = create_app()

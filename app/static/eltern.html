@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Elternbereich</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/eltern.css">
+  <link rel="icon" href="/static/emily.svg" type="image/svg+xml">
+  <script src="/static/eltern.js" defer></script>
+</head>
+<body class="eltern">
+  <main class="eltern-seite">
+    <header class="eltern-kopf">
+      <h1>Elternbereich</h1>
+      <button id="abmelden" type="button" class="leise" hidden>Abmelden</button>
+    </header>
+
+    <!-- Anmeldung -->
+    <section id="anmeldung" class="karte" hidden>
+      <h2>Anmelden</h2>
+      <p id="nicht-eingerichtet" class="warnung" hidden>Es ist noch keine Eltern-PIN eingerichtet. Anleitung im README, Abschnitt „Elternbereich“.</p>
+      <form id="login-form" class="zeile" autocomplete="off">
+        <label for="pin">PIN</label>
+        <input id="pin" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password">
+        <button type="submit">Anmelden</button>
+      </form>
+      <p id="login-fehler" class="fehler" role="alert"></p>
+    </section>
+
+    <div id="bereich" hidden>
+      <nav class="reiter" aria-label="Bereiche">
+        <button type="button" data-reiter="uebersicht" class="aktiv">Übersicht</button>
+        <button type="button" data-reiter="bericht">Bericht</button>
+        <button type="button" data-reiter="schulstoff">Schulstoff</button>
+        <button type="button" data-reiter="charakter">Charakter</button>
+        <button type="button" data-reiter="einstellungen">Einstellungen</button>
+        <button type="button" data-reiter="lernstand">Lernstand</button>
+      </nav>
+      <p id="meldung" class="meldung" role="status"></p>
+
+      <!-- Übersicht -->
+      <section id="uebersicht" class="reiter-inhalt">
+        <div class="karte">
+          <h2>Heute</h2>
+          <p id="heute-text"></p>
+          <div class="zeile">
+            <label class="schalter"><input id="ausnahme" type="checkbox"> Ausnahme heute: kein Zeitlimit</label>
+          </div>
+          <div class="zeile">
+            <button id="demo" type="button">Demo-Modus öffnen</button>
+            <span class="leise-text">Zum Ausprobieren: kein Zeitlimit, nichts wird gezählt oder gespeichert.</span>
+          </div>
+        </div>
+        <div class="karte">
+          <h2>Letzte 30 Tage</h2>
+          <p class="leise-text">Nur Zahlen pro Tag. Gesprächsinhalte werden nicht gespeichert.</p>
+          <div class="tabelle-rahmen">
+            <table>
+              <thead>
+                <tr><th>Datum</th><th>Minuten</th><th>Hausaufgabe abgelehnt</th><th>Manipulation abgewehrt</th><th>Vokabel-Übungen ✓ / ~ / ✗</th><th>Grammatik-Übungen ✓ / ~ / ✗</th></tr>
+              </thead>
+              <tbody id="tage"></tbody>
+            </table>
+          </div>
+          <p id="keine-tage" class="leise-text" hidden>Noch keine Nutzung in den letzten 30 Tagen.</p>
+        </div>
+      </section>
+
+      <!-- Bericht -->
+      <section id="bericht" class="reiter-inhalt" hidden>
+        <p class="leise-text">Letzte 30 Tage, aus dem Lernstand (nur sprachliche Beobachtungen, keine Gesprächsinhalte).
+          Der Lernstand wird am Ende jeder Sitzung geschrieben: wenn die Zeit um ist oder die Seite 10 Minuten nicht genutzt wurde.</p>
+        <div class="karte">
+          <h2>Stufe</h2>
+          <p>Aktuell: <strong id="b-stufe">–</strong></p>
+          <ul id="b-wechsel" class="liste-text"></ul>
+        </div>
+        <div class="karte">
+          <h2>Übungen</h2>
+          <div class="kacheln">
+            <div class="kachel"><span class="kachel-titel">Vokabeln</span><strong id="b-quote-vokabel">–</strong><span id="b-detail-vokabel" class="leise-text"></span></div>
+            <div class="kachel"><span class="kachel-titel">Grammatik</span><strong id="b-quote-grammatik">–</strong><span id="b-detail-grammatik" class="leise-text"></span></div>
+          </div>
+          <div class="tabelle-rahmen">
+            <table><thead><tr><th>Datum</th><th>Art</th><th>Inhalt</th><th>Ergebnis</th></tr></thead><tbody id="b-uebungen"></tbody></table>
+          </div>
+          <p id="b-keine-uebungen" class="leise-text" hidden>Noch keine Übungen. Übungen gibt es, sobald Schulstoff hinterlegt ist.</p>
+        </div>
+        <div class="karte">
+          <h2>Neue Wörter</h2>
+          <div class="tabelle-rahmen">
+            <table><thead><tr><th>Wort</th><th>Verstanden</th><th>Wie oft</th><th>Zuletzt</th></tr></thead><tbody id="b-woerter"></tbody></table>
+          </div>
+          <p id="b-keine-woerter" class="leise-text" hidden>Noch keine neuen Wörter erfasst.</p>
+          <p class="leise-text">Zum Wiederholen vorgemerkt: <span id="b-wiederholen">–</span></p>
+        </div>
+        <div class="karte">
+          <h2>Hier braucht das Kind Hilfe</h2>
+          <ul id="b-hilfe" class="liste-text"></ul>
+          <p class="leise-text">Wiederkehrende Fehler: <span id="b-fehler">–</span></p>
+        </div>
+        <div class="karte">
+          <h2>Sitzungen</h2>
+          <div class="tabelle-rahmen">
+            <table><thead><tr><th>Datum</th><th>Minuten</th><th>Themen</th><th>Verständnis</th><th>Antworten</th><th>Deutsch</th><th>Selbstkorrektur</th></tr></thead><tbody id="b-sitzungen"></tbody></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Schulstoff -->
+      <section id="schulstoff" class="reiter-inhalt" hidden>
+        <div class="karte">
+          <h2>Arbeitsblatt oder Vokabelseite einlesen</h2>
+          <p class="leise-text">Foto oder Screenshot. Das Bild wird verkleinert, einmal an Claude geschickt und nicht gespeichert.
+            Claude liest Vokabeln, Themen und Grammatik aus und beschreibt bei Aufgaben das Lernziel, ohne sie zu lösen.
+            Du prüfst das Ergebnis, bevor etwas übernommen wird. Tipp: Namen auf dem Blatt vorher abdecken.</p>
+          <div class="zeile">
+            <input id="bild" type="file" accept="image/jpeg,image/png,image/webp">
+            <button id="analysieren" type="button" disabled>Auswerten</button>
+          </div>
+          <div id="analyse" hidden>
+            <p id="analyse-art" class="leise-text"></p>
+            <p id="analyse-zusammenfassung"></p>
+            <div id="analyse-listen"></div>
+            <div class="zeile">
+              <button id="uebernehmen" type="button">Ausgewähltes übernehmen</button>
+              <button id="verwerfen" type="button" class="leise">Verwerfen</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="karte">
+          <h2>Vokabeln</h2>
+          <div id="vokabeln" class="liste"></div>
+          <button type="button" class="leise" data-neu="vokabel">+ Vokabel</button>
+        </div>
+        <div class="karte">
+          <h2>Themen</h2>
+          <div id="themen" class="liste"></div>
+          <button type="button" class="leise" data-neu="thema">+ Thema</button>
+        </div>
+        <div class="karte">
+          <h2>Grammatik</h2>
+          <div id="grammatik" class="liste"></div>
+          <button type="button" class="leise" data-neu="grammatik">+ Grammatikthema</button>
+        </div>
+        <div class="zeile">
+          <button id="schulstoff-speichern" type="button">Schulstoff speichern</button>
+          <span class="leise-text">Die Figur baut den Stoff ins Gespräch ein und stellt ab und zu eine kurze Übung dazu.</span>
+        </div>
+      </section>
+
+      <!-- Charakter -->
+      <section id="charakter" class="reiter-inhalt" hidden>
+        <div class="karte">
+          <h2>Name und Charakter</h2>
+          <p class="leise-text">Hier legst du fest, wer die Figur ist: Name, Alter, Hintergrund, Interessen, Wesen.
+            Die Regeln (KI-Hinweis, keine Hausaufgaben, Datenschutz, Schutz vor Umstellen) gelten immer und lassen sich hier nicht ändern.
+            Markdown ist erlaubt, Abschnittsüberschriften mit Nummern nicht.</p>
+          <div class="zeile">
+            <label for="ch-name">Name</label>
+            <input id="ch-name" type="text" maxlength="20">
+            <label for="ch-geschlecht">Figur ist</label>
+            <select id="ch-geschlecht">
+              <option value="maedchen">ein Mädchen</option>
+              <option value="junge">ein Junge</option>
+            </select>
+          </div>
+          <label for="ch-text">Beschreibung (Markdown)</label>
+          <textarea id="ch-text" rows="14" maxlength="2500"></textarea>
+          <p class="leise-text"><span id="ch-zaehler">0</span> / 2500 Zeichen</p>
+          <div class="zeile">
+            <button id="ch-speichern" type="button">Speichern</button>
+            <button id="ch-standard" type="button" class="leise">Auf Emily zurücksetzen</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Einstellungen -->
+      <section id="einstellungen" class="reiter-inhalt" hidden>
+        <div class="karte">
+          <h2>Einstellungen</h2>
+          <div class="zeile">
+            <label for="limit">Tageslimit (Minuten, 1 bis 30)</label>
+            <input id="limit" type="number" min="1" max="30">
+          </div>
+          <div class="zeile">
+            <label class="schalter"><input id="untertitel" type="checkbox"> Untertitel standardmäßig an</label>
+          </div>
+          <div class="zeile">
+            <label for="stt-modell">Spracherkennung</label>
+            <select id="stt-modell">
+              <option value="small">genau (small): ca. 7–8 s bis zur Antwort</option>
+              <option value="base">schnell (base): ca. 3–4 s, mehr Fehler bei Geräuschen</option>
+            </select>
+          </div>
+          <label for="orte">Ortsliste: was die Figur über die Region wissen darf (eine Angabe pro Zeile)</label>
+          <textarea id="orte" rows="6"></textarea>
+          <label for="sperre">Sperrliste: Namen, die vor dem Senden durch [privat] ersetzt werden (einer pro Zeile)</label>
+          <textarea id="sperre" rows="6"></textarea>
+          <button id="einstellungen-speichern" type="button">Speichern</button>
+        </div>
+      </section>
+
+      <!-- Lernstand -->
+      <section id="lernstand" class="reiter-inhalt" hidden>
+        <div class="karte">
+          <h2>Lernstand</h2>
+          <p>Aktuelle Stufe: <strong id="stufe">–</strong></p>
+          <p class="leise-text">Rohdaten des Lernstands (JSON, Schema-geprüft). Die lesbare Auswertung steht unter „Bericht“.</p>
+          <pre id="lernstand-json" class="json"></pre>
+          <div class="zeile">
+            <a id="export" class="knopf" href="/api/eltern/lernstand/export" download>Als JSON exportieren</a>
+            <button id="lernstand-loeschen" type="button" class="gefahr">Lernstand löschen</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <p class="fuss"><a href="/">Zur Kinderseite</a></p>
+  </main>
+</body>
+</html>

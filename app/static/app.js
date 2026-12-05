@@ -1,0 +1,414 @@
+"use strict";
+// Emily – voice and text chat (milestone 3: daily limit, name from the parents' area).
+// All text is inserted with textContent: no HTML, no links.
+// Audio is recorded in memory, sent once to the server and dropped.
+
+const MAX = 300;
+const MAX_SEKUNDEN = 30;
+const verlauf = document.getElementById("verlauf");
+const hinweis = document.getElementById("hinweis");
+const form = document.getElementById("eingabe");
+const input = document.getElementById("text");
+const zaehler = document.getElementById("zaehler");
+const senden = document.getElementById("senden");
+const sprechtaste = document.getElementById("sprechtaste");
+const untertitelKnopf = document.getElementById("untertitel");
+let beschaeftigt = false;
+let NAME = "Emily";
+let beendet = false;
+let baldGezeigt = false;
+
+// ---------- Darstellung ----------
+
+function nachUnten() {
+  requestAnimationFrame(() => { verlauf.scrollTop = verlauf.scrollHeight; });
+}
+
+function blaseKind(text) {
+  const div = document.createElement("div");
+  div.className = "blase kind";
+  const p = document.createElement("p");
+  p.textContent = text;
+  div.appendChild(p);
+  verlauf.appendChild(div);
+  nachUnten();
+}
+
+function blaseEmily(zeilen, tonId) {
+  const div = document.createElement("div");
+  div.className = "blase emily";
+  for (const z of zeilen) {
+    const p = document.createElement("p");
+    p.className = z.lang === "de" ? "de" : "en";
+    p.lang = z.lang === "de" ? "de" : "en-GB";
+    p.textContent = z.text;
+    div.appendChild(p);
+  }
+  if (tonId) {
+    document.querySelectorAll(".nochmal").forEach((b) => b.remove());
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "nochmal";
+    b.textContent = "🔊 Nochmal hören";
+    b.addEventListener("click", () => sprich(tonId, zeilen.length));
+    div.appendChild(b);
+  }
+  verlauf.appendChild(div);
+  nachUnten();
+}
+
+function zeigeVerlauf(eintraege) {
+  verlauf.replaceChildren();
+  for (const e of eintraege) {
+    if (e.wer === "kind") blaseKind(e.text);
+    else blaseEmily(e.zeilen || []);
+  }
+}
+
+function setzeBeschaeftigt(an, text) {
+  beschaeftigt = an;
+  senden.disabled = an;
+  sprechtaste.disabled = an;
+  if (text !== undefined) hinweis.textContent = text;
+}
+
+function aktualisiereZaehler() {
+  const n = input.value.length;
+  zaehler.textContent = `${n} / ${MAX}`;
+  zaehler.classList.toggle("voll", n >= MAX);
+}
+
+// ---------- Untertitel ----------
+
+function setzeUntertitel(an) {
+  document.body.classList.toggle("ohne-untertitel", !an);
+  untertitelKnopf.setAttribute("aria-pressed", an ? "true" : "false");
+  untertitelKnopf.textContent = an ? "Untertitel: an" : "Untertitel: aus";
+  sessionStorage.setItem("untertitel", an ? "1" : "0");
+}
+untertitelKnopf.addEventListener("click", () => setzeUntertitel(document.body.classList.contains("ohne-untertitel")));
+
+// ---------- Sprachausgabe ----------
+
+const player = new Audio();
+let wiedergabe = 0; // increases on every new playback; older ones stop
+
+function stoppeWiedergabe() {
+  wiedergabe += 1;
+  player.pause();
+}
+
+async function holeTon(tonId, n) {
+  const r = await fetch(`/api/ton/${tonId}/${n}`, { credentials: "same-origin" });
+  if (!r.ok) throw new Error("ton");
+  return URL.createObjectURL(await r.blob());
+}
+
+function spiele(url) {
+  return new Promise((resolve, reject) => {
+    player.src = url;
+    player.onended = () => resolve();
+    player.onerror = () => reject(new Error("abspielen"));
+    player.play().then(() => {
+      if (messung.start) {
+        console.debug(`Emily: erster Ton nach ${Math.round(performance.now() - messung.start)} ms`);
+        window.emilyMessung = Math.round(performance.now() - messung.start);
+        messung.start = 0;
+      }
+    }).catch(reject);
+  });
+}
+
+async function sprich(tonId, anzahl) {
+  stoppeWiedergabe();
+  const meine = wiedergabe;
+  let naechste = holeTon(tonId, 0);
+  for (let n = 0; n < anzahl; n += 1) {
+    let url;
+    try { url = await naechste; } catch (_) { return; }
+    if (meine !== wiedergabe) { URL.revokeObjectURL(url); return; }
+    if (n + 1 < anzahl) naechste = holeTon(tonId, n + 1); // fetch the next line while this one plays
+    try { await spiele(url); } catch (_) { URL.revokeObjectURL(url); return; }
+    URL.revokeObjectURL(url);
+    if (meine !== wiedergabe) return;
+  }
+}
+
+// ---------- Server ----------
+
+async function post(url, body) {
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify(body || {}),
+  });
+  let data = {};
+  try { data = await r.json(); } catch (_) { /* ignore */ }
+  return { ok: r.ok, status: r.status, data };
+}
+
+// ---------- Zeitlimit ----------
+
+function zeigeEnde() {
+  if (beendet) return;
+  beendet = true;
+  stoppeWiedergabe();
+  if (recorder && recorder.state === "recording") { recorder.onstop = null; recorder.stop(); recorder = null; }
+  if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+  document.getElementById("gespraech").hidden = true;
+  document.getElementById("ende").hidden = false;
+}
+
+function pruefeEnde(r) {
+  if (r.status === 403 && r.data && r.data.ende) { zeigeEnde(); return true; }
+  return false;
+}
+
+async function puls() {
+  if (beendet || document.visibilityState !== "visible") return;
+  try {
+    const r = await post("/api/puls", {});
+    if (!r.ok) return;
+    if (r.data.ende) zeigeEnde();
+    else if (r.data.bald && !baldGezeigt) {
+      baldGezeigt = true;
+      if (!beschaeftigt) hinweis.textContent = "Gleich ist die Zeit für heute um.";
+    }
+  } catch (_) { /* offline: try again later */ }
+}
+
+function zeigeAntwort(data) {
+  blaseKind(data.gesendet);
+  const zeilen = data.zeilen || [];
+  blaseEmily(zeilen, data.ton);
+  if (data.ton) sprich(data.ton, zeilen.length);
+}
+
+async function starte() {
+  setzeBeschaeftigt(true, `${NAME} kommt …`);
+  try {
+    const r = await post("/api/start", {});
+    if (r.ok) {
+      const v = r.data.verlauf || [];
+      zeigeVerlauf(v.slice(0, -1));
+      const letzte = v[v.length - 1];
+      if (letzte) {
+        if (letzte.wer === "kind") blaseKind(letzte.text);
+        else blaseEmily(letzte.zeilen || [], r.data.ton);
+      }
+      if (r.data.ton && letzte) sprich(r.data.ton, (letzte.zeilen || []).length);
+      setzeBeschaeftigt(false, "");
+    } else if (!pruefeEnde(r)) {
+      setzeBeschaeftigt(false, r.data.fehler || "Bitte gleich noch einmal laden.");
+    }
+  } catch (_) {
+    setzeBeschaeftigt(false, "Keine Verbindung.");
+  }
+}
+
+// ---------- Texteingabe ----------
+
+form.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (beschaeftigt) return;
+  const text = input.value.trim();
+  if (!text) return;
+  if (text.length > MAX) { hinweis.textContent = `Höchstens ${MAX} Zeichen.`; return; }
+  stoppeWiedergabe();
+  setzeBeschaeftigt(true, `${NAME} denkt nach …`);
+  try {
+    const r = await post("/api/chat", { text });
+    if (r.ok) {
+      zeigeAntwort(r.data);
+      input.value = "";
+      aktualisiereZaehler();
+      setzeBeschaeftigt(false, "");
+    } else if (!pruefeEnde(r)) {
+      setzeBeschaeftigt(false, r.data.fehler || "Das hat nicht geklappt.");
+      if (r.status === 409) await starte();
+    }
+  } catch (_) {
+    setzeBeschaeftigt(false, "Keine Verbindung.");
+  }
+  input.focus();
+});
+
+input.addEventListener("input", aktualisiereZaehler);
+
+// ---------- Spracheingabe (gedrückt halten) ----------
+
+const messung = { start: 0 };
+let stream = null;
+let recorder = null;
+let teile = [];
+let aufnahmeStart = 0;
+let maxTimer = 0;
+let freigabeTimer = 0;
+
+function audioTyp() {
+  const typen = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"];
+  return typen.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+}
+
+async function mikrofon() {
+  if (stream) return stream;
+  stream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+  });
+  return stream;
+}
+
+function gibMikrofonFrei() {
+  // Release the microphone after a minute without speaking.
+  clearTimeout(freigabeTimer);
+  freigabeTimer = setTimeout(() => {
+    if (stream && !recorder) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
+  }, 60000);
+}
+
+async function aufnahmeStarten() {
+  if (beschaeftigt || recorder || beendet) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    hinweis.textContent = `Dieses Gerät kann hier nicht aufnehmen. Schreib ${NAME} doch.`;
+    return;
+  }
+  stoppeWiedergabe();
+  let s;
+  const hatteMikro = !!stream;
+  try {
+    s = await mikrofon();
+  } catch (_) {
+    hinweis.textContent = "Das Mikrofon ist nicht erlaubt. Frag deine Eltern.";
+    return;
+  }
+  if (!hatteMikro && !tasteGedrueckt) {
+    // First use: the permission prompt interrupted the press.
+    hinweis.textContent = "Das Mikrofon ist bereit. Halte die Taste gedrückt und sprich.";
+    gibMikrofonFrei();
+    return;
+  }
+  const typ = audioTyp();
+  recorder = new MediaRecorder(s, typ ? { mimeType: typ } : undefined);
+  teile = [];
+  recorder.ondataavailable = (e) => { if (e.data && e.data.size) teile.push(e.data); };
+  recorder.onstop = sendeAufnahme;
+  recorder.start();
+  aufnahmeStart = performance.now();
+  sprechtaste.classList.add("aktiv");
+  sprechtaste.textContent = "Ich höre zu … loslassen zum Senden";
+  hinweis.textContent = `${NAME} hört zu …`;
+  maxTimer = setTimeout(aufnahmeBeenden, MAX_SEKUNDEN * 1000 - 300);
+}
+
+function aufnahmeBeenden() {
+  clearTimeout(maxTimer);
+  if (recorder && recorder.state === "recording") recorder.stop();
+}
+
+async function sendeAufnahme() {
+  const typ = (recorder && recorder.mimeType) || "audio/webm";
+  const dauer = performance.now() - aufnahmeStart;
+  recorder = null;
+  sprechtaste.classList.remove("aktiv");
+  sprechtaste.textContent = "Gedrückt halten zum Sprechen";
+  gibMikrofonFrei();
+  const blob = new Blob(teile, { type: typ });
+  teile = [];
+  if (dauer < 400 || blob.size === 0) {
+    hinweis.textContent = "Halte die Taste beim Sprechen gedrückt.";
+    return;
+  }
+  messung.start = performance.now();
+  setzeBeschaeftigt(true, `${NAME} denkt nach …`);
+  try {
+    const r = await fetch("/api/sprache", {
+      method: "POST",
+      headers: { "Content-Type": typ.split(";")[0] },
+      credentials: "same-origin",
+      body: blob,
+    });
+    let data = {};
+    try { data = await r.json(); } catch (_) { /* ignore */ }
+    if (r.ok) {
+      zeigeAntwort(data);
+      setzeBeschaeftigt(false, "");
+    } else if (!pruefeEnde({ status: r.status, data })) {
+      messung.start = 0;
+      setzeBeschaeftigt(false, data.fehler || "Das hat nicht geklappt.");
+      if (r.status === 409) await starte();
+    }
+  } catch (_) {
+    messung.start = 0;
+    setzeBeschaeftigt(false, "Keine Verbindung.");
+  }
+}
+
+let tasteGedrueckt = false;
+
+function druecken(ev) {
+  if (ev) ev.preventDefault();
+  tasteGedrueckt = true;
+  aufnahmeStarten();
+}
+
+function loslassen() {
+  tasteGedrueckt = false;
+  aufnahmeBeenden();
+}
+
+sprechtaste.addEventListener("pointerdown", (ev) => {
+  sprechtaste.setPointerCapture(ev.pointerId);
+  druecken(ev);
+});
+sprechtaste.addEventListener("pointerup", loslassen);
+sprechtaste.addEventListener("pointercancel", loslassen);
+sprechtaste.addEventListener("contextmenu", (ev) => ev.preventDefault());
+
+// Space bar = talk button, except while typing in the text field.
+document.addEventListener("keydown", (ev) => {
+  if (ev.code !== "Space" || ev.repeat || document.activeElement === input) return;
+  if (document.activeElement && document.activeElement.tagName === "BUTTON" && document.activeElement !== sprechtaste) return;
+  druecken(ev);
+});
+document.addEventListener("keyup", (ev) => {
+  if (ev.code !== "Space" || document.activeElement === input) return;
+  ev.preventDefault();
+  loslassen();
+});
+
+// ---------- Start ----------
+
+function setzeName(name) {
+  NAME = name || "Emily";
+  document.title = NAME;
+  document.getElementById("name").textContent = NAME;
+  document.getElementById("ki-hinweis").textContent = `${NAME} ist eine KI, kein echter Mensch.`;
+  document.querySelectorAll(".emily-bild").forEach((img) => { img.alt = `Gezeichnete Figur ${NAME}`; });
+  input.placeholder = `Schreib ${NAME} …`;
+  document.getElementById("ende-name").textContent = NAME;
+}
+
+document.getElementById("demo-ende").addEventListener("click", async () => {
+  await post("/api/demo/ende", {});
+  window.location.href = "/eltern";
+});
+
+async function init() {
+  aktualisiereZaehler();
+  let st = {};
+  try {
+    const r = await fetch("/api/status", { credentials: "same-origin" });
+    st = await r.json();
+  } catch (_) { /* defaults */ }
+  setzeName(st.name);
+  document.getElementById("demo-leiste").hidden = !st.demo;
+  const gemerkt = sessionStorage.getItem("untertitel");
+  setzeUntertitel(gemerkt === null ? st.untertitel !== false : gemerkt === "1");
+  if (st.ende) { zeigeEnde(); return; }
+  setInterval(puls, 30000);
+  document.addEventListener("visibilitychange", puls);
+  await starte();
+}
+
+init();

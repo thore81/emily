@@ -1,0 +1,59 @@
+"""Server-side configuration. Everything comes from environment variables (.env).
+
+Nothing in here is ever sent to the browser.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+
+def _int(name: str, default: int, lo: int, hi: int) -> int:
+    try:
+        value = int(os.environ.get(name, default))
+    except ValueError:
+        value = default
+    return max(lo, min(hi, value))
+
+
+@dataclass(frozen=True)
+class Settings:
+    model: str = field(default_factory=lambda: os.environ.get("EMILY_MODEL", "claude-haiku-5-5"))
+    effort: str = field(default_factory=lambda: os.environ.get("EMILY_EFFORT", "low"))
+    # Parents' area: reading worksheet images (rare, accuracy matters more than speed)
+    analyse_model: str = field(default_factory=lambda: os.environ.get("EMILY_ANALYSE_MODEL", "claude-haiku-5-5"))
+    pin_hash: str = field(default_factory=lambda: os.environ.get("EMILY_ELTERN_PIN_HASH", "").strip())
+    max_tokens: int = field(default_factory=lambda: _int("EMILY_MAX_TOKENS", 200, 50, 4000))
+    # "off" = no internal reasoning before answering (Haiku 5.5 accepts this at effort <= high;
+    # Opus 5.5 rejects it, so set "on" there and raise max_tokens).
+    thinking: str = field(default_factory=lambda: os.environ.get("EMILY_THINKING", "off"))
+    # "default" = server-side refusal fallback routing, "off" = disabled (not available for Haiku 5.5)
+    fallbacks: str = field(default_factory=lambda: os.environ.get("EMILY_FALLBACKS", "off"))
+    stt_url: str = field(default_factory=lambda: os.environ.get("EMILY_STT_URL", "http://stt:9000"))
+    tts_url: str = field(default_factory=lambda: os.environ.get("EMILY_TTS_URL", "http://tts:9001"))
+    stt_default: str = field(default_factory=lambda: os.environ.get("STT_MODEL", "small"))
+    max_audio_bytes: int = 2 * 1024 * 1024
+    max_audio_seconds: int = 30
+    max_image_bytes: int = 4 * 1024 * 1024
+    eltern_session_minutes: int = 15
+    max_input_chars: int = 300
+    max_visible_lines: int = 6
+    min_seconds_between_messages: float = 3.0
+    session_idle_minutes: int = field(default_factory=lambda: _int("EMILY_SESSION_IDLE_MIN", 10, 2, 240))
+    max_history_messages: int = 40
+    data_dir: Path = field(default_factory=lambda: Path(os.environ.get("EMILY_DATA_DIR", "/data")))
+    prompt_file: Path = field(
+        default_factory=lambda: Path(
+            os.environ.get("EMILY_PROMPT_FILE", str(Path(__file__).resolve().parent.parent / "prompt" / "systemprompt.txt"))
+        )
+    )
+    static_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent / "static")
+    default_daily_minutes: int = field(default_factory=lambda: _int("EMILY_DAILY_MINUTES", 15, 1, 30))
+    tz: ZoneInfo = ZoneInfo("Europe/Berlin")
+    cookie_secure: bool = field(default_factory=lambda: os.environ.get("EMILY_COOKIE_SECURE", "0") == "1")
+
+
+def load_settings() -> Settings:
+    return Settings()

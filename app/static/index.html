@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emily</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="/static/emily.svg" type="image/svg+xml">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main class="seite">
+    <p id="demo-leiste" class="demo-leiste" hidden>DEMO-Modus: wird nicht gezählt, kein Zeitlimit.
+      <button id="demo-ende" type="button">Demo beenden</button></p>
+    <header class="kopf">
+      <img class="emily-bild" src="/static/emily.svg" alt="Gezeichnete Figur" width="96" height="96">
+      <div>
+        <h1 id="name">Emily</h1>
+        <p id="ki-hinweis" class="ki-hinweis">Emily ist eine KI, kein echter Mensch.</p>
+      </div>
+      <button id="untertitel" class="untertitel" type="button" aria-pressed="true">Untertitel: an</button>
+    </header>
+
+    <section id="ende" class="ende" hidden>
+      <img class="emily-bild" src="/static/emily.svg" alt="" width="160" height="160">
+      <h2>Bis morgen!</h2>
+      <p>Die Zeit für heute ist um. <span id="ende-name">Emily</span> freut sich auf morgen.</p>
+    </section>
+
+    <div id="gespraech" class="gespraech">
+    <section id="verlauf" class="verlauf" aria-live="polite" aria-label="Gespräch"></section>
+
+    <p id="hinweis" class="hinweis" role="status"></p>
+
+    <button id="sprechtaste" class="sprechtaste" type="button">Gedrückt halten zum Sprechen</button>
+    <p class="tipp">oder die Leertaste gedrückt halten</p>
+
+    <form id="eingabe" class="eingabe" autocomplete="off">
+      <label for="text" class="unsichtbar">Nachricht an Emily</label>
+      <input id="text" name="text" type="text" maxlength="300" placeholder="Schreib Emily …" spellcheck="false">
+      <span id="zaehler" class="zaehler">0 / 300</span>
+      <button id="senden" type="submit">Senden</button>
+    </form>
+    </div>
+  </main>
+</body>
+</html>

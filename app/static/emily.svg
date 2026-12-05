@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Emily">
+  <circle cx="60" cy="60" r="58" fill="#e8f1f7"/>
+  <!-- hair back -->
+  <path d="M28 62c0-24 14-38 32-38s32 14 32 38v26c-6 4-12 4-16 0V62H44v26c-4 4-10 4-16 0z" fill="#8a5a3b"/>
+  <!-- face -->
+  <ellipse cx="60" cy="64" rx="23" ry="26" fill="#f6d7bf"/>
+  <!-- fringe -->
+  <path d="M36 56c4-16 14-22 24-22s20 6 24 22c-8-6-16-9-24-9s-16 3-24 9z" fill="#8a5a3b"/>
+  <!-- eyes -->
+  <circle cx="51" cy="64" r="3.2" fill="#2b2b2b"/>
+  <circle cx="69" cy="64" r="3.2" fill="#2b2b2b"/>
+  <circle cx="52" cy="63" r="1" fill="#fff"/>
+  <circle cx="70" cy="63" r="1" fill="#fff"/>
+  <!-- cheeks -->
+  <circle cx="46" cy="73" r="4" fill="#f2b8a2" opacity=".7"/>
+  <circle cx="74" cy="73" r="4" fill="#f2b8a2" opacity=".7"/>
+  <!-- smile -->
+  <path d="M52 77c4 5 12 5 16 0" fill="none" stroke="#a0522d" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- hair clip -->
+  <rect x="74" y="44" width="10" height="5" rx="2" fill="#3f7a9e" transform="rotate(-20 79 46)"/>
+  <!-- shirt -->
+  <path d="M34 112c3-14 13-21 26-21s23 7 26 21z" fill="#3f7a9e"/>
+</svg>

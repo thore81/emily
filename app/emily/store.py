@@ -1,0 +1,275 @@
+"""Small JSON file stores in the data volume.
+
+Stored content is limited to dates, numbers and parent settings. Never chat content.
+"""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import threading
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from .parser import META_KINDS
+
+_lock = threading.Lock()
+
+
+def _read(path: Path, default):
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return default
+    except (json.JSONDecodeError, OSError):
+        return default
+
+
+def _write(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def today(tz: ZoneInfo) -> date:
+    return datetime.now(tz).date()
+
+
+class CounterStore:
+    """Refusal counters per day: {"2026-12-05": {"hausaufgabe": 1, "manipulation": 0}}."""
+
+    KEEP_DAYS = 400
+
+    def __init__(self, data_dir: Path, tz: ZoneInfo):
+        self.path = data_dir / "zaehler.json"
+        self.tz = tz
+
+    def add(self, kinds: set[str]) -> None:
+        kinds = {k for k in kinds if k in META_KINDS}
+        if not kinds:
+            return
+        with _lock:
+            data = _read(self.path, {})
+            if not isinstance(data, dict):
+                data = {}
+            day = today(self.tz).isoformat()
+            entry = data.get(day) if isinstance(data.get(day), dict) else {}
+            clean = {k: int(entry.get(k, 0)) for k in META_KINDS}
+            for k in kinds:
+                clean[k] += 1
+            data[day] = clean
+            cutoff = (today(self.tz) - timedelta(days=self.KEEP_DAYS)).isoformat()
+            data = {d: v for d, v in data.items() if d >= cutoff}
+            _write(self.path, data)
+
+    def last_days(self, days: int = 30) -> dict[str, dict[str, int]]:
+        data = _read(self.path, {})
+        start = today(self.tz) - timedelta(days=days - 1)
+        out = {}
+        for i in range(days):
+            d = (start + timedelta(days=i)).isoformat()
+            entry = data.get(d, {}) if isinstance(data, dict) else {}
+            out[d] = {k: int(entry.get(k, 0)) for k in META_KINDS}
+        return out
+
+
+DEFAULT_SETTINGS = {
+    "tageslimit_min": 15,
+    "ausnahme_datum": None,
+    "ortsliste": [],
+    "sperrliste": [],
+    "untertitel_standard": True,
+    "stt_modell": None,  # None = default of the stt service (STT_MODEL)
+}
+
+
+class SettingsStore:
+    """Parent settings (edited in the parents' area, milestone 3)."""
+
+    def __init__(self, data_dir: Path):
+        self.path = data_dir / "einstellungen.json"
+
+    def get(self) -> dict:
+        data = _read(self.path, {})
+        out = dict(DEFAULT_SETTINGS)
+        if isinstance(data, dict):
+            for k in DEFAULT_SETTINGS:
+                if k in data:
+                    out[k] = data[k]
+        return out
+
+    def save(self, values: dict) -> None:
+        with _lock:
+            current = self.get()
+            for k in DEFAULT_SETTINGS:
+                if k in values:
+                    current[k] = values[k]
+            _write(self.path, current)
+
+
+class LernstandStore:
+    """Read and delete here; writing and schema validation follow in milestone 4."""
+
+    def __init__(self, data_dir: Path):
+        self.path = data_dir / "lernstand.json"
+
+    def get(self) -> dict | None:
+        data = _read(self.path, None)
+        return data if isinstance(data, dict) else None
+
+    def save(self, data: dict) -> None:
+        """Only already cleaned and schema-validated data (see lernstand.clean_file)."""
+        with _lock:
+            _write(self.path, data)
+
+    def delete(self) -> None:
+        with _lock:
+            try:
+                self.path.unlink()
+            except FileNotFoundError:
+                pass
+
+
+class UsageStore:
+    """Usage seconds per day (Europe/Berlin): {"2026-12-05": 431}. Numbers only."""
+
+    KEEP_DAYS = 400
+
+    def __init__(self, data_dir: Path, tz: ZoneInfo):
+        self.path = data_dir / "nutzung.json"
+        self.tz = tz
+
+    def add(self, seconds: float) -> None:
+        if seconds <= 0:
+            return
+        with _lock:
+            data = _read(self.path, {})
+            if not isinstance(data, dict):
+                data = {}
+            day = today(self.tz).isoformat()
+            data[day] = round(float(data.get(day, 0)) + seconds, 1)
+            cutoff = (today(self.tz) - timedelta(days=self.KEEP_DAYS)).isoformat()
+            _write(self.path, {d: v for d, v in data.items() if d >= cutoff})
+
+    def seconds_today(self) -> float:
+        data = _read(self.path, {})
+        return float(data.get(today(self.tz).isoformat(), 0)) if isinstance(data, dict) else 0.0
+
+    def last_days(self, days: int = 30) -> dict[str, int]:
+        data = _read(self.path, {})
+        data = data if isinstance(data, dict) else {}
+        start = today(self.tz) - timedelta(days=days - 1)
+        return {(start + timedelta(days=i)).isoformat(): int(float(data.get((start + timedelta(days=i)).isoformat(), 0)) // 60)
+                for i in range(days)}
+
+
+UEBUNG_TYPEN = ("vokabel", "grammatik")
+UEBUNG_ERGEBNISSE = ("richtig", "teilweise", "falsch")
+
+
+class ExerciseStore:
+    """Exercise results per day, numbers only: {"2026-12-05": {"vokabel": {"richtig": 2, ...}, ...}}."""
+
+    KEEP_DAYS = 400
+
+    def __init__(self, data_dir: Path, tz: ZoneInfo):
+        self.path = data_dir / "uebungen.json"
+        self.tz = tz
+
+    def add(self, results: list[tuple[str, str]]) -> None:
+        results = [(t, e) for t, e in results if t in UEBUNG_TYPEN and e in UEBUNG_ERGEBNISSE]
+        if not results:
+            return
+        with _lock:
+            data = _read(self.path, {})
+            if not isinstance(data, dict):
+                data = {}
+            day = today(self.tz).isoformat()
+            entry = data.get(day) if isinstance(data.get(day), dict) else {}
+            clean = {t: {e: int((entry.get(t) or {}).get(e, 0)) for e in UEBUNG_ERGEBNISSE} for t in UEBUNG_TYPEN}
+            for t, e in results:
+                clean[t][e] += 1
+            data[day] = clean
+            cutoff = (today(self.tz) - timedelta(days=self.KEEP_DAYS)).isoformat()
+            _write(self.path, {d: v for d, v in data.items() if d >= cutoff})
+
+    def last_days(self, days: int = 30) -> dict[str, dict]:
+        data = _read(self.path, {})
+        data = data if isinstance(data, dict) else {}
+        start = today(self.tz) - timedelta(days=days - 1)
+        out = {}
+        for i in range(days):
+            d = (start + timedelta(days=i)).isoformat()
+            if d in data:
+                out[d] = data[d]
+        return out
+
+
+DEFAULT_CHARAKTER_MD = """**Alter:** 10 Jahre, 5. Klasse
+
+Emily wohnt in der Vorderpfalz in der Nähe von Grünstadt. Mutter Pfälzerin, Vater Brite und früher Soldat in der British Army. Emily ist zweisprachig aufgewachsen und spricht natürliches, kindgerechtes British English.
+
+**Interessen:** Katzen, Pokémon, Kino, Freundschaften, Karate, Turnen, Schwimmen, Klavier.
+
+**Wesen:** neugierig, fröhlich, geduldig und nie besserwisserisch.
+"""
+
+DEFAULT_CHARAKTER = {"name": "Emily", "geschlecht": "maedchen", "beschreibung": DEFAULT_CHARAKTER_MD}
+
+
+class CharacterStore:
+    """Name and character description set by the parents (Markdown)."""
+
+    def __init__(self, data_dir: Path):
+        self.path = data_dir / "charakter.json"
+
+    def get(self) -> dict:
+        data = _read(self.path, {})
+        out = dict(DEFAULT_CHARAKTER)
+        if isinstance(data, dict):
+            for k in DEFAULT_CHARAKTER:
+                if isinstance(data.get(k), str) and data[k].strip():
+                    out[k] = data[k]
+        return out
+
+    def save(self, values: dict) -> None:
+        with _lock:
+            _write(self.path, {k: values[k] for k in DEFAULT_CHARAKTER})
+
+    def reset(self) -> None:
+        with _lock:
+            try:
+                self.path.unlink()
+            except FileNotFoundError:
+                pass
+
+
+DEFAULT_LERNSTOFF = {"vokabeln": [], "themen": [], "grammatik": []}
+
+
+class MaterialStore:
+    """School material entered by the parents: vocabulary, topics, grammar."""
+
+    def __init__(self, data_dir: Path):
+        self.path = data_dir / "lernstoff.json"
+
+    def get(self) -> dict:
+        data = _read(self.path, {})
+        out = {k: list(v) for k, v in DEFAULT_LERNSTOFF.items()}
+        if isinstance(data, dict):
+            for k in DEFAULT_LERNSTOFF:
+                if isinstance(data.get(k), list):
+                    out[k] = data[k]
+        return out
+
+    def save(self, values: dict) -> None:
+        with _lock:
+            _write(self.path, {k: values.get(k, []) for k in DEFAULT_LERNSTOFF})

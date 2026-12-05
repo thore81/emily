@@ -1,0 +1,85 @@
+import os
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+os.environ.setdefault("EMILY_DATA_DIR", str(Path(__file__).resolve().parent / ".tmpdata"))
+
+from emily.config import load_settings  # noqa: E402
+from emily.llm import LLMResult  # noqa: E402
+from emily.main import create_app  # noqa: E402
+from emily.speech import SpeechError, Transcript  # noqa: E402
+
+FAKE_KEY = "sk-ant-api03-TESTKEY-should-never-leak"
+PIN = "4711"
+PIN_HASH = __import__("emily.pin", fromlist=["hash_pin"]).hash_pin(PIN)
+
+
+class FakeLLM:
+    def __init__(self):
+        self.replies: list[str] = []
+        self.stop_reason = "end_turn"
+        self.calls: list[tuple[list, list]] = []
+        self.analyse_result: dict = {}
+        self.finished: list = []
+        self.lernstand_result: dict = {}
+        self.images: list[bytes] = []
+
+    async def finish_session(self, system, messages):
+        self.finished.append((system, messages))
+        return self.lernstand_result
+
+    async def analyse_image(self, image, media_type):
+        self.images.append(image)
+        return self.analyse_result
+
+    async def complete(self, system, messages):
+        self.calls.append((system, messages))
+        text = self.replies.pop(0) if self.replies else "EN: Hello! I'm Emily."
+        return LLMResult(text=text, stop_reason=self.stop_reason, api_ms=5)
+
+
+class FakeSpeech:
+    def __init__(self):
+        self.transcript = "Hello Emily"
+        self.seconds = 2.0
+        self.error: str | None = None
+        self.heard: list[bytes] = []
+        self.spoken: list[tuple[str, str]] = []
+
+    async def transcribe(self, audio, content_type, modell=None):
+        self.heard.append(audio)
+        self.modell = modell
+        if self.error:
+            raise SpeechError(self.error)
+        return Transcript(self.transcript, "en", self.seconds, 7)
+
+    async def speak(self, lang, text):
+        self.spoken.append((lang, text))
+        return b"RIFF....WAVE"
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_KEY)
+    settings = replace(load_settings(), data_dir=tmp_path, min_seconds_between_messages=0.0, pin_hash=PIN_HASH)
+    fake = FakeLLM()
+    app = create_app(settings, llm=fake, speech=FakeSpeech())
+    with TestClient(app) as client:
+        yield client, fake, app
+
+
+def start(client):
+    r = client.post("/api/start", json={})
+    assert r.status_code == 200
+    return r
+
+
+def eltern(client):
+    r = client.post("/api/eltern/login", json={"pin": PIN})
+    assert r.status_code == 200
+    return r

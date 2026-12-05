@@ -35,7 +35,7 @@ Noch offen ist eine Umzugsanleitung für ein NAS (Meilenstein 6).
 
 **Für das Kind**
 * **Sprechen:** Sprechtaste (oder Leertaste) gedrückt halten, sprechen, loslassen. Emily antwortet hörbar. Englische Zeilen spricht eine britische Stimme, deutsche Hilfen eine deutsche Stimme. Englische Wörter in einem deutschen Satz („«Chase» heißt jagen.“) spricht die englische Stimme.
-* **Wortliste:** Neue Wörter aus dem Gespräch sammeln sich rechts neben dem Gespräch (auf dem Handy darunter). Jede Sitzung beginnt mit einer leeren Liste. Mit „Übungsblatt speichern“ lädt das Kind eine Druckseite herunter: Wortliste, Zuordnen, „Wie heißt das auf Englisch?“, Buchstabensalat und Lösungen. Das Blatt entsteht im Browser; die Liste wird nirgends gespeichert.
+* **Wortliste:** Neue Wörter, die die Figur einführt oder erklärt, sammeln sich rechts neben dem Gespräch (auf dem Handy darunter). Im Elternbereich abschaltbar. Jede Sitzung beginnt mit einer leeren Liste. Mit „Übungsblatt speichern“ lädt das Kind eine Druckseite herunter: Wortliste, Zuordnen, „Wie heißt das auf Englisch?“, Buchstabensalat und Lösungen. Das Blatt entsteht im Browser; die Liste wird nirgends gespeichert.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S7). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
@@ -353,7 +353,7 @@ Der Bericht wertet den Lernstand der letzten 30 Tage aus:
 
 **Eintragen.** Trage Vokabeln (englisch / deutsch), Themen und Grammatik ein und speichere. Zur Grammatik gehören ein Thema und ein Hinweis, zum Beispiel „simple past – regelmäßige Verben mit -ed“.
 
-**Übungen.** Emily baut den Stoff ins Gespräch ein. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Ohne Schulstoff gibt es keine Übungen.
+**Übungen.** Emily baut den Stoff ins Gespräch ein. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Ohne Schulstoff gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
 
 **Arbeitsblatt einlesen.**
 
@@ -402,6 +402,7 @@ Ein eigener Charakter liegt nur im Volume `data` (`charakter.json`), nicht im Re
 |---|---|
 | Tageslimit | 1 bis 30 Minuten pro Tag (Standard 15) |
 | Untertitel standardmäßig an | Ob Emilys Text beim Start sichtbar ist. Das Kind kann ihn auf der Seite selbst umschalten. |
+| Wortliste auf der Kinderseite anzeigen | An (Standard): Neue Wörter erscheinen rechts neben dem Gespräch, mit Übungsblatt zum Herunterladen. Aus: keine Liste und kein Download. |
 | Neue Wörter erst einzeln vorsprechen | An (Standard): Auf den Stufen S1/S2 sagt die Figur ein neues Wort erst allein („Chase.“) und erklärt es dann („Das heißt jagen.“). Aus: Sie erklärt es direkt („«Chase» heißt jagen.“). Für Kinder, die schon sicherer sind, wirkt das Aus natürlicher. |
 | Spracherkennung | Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. |
 | Ortsliste | Was die Figur über die Region wissen darf, eine Angabe pro Zeile. Fehlt etwas, sagt sie „I'm not sure.“ |

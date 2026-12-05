@@ -527,6 +527,10 @@ async function init() {
   document.getElementById("demo-leiste").hidden = !st.demo;
   const gemerkt = sessionStorage.getItem("untertitel");
   setzeUntertitel(gemerkt === null ? st.untertitel !== false : gemerkt === "1");
+  if (st.wortliste === false) {
+    document.getElementById("woerter-box").hidden = true;
+    document.body.classList.add("ohne-wortliste");
+  }
   zeigeWoerter(st.woerter);
   if (st.ende) { zeigeEnde(); return; }
   setInterval(puls, 30000);

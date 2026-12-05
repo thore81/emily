@@ -87,6 +87,7 @@ class Session:
     last_tick: float = field(default_factory=time.time)
     turns_since_exercise: int = 0  # child turns since the last exercise (or exercise hint)
     exercises_given: int = 0
+    exercise_scored: bool = True  # result of the last exercise already counted
     child_turns: int = 0
     seconds: float = 0.0  # counted usage of this session (for dauer_min in the Lernstand)
     finalized: bool = False  # Lernstand written (or not needed)
@@ -325,6 +326,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         if due:
             sess.turns_since_exercise = 0
             sess.exercises_given += 1
+            sess.exercise_scored = False
         messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": user_text}]
         if messages[0]["role"] != "user":
             messages = messages[1:]
@@ -339,13 +341,18 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
 
         parsed = parse_reply(result.text, s.max_visible_lines, cut_off=result.stop_reason == "max_tokens")
         log.info(
-            "chat api_ms=%d stop=%s in_tok=%d out_tok=%d lines=%d meta=%d uebung=%d",
+            "chat api_ms=%d stop=%s in_tok=%d out_tok=%d lines=%d meta=%d uebung=%d woerter=%d",
             result.api_ms, result.stop_reason, result.input_tokens, result.output_tokens,
-            len(parsed.lines), len(parsed.meta), len(parsed.uebungen),
+            len(parsed.lines), len(parsed.meta), len(parsed.uebungen), len(parsed.woerter),
         )
+        # The model sometimes reports "META: UEBUNG ..." without any exercise. Only the child's answer to an
+        # exercise the app asked for counts (1 or 2 turns later), and only once per exercise.
+        uebungen = parsed.uebungen[:1] if (not sess.exercise_scored and 1 <= sess.turns_since_exercise <= 2) else []
+        if uebungen:
+            sess.exercise_scored = True
         if sess.modus != "DEMO":
             app.state.counters.add(parsed.meta)
-            app.state.uebungen.add(parsed.uebungen)
+            app.state.uebungen.add(uebungen)
         _add_words(sess, parsed.woerter)
         if not parsed.lines:
             return FALLBACK_LINES["empty"]
@@ -353,6 +360,13 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         assistant_text = "\n".join(f"{ln.lang.upper()}: {ln.text}" for ln in parsed.lines)
         sess.history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": assistant_text}]
         return parsed.lines
+
+    def _wortliste_an() -> bool:
+        return bool(app.state.config.get().get("wortliste", True))
+
+    def _woerter(sess: Session | None) -> list[dict]:
+        """Word list for the browser; empty if the parents switched it off."""
+        return sess.woerter if sess is not None and _wortliste_an() else []
 
     def _add_words(sess: Session, words: list[tuple[str, str]]) -> None:
         """Session word list for the child (right side, download). Lives only as long as the session."""
@@ -408,7 +422,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             "demo": bool(sess and sess.modus == "DEMO"),
             "ende": rest == 0,
             "verlauf": sess.display if sess else [],
-            "woerter": sess.woerter if sess else [],
+            "woerter": _woerter(sess),
+            "wortliste": _wortliste_an(),
         }
 
     @app.post("/api/puls")
@@ -449,14 +464,14 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
                 if lines is FALLBACK_LINES["error"]:
                     # Not stored: the next reload tries the greeting again.
                     resp = JSONResponse({"verlauf": [{k: v for k, v in reply.items() if k != "ton"}], "ton": reply["ton"],
-                                         "woerter": sess.woerter})
+                                         "woerter": _woerter(sess)})
                     _set_cookie(resp, sess)
                     return resp
                 sess.display.append({k: v for k, v in reply.items() if k != "ton"})
-                resp = JSONResponse({"verlauf": sess.display, "ton": reply["ton"], "woerter": sess.woerter})
+                resp = JSONResponse({"verlauf": sess.display, "ton": reply["ton"], "woerter": _woerter(sess)})
                 _set_cookie(resp, sess)
                 return resp
-        resp = JSONResponse({"verlauf": sess.display, "woerter": sess.woerter})
+        resp = JSONResponse({"verlauf": sess.display, "woerter": _woerter(sess)})
         _set_cookie(resp, sess)
         return resp
 
@@ -477,7 +492,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             if _rate_limited(sess):
                 return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
             safe_text, reply = await _turn(sess, text)
-        return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "woerter": sess.woerter}
+        return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "woerter": _woerter(sess)}
 
     @app.post(AUDIO_PATH)
     async def sprache(request: Request):
@@ -519,7 +534,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             safe_text, reply = await _turn(sess, text)
         log.info("voice stt_ms=%d audio_s=%.1f lang=%s turn_ms=%d", tr.ms, tr.sekunden, tr.sprache,
                  (time.perf_counter() - t0) * 1000)
-        return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "woerter": sess.woerter}
+        return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "woerter": _woerter(sess)}
 
     @app.get("/api/ton/{reply_id}/{n}")
     async def ton(reply_id: int, n: int, request: Request):

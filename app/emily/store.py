@@ -89,6 +89,7 @@ DEFAULT_SETTINGS = {
     "untertitel_standard": True,
     "stt_modell": None,  # None = default of the stt service (STT_MODEL)
     "wort_einzeln": True,  # S1/S2: repeat a new English word on its own before explaining it
+    "wortliste": True,  # show the session word list (and worksheet download) on the child page
 }
 
 

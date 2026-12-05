@@ -59,6 +59,42 @@ class ParsedReply:
     truncated: bool = False
 
 
+_GERMAN = r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\- ]{0,40}?"
+# «chase» heißt jagen. / «whiskers» bedeutet auf Deutsch Schnurrhaare, ...
+_EXPLAIN_EN_FIRST = re.compile(r"«([A-Za-z][A-Za-z' \-]{1,38})»\s+(?:heißt|bedeutet)\s+(?:auf Deutsch\s+)?[„\"]?("
+                               + _GERMAN + r")[“\"]?\s*(?:[.,!?;:(]|$)", re.IGNORECASE)
+# Schmetterling heißt auf Englisch «butterfly».
+_EXPLAIN_DE_FIRST = re.compile(r"([A-Za-zÄÖÜäöüß\-]{2,40})\s+(?:heißt|bedeutet)\s+(?:auf Englisch\s+)?«([A-Za-z][A-Za-z' \-]{1,38})»",
+                               re.IGNORECASE)
+# EN: Chase.  /  DE: Das heißt jagen.
+_DAS_HEISST = re.compile(r"^Das\s+(?:heißt|bedeutet)\s+(" + _GERMAN + r")\s*[.!?]?$", re.IGNORECASE)
+_NOT_A_MEANING = {"das", "es", "so", "ein", "eine", "auf", "also"}
+
+
+def _explained_words(lines: list[Line]) -> list[tuple[str, str]]:
+    """Safety net when the model forgets the WORT line: words it explained in a DE line."""
+    found: list[tuple[str, str]] = []
+    for i, ln in enumerate(lines):
+        if ln.lang != "de":
+            continue
+        for m in _EXPLAIN_EN_FIRST.finditer(ln.text):
+            found.append((m.group(1).strip(), m.group(2).strip()))
+        for m in _EXPLAIN_DE_FIRST.finditer(ln.text):
+            found.append((m.group(2).strip(), m.group(1).strip()))
+        prev = lines[i - 1] if i else None
+        m = _DAS_HEISST.match(ln.text.strip())
+        if m and prev is not None and prev.lang == "en":
+            bare = re.sub(r"[^\w' -]", "", prev.text).strip()
+            if bare and len(bare.split()) <= 2:
+                found.append((bare, m.group(1).strip()))
+    out = []
+    for en, de in found:
+        if de.lower() in _NOT_A_MEANING or len(de.split()) > 4 or len(en.split()) > 3:
+            continue
+        out.append((en.lower() if not en.isupper() else en, de))
+    return out
+
+
 def _mark_english(lines: list[Line], words: list[str]) -> None:
     """Safety net if the model forgets «»: known English words of this reply inside DE lines get marked.
 
@@ -134,6 +170,11 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False) -> ParsedRe
             result.lines.append(Line("de" if tag == "DE" else "en", body))
 
     _mark_english(result.lines, [en for en, _ in result.woerter])
+    have = {en.lower() for en, _ in result.woerter}
+    for en, de in _explained_words(result.lines):
+        if en.lower() not in have and len(result.woerter) < 3:
+            result.woerter.append((en, de))
+            have.add(en.lower())
     if cut_off and len(result.lines) > 1 and not result.lines[-1].text.endswith(_END_PUNCT):
         result.lines.pop()
     if len(result.lines) > max_lines:

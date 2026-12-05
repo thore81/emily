@@ -197,6 +197,7 @@ async function ladeUebersicht() {
   $("untertitel").checked = !!e.untertitel_standard;
   $("stt-modell").value = e.stt_modell || "small";
   $("wort-einzeln").checked = e.wort_einzeln !== false;
+  $("wortliste").checked = e.wortliste !== false;
   $("orte").value = (e.ortsliste || []).join("\n");
   $("sperre").value = (e.sperrliste || []).join("\n");
 
@@ -224,6 +225,7 @@ $("einstellungen-speichern").addEventListener("click", async () => {
     untertitel_standard: $("untertitel").checked,
     stt_modell: $("stt-modell").value,
     wort_einzeln: $("wort-einzeln").checked,
+    wortliste: $("wortliste").checked,
     ortsliste: zeilenListe($("orte").value),
     sperrliste: zeilenListe($("sperre").value),
   });

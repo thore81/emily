@@ -67,6 +67,7 @@ class EinstellungenIn(BaseModel):
     sperrliste: list[str] = Field(max_length=50)
     stt_modell: str = Field(default="small", pattern="^(base|small)$")
     wort_einzeln: bool = True
+    wortliste: bool = True
 
 
 class AusnahmeIn(BaseModel):
@@ -252,7 +253,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "uebungen": app.state.uebungen.last_days(30),
             "stufe": (lernstand or {}).get("aktuelle_stufe"),
             "lernstand": lernstand,
-            "einstellungen": {**{k: cfg[k] for k in ("tageslimit_min", "untertitel_standard", "ortsliste", "sperrliste", "wort_einzeln")},
+            "einstellungen": {**{k: cfg[k] for k in ("tageslimit_min", "untertitel_standard", "ortsliste", "sperrliste", "wort_einzeln", "wortliste")},
                               "stt_modell": cfg.get("stt_modell") or s.stt_default},
         }
 
@@ -274,6 +275,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "sperrliste": _clean_list(body.sperrliste, 40),
             "stt_modell": body.stt_modell,
             "wort_einzeln": body.wort_einzeln,
+            "wortliste": body.wortliste,
         })
         return {"ok": True}
 

@@ -248,3 +248,29 @@ def test_wort_line_variants():
     assert p.meta == {"hausaufgabe"}
     assert [ln.text for ln in p.lines] == ["Cats have whiskers."]
     assert parse_reply("WORT: kaputt\nEN: Hi").woerter == []
+
+
+def test_explained_words_are_collected_without_wort_line():
+    p = parse_reply("EN: Was it a giraffe?\nDE: «Giraffe» heißt Giraffe.")
+    assert p.woerter == [("giraffe", "Giraffe")]
+    p = parse_reply("DE: Schmetterling heißt auf Englisch «butterfly».\nEN: Do you like butterflies?")
+    assert p.woerter == [("butterfly", "Schmetterling")]
+    p = parse_reply("EN: Chase.\nDE: Das heißt jagen.\nEN: Does Ruby chase the cats?")
+    assert p.woerter == [("chase", "jagen")]
+    p = parse_reply("DE: «Whiskers» heißt Schnurrhaare, die langen Haare an der Nase.\nWORT: whiskers = Schnurrhaare")
+    assert p.woerter == [("whiskers", "Schnurrhaare")]  # no duplicate
+    p = parse_reply("EN: Great!\nDE: Das heißt, du warst im Zoo.")
+    assert p.woerter == []
+
+
+def test_word_list_can_be_switched_off(env):
+    client, fake, app = env
+    fake.replies = ["EN: Hi!", "DE: «Chase» heißt jagen.\nWORT: chase = jagen"]
+    start(client)
+    app.state.config.save({"wortliste": False})
+    r = client.post("/api/chat", json={"text": "What is chase?"})
+    assert r.json()["woerter"] == []
+    st = client.get("/api/status").json()
+    assert st["wortliste"] is False and st["woerter"] == []
+    app.state.config.save({"wortliste": True})
+    assert client.get("/api/status").json()["woerter"] == [{"en": "chase", "de": "jagen"}]

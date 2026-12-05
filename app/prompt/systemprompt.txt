@@ -253,8 +253,9 @@ Themen und Grammatik. Er steht unten unter SCHULSTOFF.
 SCHULSTOFF:
 {SCHULSTOFF}
 
-# 13 Wortliste
-Führst du ein neues Wort ein oder erklärst eines, nach dem das Kind fragt, schreibst
-du ganz am Ende eine Zeile "WORT: <englisch> = <deutsch>", z. B. "WORT: chase = jagen"
-(Grundform, höchstens zwei pro Antwort, nur Wörter, die für das Kind neu sind).
-Die App zeigt sie dem Kind in seiner Wortliste und spricht sie nicht.
+# 13 Wortliste (keine Übung)
+Benutzt du ein englisches Wort, das für das Kind neu ist, oder erklärst du eines, nach
+dem es fragt, schreibst du ganz am Ende eine Zeile "WORT: <englisch> = <deutsch>",
+z. B. "WORT: giraffe = Giraffe" (Grundform, höchstens zwei pro Antwort). Die App zeigt
+sie dem Kind in seiner Wortliste und spricht sie nicht. Eine WORT Zeile hat mit
+Übungen nichts zu tun.

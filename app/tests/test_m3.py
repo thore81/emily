@@ -169,15 +169,23 @@ def test_material_goes_into_prompt(env):
 
 def test_exercise_meta_counted_not_shown(env):
     client, fake, app = env
+    app.state.lernstoff.save({"vokabeln": [{"en": "whiskers", "de": "Schnurrhaare"}], "themen": [], "grammatik": []})
     start(client)
-    fake.replies = ["EN: Yes, whiskers! Well done.\nMETA: UEBUNG VOKABEL RICHTIG"]
-    r = client.post("/api/chat", json={"text": "whiskers"})
+    # Reported without an exercise (turn 1): not shown, not counted.
+    fake.replies = ["EN: Cats are cool.\nMETA: UEBUNG VOKABEL RICHTIG"]
+    r = client.post("/api/chat", json={"text": "I like cats"})
     assert all("UEBUNG" not in z["text"] for z in r.json()["zeilen"])
-    fake.replies = ["EN: Almost: she goes.\nMETA: UEBUNG GRAMMATIK TEILWEISE"]
-    client.post("/api/chat", json={"text": "she go"})
+    client.post("/api/chat", json={"text": "I have a cat"})                      # turn 2
+    client.post("/api/chat", json={"text": "She is black"})                      # turn 3: exercise asked for
+    assert "UEBUNG_FAELLIG" in fake.calls[-1][0][1]["text"]
+    fake.replies = ["EN: Yes, whiskers! Well done.\nMETA: UEBUNG VOKABEL RICHTIG"]
+    client.post("/api/chat", json={"text": "whiskers"})                          # answer: counted
+    fake.replies = ["EN: Great.\nMETA: UEBUNG GRAMMATIK TEILWEISE"]
+    client.post("/api/chat", json={"text": "yes"})                               # same exercise again: not counted
     data = json.loads((app.state.settings.data_dir / "uebungen.json").read_text(encoding="utf-8"))
     (day, e), = data.items()
-    assert e["vokabel"]["richtig"] == 1 and e["grammatik"]["teilweise"] == 1
+    assert e["vokabel"]["richtig"] == 1
+    assert not e.get("grammatik", {}).get("teilweise")
     assert "whiskers" not in json.dumps(data)
 
 

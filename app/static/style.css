@@ -56,7 +56,8 @@ body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size:
 .woerter-tabelle tr.neu td { animation: neu 2s ease-out; }
 @keyframes neu { from { background: #fff3cd; } to { background: transparent; } }
 .woerter [hidden] { display: none; }
-.woerter-tabelle[hidden] { display: none; }
+.woerter-tabelle[hidden], .woerter[hidden] { display: none; }
+.ohne-wortliste .seite { max-width: 46rem !important; }
 .gespraech[hidden], .ende[hidden], .demo-leiste[hidden] { display: none; }
 .ende { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.5rem; }
 .ende h2 { font-size: 2.2rem; margin: 0.5rem 0 0; }

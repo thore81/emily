@@ -213,95 +213,14 @@ function zeigeWoerter(liste) {
   document.getElementById("woerter-download").hidden = leer;
 }
 
-// Worksheet as a standalone HTML file (no scripts), made here in the browser; nothing goes to the server.
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-
-function gemischt(liste) {
-  const a = liste.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-function salat(wort) {
-  const buchstaben = wort.toLowerCase().split("");
-  for (let versuch = 0; versuch < 10; versuch++) {
-    const m = gemischt(buchstaben).join("");
-    if (m !== wort.toLowerCase()) return m.split("").join(" ");
-  }
-  return buchstaben.reverse().join(" ");
-}
-
+// Worksheet as a PDF: the server makes it from the session's word list (nothing is stored).
 function uebungsblatt() {
-  const datum = new Date().toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
-  const w = woerter.slice();
-  const buchstaben = "abcdefghijklmnopqrstuvwxyz";
-  const rechts = gemischt(w.map((x, i) => ({ de: x.de, nr: i + 1 })));
-  const salatWoerter = w.filter((x) => /^[A-Za-z]{3,}$/.test(x.en));
-
-  let html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Meine neuen Wörter – ${esc(datum)}</title>
-<style>
-body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 13pt; line-height: 1.5; color: #222; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; }
-h1 { font-size: 1.6rem; margin: 0 0 0.2rem; } h2 { font-size: 1.2rem; margin: 1.6rem 0 0.5rem; border-bottom: 2px solid #3f7a9e; padding-bottom: 0.2rem; }
-.klein { color: #666; font-size: 0.9rem; margin: 0; }
-table { border-collapse: collapse; width: 100%; } td, th { padding: 0.35rem 0.5rem; border-bottom: 1px solid #ccc; text-align: left; vertical-align: top; }
-th { font-size: 0.85rem; color: #666; } .linie { border-bottom: 1px solid #555; display: inline-block; min-width: 12rem; height: 1.2em; }
-.paare td { border: 0; padding: 0.3rem 0.5rem; } .en { font-weight: 600; }
-.loesung { page-break-before: always; } .loesung td, .loesung p { font-size: 0.95rem; color: #444; }
-@media print { body { margin: 0 auto; } }
-</style></head><body>
-<h1>Meine neuen Wörter</h1>
-<p class="klein">Aus dem Gespräch mit ${esc(NAME)} am ${esc(datum)}</p>
-
-<h2>1. Wortliste</h2>
-<table><thead><tr><th>English</th><th>Deutsch</th></tr></thead><tbody>
-${w.map((x) => `<tr><td class="en" lang="en">${esc(x.en)}</td><td>${esc(x.de)}</td></tr>`).join("\n")}
-</tbody></table>
-<p class="klein">Tipp: Decke eine Spalte mit einem Blatt ab und sag die Wörter laut.</p>`;
-
-  if (w.length >= 2) {
-    html += `
-<h2>2. Verbinde: Was passt zusammen?</h2>
-<table class="paare"><tbody>
-${w.map((x, i) => `<tr><td class="en" lang="en">${i + 1}. ${esc(x.en)}</td><td>${buchstaben[i % 26]}) ${esc(rechts[i].de)}</td></tr>`).join("\n")}
-</tbody></table>
-<p>${w.map((_, i) => `${i + 1} – <span class="linie" style="min-width:2.5rem"></span>`).join("&nbsp;&nbsp; ")}</p>`;
-  }
-
-  html += `
-<h2>${w.length >= 2 ? "3" : "2"}. Wie heißt das auf Englisch?</h2>
-<table class="paare"><tbody>
-${gemischt(w).map((x) => `<tr><td>${esc(x.de)}</td><td><span class="linie"></span></td></tr>`).join("\n")}
-</tbody></table>`;
-
-  if (salatWoerter.length) {
-    html += `
-<h2>${w.length >= 2 ? "4" : "3"}. Buchstabensalat</h2>
-<p class="klein">Die Buchstaben sind durcheinander. Schreib das Wort richtig.</p>
-<table class="paare"><tbody>
-${salatWoerter.map((x) => `<tr><td lang="en"><code>${esc(salat(x.en))}</code></td><td>(${esc(x.de)})</td><td><span class="linie"></span></td></tr>`).join("\n")}
-</tbody></table>`;
-  }
-
-  html += `
-<div class="loesung"><h2>Lösungen</h2>`;
-  if (w.length >= 2) {
-    html += `<p><strong>Verbinde:</strong> ${w.map((_, i) => `${i + 1} – ${buchstaben[rechts.findIndex((r) => r.nr === i + 1) % 26]}`).join(", ")}</p>`;
-  }
-  html += `<p><strong>Englisch:</strong> ${w.map((x) => `${esc(x.de)} = ${esc(x.en)}`).join("; ")}</p></div>
-</body></html>`;
-
-  const blob = new Blob([html], { type: "text/html" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `woerter-${new Date().toISOString().slice(0, 10)}.html`;
+  a.href = "api/uebungsblatt";
+  a.download = `woerter-${new Date().toISOString().slice(0, 10)}.pdf`;
   document.body.appendChild(a);
   a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  a.remove();
 }
 
 document.getElementById("woerter-download").addEventListener("click", uebungsblatt);

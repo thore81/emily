@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
+from .blatt import uebungsblatt
 from .config import Settings, load_settings
 from .lernstand import END_MESSAGE, merge_session
 from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder
@@ -445,6 +446,17 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             "woerter": _woerter(sess),
             "wortliste": _wortliste_an(),
         }
+
+    @app.get("/api/uebungsblatt")
+    async def uebungsblatt_pdf(request: Request):
+        """Worksheet with the session's new words as a PDF download. Made fresh each time, not stored."""
+        woerter = _woerter(_session(request))
+        if not woerter:
+            return JSONResponse({"fehler": "Noch keine neuen Wörter."}, status_code=404)
+        tag = today(s.tz)
+        pdf = uebungsblatt(woerter, app.state.charakter.get()["name"], tag)
+        return Response(pdf, media_type="application/pdf", headers={
+            "Content-Disposition": f'attachment; filename="woerter-{tag.isoformat()}.pdf"'})
 
     @app.post("/api/puls")
     async def puls(request: Request):

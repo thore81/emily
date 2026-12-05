@@ -145,7 +145,7 @@ Der erste Start dauert einige Minuten:
 
 1. Docker baut die Images.
 2. `modelle-stt` lädt die Whisper-Modelle.
-3. `modelle-tts` lädt die zwei Piper-Stimmen.
+3. `modelle-tts` lädt die vier Piper-Stimmen (weiblich und männlich, je Englisch und Deutsch).
 
 Die Modelle sind zusammen etwa 1 GB groß. Den Fortschritt siehst du mit:
 
@@ -404,17 +404,24 @@ Tipp: Decke Namen auf dem Blatt vor dem Fotografieren ab.
 
 ### Charakter
 
-Hier legst du fest, wer die Figur ist:
+**Standardfigur:** Es gibt zwei fertige Figuren. Wähle eine aus und klicke **Übernehmen**:
+
+| Figur | Wer | Stimme |
+|---|---|---|
+| **Emily** (Standard) | Mädchen, 10 Jahre, aus der Vorderpfalz; mag Katzen, Pokémon, Kino, Karate und Klavier | weiblich |
+| **Aaron** | Junge, 10 Jahre, aus Kaiserslautern und Wattenheim; mag die Avengers, Pokémon, Basketball, Schwimmen und Trompete | männlich |
+
+Ohne Auswahl ist Emily aktiv. Unter der Auswahl steht, welche Figur gerade gilt und ob sie verändert wurde.
+
+**Name und Charakter:** Hier passt du die gewählte Figur an oder legst eine ganz eigene an:
 
 * **Name:** 2 bis 20 Buchstaben.
-* **Mädchen oder Junge.**
+* **Mädchen oder Junge.** Davon hängen Bild und Stimme ab: Ein Mädchen spricht mit den weiblichen, ein Junge mit den männlichen Stimmen.
 * **Beschreibung** als Markdown: Alter, Hintergrund, Interessen, Wesen.
-
-Standard ist Emily: 10 Jahre alt, aus der Vorderpfalz, mag Katzen, Pokémon, Kino, Karate und Klavier. „Auf Emily zurücksetzen“ stellt sie wieder her.
 
 Wenn du die Figur umbenennst:
 
-* Der alte Name in der Beschreibung wird automatisch ersetzt.
+* Der alte Name in der Beschreibung wird automatisch ersetzt (auch „Emily“ oder „Aaron“ aus der Standardfigur).
 * Laufende Gespräche beginnen neu, damit der neue Charakter sofort gilt.
 
 Die Regeln des Prompts gelten immer und sind hier weder sichtbar noch änderbar: KI-Hinweis, keine Hausaufgaben, Datenschutz, Schutz vor Umstellen. Abschnittsüberschriften wie „# 7“ und `<persona>`-Marken werden deshalb abgelehnt.
@@ -527,11 +534,13 @@ Die reinen Englisch-Modelle (`small.en`, `base.en`) machen deutsche Einwürfe un
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `TTS_VOICE_EN` | `en_GB-cori-medium` | britische Frauenstimme für englische Zeilen |
-| `TTS_VOICE_DE` | `de_DE-kerstin-medium` | deutsche Frauenstimme für deutsche Zeilen |
+| `TTS_VOICE_EN` | `en_GB-cori-medium` | britische Frauenstimme für englische Zeilen (Mädchen, z. B. Emily) |
+| `TTS_VOICE_DE` | `de_DE-kerstin-medium` | deutsche Frauenstimme für deutsche Zeilen (Mädchen) |
+| `TTS_VOICE_EN_M` | `en_GB-alan-medium` | britische Männerstimme für englische Zeilen (Junge, z. B. Aaron) |
+| `TTS_VOICE_DE_M` | `de_DE-thorsten-medium` | deutsche Männerstimme für deutsche Zeilen (Junge) |
 | `TTS_LENGTH_SCALE` | `1.1` | Sprechtempo. Ein größerer Wert spricht langsamer. |
 
-Andere Stimmen findest du in der [Piper-Stimmenliste](https://huggingface.co/rhasspy/piper-voices). Trage den Namen der Stimme ein, zum Beispiel `de_DE-thorsten-medium` für eine Männerstimme. Danach:
+Andere Stimmen findest du in der [Piper-Stimmenliste](https://huggingface.co/rhasspy/piper-voices). Trage den Namen der Stimme ein. Alle vier Stimmen sollten dieselbe Abtastrate haben (bei `medium` meist 22050 Hz), sonst klingen gemischte Sätze mit «english» im deutschen Satz nicht zusammen. Danach:
 
 ```powershell
 docker compose up -d modelle-tts tts

@@ -1,4 +1,5 @@
-"""Local speech output (Piper), two voices: EN (British female) and DE. Internal only: no published port.
+"""Local speech output (Piper), four voices: EN (British) and DE, each female (w) and male (m).
+The app picks w or m from the character's gender. Internal only: no published port.
 
 Text in, WAV out. Nothing is stored; only timings are logged.
 """
@@ -22,8 +23,10 @@ log = logging.getLogger("tts")
 
 VOICE_DIR = Path(os.environ.get("TTS_VOICE_DIR", "/models/piper"))
 VOICES = {
-    "en": os.environ.get("TTS_VOICE_EN", "en_GB-cori-medium"),
-    "de": os.environ.get("TTS_VOICE_DE", "de_DE-kerstin-medium"),
+    ("w", "en"): os.environ.get("TTS_VOICE_EN", "en_GB-cori-medium"),
+    ("w", "de"): os.environ.get("TTS_VOICE_DE", "de_DE-kerstin-medium"),
+    ("m", "en"): os.environ.get("TTS_VOICE_EN_M", "en_GB-alan-medium"),
+    ("m", "de"): os.environ.get("TTS_VOICE_DE_M", "de_DE-thorsten-medium"),
 }
 LENGTH_SCALE = float(os.environ.get("TTS_LENGTH_SCALE", "1.1"))  # >1 = a little slower, easier for children
 
@@ -33,6 +36,7 @@ _voices: dict = {}
 class SpeakIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     lang: str = Field(pattern="^(en|de)$")
+    stimme: str = Field(default="w", pattern="^(w|m)$")
     text: str = Field(min_length=1, max_length=600)
 
 
@@ -41,7 +45,7 @@ def download() -> None:
     from piper_tts.download_voices import download_voice
 
     VOICE_DIR.mkdir(parents=True, exist_ok=True)
-    for name in VOICES.values():
+    for name in set(VOICES.values()):
         if not (VOICE_DIR / f"{name}.onnx").exists():
             download_voice(name, VOICE_DIR)
 
@@ -49,8 +53,11 @@ def download() -> None:
 def load_voices() -> None:
     from piper_tts import PiperVoice
 
-    for lang, name in VOICES.items():
-        _voices[lang] = PiperVoice.load(VOICE_DIR / f"{name}.onnx")
+    loaded = {}
+    for key, name in VOICES.items():
+        if name not in loaded:
+            loaded[name] = PiperVoice.load(VOICE_DIR / f"{name}.onnx")
+        _voices[key] = loaded[name]
 
 
 @asynccontextmanager
@@ -64,12 +71,12 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 
 @app.get("/healthz")
 def healthz():
-    return {"ok": len(_voices) == 2}
+    return {"ok": len(_voices) == len(VOICES)}
 
 
 @app.post("/speak")
 def speak(body: SpeakIn):
-    voice = _voices.get(body.lang)
+    voice = _voices.get((body.stimme, body.lang))
     if voice is None:
         return JSONResponse({"fehler": "stimme"}, status_code=503)
     from piper_tts import SynthesisConfig
@@ -78,7 +85,7 @@ def speak(body: SpeakIn):
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav:
         voice.synthesize_wav(body.text, wav, syn_config=SynthesisConfig(length_scale=LENGTH_SCALE))
-    log.info("tts ms=%d lang=%s", (time.perf_counter() - t0) * 1000, body.lang)
+    log.info("tts ms=%d lang=%s stimme=%s", (time.perf_counter() - t0) * 1000, body.lang, body.stimme)
     return Response(buf.getvalue(), media_type="audio/wav")
 
 

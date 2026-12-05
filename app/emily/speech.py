@@ -32,7 +32,7 @@ class SpeechError(Exception):
 
 class SpeechClient(Protocol):
     async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None) -> Transcript: ...
-    async def speak(self, lang: str, text: str) -> bytes: ...
+    async def speak(self, lang: str, text: str, stimme: str = "w") -> bytes: ...
 
 
 def join_wavs(parts: list[bytes], pause_ms: int = 60) -> bytes:
@@ -89,9 +89,10 @@ class HttpSpeech:
         return Transcript(d.get("text", ""), d.get("sprache"), float(d.get("sekunden", 0)),
                           int((time.perf_counter() - t0) * 1000))
 
-    async def speak(self, lang: str, text: str) -> bytes:
+    async def speak(self, lang: str, text: str, stimme: str = "w") -> bytes:
+        """stimme: "w" (female) or "m" (male), from the character's gender."""
         try:
-            r = await self.client.post(f"{self.tts_url}/speak", json={"lang": lang, "text": text})
+            r = await self.client.post(f"{self.tts_url}/speak", json={"lang": lang, "text": text, "stimme": stimme})
         except Exception as e:
             log.warning("tts_error type=%s", type(e).__name__)
             raise SpeechError("nicht_bereit") from None

@@ -436,6 +436,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         rest = _restminuten(sess)
         return {
             "name": app.state.charakter.get()["name"],
+            "geschlecht": app.state.charakter.get()["geschlecht"],
             "max_zeichen": s.max_input_chars,
             "untertitel": bool(cfg.get("untertitel_standard", True)),
             "demo": bool(sess and sess.modus == "DEMO"),
@@ -557,7 +558,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
 
     @app.get("/api/ton/{reply_id}/{n}")
     async def ton(reply_id: int, n: int, request: Request):
-        """Speech for line n of Emily's latest reply. Only Emily's own lines can be spoken."""
+        """Speech for line n of the figure's latest reply. Only the figure's own lines can be spoken.
+        A boy character speaks with the male voices, a girl character with the female ones."""
         sess = _session(request)
         if sess is None or reply_id != sess.reply_id or not 0 <= n < len(sess.reply_lines):
             return JSONResponse({"fehler": "Nicht gefunden."}, status_code=404)
@@ -565,16 +567,17 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         segs = line.segments()
         t0 = time.perf_counter()
         speech = app.state.speech
+        stimme = "m" if app.state.charakter.get().get("geschlecht") == "junge" else "w"
         try:
             if len(segs) == 1:
-                wav = await speech.speak(*segs[0])
+                wav = await speech.speak(*segs[0], stimme=stimme)
             else:
                 # DE line with «english» words: each piece with its own voice, joined into one WAV.
-                parts = await asyncio.gather(*(speech.speak(lang, text) for lang, text in segs))
+                parts = await asyncio.gather(*(speech.speak(lang, text, stimme=stimme) for lang, text in segs))
                 try:
                     wav = join_wavs(list(parts))
                 except ValueError:
-                    wav = await speech.speak(line.lang, " ".join(t for _, t in segs))
+                    wav = await speech.speak(line.lang, " ".join(t for _, t in segs), stimme=stimme)
         except SpeechError:
             return JSONResponse({"fehler": "Die Sprachausgabe ist gerade nicht bereit."}, status_code=503)
         log.info("tts n=%d lang=%s teile=%d ms=%d", n, line.lang, len(segs), (time.perf_counter() - t0) * 1000)

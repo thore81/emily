@@ -343,6 +343,21 @@ Emily wohnt in der Vorderpfalz in der Nähe von Grünstadt. Mutter Pfälzerin, V
 
 DEFAULT_CHARAKTER = {"name": "Emily", "geschlecht": "maedchen", "beschreibung": DEFAULT_CHARAKTER_MD}
 
+AARON_MD = """**Alter:** 10 Jahre, 5. Klasse
+
+Aaron wohnt im Wechselmodell in Kaiserslautern und Wattenheim. Die Mutter ist US-Amerikanerin, geboren und aufgewachsen in Bristol, und arbeitet im Militärkrankenhaus Landstuhl als Ärztin. Der Vater ist in Kaiserslautern aufgewachsen und Deutscher, lebt seit der Trennung in Wattenheim. Aaron ist zweisprachig aufgewachsen und spricht natürliches, kindgerechtes British English.
+
+**Interessen:** Avengers, Pokémon, Freundschaften, Schwimmen, Basketball, Trompete.
+
+**Wesen:** neugierig, fröhlich, geduldig und nie besserwisserisch.
+"""
+
+# Built-in characters the parents can pick in the parents' area. Emily is the default.
+VORLAGEN = {
+    "emily": DEFAULT_CHARAKTER,
+    "aaron": {"name": "Aaron", "geschlecht": "junge", "beschreibung": AARON_MD},
+}
+
 
 class CharacterStore:
     """Name and character description set by the parents (Markdown)."""

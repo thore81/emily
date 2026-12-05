@@ -196,7 +196,7 @@ def test_mixed_line_is_spoken_with_two_voices(env):
     client, fake, app = env
     spoken = []
 
-    async def speak(lang, text):
+    async def speak(lang, text, stimme="w"):
         spoken.append((lang, text))
         return _wav(100)
 

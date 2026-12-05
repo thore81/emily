@@ -20,6 +20,8 @@ x-stt-env: &stt-env
 x-tts-env: &tts-env
   TTS_VOICE_EN: ${TTS_VOICE_EN:-en_GB-cori-medium}
   TTS_VOICE_DE: ${TTS_VOICE_DE:-de_DE-kerstin-medium}
+  TTS_VOICE_EN_M: ${TTS_VOICE_EN_M:-en_GB-alan-medium}
+  TTS_VOICE_DE_M: ${TTS_VOICE_DE_M:-de_DE-thorsten-medium}
   TTS_LENGTH_SCALE: ${TTS_LENGTH_SCALE:-1.1}
 
 services:

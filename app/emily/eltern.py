@@ -24,7 +24,7 @@ from .llm import LLMError
 from .pin import hash_pin, new_recovery_code, normalize_code, verify_pin
 from .privacy import filter_text
 from .lernstand import clean_file
-from .store import DEFAULT_CHARAKTER, PinStore, today
+from .store import VORLAGEN, PinStore, today
 
 log = logging.getLogger("emily.eltern")
 
@@ -105,6 +105,11 @@ class LernstoffIn(BaseModel):
     grammatik: list[Grammatik] = Field(max_length=10)
 
 
+class VorlageIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    vorlage: str = Field(default="emily", pattern="^(emily|aaron)$")
+
+
 class CharakterIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=2, max_length=20)
@@ -166,7 +171,7 @@ def _charakter_werte(body: CharakterIn, alt: str) -> dict | str:
     if re.search(r"</?\s*persona", text, re.IGNORECASE) or re.search(r"^\s*#\s*\d", text, re.MULTILINE):
         return "Bitte keine Abschnittsüberschriften wie „# 7“ und keine <persona>-Marken verwenden."
     # A renamed figure must not keep the old name in its description (two names confuse the model).
-    for old in {alt, DEFAULT_CHARAKTER["name"]} - {name}:
+    for old in ({alt} | {v["name"] for v in VORLAGEN.values()}) - {name}:
         text = re.sub(rf"\b{re.escape(old)}(?=s?\b)", name, text)
     return {"name": name, "geschlecht": body.geschlecht, "beschreibung": text}
 
@@ -418,7 +423,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
     async def charakter_get(request: Request):
         if not authorised(request):
             return denied()
-        return {**app.state.charakter.get(), "standard": DEFAULT_CHARAKTER}
+        return {**app.state.charakter.get(), "vorlagen": VORLAGEN}
 
     @app.post("/api/eltern/charakter")
     async def charakter_set(body: CharakterIn, request: Request):
@@ -433,12 +438,16 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         return {"ok": True, "beschreibung": werte["beschreibung"]}
 
     @app.post("/api/eltern/charakter/standard")
-    async def charakter_standard(request: Request):
+    async def charakter_standard(body: VorlageIn, request: Request):
+        """Switch to a built-in character: Emily (the default, stored as "no own character") or Aaron."""
         if not authorised(request):
             return denied()
-        app.state.charakter.reset()
+        if body.vorlage == "emily":
+            app.state.charakter.reset()
+        else:
+            app.state.charakter.save(VORLAGEN[body.vorlage])
         app.state.sessions.drop_all()
-        return {"ok": True}
+        return {"ok": True, **app.state.charakter.get()}
 
     # ---------- Claude API key ----------
 

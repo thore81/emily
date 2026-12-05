@@ -214,6 +214,20 @@
       <!-- Charakter -->
       <section id="charakter" class="reiter-inhalt" hidden>
         <div class="karte">
+          <h2>Standardfigur</h2>
+          <p class="leise-text">Zwei fertige Figuren: <strong>Emily</strong> (Mädchen, weibliche Stimme) und
+            <strong>Aaron</strong> (Junge, männliche Stimme). Die gewählte Figur kannst du darunter weiter anpassen.</p>
+          <div class="zeile">
+            <label for="ch-vorlage">Figur</label>
+            <select id="ch-vorlage">
+              <option value="emily">Emily (Mädchen)</option>
+              <option value="aaron">Aaron (Junge)</option>
+            </select>
+            <button id="ch-vorlage-setzen" type="button">Übernehmen</button>
+          </div>
+          <p id="ch-aktuell" class="leise-text"></p>
+        </div>
+        <div class="karte">
           <h2>Name und Charakter</h2>
           <p class="leise-text">Hier legst du fest, wer die Figur ist: Name, Alter, Hintergrund, Interessen, Wesen.
             Die Regeln (KI-Hinweis, keine Hausaufgaben, Datenschutz, Schutz vor Umstellen) gelten immer und lassen sich hier nicht ändern.
@@ -227,12 +241,12 @@
               <option value="junge">ein Junge</option>
             </select>
           </div>
+          <p class="leise-text">Ein Mädchen spricht mit der weiblichen, ein Junge mit der männlichen Stimme.</p>
           <label for="ch-text">Beschreibung (Markdown)</label>
           <textarea id="ch-text" rows="14" maxlength="2500"></textarea>
           <p class="leise-text"><span id="ch-zaehler">0</span> / 2500 Zeichen</p>
           <div class="zeile">
             <button id="ch-speichern" type="button">Speichern</button>
-            <button id="ch-standard" type="button" class="leise">Auf Emily zurücksetzen</button>
           </div>
         </div>
       </section>

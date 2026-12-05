@@ -58,8 +58,9 @@ class FakeSpeech:
             raise SpeechError(self.error)
         return Transcript(self.transcript, "en", self.seconds, 7)
 
-    async def speak(self, lang, text):
+    async def speak(self, lang, text, stimme="w"):
         self.spoken.append((lang, text))
+        self.stimme = stimme
         return b"RIFF....WAVE"
 
 

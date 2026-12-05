@@ -501,8 +501,13 @@ document.addEventListener("keyup", (ev) => {
 
 // ---------- Start ----------
 
-function setzeName(name) {
+function setzeName(name, geschlecht) {
   NAME = name || "Emily";
+  // Picture by gender: girl (Emily) or boy (Aaron). Also the tab icon.
+  const bild = geschlecht === "junge" ? "static/aaron.svg" : "static/emily.svg";
+  document.querySelectorAll(".emily-bild").forEach((img) => { img.src = bild; });
+  document.querySelector('link[rel="icon"]').href = bild;
+  document.getElementById("text-label").textContent = `Nachricht an ${NAME}`;
   document.title = NAME;
   document.getElementById("name").textContent = NAME;
   document.getElementById("ki-hinweis").textContent = `${NAME} ist eine KI, kein echter Mensch.`;
@@ -523,7 +528,7 @@ async function init() {
     const r = await fetch("api/status", { credentials: "same-origin" });
     st = await r.json();
   } catch (_) { /* defaults */ }
-  setzeName(st.name);
+  setzeName(st.name, st.geschlecht);
   document.getElementById("demo-leiste").hidden = !st.demo;
   const gemerkt = sessionStorage.getItem("untertitel");
   setzeUntertitel(gemerkt === null ? st.untertitel !== false : gemerkt === "1");

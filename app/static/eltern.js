@@ -539,7 +539,16 @@ $("uebernehmen").addEventListener("click", async () => {
 
 // ---------- Charakter ----------
 
-let standardCharakter = null;
+let vorlagen = {};
+
+// Which built-in character the current one is (unchanged), or that it is an own/changed one.
+function zeigeAktuell(d) {
+  const id = Object.keys(vorlagen).find((k) => ["name", "geschlecht", "beschreibung"].every((f) => String(vorlagen[k][f]).trim() === String(d[f]).trim()));
+  if (id) $("ch-vorlage").value = id;
+  $("ch-aktuell").textContent = id
+    ? `Aktiv: ${vorlagen[id].name} (Standardfigur, unverändert).`
+    : `Aktiv: ${d.name} (eigene oder angepasste Figur).`;
+}
 
 function zaehleCharakter() { $("ch-zaehler").textContent = String($("ch-text").value.length); }
 $("ch-text").addEventListener("input", zaehleCharakter);
@@ -550,8 +559,9 @@ async function ladeCharakter() {
   $("ch-name").value = r.data.name;
   $("ch-geschlecht").value = r.data.geschlecht;
   $("ch-text").value = r.data.beschreibung;
-  standardCharakter = r.data.standard;
+  vorlagen = r.data.vorlagen || {};
   zaehleCharakter();
+  zeigeAktuell(r.data);
 }
 
 $("ch-speichern").addEventListener("click", async () => {
@@ -563,15 +573,18 @@ $("ch-speichern").addEventListener("click", async () => {
   if (r.ok) {
     $("ch-text").value = r.data.beschreibung;
     zaehleCharakter();
+    zeigeAktuell({ name: $("ch-name").value.trim(), geschlecht: $("ch-geschlecht").value, beschreibung: r.data.beschreibung });
     melde("Gespeichert. Das Gespräch auf der Kinderseite beginnt neu, damit der neue Charakter gilt.");
   }
   else melde(r.status === 422 && !r.data.fehler ? "Name 2 bis 20 Zeichen, Beschreibung 20 bis 2500 Zeichen." : fehlerText(r), true);
 });
 
-$("ch-standard").addEventListener("click", async () => {
-  if (!window.confirm("Name und Charakter auf Emily zurücksetzen?")) return;
-  const r = await api("POST", "api/eltern/charakter/standard", {});
-  if (r.ok) { melde("Zurückgesetzt."); await ladeCharakter(); }
+$("ch-vorlage-setzen").addEventListener("click", async () => {
+  const id = $("ch-vorlage").value;
+  const name = (vorlagen[id] || {}).name || id;
+  if (!window.confirm(`${name} als Figur übernehmen? Ein eigener Name und eine eigene Beschreibung werden dabei ersetzt.`)) return;
+  const r = await api("POST", "api/eltern/charakter/standard", { vorlage: id });
+  if (r.ok) { melde(`${name} ist jetzt die Figur. Das Gespräch auf der Kinderseite beginnt neu.`); await ladeCharakter(); }
   else melde(fehlerText(r), true);
 });
 

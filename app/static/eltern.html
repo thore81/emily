@@ -186,19 +186,25 @@
 
         <div class="karte">
           <h2>Vokabeln</h2>
-          <div id="vokabeln" class="liste"></div>
-          <button type="button" class="leise" data-neu="vokabel">+ Vokabel</button>
+          <label for="vokabeln" class="leise-text">Eine Vokabel pro Zeile: <code>englisch = deutsch</code>.
+            Statt „=“ geht auch ein Tabulator (aus Excel oder einer Word-Tabelle kopiert), „ - “ oder „;“.
+            Die deutsche Bedeutung darf fehlen.</label>
+          <textarea id="vokabeln" rows="12" spellcheck="false" placeholder="cat = Katze&#10;to feed = füttern&#10;How old are you? = Wie alt bist du?"></textarea>
+          <span id="vokabeln-zaehler" class="leise-text">0 / 80</span>
         </div>
         <div class="karte">
           <h2>Themen</h2>
-          <div id="themen" class="liste"></div>
-          <button type="button" class="leise" data-neu="thema">+ Thema</button>
+          <label for="themen" class="leise-text">Ein Thema pro Zeile.</label>
+          <textarea id="themen" rows="4" spellcheck="false" placeholder="Haustiere&#10;Mein Schultag"></textarea>
+          <span id="themen-zaehler" class="leise-text">0 / 20</span>
         </div>
         <div class="karte">
           <h2>Grammatik</h2>
-          <div id="grammatik" class="liste"></div>
-          <button type="button" class="leise" data-neu="grammatik">+ Grammatikthema</button>
+          <label for="grammatik" class="leise-text">Ein Thema pro Zeile, optional mit Hinweis: <code>Thema = Hinweis</code>.</label>
+          <textarea id="grammatik" rows="4" spellcheck="false" placeholder="simple past = regelmäßige Verben mit -ed&#10;to be"></textarea>
+          <span id="grammatik-zaehler" class="leise-text">0 / 10</span>
         </div>
+        <p id="schulstoff-fehler" class="fehler" role="alert"></p>
         <div class="zeile">
           <button id="schulstoff-speichern" type="button">Schulstoff speichern</button>
           <span class="leise-text">Die Figur baut den Stoff ins Gespräch ein und stellt ab und zu eine kurze Übung dazu.</span>

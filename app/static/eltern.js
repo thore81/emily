@@ -362,59 +362,73 @@ async function ladeBericht() {
 
 // ---------- Schulstoff ----------
 
-function feld(wert, platzhalter, max) {
-  const i = document.createElement("input");
-  i.type = "text";
-  i.value = wert || "";
-  i.placeholder = platzhalter;
-  i.maxLength = max;
-  return i;
+// One entry per line; "left = right". Also accepted: tab (copied from a spreadsheet or table), " - ", " – ", ";".
+const TRENNER = ["\t", "=", " – ", " — ", " - ", ";"];
+
+function teileZeile(zeile) {
+  for (const t of TRENNER) {
+    const i = zeile.indexOf(t);
+    if (i > 0) return [zeile.slice(0, i).trim(), zeile.slice(i + t.length).trim()];
+  }
+  return [zeile.trim(), ""];
 }
 
-function eintrag(liste, felder) {
-  const div = document.createElement("div");
-  div.className = "eintrag";
-  felder.forEach((f) => div.appendChild(f));
-  const weg = document.createElement("button");
-  weg.type = "button";
-  weg.className = "leise";
-  weg.textContent = "✕";
-  weg.title = "Entfernen";
-  weg.addEventListener("click", () => div.remove());
-  div.appendChild(weg);
-  liste.appendChild(div);
-  return div;
+function zeilen(id) {
+  // Bullets and numbering from copied lists ("- cat", "1. cat", "• cat") are removed.
+  return $(id).value.split(/\r?\n/).map((z) => z.replace(/^\s*(?:[-•*·]|\d+[.)])\s+/, "").trim()).filter(Boolean);
 }
 
-const neu = {
-  vokabel: (v = {}) => eintrag($("vokabeln"), [feld(v.en, "englisch", 80), feld(v.de, "deutsch", 80)]),
-  thema: (t = "") => eintrag($("themen"), [feld(t, "Thema, z. B. Haustiere", 80)]),
-  grammatik: (g = {}) => eintrag($("grammatik"), [feld(g.thema, "Thema, z. B. simple past", 80), feld(g.hinweis, "Hinweis, z. B. regelmäßige Verben mit -ed", 160)]),
+const SCHULSTOFF = {
+  vokabeln: { max: 80, links: 80, rechts: 80, name: "Vokabeln" },
+  themen: { max: 20, links: 80, rechts: 0, name: "Themen" },
+  grammatik: { max: 10, links: 80, rechts: 160, name: "Grammatikthemen" },
 };
 
-document.querySelectorAll("[data-neu]").forEach((k) => {
-  k.addEventListener("click", () => { const e = neu[k.dataset.neu](); e.querySelector("input").focus(); });
-});
+function zaehleSchulstoff() {
+  for (const [id, r] of Object.entries(SCHULSTOFF)) {
+    const n = zeilen(id).length;
+    $(`${id}-zaehler`).textContent = `${n} / ${r.max}`;
+    $(`${id}-zaehler`).classList.toggle("fehler", n > r.max);
+  }
+}
+Object.keys(SCHULSTOFF).forEach((id) => $(id).addEventListener("input", zaehleSchulstoff));
+
+function setzeZeilen(id, eintraege) {
+  $(id).value = eintraege.join("\n");
+}
 
 async function ladeSchulstoff() {
   const r = await api("GET", "api/eltern/lernstoff");
   if (!r.ok) return;
-  ["vokabeln", "themen", "grammatik"].forEach((id) => $(id).replaceChildren());
-  r.data.vokabeln.forEach((v) => neu.vokabel(v));
-  r.data.themen.forEach((t) => neu.thema(t));
-  r.data.grammatik.forEach((g) => neu.grammatik(g));
+  setzeZeilen("vokabeln", r.data.vokabeln.map((v) => (v.de ? `${v.en} = ${v.de}` : v.en)));
+  setzeZeilen("themen", r.data.themen);
+  setzeZeilen("grammatik", r.data.grammatik.map((g) => (g.hinweis ? `${g.thema} = ${g.hinweis}` : g.thema)));
+  $("schulstoff-fehler").textContent = "";
+  zaehleSchulstoff();
 }
 
-function werte(id) {
-  return [...$(id).querySelectorAll(".eintrag")].map((e) => [...e.querySelectorAll("input")].map((i) => i.value.trim()));
+// Reads the three fields; returns the body for the server or an error text (with line number).
+function leseSchulstoff() {
+  const out = {};
+  for (const [id, r] of Object.entries(SCHULSTOFF)) {
+    const liste = zeilen(id);
+    if (liste.length > r.max) return `${r.name}: höchstens ${r.max} Zeilen (jetzt ${liste.length}).`;
+    const teile = liste.map((z) => (r.rechts ? teileZeile(z) : [z, ""]));
+    const zuLang = teile.findIndex(([a, b]) => a.length > r.links || b.length > r.rechts);
+    if (zuLang >= 0) return `${r.name}, Zeile „${liste[zuLang].slice(0, 30)}…“: zu lang (höchstens ${r.links}${r.rechts ? " + " + r.rechts : ""} Zeichen).`;
+    out[id] = teile;
+  }
+  return {
+    vokabeln: out.vokabeln.map(([en, de]) => ({ en, de })),
+    themen: out.themen.map(([t]) => t),
+    grammatik: out.grammatik.map(([thema, hinweis]) => ({ thema, hinweis })),
+  };
 }
 
 async function speichereSchulstoff() {
-  const body = {
-    vokabeln: werte("vokabeln").filter(([en]) => en).map(([en, de]) => ({ en, de })),
-    themen: werte("themen").map(([t]) => t).filter(Boolean),
-    grammatik: werte("grammatik").filter(([t]) => t).map(([thema, hinweis]) => ({ thema, hinweis })),
-  };
+  const body = leseSchulstoff();
+  if (typeof body === "string") { $("schulstoff-fehler").textContent = body; melde("Nicht gespeichert.", true); return; }
+  $("schulstoff-fehler").textContent = "";
   const r = await api("POST", "api/eltern/lernstoff", body);
   if (r.ok) { melde("Schulstoff gespeichert."); await ladeSchulstoff(); }
   else melde(r.status === 422 ? "Höchstens 80 Vokabeln, 20 Themen, 10 Grammatikthemen; Einträge bis 80 Zeichen." : fehlerText(r), true);
@@ -509,9 +523,15 @@ $("uebernehmen").addEventListener("click", async () => {
   if (!vorschlag) return;
   const gewaehlt = (gruppe, liste) => [...document.querySelectorAll(`input[data-gruppe="${gruppe}"]`)]
     .filter((cb) => cb.checked).map((cb) => liste[Number(cb.dataset.index)]);
-  gewaehlt("Vokabeln", vorschlag.vokabeln).forEach((v) => neu.vokabel(v));
-  gewaehlt("Themen", vorschlag.themen).forEach((t) => neu.thema(t));
-  gewaehlt("Grammatik", vorschlag.grammatik).forEach((g) => neu.grammatik(g));
+  const anhaengen = (id, neue) => {
+    if (!neue.length) return;
+    const alt = $(id).value.replace(/\s+$/, "");
+    $(id).value = (alt ? alt + "\n" : "") + neue.join("\n");
+  };
+  anhaengen("vokabeln", gewaehlt("Vokabeln", vorschlag.vokabeln).map((v) => (v.de ? `${v.en} = ${v.de}` : v.en)));
+  anhaengen("themen", gewaehlt("Themen", vorschlag.themen));
+  anhaengen("grammatik", gewaehlt("Grammatik", vorschlag.grammatik).map((g) => (g.hinweis ? `${g.thema} = ${g.hinweis}` : g.thema)));
+  zaehleSchulstoff();
   vorschlag = null;
   $("analyse").hidden = true;
   await speichereSchulstoff();

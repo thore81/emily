@@ -43,6 +43,26 @@ def today(tz: ZoneInfo) -> date:
     return datetime.now(tz).date()
 
 
+def _is_day(key) -> bool:
+    try:
+        return isinstance(key, str) and len(key) == 10 and date.fromisoformat(key).isoformat() == key
+    except ValueError:
+        return False
+
+
+def _count(v) -> int:
+    """Non-negative whole number from an imported value (bad values count as 0)."""
+    try:
+        return max(0, min(int(v), 10**6))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _raw_days(path: Path) -> dict:
+    data = _read(path, {})
+    return data if isinstance(data, dict) else {}
+
+
 class CounterStore:
     """Refusal counters per day: {"2026-12-05": {"hausaufgabe": 1, "manipulation": 0}}."""
 
@@ -79,6 +99,16 @@ class CounterStore:
             entry = data.get(d, {}) if isinstance(data, dict) else {}
             out[d] = {k: int(entry.get(k, 0)) for k in META_KINDS}
         return out
+
+    def all(self) -> dict:
+        return _raw_days(self.path)
+
+    def replace(self, data: dict) -> None:
+        """Import: only valid days and the known counters, as whole numbers."""
+        clean = {d: {k: _count((v or {}).get(k, 0)) for k in META_KINDS}
+                 for d, v in data.items() if _is_day(d) and isinstance(v, dict)}
+        with _lock:
+            _write(self.path, dict(sorted(clean.items())[-self.KEEP_DAYS:]))
 
 
 DEFAULT_SETTINGS = {
@@ -202,6 +232,18 @@ class UsageStore:
         return {(start + timedelta(days=i)).isoformat(): int(float(data.get((start + timedelta(days=i)).isoformat(), 0)) // 60)
                 for i in range(days)}
 
+    def all(self) -> dict:
+        return _raw_days(self.path)
+
+    def replace(self, data: dict) -> None:
+        """Import: only valid days, seconds capped at one day."""
+        clean = {}
+        for d, v in data.items():
+            if _is_day(d) and isinstance(v, (int, float)) and not isinstance(v, bool):
+                clean[d] = round(max(0.0, min(float(v), 86400.0)), 1)
+        with _lock:
+            _write(self.path, dict(sorted(clean.items())[-self.KEEP_DAYS:]))
+
 
 UEBUNG_TYPEN = ("vokabel", "grammatik")
 UEBUNG_ERGEBNISSE = ("richtig", "teilweise", "falsch")
@@ -243,6 +285,19 @@ class ExerciseStore:
             if d in data:
                 out[d] = data[d]
         return out
+
+    def all(self) -> dict:
+        return _raw_days(self.path)
+
+    def replace(self, data: dict) -> None:
+        """Import: only valid days, known exercise types and results, as whole numbers."""
+        clean = {}
+        for d, v in data.items():
+            if _is_day(d) and isinstance(v, dict):
+                clean[d] = {t: {e: _count(((v.get(t) or {}) if isinstance(v.get(t), dict) else {}).get(e, 0))
+                                for e in UEBUNG_ERGEBNISSE} for t in UEBUNG_TYPEN}
+        with _lock:
+            _write(self.path, dict(sorted(clean.items())[-self.KEEP_DAYS:]))
 
 
 DEFAULT_CHARAKTER_MD = """**Alter:** 10 Jahre, 5. Klasse

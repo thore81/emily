@@ -4,15 +4,14 @@ EMILY ist ein Englischtrainer für Kinder der 5. Klasse aus dem Leiningerland. D
 
 Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, übersetzt keine Arbeitsblätter und lässt sich nicht umstellen. Zeitlimit, Schulstoff und Charakter legen die Eltern in einem Elternbereich fest, der mit einer PIN geschützt ist.
 
-**Stand:** Meilensteine 1 bis 5 sind fertig:
+**Stand:** Alle sechs Meilensteine sind fertig:
 
 * Text- und Sprachchat
 * Zeitlimit
 * Elternbereich
 * Lernstand und Berichte
 * HTTPS über Caddy für andere Geräte im Heimnetz
-
-Noch offen ist eine Umzugsanleitung für ein NAS (Meilenstein 6).
+* Umzug auf ein NAS mit openmediavault und Sicherung als JSON-Datei im Elternbereich
 
 ---
 
@@ -25,9 +24,10 @@ Noch offen ist eine Umzugsanleitung für ein NAS (Meilenstein 6).
 5. [Elternbereich](#elternbereich)
 6. [Einstellungen in `.env`](#einstellungen-in-env)
 7. [Zeitlimit, Lernstand, Datenschutz](#zeitlimit-lernstand-datenschutz)
-8. [Netzwerk-Checkliste](#netzwerk-checkliste)
-9. [Tests](#tests)
-10. [Fehlerbehebung](#fehlerbehebung)
+8. [Umzug auf den NAS](#umzug-auf-den-nas)
+9. [Netzwerk-Checkliste](#netzwerk-checkliste)
+10. [Tests](#tests)
+11. [Fehlerbehebung](#fehlerbehebung)
 
 ---
 
@@ -417,9 +417,11 @@ Der Wechsel wirkt sofort, ohne Neustart.
 
 **PIN ändern:** bisherige PIN und zweimal die neue eingeben. Auf Wunsch gibt es dabei einen neuen Wiederherstellungscode. Danach musst du dich auf allen Geräten neu anmelden.
 
+**Sichern und wiederherstellen:** lädt alle Eingaben und den Lernstand als eine JSON-Datei herunter oder spielt so eine Datei wieder ein. Details unter [Sichern](#sichern).
+
 ### Lernstand
 
-Zeigt die Stufe und die Rohdaten als JSON. Du kannst den Lernstand als Datei **exportieren** oder **löschen**.
+Zeigt die Stufe und die Rohdaten als JSON. Du kannst nur den Lernstand als Datei **exportieren** oder ihn **löschen**. Für eine vollständige Sicherung nimm **Einstellungen › Sichern und wiederherstellen**.
 
 ---
 
@@ -565,7 +567,121 @@ Vor jedem Aufruf der Claude API ersetzt ein Filter durch `[privat]`:
 | `eltern_pin.json` | Eltern-PIN und Wiederherstellungscode, nur als scrypt-Hash |
 | `lernstand.json` | Lernstand |
 
-Sichere das Volume `data` regelmäßig, am besten zusammen mit `caddy_data`. Ohne `caddy_data` brauchen alle Geräte ein neues Stammzertifikat.
+Lade regelmäßig eine Sicherung im Elternbereich herunter, siehe [Sichern](#sichern). Sie enthält alles aus dieser Tabelle außer `eltern_pin.json`.
+
+---
+
+## Umzug auf den NAS
+
+Ziel ist ein NAS mit openmediavault (OMV), Docker und Docker Compose, zum Beispiel mit Intel N100 und 16 GB RAM. Auf dem NAS wird EMILY immer **komplett neu gebaut**, aus dem Repository. Es zieht nur eine Datei um: die **Sicherung** aus dem Elternbereich. Der Code bleibt gleich, nur `.env` wird angepasst.
+
+| Was | Wie |
+|---|---|
+| Code und Images | `git clone` und `docker compose up -d --build` auf dem NAS |
+| Sprachmodelle | lädt der NAS beim ersten Start selbst (etwa 1 GB) |
+| `.env` | neu aus `.env.example` anlegen und anpassen |
+| Einstellungen, Charakter, Schulstoff, Lernstand, Nutzungszahlen | Sicherung herunterladen und auf dem NAS einspielen |
+| Eltern-PIN | auf dem NAS neu anlegen (sie ist nicht in der Sicherung) |
+| Zertifikat für HTTPS | Caddy auf dem NAS erzeugt eine neue Zertifizierungsstelle. Jedes Gerät braucht einmal das neue Stammzertifikat. |
+
+### 1. Sicherung herunterladen
+
+Auf dem Windows-Rechner im Elternbereich: **Einstellungen › Sichern und wiederherstellen › Sicherung herunterladen**. Du bekommst eine Datei `emily-sicherung-JJJJ-MM-TT.json`.
+
+Danach EMILY auf dem Windows-Rechner beenden, damit nicht zwei Emilys mit getrenntem Lernstand laufen:
+
+```powershell
+docker compose down
+```
+
+### 2. Voraussetzungen auf dem NAS
+
+* openmediavault mit dem Plugin **openmediavault-compose** (bringt Docker und Docker Compose mit).
+* SSH-Zugang (OMV: **Dienste › SSH**) mit einem Benutzer, der Docker benutzen darf (Gruppe `docker`) oder `sudo` hat.
+* `git`, falls noch nicht da: `sudo apt install git`
+* Ein Ordner für das Projekt, zum Beispiel in einem freigegebenen Ordner unter `/srv/dev-disk-by-uuid-…/apps`.
+* Eine feste IP-Adresse für den NAS (DHCP Static Mapping in pfSense).
+* Der NAS darf ausgehend `api.anthropic.com` auf Port 443 erreichen.
+
+### 3. Projekt holen und `.env` anlegen
+
+Per SSH auf dem NAS:
+
+```sh
+cd /srv/dev-disk-by-uuid-…/apps
+git clone https://github.com/thore81/emily.git
+cd emily
+cp .env.example .env
+chmod 600 .env
+nano .env
+```
+
+| Einstellung | Auf dem NAS |
+|---|---|
+| `ANTHROPIC_API_KEY` | dein API-Schlüssel |
+| `EMILY_HOST_IP` | IP-Adresse des NAS, zum Beispiel `192.168.1.20` |
+| `EMILY_HOST_NAMES` | Name aus dem pfSense Host Override, zum Beispiel `emily.lan` |
+| `APP_BIND`, `APP_PORT` | so lassen (`127.0.0.1`, `8080`). Port 8080 ist dann nur auf dem NAS selbst erreichbar. Kind und Eltern nutzen `https://<IP-des-NAS>:8443`. |
+| `HTTPS_PORT` | `8443` lassen, außer der Port ist auf dem NAS belegt |
+| `STT_THREADS` | `4` passt zum N100 (4 Kerne) |
+| `EMILY_ELTERN_PIN_HASH` | leer lassen |
+
+Alles andere kann bleiben, wie es in `.env.example` steht.
+
+### 4. Bauen und starten
+
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+Der erste Start dauert einige Minuten (Images bauen, Modelle laden). Fertig ist EMILY, wenn `app`, `stt` und `tts` `healthy` sind.
+
+### 5. Stammzertifikat auf die Geräte
+
+Der NAS hat eine eigene, neue Zertifizierungsstelle. Exportiere das Stammzertifikat auf dem NAS und installiere es auf jedem Gerät, das Emily öffnet, wie unter [Zugriff von anderen Geräten](#zugriff-von-anderen-geräten-https) beschrieben:
+
+```sh
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./emily-root.crt
+```
+
+Das alte Stammzertifikat vom Windows-Rechner kannst du auf den Geräten danach löschen (Windows: `certmgr.msc` › Vertrauenswürdige Stammzertifizierungsstellen › „Caddy Local Authority“ mit dem älteren Datum). Die Datei `emily-root.crt` auf dem NAS kannst du nach dem Verteilen löschen.
+
+### 6. PIN anlegen und Sicherung einspielen
+
+1. Auf einem Gerät `https://<IP-des-NAS>:8443/eltern` öffnen (oder `https://emily.lan:8443/eltern`).
+2. Eine Eltern-PIN anlegen und den neuen Wiederherstellungscode aufbewahren. Der alte Code gilt hier nicht.
+3. **Einstellungen › Sichern und wiederherstellen**: die Datei auswählen und **Einspielen** klicken.
+
+Danach sind Einstellungen, Charakter, Schulstoff, Lernstand und Nutzungszahlen wie vorher. Lösche die Sicherungsdatei, wenn du sie nicht mehr brauchst, oder bewahre sie sicher auf.
+
+### Aktualisieren
+
+Per SSH im Projektordner:
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+Docker baut die Images neu und ersetzt die Container. Die Volumes bleiben, also auch PIN, Lernstand, Einstellungen, Modelle und Zertifikate. Vorher eine Sicherung herunterzuladen schadet nicht.
+
+### Sichern
+
+Die Sicherung aus dem Elternbereich ist zugleich das Backup:
+
+* Herunterladen nach größeren Änderungen (Charakter, Schulstoff) und sonst etwa einmal im Monat.
+* Einspielen ersetzt **alles** durch den Stand der Datei. Die PIN bleibt, wie sie ist.
+* Beim Einspielen prüft EMILY jeden Bereich mit denselben Regeln wie die Formulare. Ist etwas ungültig, wird gar nichts geändert.
+* Die Datei enthält den Lernstand deines Kindes. Lege sie dort ab, wo dein Kind sie nicht findet, und nicht in einen öffentlichen Cloud-Ordner.
+
+Nicht in der Sicherung sind die PIN, der Wiederherstellungscode, die Sprachmodelle (werden neu geladen) und Caddys Zertifikate. Gehen die Zertifikate verloren, zum Beispiel bei einem neuen NAS, verteilst du das Stammzertifikat einmal neu.
+
+### Alternative: Compose-Oberfläche von OMV
+
+Das Plugin openmediavault-compose kann Stacks auch in der Weboberfläche verwalten (**Dienste › Compose › Dateien**, Knöpfe Up, Down, Pull). **Das ist nicht getestet.** Laut OMV-Dokumentation legt das Plugin jede Compose-Datei als `<name>/<name>.yml` mit `<name>.env` in seinem eigenen Ordner ab. EMILY braucht aber die Unterordner aus dem Repository (`app`, `stt`, `tts`, `caddy`) zum Bauen und für die `Caddyfile`. Ob das Plugin das mitmacht, ist dort nicht beschrieben.
+
+Empfehlung: EMILY wie oben per SSH bauen und starten. In der OMV-Oberfläche siehst du die Container trotzdem unter **Dienste › Compose › Container**.
 
 ---
 
@@ -595,7 +711,7 @@ Diese Punkte richtest du im Router und im DNS-Filter ein, nicht im Code.
 * Die Sperre gilt nur für dieses Gerät, nicht für den Rechner mit EMILY. Der braucht `api.anthropic.com`.
 
 **Backup**
-* Volumes `data` und `caddy_data` regelmäßig sichern.
+* Regelmäßig eine Sicherung im Elternbereich herunterladen, siehe [Sichern](#sichern).
 
 ---
 
@@ -642,6 +758,7 @@ docker compose logs app stt
 | Browser warnt vor dem Zertifikat (`https://…:8443`) | Stammzertifikat auf diesem Gerät installieren und den Browser ganz neu starten. Stimmt die Adresse in der Adresszeile genau mit `EMILY_HOST_IP` oder einem Namen aus `EMILY_HOST_NAMES` überein? |
 | `https://…:8443` lädt gar nicht | `docker compose ps`: läuft `caddy`? Windows-Firewall für Docker im privaten Netzwerk erlauben. Erreicht das Gerät den Rechner überhaupt (pfSense-Regeln)? |
 | Nach einem Umzug oder neuer IP-Adresse passt das Zertifikat nicht | `EMILY_HOST_IP` anpassen, dann `docker compose up -d caddy` |
+| Sicherung lässt sich nicht einspielen | Die Meldung nennt den ungültigen Bereich. Nur Dateien aus „Sicherung herunterladen“ verwenden und nicht von Hand bearbeiten. Es wurde nichts geändert. |
 
 ---
 

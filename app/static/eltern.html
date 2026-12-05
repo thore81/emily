@@ -273,6 +273,21 @@
           </form>
           <p id="pin-fehler" class="fehler" role="alert"></p>
         </div>
+        <div class="karte">
+          <h2>Sichern und wiederherstellen</h2>
+          <p class="leise-text">Eine JSON-Datei mit allem, was du eingegeben hast: Einstellungen, Charakter, Schulstoff,
+            Lernstand und Nutzungszahlen. Die PIN und der Wiederherstellungscode sind nicht dabei.
+            Die Datei enthält den Lernstand deines Kindes: Bewahre sie so auf, dass dein Kind sie nicht findet.</p>
+          <div class="zeile">
+            <a class="knopf" href="/api/eltern/sicherung" download>Sicherung herunterladen</a>
+          </div>
+          <label for="sicherung-datei">Sicherung einspielen (ersetzt alle aktuellen Eingaben und den Lernstand)</label>
+          <div class="zeile">
+            <input id="sicherung-datei" type="file" accept="application/json,.json">
+            <button id="sicherung-einspielen" type="button" class="gefahr" disabled>Einspielen</button>
+          </div>
+          <p id="sicherung-fehler" class="fehler" role="alert"></p>
+        </div>
       </section>
 
       <!-- Lernstand -->

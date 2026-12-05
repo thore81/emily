@@ -14,3 +14,6 @@ app/tests/.tmpdata/
 *.pem
 *.key
 *.crt
+# Backups from the parents' area (contain the Lernstand)
+emily-sicherung-*.json
+lernstand-*.json

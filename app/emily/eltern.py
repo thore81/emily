@@ -15,18 +15,22 @@ from datetime import date
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .config import Settings
 from .llm import LLMError
 from .pin import hash_pin, new_recovery_code, normalize_code, verify_pin
 from .privacy import filter_text
+from .lernstand import clean_file
 from .store import DEFAULT_CHARAKTER, PinStore, today
 
 log = logging.getLogger("emily.eltern")
 
 COOKIE = "emily_eltern"
 MAX_FAILS = 5
+EXPORT_FORMAT = "emily-sicherung"
+EXPORT_VERSION = 1
+MAX_IMPORT_BYTES = 2 * 1024 * 1024
 LOCK_SECONDS = 300
 NAME_RE = re.compile(r"^[A-Za-zÄÖÜäöüßÀ-ÿ][A-Za-zÄÖÜäöüßÀ-ÿ \-]{0,19}$")
 
@@ -108,6 +112,48 @@ def _clean_list(items: list[str], max_len: int) -> list[str]:
         if item and item not in out:
             out.append(item)
     return out
+
+
+def _einstellungen_werte(body: EinstellungenIn) -> dict:
+    return {
+        "tageslimit_min": body.tageslimit_min,
+        "untertitel_standard": body.untertitel_standard,
+        "ortsliste": _clean_list(body.ortsliste, 160),
+        "sperrliste": _clean_list(body.sperrliste, 40),
+        "stt_modell": body.stt_modell,
+        "wort_einzeln": body.wort_einzeln,
+        "wortliste": body.wortliste,
+    }
+
+
+def _lernstoff_werte(body: LernstoffIn) -> dict:
+    vok, seen = [], set()
+    for v in body.vokabeln:
+        en, de = " ".join(v.en.split()), " ".join(v.de.split())
+        if en.lower() not in seen:
+            seen.add(en.lower())
+            vok.append({"en": en, "de": de})
+    return {
+        "vokabeln": vok,
+        "themen": _clean_list(body.themen, 80),
+        "grammatik": [{"thema": " ".join(g.thema.split()), "hinweis": " ".join(g.hinweis.split())}
+                      for g in body.grammatik],
+    }
+
+
+def _charakter_werte(body: CharakterIn, alt: str) -> dict | str:
+    """Cleaned character, or an error text for the parents."""
+    name = " ".join(body.name.split())
+    if not NAME_RE.match(name):
+        return "Der Name darf nur Buchstaben, Leerzeichen und Bindestriche enthalten."
+    text = body.beschreibung.replace("\r\n", "\n").strip()
+    # The description must not be able to close the persona block or look like a section heading.
+    if re.search(r"</?\s*persona", text, re.IGNORECASE) or re.search(r"^\s*#\s*\d", text, re.MULTILINE):
+        return "Bitte keine Abschnittsüberschriften wie „# 7“ und keine <persona>-Marken verwenden."
+    # A renamed figure must not keep the old name in its description (two names confuse the model).
+    for old in {alt, DEFAULT_CHARAKTER["name"]} - {name}:
+        text = re.sub(rf"\b{re.escape(old)}(?=s?\b)", name, text)
+    return {"name": name, "geschlecht": body.geschlecht, "beschreibung": text}
 
 
 def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today, limit_today) -> None:
@@ -268,15 +314,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
     async def einstellungen(body: EinstellungenIn, request: Request):
         if not authorised(request):
             return denied()
-        app.state.config.save({
-            "tageslimit_min": body.tageslimit_min,
-            "untertitel_standard": body.untertitel_standard,
-            "ortsliste": _clean_list(body.ortsliste, 160),
-            "sperrliste": _clean_list(body.sperrliste, 40),
-            "stt_modell": body.stt_modell,
-            "wort_einzeln": body.wort_einzeln,
-            "wortliste": body.wortliste,
-        })
+        app.state.config.save(_einstellungen_werte(body))
         return {"ok": True}
 
     @app.post("/api/eltern/ausnahme")
@@ -327,18 +365,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
     async def lernstoff_set(body: LernstoffIn, request: Request):
         if not authorised(request):
             return denied()
-        vok, seen = [], set()
-        for v in body.vokabeln:
-            en, de = " ".join(v.en.split()), " ".join(v.de.split())
-            if en.lower() not in seen:
-                seen.add(en.lower())
-                vok.append({"en": en, "de": de})
-        app.state.lernstoff.save({
-            "vokabeln": vok,
-            "themen": _clean_list(body.themen, 80),
-            "grammatik": [{"thema": " ".join(g.thema.split()), "hinweis": " ".join(g.hinweis.split())}
-                          for g in body.grammatik],
-        })
+        app.state.lernstoff.save(_lernstoff_werte(body))
         return {"ok": True}
 
     @app.post("/api/eltern/arbeitsblatt")
@@ -381,23 +408,13 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
     async def charakter_set(body: CharakterIn, request: Request):
         if not authorised(request):
             return denied()
-        name = " ".join(body.name.split())
-        if not NAME_RE.match(name):
-            return JSONResponse({"fehler": "Der Name darf nur Buchstaben, Leerzeichen und Bindestriche enthalten."},
-                                status_code=422)
-        text = body.beschreibung.replace("\r\n", "\n").strip()
-        # The description must not be able to close the persona block or look like a section heading.
-        if re.search(r"</?\s*persona", text, re.IGNORECASE) or re.search(r"^\s*#\s*\d", text, re.MULTILINE):
-            return JSONResponse({"fehler": "Bitte keine Abschnittsüberschriften wie „# 7“ und keine <persona>-Marken verwenden."},
-                                status_code=422)
-        # A renamed figure must not keep the old name in its description (two names confuse the model).
-        alt = app.state.charakter.get()["name"]
-        for old in {alt, DEFAULT_CHARAKTER["name"]} - {name}:
-            text = re.sub(rf"\b{re.escape(old)}(?=s?\b)", name, text)
-        app.state.charakter.save({"name": name, "geschlecht": body.geschlecht, "beschreibung": text})
+        werte = _charakter_werte(body, app.state.charakter.get()["name"])
+        if isinstance(werte, str):
+            return JSONResponse({"fehler": werte}, status_code=422)
+        app.state.charakter.save(werte)
         # Running conversations still contain the old name: start them fresh.
         app.state.sessions.drop_all()
-        return {"ok": True, "beschreibung": text}
+        return {"ok": True, "beschreibung": werte["beschreibung"]}
 
     @app.post("/api/eltern/charakter/standard")
     async def charakter_standard(request: Request):
@@ -406,6 +423,107 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.charakter.reset()
         app.state.sessions.drop_all()
         return {"ok": True}
+
+    # ---------- backup: export and import of everything the parents entered ----------
+
+    @app.get("/api/eltern/sicherung")
+    async def sicherung_export(request: Request):
+        """One JSON file with all inputs and the Lernstand. Never the PIN or the recovery code."""
+        if not authorised(request):
+            return denied()
+        cfg = app.state.config.get()
+        einst = {k: cfg[k] for k in EinstellungenIn.model_fields if k != "stt_modell"}
+        einst["stt_modell"] = cfg.get("stt_modell") or s.stt_default
+        tag = today(s.tz).isoformat()
+        data = {
+            "format": EXPORT_FORMAT,
+            "version": EXPORT_VERSION,
+            "erstellt": tag,
+            "einstellungen": einst,
+            "charakter": app.state.charakter.get(),
+            "lernstoff": app.state.lernstoff.get(),
+            "lernstand": app.state.lernstand.get(),
+            "nutzung": app.state.usage.all(),
+            "zaehler": app.state.counters.all(),
+            "uebungen": app.state.uebungen.all(),
+        }
+        log.info("sicherung exportiert")
+        return Response(
+            json.dumps(data, ensure_ascii=False, indent=2),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="emily-sicherung-{tag}.json"',
+                     "Cache-Control": "no-store"},
+        )
+
+    @app.post("/api/eltern/sicherung")
+    async def sicherung_import(request: Request):
+        """Replace all inputs and the Lernstand with a backup file. Everything is checked before anything is written."""
+        if not authorised(request):
+            return denied()
+        chunks, size = [], 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > MAX_IMPORT_BYTES:
+                return JSONResponse({"fehler": "Die Datei ist zu groß (höchstens 2 MB)."}, status_code=413)
+            chunks.append(chunk)
+        try:
+            data = json.loads(b"".join(chunks).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return JSONResponse({"fehler": "Das ist keine gültige JSON-Datei."}, status_code=422)
+        werte = _pruefe_sicherung(data, app.state.charakter.get()["name"])
+        if isinstance(werte, str):
+            return JSONResponse({"fehler": werte}, status_code=422)
+        app.state.config.save({**werte["einstellungen"], "ausnahme_datum": None})
+        app.state.charakter.save(werte["charakter"])
+        app.state.lernstoff.save(werte["lernstoff"])
+        if werte["lernstand"] is None:
+            app.state.lernstand.delete()
+        else:
+            app.state.lernstand.save(werte["lernstand"])
+        app.state.usage.replace(werte["nutzung"])
+        app.state.counters.replace(werte["zaehler"])
+        app.state.uebungen.replace(werte["uebungen"])
+        app.state.sessions.drop_all()  # running conversations use the old character and settings
+        log.info("sicherung importiert")
+        return {"ok": True, "name": werte["charakter"]["name"],
+                "sitzungen": len((werte["lernstand"] or {}).get("sitzungen", []))}
+
+
+def _pruefe_sicherung(data, alter_name: str) -> dict | str:
+    """Validate a backup file with the same rules as the forms. Returns cleaned values or an error text."""
+    if not isinstance(data, dict) or data.get("format") != EXPORT_FORMAT:
+        return "Das ist keine EMILY-Sicherung."
+    if data.get("version") != EXPORT_VERSION:
+        return "Diese Sicherung stammt aus einer anderen EMILY-Version."
+    bereiche = {"einstellungen": ("Einstellungen", EinstellungenIn),
+                "charakter": ("Charakter", CharakterIn),
+                "lernstoff": ("Schulstoff", LernstoffIn)}
+    geprueft = {}
+    for key, (titel, model) in bereiche.items():
+        try:
+            geprueft[key] = model.model_validate(data.get(key))
+        except ValidationError:
+            return f"Der Bereich „{titel}“ in der Sicherung ist ungültig."
+    einst = _einstellungen_werte(geprueft["einstellungen"])
+    charakter = _charakter_werte(geprueft["charakter"], alter_name)
+    if isinstance(charakter, str):
+        return charakter
+    lernstand = None
+    if data.get("lernstand") is not None:
+        try:
+            lernstand = clean_file(data["lernstand"], einst["sperrliste"])
+        except Exception:  # jsonschema.ValidationError and malformed values
+            lernstand = None
+        if lernstand is None:
+            return "Der Lernstand in der Sicherung ist ungültig."
+    tage = {}
+    for key in ("nutzung", "zaehler", "uebungen"):
+        wert = data.get(key, {})
+        if not isinstance(wert, dict):
+            return "Die Nutzungsdaten in der Sicherung sind ungültig."
+        tage[key] = wert
+    return {"einstellungen": einst, "charakter": charakter, "lernstoff": _lernstoff_werte(geprueft["lernstoff"]),
+            "lernstand": lernstand, **tage}
 
 
 def build_report(lernstand: dict | None, uebungen_tage: dict, heute: date, tage: int = 30) -> dict:

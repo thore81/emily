@@ -240,6 +240,30 @@ $("lernstand-loeschen").addEventListener("click", async () => {
   else melde(fehlerText(r), true);
 });
 
+// ---------- Sicherung ----------
+
+$("sicherung-datei").addEventListener("change", () => {
+  $("sicherung-einspielen").disabled = !$("sicherung-datei").files.length;
+  $("sicherung-fehler").textContent = "";
+});
+
+$("sicherung-einspielen").addEventListener("click", async () => {
+  const datei = $("sicherung-datei").files[0];
+  if (!datei) return;
+  if (datei.size > 2 * 1024 * 1024) { $("sicherung-fehler").textContent = "Die Datei ist zu groß (höchstens 2 MB)."; return; }
+  if (!window.confirm("Sicherung einspielen? Einstellungen, Charakter, Schulstoff und Lernstand werden durch die Datei ersetzt.")) return;
+  const r = await api("POST", "/api/eltern/sicherung", datei, { "Content-Type": "application/json" });
+  if (r.ok) {
+    $("sicherung-datei").value = "";
+    $("sicherung-einspielen").disabled = true;
+    $("sicherung-fehler").textContent = "";
+    melde(`Sicherung eingespielt: ${r.data.name}, ${r.data.sitzungen} Sitzungen im Lernstand.`);
+    await zeigeBereich();
+  } else {
+    $("sicherung-fehler").textContent = fehlerText(r);
+  }
+});
+
 // ---------- Bericht ----------
 
 const datumKurz = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });

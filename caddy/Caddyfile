@@ -1,0 +1,35 @@
+# HTTPS access for other devices in the home network (milestone 5).
+# Caddy is its own certificate authority (tls internal). Its root certificate must be installed once
+# on every device that opens Emily, see README "Zugriff von anderen Geräten (HTTPS)".
+# No access log: Caddy only logs its own start and certificate events, never requests.
+{
+	# Only HTTPS on 8443. The HTTP port stays inside the container (not published), so no redirect.
+	https_port 8443
+	http_port 8081
+	auto_https disable_redirects
+	# The container cannot (and must not) touch a trust store; the root certificate is installed by hand.
+	skip_install_trust
+	admin off
+	# Browsers send no server name (SNI) for IP addresses; then this certificate is used.
+	default_sni {$EMILY_HOST_IP}
+	servers {
+		protocols h1 h2
+	}
+}
+
+# Certificates only for these names; requests for any other name are refused.
+{$EMILY_HOST_IP} {$EMILY_HOST_NAMES} {
+	tls internal
+
+	request_body {
+		max_size 5MB
+	}
+
+	# No HSTS: it applies to the host name on every port, and http://localhost:8080 must keep working.
+	# 8443 has no HTTP listener anyway.
+	header -Server
+
+	reverse_proxy app:8000 {
+		header_up X-Forwarded-Proto https
+	}
+}

@@ -4,14 +4,15 @@ EMILY ist ein Englischtrainer für Kinder der 5. Klasse aus dem Leiningerland. D
 
 Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, übersetzt keine Arbeitsblätter und lässt sich nicht umstellen. Zeitlimit, Schulstoff und Charakter legen die Eltern in einem Elternbereich fest, der mit einer PIN geschützt ist.
 
-**Stand:** Meilensteine 1 bis 4 sind fertig:
+**Stand:** Meilensteine 1 bis 5 sind fertig:
 
 * Text- und Sprachchat
 * Zeitlimit
 * Elternbereich
 * Lernstand und Berichte
+* HTTPS über Caddy für andere Geräte im Heimnetz
 
-Noch offen sind HTTPS über Caddy (Meilenstein 5) und eine Umzugsanleitung für ein NAS (Meilenstein 6).
+Noch offen ist eine Umzugsanleitung für ein NAS (Meilenstein 6).
 
 ---
 
@@ -20,11 +21,13 @@ Noch offen sind HTTPS über Caddy (Meilenstein 5) und eine Umzugsanleitung für 
 1. [Was Emily kann](#was-emily-kann)
 2. [Aufbau](#aufbau)
 3. [Installation](#installation)
-4. [Elternbereich](#elternbereich)
-5. [Einstellungen in `.env`](#einstellungen-in-env)
-6. [Zeitlimit, Lernstand, Datenschutz](#zeitlimit-lernstand-datenschutz)
-7. [Tests](#tests)
-8. [Fehlerbehebung](#fehlerbehebung)
+4. [Zugriff von anderen Geräten (HTTPS)](#zugriff-von-anderen-geräten-https)
+5. [Elternbereich](#elternbereich)
+6. [Einstellungen in `.env`](#einstellungen-in-env)
+7. [Zeitlimit, Lernstand, Datenschutz](#zeitlimit-lernstand-datenschutz)
+8. [Netzwerk-Checkliste](#netzwerk-checkliste)
+9. [Tests](#tests)
+10. [Fehlerbehebung](#fehlerbehebung)
 
 ---
 
@@ -59,6 +62,14 @@ EMILY läuft als `docker compose`-Stack mit diesen Diensten:
 | `stt` | Spracherkennung, lokal mit faster-whisper (CPU, int8) | nur intern: kein Port nach außen, kein Internet |
 | `tts` | Sprachausgabe, lokal mit Piper, zwei Stimmen | nur intern: kein Port nach außen, kein Internet |
 | `modelle-stt`, `modelle-tts` | Laden beim ersten Start die Modelle ins Volume `models` und beenden sich danach | Internet, nur beim Start |
+| `caddy` | HTTPS-Zugang auf Port 8443 für andere Geräte, mit eigener Zertifizierungsstelle (`tls internal`) | erreicht nur `app`, nicht `stt`/`tts` |
+
+Zwei Zugänge:
+
+| Adresse | Für |
+|---|---|
+| `http://localhost:8080` | nur diesen Rechner (Tests, Elternbereich am eigenen PC) |
+| `https://<IP-des-Rechners>:8443` | andere Geräte im Heimnetz, zum Beispiel den Rechner oder das Tablet des Kindes |
 
 Daten liegen in diesen Volumes:
 
@@ -66,7 +77,7 @@ Daten liegen in diesen Volumes:
 |---|---|
 | `data` | Einstellungen, Zähler, Lernstand, Schulstoff, Charakter |
 | `models` | Whisper- und Piper-Modelle |
-| `caddy_data` | wird erst ab Meilenstein 5 genutzt |
+| `caddy_data` | Zertifizierungsstelle und Zertifikate von Caddy |
 
 Die wichtigsten Dateien:
 
@@ -174,7 +185,7 @@ PIN vergessen? Lege einfach mit denselben Schritten eine neue PIN an.
 
 Hast du `APP_PORT` geändert, nimm deinen Port statt 8080.
 
-Über HTTP erlauben Browser das Mikrofon nur auf `localhost`. Deshalb ist der Port an `127.0.0.1` gebunden und nur auf diesem Rechner erreichbar. Zugriff vom Tablet oder vom Rechner des Kindes im Heimnetz kommt mit HTTPS in Meilenstein 5.
+Über HTTP erlauben Browser das Mikrofon nur auf `localhost`. Deshalb ist der Port an `127.0.0.1` gebunden und nur auf diesem Rechner erreichbar. Für andere Geräte im Heimnetz gibt es den HTTPS-Zugang, siehe [Zugriff von anderen Geräten](#zugriff-von-anderen-geräten-https).
 
 Tipp für Windows: `http://127.0.0.1:8080` lädt spürbar schneller als `http://localhost:8080`, weil Windows bei `localhost` zuerst IPv6 versucht.
 
@@ -188,7 +199,110 @@ git pull
 docker compose up -d --build
 ```
 
-Einstellungen, Lernstand und Modelle bleiben dabei erhalten, denn sie liegen in den Volumes.
+Einstellungen, Lernstand, Modelle und Zertifikate bleiben dabei erhalten, denn sie liegen in den Volumes.
+
+---
+
+## Zugriff von anderen Geräten (HTTPS)
+
+Andere Geräte im Heimnetz, zum Beispiel der Rechner oder das Tablet des Kindes, öffnen Emily über `https://<IP-des-Rechners>:8443`. Browser erlauben das Mikrofon dort nur über HTTPS mit einem Zertifikat, dem sie vertrauen.
+
+Caddy ist dafür seine eigene kleine Zertifizierungsstelle (`tls internal`). Damit ein Gerät Caddys Zertifikaten vertraut, installierst du auf jedem Gerät einmal Caddys **Stammzertifikat**. Das ist nur auf den Geräten nötig, die Emily öffnen, nicht auf dem Rechner, auf dem Docker läuft.
+
+### 1. Adresse festlegen
+
+1. IP-Adresse des Rechners herausfinden. Unter Windows:
+
+   ```powershell
+   ipconfig
+   ```
+
+   Nimm die „IPv4-Adresse“ des Adapters im Heimnetz, zum Beispiel `192.168.1.50`. Adressen von VPN, WSL oder VirtualBox passen nicht.
+
+   Gib dem Rechner im Router (pfSense: DHCP Static Mapping) eine feste Adresse. Ändert sich die Adresse, passt das Zertifikat nicht mehr.
+
+2. In `.env` eintragen:
+
+   ```
+   EMILY_HOST_IP=192.168.1.50
+   ```
+
+   Hast du im Router einen Namen angelegt, zum Beispiel `emily.lan`, trage ihn zusätzlich ein. Mehrere Namen trennst du durch Leerzeichen:
+
+   ```
+   EMILY_HOST_NAMES=emily.lan
+   ```
+
+   Trage hier nicht `localhost` ein. Auf dem Docker-Rechner selbst bleibt `http://localhost:8080` der richtige Weg.
+
+3. Caddy neu starten:
+
+   ```powershell
+   docker compose up -d caddy
+   ```
+
+Caddy stellt nur für diese Adresse und diese Namen Zertifikate aus. Anfragen für andere Namen lehnt Caddy ab.
+
+### 2. Stammzertifikat exportieren
+
+Auf dem Rechner, auf dem Docker läuft, im Projektordner:
+
+```powershell
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./emily-root.crt
+```
+
+Die Datei `emily-root.crt` enthält nur den öffentlichen Teil. Der private Schlüssel bleibt im Volume `caddy_data`. `*.crt` steht in `.gitignore`.
+
+Bringe die Datei auf das Gerät des Kindes, zum Beispiel per USB-Stick.
+
+Prüfe danach, ob die Datei unterwegs nicht vertauscht wurde: Der Fingerabdruck muss auf beiden Geräten gleich sein.
+
+```powershell
+certutil -hashfile emily-root.crt SHA256
+```
+
+### 3. Stammzertifikat unter Windows installieren
+
+**Mit der Maus:**
+
+1. Doppelklick auf `emily-root.crt`, dann „Zertifikat installieren…“.
+2. Speicherort: **Lokaler Computer**, dann „Weiter“. Die Nachfrage der Benutzerkontensteuerung bestätigst du als Administrator.
+3. „Alle Zertifikate in folgendem Speicher speichern“ wählen, dann „Durchsuchen…“.
+4. **Vertrauenswürdige Stammzertifizierungsstellen** wählen, „OK“, „Weiter“, „Fertig stellen“.
+5. Den Browser ganz schließen und neu öffnen.
+
+**Oder in PowerShell als Administrator:**
+
+```powershell
+Import-Certificate -FilePath .\emily-root.crt -CertStoreLocation Cert:\LocalMachine\Root
+```
+
+Edge und Chrome nutzen den Windows-Zertifikatspeicher direkt. Firefox übernimmt ihn, wenn in `about:config` die Option `security.enterprise_roots.enabled` auf `true` steht. Das ist unter Windows meist schon so.
+
+Das Zertifikat heißt „Caddy Local Authority – 2026 ECC Root“ und ist 10 Jahre gültig. Die Zertifikate für die Adresse erneuert Caddy selbst.
+
+**Andere Geräte, kurz:**
+
+* **Android:** Einstellungen › Sicherheit › Verschlüsselung und Anmeldedaten › Zertifikat installieren › CA-Zertifikat.
+* **iPad/iPhone:** Datei öffnen und das Profil installieren. Danach unter Einstellungen › Allgemein › Info › Zertifikatsvertrauenseinstellungen das volle Vertrauen einschalten.
+
+### 4. Öffnen
+
+* Kinderseite: `https://192.168.1.50:8443` (deine Adresse)
+* Elternbereich: `https://192.168.1.50:8443/eltern`
+
+Ist im Browser ein Schloss ohne Warnung zu sehen, ist alles richtig. Beim ersten Druck auf die Sprechtaste fragt der Browser nach dem Mikrofon.
+
+**Wichtig:** Wurde das Volume `caddy_data` gelöscht, erzeugt Caddy eine neue Zertifizierungsstelle. Dann musst du das Stammzertifikat neu exportieren und auf allen Geräten neu installieren. Das alte kannst du dort entfernen (Windows: `certmgr.msc` › Vertrauenswürdige Stammzertifizierungsstellen).
+
+### Was Caddy tut und was nicht
+
+* Caddy leitet nur an `app` weiter. Spracherkennung und Sprachausgabe erreicht Caddy nicht.
+* Caddy schreibt kein Zugriffsprotokoll, nur Start- und Zertifikatsmeldungen.
+* Anfragen über 5 MB lehnt Caddy ab. Die App prüft danach ihre eigenen, strengeren Grenzen.
+* Über HTTPS setzt die App ihre Cookies mit `Secure`. Über `http://localhost` geht das nicht, dort bleiben sie ohne `Secure`.
+* Caddy sendet kein HSTS, denn HSTS gälte für den Namen auf allen Ports und würde `http://localhost:8080` stören. Port 8443 spricht ohnehin nur HTTPS.
+* Windows-Firewall: Fragt Windows beim ersten Start nach, erlaube Docker den Zugriff im **privaten** Netzwerk.
 
 ---
 
@@ -345,10 +459,16 @@ Zu `EMILY_THINKING`:
 
 ### Zugang
 
+Nach einer Änderung an diesen Werten: `docker compose up -d app caddy`.
+
 | Variable | Standard | Bedeutung |
 |---|---|---|
 | `APP_BIND` | `127.0.0.1` | Adresse, an die der Zugang gebunden ist. Nur ändern, wenn du weißt warum: Über HTTP darf der Browser das Mikrofon nur auf `localhost` nutzen. |
 | `APP_PORT` | `8080` | Port des Zugangs |
+| `EMILY_HOST_IP` | `127.0.0.1` | IP-Adresse dieses Rechners im Heimnetz. Für sie stellt Caddy das HTTPS-Zertifikat aus. |
+| `EMILY_HOST_NAMES` | leer | Weitere Namen für das Zertifikat, durch Leerzeichen getrennt, zum Beispiel `emily.lan`. Nicht `localhost`. |
+| `HTTPS_BIND` | `0.0.0.0` | Adresse, an die der HTTPS-Zugang gebunden ist. `0.0.0.0` heißt: alle Netzwerkadapter. |
+| `HTTPS_PORT` | `8443` | Port des HTTPS-Zugangs |
 
 ### Spracherkennung (stt)
 
@@ -439,7 +559,37 @@ Vor jedem Aufruf der Claude API ersetzt ein Filter durch `[privat]`:
 | `einstellungen.json`, `lernstoff.json`, `charakter.json` | Einstellungen der Eltern |
 | `lernstand.json` | Lernstand |
 
-Sichere das Volume regelmäßig.
+Sichere das Volume `data` regelmäßig, am besten zusammen mit `caddy_data`. Ohne `caddy_data` brauchen alle Geräte ein neues Stammzertifikat.
+
+---
+
+## Netzwerk-Checkliste
+
+Diese Punkte richtest du im Router und im DNS-Filter ein, nicht im Code.
+
+**pfSense**
+* Das Gerät des Kindes darf nur `https://<IP-des-Rechners>:8443` erreichen, nicht Port 8080.
+* Der Rechner mit EMILY darf ausgehend `api.anthropic.com` auf Port 443 erreichen.
+* Ausgehendes DNS und DNS über HTTPS vom Gerät des Kindes nur über AdGuard erlauben.
+* Host Override für einen Namen wie `emily.lan`, damit niemand die IP-Adresse auswendig lernen muss. Den Namen dann in `EMILY_HOST_NAMES` eintragen.
+* Feste IP-Adresse (DHCP Static Mapping) für den Rechner mit EMILY, damit das Zertifikat passt.
+
+**AdGuard Home**
+* Für das Gerät des Kindes eigene Regeln, die KI-Chats sperren, zum Beispiel:
+
+  ```
+  ||claude.ai^
+  ||anthropic.com^
+  ||chatgpt.com^
+  ||openai.com^
+  ||gemini.google.com^
+  ||copilot.microsoft.com^
+  ```
+
+* Die Sperre gilt nur für dieses Gerät, nicht für den Rechner mit EMILY. Der braucht `api.anthropic.com`.
+
+**Backup**
+* Volumes `data` und `caddy_data` regelmäßig sichern.
 
 ---
 
@@ -482,6 +632,9 @@ docker compose logs app stt
 | Erkennung ungenau | Im Elternbereich „genau (small)“ wählen. Nah am Mikrofon sprechen und die Taste erst nach dem Satz loslassen. |
 | Elternbereich meldet „Es ist noch keine Eltern-PIN eingerichtet“ | [Eltern-PIN anlegen](#4-eltern-pin-anlegen), dann `docker compose up -d app` |
 | Elternbereich gesperrt | Nach 5 falschen PINs 5 Minuten warten. |
+| Browser warnt vor dem Zertifikat (`https://…:8443`) | Stammzertifikat auf diesem Gerät installieren und den Browser ganz neu starten. Stimmt die Adresse in der Adresszeile genau mit `EMILY_HOST_IP` oder einem Namen aus `EMILY_HOST_NAMES` überein? |
+| `https://…:8443` lädt gar nicht | `docker compose ps`: läuft `caddy`? Windows-Firewall für Docker im privaten Netzwerk erlauben. Erreicht das Gerät den Rechner überhaupt (pfSense-Regeln)? |
+| Nach einem Umzug oder neuer IP-Adresse passt das Zertifikat nicht | `EMILY_HOST_IP` anpassen, dann `docker compose up -d caddy` |
 
 ---
 

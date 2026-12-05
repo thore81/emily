@@ -51,6 +51,23 @@ CSP = (
     "base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 )
 
+def _is_https(request: Request) -> bool:
+    """True if the browser talks HTTPS: directly, or through Caddy (which sets X-Forwarded-Proto).
+
+    Port 8080 is bound to 127.0.0.1, so only this computer could fake the header, and the only effect
+    would be a Secure cookie that its own HTTP page then cannot use.
+    """
+    return request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower() == "https"
+
+
+def _mark_cookies_secure(response: Response) -> None:
+    """Over HTTPS every cookie gets the Secure flag; on http://localhost it must stay off."""
+    raw = response.raw_headers
+    for i, (key, value) in enumerate(raw):
+        if key.lower() == b"set-cookie" and b"; secure" not in value.lower():
+            raw[i] = (key, value + b"; Secure")
+
+
 FALLBACK_LINES = {
     "error": [Line("en", "Oh, I can't hear you right now."), Line("de", "Emily ist gerade nicht erreichbar. Versuch es gleich noch einmal.")],
     "refusal": [Line("en", "Let's talk about something else. What do you like to do?")],
@@ -191,6 +208,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
         response.headers["Cache-Control"] = "no-store"
+        if _is_https(request):
+            _mark_cookies_secure(response)
         return response
 
     def _session(request: Request) -> Session | None:

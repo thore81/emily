@@ -94,7 +94,25 @@ services:
     cap_drop: [ALL]
     restart: "no"
 
-  # Milestone 5: caddy (HTTPS, tls internal) on 8443
+  # HTTPS for other devices in the network (tls internal = own certificate authority).
+  caddy:
+    <<: *hardening
+    image: caddy:2.11.9-alpine
+    environment:
+      EMILY_HOST_IP: ${EMILY_HOST_IP:-127.0.0.1}
+      EMILY_HOST_NAMES: ${EMILY_HOST_NAMES:-}
+    ports:
+      - "${HTTPS_BIND:-0.0.0.0}:${HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # certificate authority and certificates; back it up with `data`
+    tmpfs:
+      - /tmp
+      - /config                 # autosave of the loaded config, not needed across restarts
+    networks: [extern]          # reaches app; no access to stt/tts
+    depends_on:
+      app:
+        condition: service_healthy
 
 networks:
   extern: {}

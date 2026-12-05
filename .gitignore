@@ -13,3 +13,4 @@ app/tests/.tmpdata/
 !.env.example
 *.pem
 *.key
+*.crt

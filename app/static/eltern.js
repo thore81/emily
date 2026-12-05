@@ -45,7 +45,7 @@ function zeigeAnmeldung() {
 
 async function zeigeBereich() {
   zeigePanel("bereich");
-  const st = await api("GET", "/api/eltern/status");
+  const st = await api("GET", "api/eltern/status");
   const ohneCode = !st.data.code_vorhanden;
   $("pin-hinweis").textContent = ohneCode
     ? "Es gibt noch keinen Wiederherstellungscode. Ändere die PIN einmal (sie darf auch gleich bleiben), dann bekommst du einen."
@@ -79,7 +79,7 @@ function leere(...ids) { ids.forEach((id) => { $(id).value = ""; }); }
 $("login-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   $("login-fehler").textContent = "";
-  const r = await api("POST", "/api/eltern/login", { pin: $("pin").value });
+  const r = await api("POST", "api/eltern/login", { pin: $("pin").value });
   $("pin").value = "";
   if (r.ok) await zeigeBereich();
   else $("login-fehler").textContent = fehlerText(r);
@@ -90,14 +90,14 @@ $("einrichten-form").addEventListener("submit", async (ev) => {
   $("einrichten-fehler").textContent = "";
   const pin = neuePin("neu-pin1", "neu-pin2", "einrichten-fehler");
   if (pin === null) return;
-  const r = await api("POST", "/api/eltern/einrichten", { pin });
+  const r = await api("POST", "api/eltern/einrichten", { pin });
   leere("neu-pin1", "neu-pin2");
   if (r.ok) zeigeCode(r.data.code);
   else $("einrichten-fehler").textContent = fehlerText(r);
 });
 
 $("vergessen").addEventListener("click", async () => {
-  const s = await api("GET", "/api/eltern/status");
+  const s = await api("GET", "api/eltern/status");
   $("kein-code").hidden = !!s.data.code_vorhanden;
   $("reset-form").hidden = !s.data.code_vorhanden;
   $("reset-fehler").textContent = "";
@@ -112,7 +112,7 @@ $("reset-form").addEventListener("submit", async (ev) => {
   $("reset-fehler").textContent = "";
   const pin = neuePin("reset-pin1", "reset-pin2", "reset-fehler");
   if (pin === null) return;
-  const r = await api("POST", "/api/eltern/zuruecksetzen", { code: $("reset-code").value, pin });
+  const r = await api("POST", "api/eltern/zuruecksetzen", { code: $("reset-code").value, pin });
   leere("reset-pin1", "reset-pin2");
   if (r.ok) { leere("reset-code"); zeigeCode(r.data.code); }
   else $("reset-fehler").textContent = fehlerText(r);
@@ -123,7 +123,7 @@ $("pin-form").addEventListener("submit", async (ev) => {
   $("pin-fehler").textContent = "";
   const neu = neuePin("pin-neu1", "pin-neu2", "pin-fehler");
   if (neu === null) return;
-  const r = await api("POST", "/api/eltern/pin", { alt: $("pin-alt").value, neu, neuer_code: $("pin-neuer-code").checked });
+  const r = await api("POST", "api/eltern/pin", { alt: $("pin-alt").value, neu, neuer_code: $("pin-neuer-code").checked });
   leere("pin-alt", "pin-neu1", "pin-neu2");
   $("pin-neuer-code").checked = false;
   if (!r.ok) { $("pin-fehler").textContent = fehlerText(r); return; }
@@ -132,7 +132,7 @@ $("pin-form").addEventListener("submit", async (ev) => {
 });
 
 $("abmelden").addEventListener("click", async () => {
-  await api("POST", "/api/eltern/logout", {});
+  await api("POST", "api/eltern/logout", {});
   zeigeAnmeldung();
 });
 
@@ -165,7 +165,7 @@ function uebung(u, art) {
 }
 
 async function ladeUebersicht() {
-  const r = await api("GET", "/api/eltern/uebersicht");
+  const r = await api("GET", "api/eltern/uebersicht");
   if (!r.ok) return;
   const d = r.data;
   const limit = d.limit_heute === null ? "kein Limit (Ausnahme)" : `${d.limit_heute} Minuten`;
@@ -201,26 +201,36 @@ async function ladeUebersicht() {
   $("orte").value = (e.ortsliste || []).join("\n");
   $("sperre").value = (e.sperrliste || []).join("\n");
 
+  const ul = $("adressen");
+  ul.replaceChildren();
+  (d.adressen || []).forEach((url) => {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = url; a.textContent = url;
+    li.appendChild(a); ul.appendChild(li);
+  });
+  await ladeSchluessel();
+
   $("stufe").textContent = d.stufe || "noch keine";
   $("lernstand-json").textContent = d.lernstand ? JSON.stringify(d.lernstand, null, 2) : "Noch kein Lernstand gespeichert.";
 }
 
 $("ausnahme").addEventListener("change", async () => {
-  const r = await api("POST", "/api/eltern/ausnahme", { heute: $("ausnahme").checked });
+  const r = await api("POST", "api/eltern/ausnahme", { heute: $("ausnahme").checked });
   if (r.ok) { melde($("ausnahme").checked ? "Heute gilt kein Zeitlimit." : "Das Tageslimit gilt wieder."); await ladeUebersicht(); }
   else melde(fehlerText(r), true);
 });
 
 $("demo").addEventListener("click", async () => {
-  const r = await api("POST", "/api/eltern/demo", {});
-  if (r.ok) window.location.href = "/";
+  const r = await api("POST", "api/eltern/demo", {});
+  if (r.ok) window.location.href = "./";
   else melde(fehlerText(r), true);
 });
 
 const zeilenListe = (text) => text.split("\n").map((s) => s.trim()).filter(Boolean);
 
 $("einstellungen-speichern").addEventListener("click", async () => {
-  const r = await api("POST", "/api/eltern/einstellungen", {
+  const r = await api("POST", "api/eltern/einstellungen", {
     tageslimit_min: Number($("limit").value),
     untertitel_standard: $("untertitel").checked,
     stt_modell: $("stt-modell").value,
@@ -235,8 +245,43 @@ $("einstellungen-speichern").addEventListener("click", async () => {
 
 $("lernstand-loeschen").addEventListener("click", async () => {
   if (!window.confirm("Lernstand wirklich löschen? Das lässt sich nicht rückgängig machen.")) return;
-  const r = await api("POST", "/api/eltern/lernstand/loeschen", {});
+  const r = await api("POST", "api/eltern/lernstand/loeschen", {});
   if (r.ok) { melde("Lernstand gelöscht."); await ladeUebersicht(); }
+  else melde(fehlerText(r), true);
+});
+
+// ---------- Claude-API-Schlüssel ----------
+
+function zeigeSchluessel(d) {
+  const quelle = { elternbereich: "im Elternbereich gespeichert", env: "aus der Datei .env" }[d.quelle];
+  $("key-status").textContent = d.quelle
+    ? `Schlüssel …${d.ende}, ${quelle}.` + (d.bereit ? "" : " Die Verbindung zur Claude API ist nicht bereit.")
+    : "Es ist noch kein Schlüssel hinterlegt. Ohne Schlüssel kann Emily nicht antworten.";
+  $("key-status").classList.toggle("warnung", !d.quelle || !d.bereit);
+  $("key-loeschen").hidden = d.quelle !== "elternbereich";
+}
+
+async function ladeSchluessel() {
+  const r = await api("GET", "api/eltern/apikey");
+  if (r.ok) zeigeSchluessel(r.data);
+}
+
+$("key-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const key = $("key-neu").value.trim();
+  $("key-fehler").textContent = "";
+  if (!/^sk-ant-[A-Za-z0-9_-]{20,250}$/.test(key)) { $("key-fehler").textContent = "Das sieht nicht wie ein Claude-API-Schlüssel aus."; return; }
+  $("key-fehler").textContent = "Prüfe …";
+  const r = await api("POST", "api/eltern/apikey", { key });
+  $("key-fehler").textContent = "";
+  if (r.ok) { $("key-neu").value = ""; zeigeSchluessel(r.data); melde("Schlüssel geprüft und gespeichert."); }
+  else $("key-fehler").textContent = fehlerText(r);
+});
+
+$("key-loeschen").addEventListener("click", async () => {
+  if (!window.confirm("Schlüssel aus dem Elternbereich entfernen? Danach gilt nur noch ein Schlüssel aus .env, falls vorhanden.")) return;
+  const r = await api("POST", "api/eltern/apikey/loeschen", {});
+  if (r.ok) { zeigeSchluessel(r.data); melde("Schlüssel entfernt."); }
   else melde(fehlerText(r), true);
 });
 
@@ -252,7 +297,7 @@ $("sicherung-einspielen").addEventListener("click", async () => {
   if (!datei) return;
   if (datei.size > 2 * 1024 * 1024) { $("sicherung-fehler").textContent = "Die Datei ist zu groß (höchstens 2 MB)."; return; }
   if (!window.confirm("Sicherung einspielen? Einstellungen, Charakter, Schulstoff und Lernstand werden durch die Datei ersetzt.")) return;
-  const r = await api("POST", "/api/eltern/sicherung", datei, { "Content-Type": "application/json" });
+  const r = await api("POST", "api/eltern/sicherung", datei, { "Content-Type": "application/json" });
   if (r.ok) {
     $("sicherung-datei").value = "";
     $("sicherung-einspielen").disabled = true;
@@ -281,7 +326,7 @@ function punkte(ul, eintraege) {
 }
 
 async function ladeBericht() {
-  const r = await api("GET", "/api/eltern/bericht");
+  const r = await api("GET", "api/eltern/bericht");
   if (!r.ok) return;
   const d = r.data;
   $("b-stufe").textContent = d.stufe || "noch keine (wird nach der ersten Sitzung eingeschätzt)";
@@ -349,7 +394,7 @@ document.querySelectorAll("[data-neu]").forEach((k) => {
 });
 
 async function ladeSchulstoff() {
-  const r = await api("GET", "/api/eltern/lernstoff");
+  const r = await api("GET", "api/eltern/lernstoff");
   if (!r.ok) return;
   ["vokabeln", "themen", "grammatik"].forEach((id) => $(id).replaceChildren());
   r.data.vokabeln.forEach((v) => neu.vokabel(v));
@@ -367,7 +412,7 @@ async function speichereSchulstoff() {
     themen: werte("themen").map(([t]) => t).filter(Boolean),
     grammatik: werte("grammatik").filter(([t]) => t).map(([thema, hinweis]) => ({ thema, hinweis })),
   };
-  const r = await api("POST", "/api/eltern/lernstoff", body);
+  const r = await api("POST", "api/eltern/lernstoff", body);
   if (r.ok) { melde("Schulstoff gespeichert."); await ladeSchulstoff(); }
   else melde(r.status === 422 ? "Höchstens 80 Vokabeln, 20 Themen, 10 Grammatikthemen; Einträge bis 80 Zeichen." : fehlerText(r), true);
 }
@@ -424,7 +469,7 @@ $("analysieren").addEventListener("click", async () => {
   melde("Das Bild wird ausgewertet … (bis zu einer Minute)");
   try {
     const blob = await verkleinere(datei);
-    const r = await api("POST", "/api/eltern/arbeitsblatt", blob, { "Content-Type": "image/jpeg" });
+    const r = await api("POST", "api/eltern/arbeitsblatt", blob, { "Content-Type": "image/jpeg" });
     if (!r.ok) { melde(fehlerText(r), true); return; }
     vorschlag = r.data;
     $("analyse-art").textContent = `Erkannt: ${ARTEN[vorschlag.art] || vorschlag.art}`;
@@ -466,7 +511,7 @@ function zaehleCharakter() { $("ch-zaehler").textContent = String($("ch-text").v
 $("ch-text").addEventListener("input", zaehleCharakter);
 
 async function ladeCharakter() {
-  const r = await api("GET", "/api/eltern/charakter");
+  const r = await api("GET", "api/eltern/charakter");
   if (!r.ok) return;
   $("ch-name").value = r.data.name;
   $("ch-geschlecht").value = r.data.geschlecht;
@@ -476,7 +521,7 @@ async function ladeCharakter() {
 }
 
 $("ch-speichern").addEventListener("click", async () => {
-  const r = await api("POST", "/api/eltern/charakter", {
+  const r = await api("POST", "api/eltern/charakter", {
     name: $("ch-name").value.trim(),
     geschlecht: $("ch-geschlecht").value,
     beschreibung: $("ch-text").value,
@@ -491,7 +536,7 @@ $("ch-speichern").addEventListener("click", async () => {
 
 $("ch-standard").addEventListener("click", async () => {
   if (!window.confirm("Name und Charakter auf Emily zurücksetzen?")) return;
-  const r = await api("POST", "/api/eltern/charakter/standard", {});
+  const r = await api("POST", "api/eltern/charakter/standard", {});
   if (r.ok) { melde("Zurückgesetzt."); await ladeCharakter(); }
   else melde(fehlerText(r), true);
 });
@@ -499,7 +544,7 @@ $("ch-standard").addEventListener("click", async () => {
 // ---------- Start ----------
 
 (async () => {
-  const r = await api("GET", "/api/eltern/status");
+  const r = await api("GET", "api/eltern/status");
   if (!r.data.eingerichtet) {
     zeigePanel("einrichtung");
     $("neu-pin1").focus();

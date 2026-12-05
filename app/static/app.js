@@ -99,7 +99,7 @@ function stoppeWiedergabe() {
 }
 
 async function holeTon(tonId, n) {
-  const r = await fetch(`/api/ton/${tonId}/${n}`, { credentials: "same-origin" });
+  const r = await fetch(`api/ton/${tonId}/${n}`, { credentials: "same-origin" });
   if (!r.ok) throw new Error("ton");
   return URL.createObjectURL(await r.blob());
 }
@@ -168,7 +168,7 @@ function pruefeEnde(r) {
 async function puls() {
   if (beendet || document.visibilityState !== "visible") return;
   try {
-    const r = await post("/api/puls", {});
+    const r = await post("api/puls", {});
     if (!r.ok) return;
     if (r.data.ende) zeigeEnde();
     else if (r.data.bald && !baldGezeigt) {
@@ -309,7 +309,7 @@ document.getElementById("woerter-download").addEventListener("click", uebungsbla
 async function starte() {
   setzeBeschaeftigt(true, `${NAME} kommt …`);
   try {
-    const r = await post("/api/start", {});
+    const r = await post("api/start", {});
     if (r.ok) {
       const v = r.data.verlauf || [];
       zeigeWoerter(r.data.woerter);
@@ -340,7 +340,7 @@ form.addEventListener("submit", async (ev) => {
   stoppeWiedergabe();
   setzeBeschaeftigt(true, `${NAME} denkt nach …`);
   try {
-    const r = await post("/api/chat", { text });
+    const r = await post("api/chat", { text });
     if (r.ok) {
       zeigeAntwort(r.data);
       input.value = "";
@@ -444,7 +444,7 @@ async function sendeAufnahme() {
   messung.start = performance.now();
   setzeBeschaeftigt(true, `${NAME} denkt nach …`);
   try {
-    const r = await fetch("/api/sprache", {
+    const r = await fetch("api/sprache", {
       method: "POST",
       headers: { "Content-Type": typ.split(";")[0] },
       credentials: "same-origin",
@@ -512,15 +512,15 @@ function setzeName(name) {
 }
 
 document.getElementById("demo-ende").addEventListener("click", async () => {
-  await post("/api/demo/ende", {});
-  window.location.href = "/eltern";
+  await post("api/demo/ende", {});
+  window.location.href = "eltern";
 });
 
 async function init() {
   aktualisiereZaehler();
   let st = {};
   try {
-    const r = await fetch("/api/status", { credentials: "same-origin" });
+    const r = await fetch("api/status", { credentials: "same-origin" });
     st = await r.json();
   } catch (_) { /* defaults */ }
   setzeName(st.name);

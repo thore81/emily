@@ -53,6 +53,8 @@ class Settings:
     default_daily_minutes: int = field(default_factory=lambda: _int("EMILY_DAILY_MINUTES", 15, 1, 30))
     tz: ZoneInfo = ZoneInfo("Europe/Berlin")
     cookie_secure: bool = field(default_factory=lambda: os.environ.get("EMILY_COOKIE_SECURE", "0") == "1")
+    # Path prefix the app is served under ("/emily" in the container, "" in tests). See main.with_prefix.
+    base_path: str = ""
 
 
 def load_settings() -> Settings:

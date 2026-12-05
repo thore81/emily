@@ -12,6 +12,7 @@ Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, überse
 * Lernstand und Berichte
 * HTTPS über Caddy für andere Geräte im Heimnetz
 * Umzug auf ein NAS mit openmediavault und Sicherung als JSON-Datei im Elternbereich
+* Erreichbar unter `<Host>/emily/` ohne Portnummer, API-Schlüssel im Elternbereich
 
 ---
 
@@ -63,14 +64,18 @@ EMILY läuft als `docker compose`-Stack mit diesen Diensten:
 | `stt` | Spracherkennung, lokal mit faster-whisper (CPU, int8) | nur intern: kein Port nach außen, kein Internet |
 | `tts` | Sprachausgabe, lokal mit Piper, zwei Stimmen | nur intern: kein Port nach außen, kein Internet |
 | `modelle-stt`, `modelle-tts` | Laden beim ersten Start die Modelle ins Volume `models` und beenden sich danach | Internet, nur beim Start |
-| `caddy` | HTTPS-Zugang auf Port 8443 für andere Geräte, mit eigener Zertifizierungsstelle (`tls internal`) | erreicht nur `app`, nicht `stt`/`tts` |
+| `caddy` | Eingang auf Port 443 (HTTPS, eigene Zertifizierungsstelle `tls internal`) und 80 (HTTP: `localhost` direkt, sonst Umleitung auf HTTPS) | erreicht nur `app`, nicht `stt`/`tts` |
 
-Zwei Zugänge:
+Emily liegt immer unter **`/emily/`**, egal ob auf einem NAS, einer VM oder dem eigenen Rechner. Ohne Portnummer, solange die Ports 80 und 443 frei sind:
 
 | Adresse | Für |
 |---|---|
-| `http://localhost:8080` | nur diesen Rechner (Tests, Elternbereich am eigenen PC) |
-| `https://<IP-des-Rechners>:8443` | andere Geräte im Heimnetz, zum Beispiel den Rechner oder das Tablet des Kindes |
+| `http://localhost/emily/` | diesen Rechner selbst (Tests, Elternbereich am eigenen PC) |
+| `https://<IP-oder-Name-des-Rechners>/emily/` | andere Geräte im Heimnetz, zum Beispiel den Rechner oder das Tablet des Kindes |
+| `http://<IP-oder-Name>/emily/` | leitet automatisch auf `https://…/emily/` um |
+| `http://localhost:8080/emily/` | Notzugang direkt zur App, nur auf diesem Rechner |
+
+Die Startseite des Rechners (`https://<IP>/`) leitet ebenfalls auf `/emily/` weiter.
 
 Daten liegen in diesen Volumes:
 
@@ -101,7 +106,8 @@ Die wichtigsten Dateien:
 ### Voraussetzungen
 
 * Docker mit Docker Compose: Docker Desktop unter Windows, Docker auf Linux oder einem NAS.
-* Zugang zur Claude API. Den API-Schlüssel legst du in der [Claude Console](https://platform.claude.com) unter „API Keys“ an.
+* Zugang zur Claude API. Den API-Schlüssel legst du in der [Claude Console](https://platform.claude.com) unter „API Keys“ an. Eintragen kannst du ihn später im Elternbereich.
+* Freie Ports 80 und 443 auf dem Rechner. Sind sie belegt, siehe [Ports](#ports).
 * Etwa 3 GB Speicherplatz für Images und Modelle.
 * Etwa 2 GB freier Arbeitsspeicher.
 * Ein Mikrofon am Gerät des Kindes.
@@ -119,15 +125,15 @@ cd emily
 Copy-Item .env.example .env
 ```
 
-Trage in `.env` den API-Schlüssel ein:
+Trage in `.env` die IP-Adresse des Rechners im Heimnetz ein (Windows: `ipconfig`), damit andere Geräte Emily erreichen:
 
 ```
-ANTHROPIC_API_KEY=sk-ant-...
+EMILY_HOST_IP=192.168.1.50
 ```
 
-`.env` steht in `.gitignore` und landet nie im Repository.
+Den API-Schlüssel trägst du am einfachsten nach dem Start im Elternbereich ein (Schritt 4). Alternativ geht er in `.env` als `ANTHROPIC_API_KEY=sk-ant-...`. `.env` steht in `.gitignore` und landet nie im Repository.
 
-Alle anderen Werte haben sinnvolle Standards, siehe [Einstellungen in `.env`](#einstellungen-in-env). Ist Port 8080 auf dem Rechner schon belegt, ändere `APP_PORT`, zum Beispiel auf `APP_PORT=8088`.
+Alle anderen Werte haben sinnvolle Standards, siehe [Einstellungen in `.env`](#einstellungen-in-env).
 
 ### 3. Starten
 
@@ -153,21 +159,23 @@ docker compose logs -f modelle-stt modelle-tts
 
 EMILY ist bereit, sobald `docker compose ps` die Dienste `app`, `stt` und `tts` als `healthy` anzeigt.
 
-### 4. Öffnen und Eltern-PIN anlegen
+### 4. Öffnen, Eltern-PIN anlegen, API-Schlüssel eintragen
 
-* Kinderseite: `http://localhost:8080`
-* Elternbereich: `http://localhost:8080/eltern` (auf der Kinderseite oben rechts: „Eltern“)
+* Kinderseite: `http://localhost/emily/`
+* Elternbereich: `http://localhost/emily/eltern` (auf der Kinderseite oben rechts: „Eltern“)
 
-Hast du `APP_PORT` geändert, nimm deinen Port statt 8080.
+Von einem anderen Gerät aus: `https://<IP-des-Rechners>/emily/`, nachdem das Stammzertifikat installiert ist (siehe [Zugriff von anderen Geräten](#zugriff-von-anderen-geräten-https)).
 
 Beim ersten Öffnen des Elternbereichs legst du die **Eltern-PIN** an (4 bis 12 Ziffern). Danach zeigt die Seite einmalig einen **Wiederherstellungscode** (20 Zeichen, z. B. `K7QM-3XPA-9TRB-W4HZ-5NEC`):
 
 * Drucke ihn aus oder schreibe ihn ab und bewahre ihn so auf, dass dein Kind ihn nicht findet.
 * Er wird nur in diesem Moment angezeigt. PIN und Code liegen nur als scrypt-Hash im Volume `data` (`eltern_pin.json`).
 
-Lege die PIN gleich nach der Installation an: Solange es keine PIN gibt, kann sie jeder anlegen, der `/eltern` öffnet.
+Lege die PIN gleich nach der Installation an: Solange es keine PIN gibt, kann sie jeder anlegen, der `/emily/eltern` öffnet.
 
-**PIN vergessen?** Unter `/eltern` auf „PIN vergessen?“ klicken, den Wiederherstellungscode eingeben (Groß-/Kleinschreibung und Bindestriche egal) und eine neue PIN wählen. Danach bekommst du einen neuen Code; der alte gilt nicht mehr. Falsche Codes zählen wie falsche PINs (nach 5 Versuchen 5 Minuten Sperre).
+Danach unter **Einstellungen › Claude-API-Schlüssel** den Schlüssel einfügen und **Prüfen und speichern** klicken. EMILY prüft ihn mit einer kostenlosen Anfrage und speichert ihn nur, wenn die Claude API ihn annimmt. Er liegt danach in der Datei `api_key` im Volume `data`, nur für die App lesbar, und wird nie wieder angezeigt (nur die letzten 4 Zeichen). In der Sicherung ist er nicht. Ein Schlüssel aus dem Elternbereich hat Vorrang vor `ANTHROPIC_API_KEY` in `.env`; mit **Schlüssel entfernen** gilt wieder der aus `.env`.
+
+**PIN vergessen?** Unter `/emily/eltern` auf „PIN vergessen?“ klicken, den Wiederherstellungscode eingeben (Groß-/Kleinschreibung und Bindestriche egal) und eine neue PIN wählen. Danach bekommst du einen neuen Code; der alte gilt nicht mehr. Falsche Codes zählen wie falsche PINs (nach 5 Versuchen 5 Minuten Sperre).
 
 **Code auch verloren?** Dann geht es nur am Rechner selbst: `eltern_pin.json` im Volume löschen und die PIN neu anlegen. Einstellungen, Lernstand und alles andere bleiben erhalten.
 
@@ -185,9 +193,25 @@ Früher wurde die PIN per Kommandozeile erzeugt und als `EMILY_ELTERN_PIN_HASH` 
 Für so eine PIN gibt es noch keinen Wiederherstellungscode. Ändere sie einmal unter **Einstellungen › PIN ändern** (sie darf gleich bleiben), dann bekommst du einen Code. Danach kannst du die Zeile in `.env` leeren.
 </details>
 
-Über HTTP erlauben Browser das Mikrofon nur auf `localhost`. Deshalb ist der Port an `127.0.0.1` gebunden und nur auf diesem Rechner erreichbar. Für andere Geräte im Heimnetz gibt es den HTTPS-Zugang, siehe [Zugriff von anderen Geräten](#zugriff-von-anderen-geräten-https).
+Über HTTP erlauben Browser das Mikrofon nur auf `localhost`. Deshalb liefert Caddy Emily über HTTP nur an `localhost` aus und leitet alle anderen Adressen auf HTTPS um.
 
-Tipp für Windows: `http://127.0.0.1:8080` lädt spürbar schneller als `http://localhost:8080`, weil Windows bei `localhost` zuerst IPv6 versucht.
+Tipp für Windows: `http://127.0.0.1/emily/` lädt manchmal schneller als `http://localhost/emily/`, weil Windows bei `localhost` zuerst IPv6 versucht.
+
+### Ports
+
+Standard sind 443 (HTTPS) und 80 (HTTP), dann braucht die Adresse keine Portnummer. Ist einer davon belegt, startet `caddy` nicht. Dann gibt es zwei Wege:
+
+* Den anderen Dienst auf einen anderen Port legen. Auf einem NAS mit openmediavault ist das meist die OMV-Oberfläche: **System › Workbench › Port** zum Beispiel auf `8000` (und bei HTTPS den SSL-Port auf `8001`). Danach erreichst du OMV unter `http://<NAS>:8000`.
+* Oder EMILY andere Ports geben, in `.env`:
+
+  ```
+  HTTPS_PORT=8443
+  HTTP_PORT=8081
+  ```
+
+  Dann heißt die Adresse `https://<IP>:8443/emily/`. Der Elternbereich zeigt unter **Einstellungen › Adresse für andere Geräte** die richtige Adresse an.
+
+Nach einer Änderung: `docker compose up -d`.
 
 ### Aktualisieren
 
@@ -205,7 +229,7 @@ Einstellungen, Lernstand, Modelle und Zertifikate bleiben dabei erhalten, denn s
 
 ## Zugriff von anderen Geräten (HTTPS)
 
-Andere Geräte im Heimnetz, zum Beispiel der Rechner oder das Tablet des Kindes, öffnen Emily über `https://<IP-des-Rechners>:8443`. Browser erlauben das Mikrofon dort nur über HTTPS mit einem Zertifikat, dem sie vertrauen.
+Andere Geräte im Heimnetz, zum Beispiel der Rechner oder das Tablet des Kindes, öffnen Emily über `https://<IP-des-Rechners>/emily/`. Browser erlauben das Mikrofon dort nur über HTTPS mit einem Zertifikat, dem sie vertrauen.
 
 Caddy ist dafür seine eigene kleine Zertifizierungsstelle (`tls internal`). Damit ein Gerät Caddys Zertifikaten vertraut, installierst du auf jedem Gerät einmal Caddys **Stammzertifikat**. Das ist nur auf den Geräten nötig, die Emily öffnen, nicht auf dem Rechner, auf dem Docker läuft.
 
@@ -233,7 +257,7 @@ Caddy ist dafür seine eigene kleine Zertifizierungsstelle (`tls internal`). Dam
    EMILY_HOST_NAMES=emily.lan
    ```
 
-   Trage hier nicht `localhost` ein. Auf dem Docker-Rechner selbst bleibt `http://localhost:8080` der richtige Weg.
+   Trage hier nicht `localhost` ein. Auf dem Docker-Rechner selbst bleibt `http://localhost/emily/` der richtige Weg.
 
 3. Caddy neu starten:
 
@@ -288,8 +312,8 @@ Das Zertifikat heißt „Caddy Local Authority – 2026 ECC Root“ und ist 10 J
 
 ### 4. Öffnen
 
-* Kinderseite: `https://192.168.1.50:8443` (deine Adresse)
-* Elternbereich: `https://192.168.1.50:8443/eltern`
+* Kinderseite: `https://192.168.1.50/emily/` (deine Adresse, oder `https://emily.lan/emily/`)
+* Elternbereich: `https://192.168.1.50/emily/eltern`
 
 Ist im Browser ein Schloss ohne Warnung zu sehen, ist alles richtig. Beim ersten Druck auf die Sprechtaste fragt der Browser nach dem Mikrofon.
 
@@ -301,18 +325,19 @@ Ist im Browser ein Schloss ohne Warnung zu sehen, ist alles richtig. Beim ersten
 * Caddy schreibt kein Zugriffsprotokoll, nur Start- und Zertifikatsmeldungen.
 * Anfragen über 5 MB lehnt Caddy ab. Die App prüft danach ihre eigenen, strengeren Grenzen.
 * Über HTTPS setzt die App ihre Cookies mit `Secure`. Über `http://localhost` geht das nicht, dort bleiben sie ohne `Secure`.
-* Caddy sendet kein HSTS, denn HSTS gälte für den Namen auf allen Ports und würde `http://localhost:8080` stören. Port 8443 spricht ohnehin nur HTTPS.
+* Über HTTP (Port 80) liefert Caddy Emily nur an `localhost` aus. Jede andere Adresse leitet Caddy auf HTTPS um.
+* Caddy sendet kein HSTS, denn HSTS gälte für den Namen auf allen Ports und würde `http://localhost/emily/` stören.
 * Windows-Firewall: Fragt Windows beim ersten Start nach, erlaube Docker den Zugriff im **privaten** Netzwerk.
 
 ---
 
 ## Elternbereich
 
-Melde dich unter `/eltern` mit der PIN an. Auf der Kinderseite führt der Button „Eltern“ oben rechts dorthin, im Elternbereich unten der Button „Zur Kinderseite“ zurück.
+Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der Button „Eltern“ oben rechts dorthin, im Elternbereich unten der Button „Zur Kinderseite“ zurück.
 
 * Die Anmeldung gilt 15 Minuten.
 * Nach 5 falschen PINs (oder Wiederherstellungscodes) ist die Anmeldung 5 Minuten gesperrt.
-* PIN vergessen: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-und-eltern-pin-anlegen).
+* PIN vergessen: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen).
 
 ### Übersicht
 
@@ -417,6 +442,10 @@ Der Wechsel wirkt sofort, ohne Neustart.
 
 **PIN ändern:** bisherige PIN und zweimal die neue eingeben. Auf Wunsch gibt es dabei einen neuen Wiederherstellungscode. Danach musst du dich auf allen Geräten neu anmelden.
 
+**Claude-API-Schlüssel:** eintragen, prüfen lassen oder entfernen, siehe [Öffnen, Eltern-PIN anlegen, API-Schlüssel eintragen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen).
+
+**Adresse für andere Geräte:** zeigt, unter welcher Adresse andere Geräte Emily öffnen. Sie ergibt sich aus `.env` und lässt sich hier nicht ändern.
+
 **Sichern und wiederherstellen:** lädt alle Eingaben und den Lernstand als eine JSON-Datei herunter oder spielt so eine Datei wieder ein. Details unter [Sichern](#sichern).
 
 ### Lernstand
@@ -443,7 +472,7 @@ docker compose up -d stt tts modelle-stt modelle-tts
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | – | API-Schlüssel. Nur der Container `app` liest ihn. |
+| `ANTHROPIC_API_KEY` | leer | API-Schlüssel. Kann leer bleiben, wenn er im Elternbereich eingetragen ist (der hat Vorrang). Nur der Container `app` liest ihn. |
 | `EMILY_MODEL` | `claude-haiku-5-5` | Modell für das Gespräch und den Lernstand |
 | `EMILY_EFFORT` | `low` | Denkaufwand: `low`, `medium` oder `high` |
 | `EMILY_MAX_TOKENS` | `200` | Höchstlänge einer Antwort. Zusätzlich zeigt der Server höchstens 6 Zeilen. |
@@ -462,7 +491,7 @@ Zu `EMILY_THINKING`:
 |---|---|---|
 | `EMILY_DAILY_MINUTES` | `15` | Tageslimit, solange im Elternbereich keines gespeichert ist |
 | `EMILY_SESSION_IDLE_MIN` | `10` | Hat die Seite so viele Minuten kein Lebenszeichen gesendet, endet die Sitzung und ihr Lernstand wird geschrieben. |
-| `EMILY_ELTERN_PIN_HASH` | leer | Nur für ältere Installationen: PIN-Hash aus dem Kommandozeilen-Werkzeug. Normalerweise leer lassen und die PIN im Browser anlegen, siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-und-eltern-pin-anlegen). |
+| `EMILY_ELTERN_PIN_HASH` | leer | Nur für ältere Installationen: PIN-Hash aus dem Kommandozeilen-Werkzeug. Normalerweise leer lassen und die PIN im Browser anlegen, siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen). |
 
 ### Zugang
 
@@ -470,12 +499,13 @@ Nach einer Änderung an diesen Werten: `docker compose up -d app caddy`.
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `APP_BIND` | `127.0.0.1` | Adresse, an die der Zugang gebunden ist. Nur ändern, wenn du weißt warum: Über HTTP darf der Browser das Mikrofon nur auf `localhost` nutzen. |
-| `APP_PORT` | `8080` | Port des Zugangs |
 | `EMILY_HOST_IP` | `127.0.0.1` | IP-Adresse dieses Rechners im Heimnetz. Für sie stellt Caddy das HTTPS-Zertifikat aus. |
 | `EMILY_HOST_NAMES` | leer | Weitere Namen für das Zertifikat, durch Leerzeichen getrennt, zum Beispiel `emily.lan`. Nicht `localhost`. |
-| `HTTPS_BIND` | `0.0.0.0` | Adresse, an die der HTTPS-Zugang gebunden ist. `0.0.0.0` heißt: alle Netzwerkadapter. |
-| `HTTPS_PORT` | `8443` | Port des HTTPS-Zugangs |
+| `HTTPS_PORT` | `443` | Port für HTTPS. Bei 443 braucht die Adresse keine Portnummer. Siehe [Ports](#ports). |
+| `HTTP_PORT` | `80` | Port für HTTP (`localhost` und Umleitung auf HTTPS) |
+| `HTTPS_BIND`, `HTTP_BIND` | `0.0.0.0` | Adresse, an die Caddy gebunden ist. `0.0.0.0` heißt: alle Netzwerkadapter. |
+| `APP_BIND` | `127.0.0.1` | Notzugang direkt zur App. Nur ändern, wenn du weißt warum: Über HTTP darf der Browser das Mikrofon nur auf `localhost` nutzen. |
+| `APP_PORT` | `8080` | Port des Notzugangs (`http://localhost:8080/emily/`) |
 
 ### Spracherkennung (stt)
 
@@ -535,7 +565,7 @@ Gespeichert werden nur sprachliche Beobachtungen: Wörter, Strukturen, Fehlertyp
 
 ### Was nie gespeichert oder herausgegeben wird
 
-* Der Systemprompt und der API-Schlüssel kommen nie im Browser an.
+* Der Systemprompt und der API-Schlüssel kommen nie im Browser an. Der Elternbereich zeigt vom Schlüssel nur die letzten 4 Zeichen.
 * Logs enthalten nur Zeiten und Tokenzahlen, keine Inhalte.
 * Gesprächsverläufe liegen nur während der Sitzung im Arbeitsspeicher und werden danach verworfen.
 * Audio wird nach der Erkennung sofort gelöscht, Arbeitsblatt-Bilder nach der Auswertung.
@@ -565,9 +595,10 @@ Vor jedem Aufruf der Claude API ersetzt ein Filter durch `[privat]`:
 | `zaehler.json`, `nutzung.json`, `uebungen.json` | nur Zahlen pro Tag |
 | `einstellungen.json`, `lernstoff.json`, `charakter.json` | Einstellungen der Eltern |
 | `eltern_pin.json` | Eltern-PIN und Wiederherstellungscode, nur als scrypt-Hash |
+| `api_key` | Claude-API-Schlüssel aus dem Elternbereich (nur für die App lesbar, nicht in der Sicherung) |
 | `lernstand.json` | Lernstand |
 
-Lade regelmäßig eine Sicherung im Elternbereich herunter, siehe [Sichern](#sichern). Sie enthält alles aus dieser Tabelle außer `eltern_pin.json`.
+Lade regelmäßig eine Sicherung im Elternbereich herunter, siehe [Sichern](#sichern). Sie enthält alles aus dieser Tabelle außer `eltern_pin.json` und `api_key`.
 
 ---
 
@@ -581,7 +612,7 @@ Ziel ist ein NAS mit openmediavault (OMV), Docker und Docker Compose, zum Beispi
 | Sprachmodelle | lädt der NAS beim ersten Start selbst (etwa 1 GB) |
 | `.env` | neu aus `.env.example` anlegen und anpassen |
 | Einstellungen, Charakter, Schulstoff, Lernstand, Nutzungszahlen | Sicherung herunterladen und auf dem NAS einspielen |
-| Eltern-PIN | auf dem NAS neu anlegen (sie ist nicht in der Sicherung) |
+| Eltern-PIN und API-Schlüssel | auf dem NAS neu eintragen (beide sind nicht in der Sicherung) |
 | Zertifikat für HTTPS | Caddy auf dem NAS erzeugt eine neue Zertifizierungsstelle. Jedes Gerät braucht einmal das neue Stammzertifikat. |
 
 ### 1. Sicherung herunterladen
@@ -618,15 +649,15 @@ nano .env
 
 | Einstellung | Auf dem NAS |
 |---|---|
-| `ANTHROPIC_API_KEY` | dein API-Schlüssel |
 | `EMILY_HOST_IP` | IP-Adresse des NAS, zum Beispiel `192.168.1.20` |
 | `EMILY_HOST_NAMES` | Name aus dem pfSense Host Override, zum Beispiel `emily.lan` |
-| `APP_BIND`, `APP_PORT` | so lassen (`127.0.0.1`, `8080`). Port 8080 ist dann nur auf dem NAS selbst erreichbar. Kind und Eltern nutzen `https://<IP-des-NAS>:8443`. |
-| `HTTPS_PORT` | `8443` lassen, außer der Port ist auf dem NAS belegt |
+| `HTTPS_PORT`, `HTTP_PORT` | `443` und `80` lassen, wenn du die OMV-Oberfläche auf einen anderen Port legst (empfohlen, siehe [Ports](#ports)). Sonst zum Beispiel `8443` und `8081`. |
 | `STT_THREADS` | `4` passt zum N100 (4 Kerne) |
 | `EMILY_ELTERN_PIN_HASH` | leer lassen |
 
-Alles andere kann bleiben, wie es in `.env.example` steht.
+Alles andere kann bleiben, wie es in `.env.example` steht. Den API-Schlüssel trägst du nach dem Start im Elternbereich ein.
+
+Die OMV-Oberfläche belegt normalerweise Port 80. Lege sie vor dem Start um (**System › Workbench › Port**, zum Beispiel `8000`) oder ändere die Ports in `.env`, siehe [Ports](#ports).
 
 ### 4. Bauen und starten
 
@@ -649,9 +680,10 @@ Das alte Stammzertifikat vom Windows-Rechner kannst du auf den Geräten danach l
 
 ### 6. PIN anlegen und Sicherung einspielen
 
-1. Auf einem Gerät `https://<IP-des-NAS>:8443/eltern` öffnen (oder `https://emily.lan:8443/eltern`).
+1. Auf einem Gerät `https://<IP-des-NAS>/emily/eltern` öffnen (oder `https://emily.lan/emily/eltern`).
 2. Eine Eltern-PIN anlegen und den neuen Wiederherstellungscode aufbewahren. Der alte Code gilt hier nicht.
-3. **Einstellungen › Sichern und wiederherstellen**: die Datei auswählen und **Einspielen** klicken.
+3. **Einstellungen › Claude-API-Schlüssel**: Schlüssel eintragen.
+4. **Einstellungen › Sichern und wiederherstellen**: die Datei auswählen und **Einspielen** klicken.
 
 Danach sind Einstellungen, Charakter, Schulstoff, Lernstand und Nutzungszahlen wie vorher. Lösche die Sicherungsdatei, wenn du sie nicht mehr brauchst, oder bewahre sie sicher auf.
 
@@ -690,7 +722,7 @@ Empfehlung: EMILY wie oben per SSH bauen und starten. In der OMV-Oberfläche sie
 Diese Punkte richtest du im Router und im DNS-Filter ein, nicht im Code.
 
 **pfSense**
-* Das Gerät des Kindes darf nur `https://<IP-des-Rechners>:8443` erreichen, nicht Port 8080.
+* Das Gerät des Kindes braucht nur Port 443 (und 80 für die Umleitung) auf dem Rechner mit EMILY, nicht Port 8080.
 * Der Rechner mit EMILY darf ausgehend `api.anthropic.com` auf Port 443 erreichen.
 * Ausgehendes DNS und DNS über HTTPS vom Gerät des Kindes nur über AdGuard erlauben.
 * Host Override für einen Namen wie `emily.lan`, damit niemand die IP-Adresse auswendig lernen muss. Den Namen dann in `EMILY_HOST_NAMES` eintragen.
@@ -747,16 +779,17 @@ docker compose logs app stt
 
 | Problem | Lösung |
 |---|---|
+| `caddy` startet nicht, „port is already allocated“ | Port 80 oder 443 ist belegt, siehe [Ports](#ports). |
 | Port 8080 belegt | `APP_PORT` in `.env` ändern, dann `docker compose up -d app` |
-| „Emily ist gerade nicht erreichbar“ | API-Schlüssel in `.env` prüfen. `docker compose logs app` zeigt die Art des Fehlers (nie den Schlüssel). |
+| „Emily ist gerade nicht erreichbar“ | Elternbereich › Einstellungen › Claude-API-Schlüssel: Ist einer hinterlegt? `docker compose logs app` zeigt die Art des Fehlers (nie den Schlüssel). |
 | „Die Spracherkennung ist gerade nicht bereit“ | `docker compose ps`: `stt` muss `healthy` sein. Beim ersten Start auf `modelle-stt` warten. |
-| Browser bietet kein Mikrofon an | Seite über `http://localhost:…` oder `http://127.0.0.1:…` öffnen, nicht über die IP-Adresse. Mikrofon in den Browser-Einstellungen erlauben. |
+| Browser bietet kein Mikrofon an | Auf dem Rechner selbst `http://localhost/emily/`, auf anderen Geräten `https://<IP>/emily/` öffnen. Mikrofon in den Browser-Einstellungen erlauben. |
 | Erkennung ungenau | Im Elternbereich „genau (small)“ wählen. Nah am Mikrofon sprechen und die Taste erst nach dem Satz loslassen. |
-| PIN vergessen | Unter `/eltern` „PIN vergessen?“ und den Wiederherstellungscode eingeben. Ohne Code: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-und-eltern-pin-anlegen). |
+| PIN vergessen | Unter `/emily/eltern` „PIN vergessen?“ und den Wiederherstellungscode eingeben. Ohne Code: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen). |
 | Elternbereich gesperrt | Nach 5 falschen PINs oder Codes 5 Minuten warten. |
 | Englische Wörter in deutschen Sätzen klingen deutsch | Die Figur soll sie in «» setzen. Fehlt das einmal, markiert die App Wörter aus der Wortliste selbst. Klingt es weiter seltsam, kurz notieren, welcher Satz es war. |
-| Browser warnt vor dem Zertifikat (`https://…:8443`) | Stammzertifikat auf diesem Gerät installieren und den Browser ganz neu starten. Stimmt die Adresse in der Adresszeile genau mit `EMILY_HOST_IP` oder einem Namen aus `EMILY_HOST_NAMES` überein? |
-| `https://…:8443` lädt gar nicht | `docker compose ps`: läuft `caddy`? Windows-Firewall für Docker im privaten Netzwerk erlauben. Erreicht das Gerät den Rechner überhaupt (pfSense-Regeln)? |
+| Browser warnt vor dem Zertifikat (`https://…/emily/`) | Stammzertifikat auf diesem Gerät installieren und den Browser ganz neu starten. Stimmt die Adresse in der Adresszeile genau mit `EMILY_HOST_IP` oder einem Namen aus `EMILY_HOST_NAMES` überein? |
+| `https://…/emily/` lädt gar nicht | `docker compose ps`: läuft `caddy`? Windows-Firewall für Docker im privaten Netzwerk erlauben. Erreicht das Gerät den Rechner überhaupt (pfSense-Regeln)? |
 | Nach einem Umzug oder neuer IP-Adresse passt das Zertifikat nicht | `EMILY_HOST_IP` anpassen, dann `docker compose up -d caddy` |
 | Sicherung lässt sich nicht einspielen | Die Meldung nennt den ungültigen Bereich. Nur Dateien aus „Sicherung herunterladen“ verwenden und nicht von Hand bearbeiten. Es wurde nichts geändert. |
 

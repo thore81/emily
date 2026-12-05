@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import secrets
 import time
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
@@ -19,7 +20,7 @@ from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder
 from .parser import Line, parse_reply
 from .privacy import filter_text, looks_like_manipulation
 from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
-from .store import (CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
+from .store import (ApiKeyStore, CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
                     SettingsStore, UsageStore, today)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -140,6 +141,20 @@ class SessionStore:
             self._end(self._s.pop(sid))  # history is discarded with the session
 
 
+def make_llm(app: FastAPI) -> LLMClient | None:
+    """Claude client with the key from the parents' area, otherwise ANTHROPIC_API_KEY from .env."""
+    s = app.state.settings
+    key = app.state.api_key.get() or None
+    if key is None and not os.environ.get("ANTHROPIC_API_KEY", "").strip():
+        log.warning("llm_init kein_schluessel")
+        return None
+    try:
+        return AnthropicLLM(s, api_key=key)
+    except Exception as e:  # message deliberately not logged
+        log.error("llm_init_failed type=%s", type(e).__name__)
+        return None
+
+
 def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
                speech: SpeechClient | None = None) -> FastAPI:
     s = settings or load_settings()
@@ -147,10 +162,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if app.state.llm is None:
-            try:
-                app.state.llm = AnthropicLLM(s)
-            except Exception as e:  # e.g. missing key; message deliberately not logged
-                log.error("llm_init_failed type=%s", type(e).__name__)
+            app.state.llm = make_llm(app)
 
         async def janitor():
             # Ends idle sessions (no sign of life for EMILY_SESSION_IDLE_MIN) and writes their Lernstand.
@@ -180,6 +192,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     app.state.uebungen = ExerciseStore(s.data_dir, s.tz)
     app.state.charakter = CharacterStore(s.data_dir)
     app.state.lernstoff = MaterialStore(s.data_dir)
+    app.state.api_key = ApiKeyStore(s.data_dir)
+    # Only a client created here may be replaced when the parents enter a new key (tests pass their own).
+    app.state.llm_managed = llm is None
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -220,7 +235,11 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         return app.state.sessions.get(request.cookies.get(COOKIE))
 
     def _set_cookie(resp: Response, sess: Session) -> None:
-        resp.set_cookie(COOKIE, sess.sid, httponly=True, samesite="strict", secure=s.cookie_secure, path="/")
+        resp.set_cookie(COOKIE, sess.sid, httponly=True, samesite="strict", secure=s.cookie_secure,
+                        path=s.base_path + "/")
+        if s.base_path:
+            # Cookie from older installations (path "/"): the browser would send both and the old one wins.
+            resp.delete_cookie(COOKIE, path="/")
 
     def _limit_today() -> int | None:
         """Daily limit in minutes, or None if the parents allowed an exception for today."""
@@ -444,7 +463,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         if sess is not None and sess.modus == "DEMO":
             app.state.sessions.drop(sess.sid)
         resp = JSONResponse({"ok": True})
-        resp.delete_cookie(COOKIE, path="/")
+        resp.delete_cookie(COOKIE, path=s.base_path + "/")
         return resp
 
     @app.post("/api/start")
@@ -570,4 +589,35 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     return app
 
 
-app = create_app()
+BASE_PATH = "/emily"
+
+
+def with_prefix(inner, prefix: str = BASE_PATH):
+    """Serve the app under <host>/emily/ on every host (NAS, VM, localhost), whatever proxy is in front.
+
+    The prefix is removed before the request reaches the app, so all routes stay as they are; the pages use
+    relative URLs. "/" and "/emily" redirect to "/emily/", /healthz stays for the container health check,
+    everything else is 404.
+    """
+    async def outer(scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            return await inner(scope, receive, send)  # lifespan
+        path = scope.get("path", "")
+        if path == "/healthz":
+            return await inner(scope, receive, send)
+        if path.startswith(prefix + "/"):
+            scope = dict(scope, path=path[len(prefix):])
+            raw = scope.get("raw_path")
+            if raw and raw.startswith(prefix.encode() + b"/"):
+                scope["raw_path"] = raw[len(prefix):]
+            return await inner(scope, receive, send)
+        if scope["type"] == "http" and path in ("", "/", prefix):
+            resp = RedirectResponse(prefix + "/", status_code=302)
+        else:
+            resp = JSONResponse({"fehler": "Nicht gefunden."}, status_code=404)
+        await resp(scope, receive, send)
+
+    return outer
+
+
+app = with_prefix(create_app(replace(load_settings(), base_path=BASE_PATH)))

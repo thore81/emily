@@ -1,11 +1,12 @@
-# HTTPS access for other devices in the home network (milestone 5).
+# Entry point for Emily: https://<host>/emily/ (the app itself redirects / to /emily/).
 # Caddy is its own certificate authority (tls internal). Its root certificate must be installed once
 # on every device that opens Emily, see README "Zugriff von anderen Geräten (HTTPS)".
 # No access log: Caddy only logs its own start and certificate events, never requests.
+# Inside the container: HTTPS on 8443, HTTP on 8081. On the host: HTTPS_PORT (443) and HTTP_PORT (80) from .env.
 {
-	# Only HTTPS on 8443. The HTTP port stays inside the container (not published), so no redirect.
 	https_port 8443
 	http_port 8081
+	# Caddy's own redirect would point to the container port 8443; the HTTP site below redirects itself.
 	auto_https disable_redirects
 	# The container cannot (and must not) touch a trust store; the root certificate is installed by hand.
 	skip_install_trust
@@ -17,19 +18,36 @@
 	}
 }
 
-# Certificates only for these names; requests for any other name are refused.
-{$EMILY_HOST_IP} {$EMILY_HOST_NAMES} {
-	tls internal
-
+(emily) {
 	request_body {
 		max_size 5MB
 	}
-
-	# No HSTS: it applies to the host name on every port, and http://localhost:8080 must keep working.
-	# 8443 has no HTTP listener anyway.
 	header -Server
+}
 
+# HTTPS: certificates only for these names; requests for any other name are refused.
+{$EMILY_HOST_IP} {$EMILY_HOST_NAMES} {
+	tls internal
+	import emily
+
+	# No HSTS: it applies to the host name on every port, and http://localhost/emily/ must keep working.
 	reverse_proxy app:8000 {
 		header_up X-Forwarded-Proto https
+	}
+}
+
+# HTTP: on the host itself (http://localhost/emily/) Emily is served directly, because browsers allow the
+# microphone on localhost without a certificate. Everything else goes to HTTPS on the same address.
+http:// {
+	import emily
+
+	@lokal host localhost 127.0.0.1 [::1]
+	handle @lokal {
+		reverse_proxy app:8000 {
+			header_up X-Forwarded-Proto http
+		}
+	}
+	handle {
+		redir https://{host}:{$HTTPS_PORT}{uri} 308
 	}
 }

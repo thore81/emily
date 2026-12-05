@@ -154,11 +154,26 @@ ANALYSE_SCHEMA = {
 }
 
 
+async def check_api_key(api_key: str, model: str) -> str:
+    """Checks a key with a free request (model info). Returns "ok", "abgelehnt" or "fehler". Never logs the key."""
+    client = anthropic.AsyncAnthropic(api_key=api_key, timeout=10.0, max_retries=1)
+    try:
+        await client.models.retrieve(model)
+        return "ok"
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+        return "abgelehnt"
+    except anthropic.APIError as e:
+        log.warning("api_key_check type=%s", type(e).__name__)
+        return "fehler"
+    finally:
+        await client.close()
+
+
 class AnthropicLLM:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, api_key: str | None = None):
         self.s = settings
-        # Reads ANTHROPIC_API_KEY from the environment; never logged.
-        self.client = anthropic.AsyncAnthropic(timeout=30.0, max_retries=2)
+        # api_key None: reads ANTHROPIC_API_KEY from the environment. Never logged.
+        self.client = anthropic.AsyncAnthropic(api_key=api_key, timeout=30.0, max_retries=2)
 
     async def complete(self, system: list[dict], messages: list[dict]) -> LLMResult:
         params = dict(

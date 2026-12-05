@@ -177,6 +177,38 @@ class PinStore:
             _write(self.path, {"pin": data["pin"], "code": data.get("code", "")})
 
 
+class ApiKeyStore:
+    """Claude API key entered in the parents' area (data/api_key, readable only by the app user).
+
+    Never part of the backup file and never sent back to the browser (only its last 4 characters).
+    """
+
+    def __init__(self, data_dir: Path):
+        self.path = data_dir / "api_key"
+
+    def get(self) -> str:
+        try:
+            return self.path.read_text(encoding="utf-8").strip()
+        except (FileNotFoundError, OSError):
+            return ""
+
+    def save(self, key: str) -> None:
+        with _lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_name(".api_key.tmp")
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(key)
+            os.replace(tmp, self.path)
+
+    def delete(self) -> None:
+        with _lock:
+            try:
+                self.path.unlink()
+            except FileNotFoundError:
+                pass
+
+
 class LernstandStore:
     """Read and delete here; writing and schema validation follow in milestone 4."""
 

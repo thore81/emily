@@ -229,8 +229,8 @@ def test_wort_einzeln_setting_reaches_prompt(env):
 def test_child_page_has_parents_button(env):
     client, _, _ = env
     html = client.get("/").text
-    assert 'href="/eltern"' in html
-    assert 'class="knopf" href="/"' in client.get("/eltern").text
+    assert 'href="eltern"' in html
+    assert 'class="knopf" href="./"' in client.get("/eltern").text
 
 
 def test_unmarked_self_talk_is_hidden():

@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import secrets
 import time
@@ -18,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .config import Settings
+from . import llm as llm_mod
 from .llm import LLMError
 from .pin import hash_pin, new_recovery_code, normalize_code, verify_pin
 from .privacy import filter_text
@@ -61,6 +63,11 @@ class PinAendernIn(BaseModel):
     alt: str = Field(max_length=12)
     neu: str = NewPin
     neuer_code: bool = False
+
+
+class ApiKeyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: str = Field(pattern=r"^sk-ant-[A-Za-z0-9_\-]{20,250}$")
 
 
 class EinstellungenIn(BaseModel):
@@ -112,6 +119,14 @@ def _clean_list(items: list[str], max_len: int) -> list[str]:
         if item and item not in out:
             out.append(item)
     return out
+
+
+def adressen(base_path: str) -> list[str]:
+    """Addresses for other devices, from .env (EMILY_HOST_IP, EMILY_HOST_NAMES, HTTPS_PORT). Read-only."""
+    port = os.environ.get("HTTPS_PORT", "443").strip() or "443"
+    suffix = "" if port == "443" else f":{port}"
+    hosts = [os.environ.get("EMILY_HOST_IP", "").strip(), *os.environ.get("EMILY_HOST_NAMES", "").split()]
+    return [f"https://{h}{suffix}{base_path}/" for h in hosts if h and h not in ("127.0.0.1", "localhost")]
 
 
 def _einstellungen_werte(body: EinstellungenIn) -> dict:
@@ -195,7 +210,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         sessions[token] = time.time() + s.eltern_session_minutes * 60
         resp = JSONResponse(body)
         resp.set_cookie(COOKIE, token, httponly=True, samesite="strict", secure=s.cookie_secure,
-                        path="/api/eltern", max_age=s.eltern_session_minutes * 60)
+                        path=s.base_path + "/api/eltern", max_age=s.eltern_session_minutes * 60)
         return resp
 
     async def new_pin_and_code(pin: str) -> str:
@@ -280,7 +295,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
     async def logout(request: Request):
         sessions.pop(request.cookies.get(COOKIE, ""), None)
         resp = JSONResponse({"ok": True})
-        resp.delete_cookie(COOKIE, path="/api/eltern")
+        resp.delete_cookie(COOKIE, path=s.base_path + "/api/eltern")
         return resp
 
     @app.get("/api/eltern/uebersicht")
@@ -298,6 +313,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "zaehler": app.state.counters.last_days(30),
             "uebungen": app.state.uebungen.last_days(30),
             "stufe": (lernstand or {}).get("aktuelle_stufe"),
+            "adressen": adressen(s.base_path),
             "lernstand": lernstand,
             "einstellungen": {**{k: cfg[k] for k in ("tageslimit_min", "untertitel_standard", "ortsliste", "sperrliste", "wort_einzeln", "wortliste")},
                               "stt_modell": cfg.get("stt_modell") or s.stt_default},
@@ -423,6 +439,50 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.charakter.reset()
         app.state.sessions.drop_all()
         return {"ok": True}
+
+    # ---------- Claude API key ----------
+
+    def key_status() -> dict:
+        ui_key = app.state.api_key.get()
+        env_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+        key = ui_key or env_key
+        return {"quelle": "elternbereich" if ui_key else "env" if env_key else None,
+                "ende": key[-4:] if key else "", "bereit": app.state.llm is not None}
+
+    @app.get("/api/eltern/apikey")
+    async def apikey_get(request: Request):
+        if not authorised(request):
+            return denied()
+        return key_status()
+
+    @app.post("/api/eltern/apikey")
+    async def apikey_set(body: ApiKeyIn, request: Request):
+        """Store a new key after checking it with a free request. Never echoed back, never logged."""
+        if not authorised(request):
+            return denied()
+        ergebnis = await llm_mod.check_api_key(body.key, s.model)
+        if ergebnis == "abgelehnt":
+            return JSONResponse({"fehler": "Die Claude API lehnt diesen Schlüssel ab."}, status_code=422)
+        if ergebnis != "ok":
+            return JSONResponse({"fehler": "Der Schlüssel konnte nicht geprüft werden (keine Verbindung zur "
+                                           "Claude API?). Er wurde nicht gespeichert."}, status_code=502)
+        app.state.api_key.save(body.key)
+        if app.state.llm_managed:
+            app.state.llm = llm_mod.AnthropicLLM(s, api_key=body.key)
+        log.info("api_key gesetzt")
+        return {"ok": True, **key_status()}
+
+    @app.post("/api/eltern/apikey/loeschen")
+    async def apikey_loeschen(request: Request):
+        """Remove the key from the parents' area; ANTHROPIC_API_KEY from .env applies again, if set."""
+        if not authorised(request):
+            return denied()
+        app.state.api_key.delete()
+        if app.state.llm_managed:
+            from .main import make_llm
+            app.state.llm = make_llm(app)
+        log.info("api_key entfernt")
+        return {"ok": True, **key_status()}
 
     # ---------- backup: export and import of everything the parents entered ----------
 

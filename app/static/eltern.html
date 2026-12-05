@@ -164,7 +164,13 @@
             Claude liest Vokabeln, Themen und Grammatik aus und beschreibt bei Aufgaben das Lernziel, ohne sie zu lösen.
             Du prüfst das Ergebnis, bevor etwas übernommen wird. Tipp: Namen auf dem Blatt vorher abdecken.</p>
           <div class="zeile">
-            <input id="bild" type="file" accept="image/jpeg,image/png,image/webp">
+            <input id="kamera" class="datei-input" type="file" accept="image/*" capture="environment">
+            <label for="kamera" class="datei-knopf nur-touch">Foto aufnehmen</label>
+            <input id="bild" class="datei-input" type="file" accept="image/jpeg,image/png,image/webp">
+            <label for="bild" class="datei-knopf">Bild auswählen</label>
+            <span id="bild-name" class="leise-text datei-name">Kein Bild ausgewählt</span>
+          </div>
+          <div class="zeile">
             <button id="analysieren" type="button" disabled>Auswerten</button>
           </div>
           <div id="analyse" hidden>
@@ -302,9 +308,11 @@
           <div class="zeile">
             <a class="knopf" href="api/eltern/sicherung" download>Sicherung herunterladen</a>
           </div>
-          <label for="sicherung-datei">Sicherung einspielen (ersetzt alle aktuellen Eingaben und den Lernstand)</label>
+          <p>Sicherung einspielen (ersetzt alle aktuellen Eingaben und den Lernstand)</p>
           <div class="zeile">
-            <input id="sicherung-datei" type="file" accept="application/json,.json">
+            <input id="sicherung-datei" class="datei-input" type="file" accept="application/json,.json">
+            <label for="sicherung-datei" class="datei-knopf">Datei auswählen</label>
+            <span id="sicherung-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
             <button id="sicherung-einspielen" type="button" class="gefahr" disabled>Einspielen</button>
           </div>
           <p id="sicherung-fehler" class="fehler" role="alert"></p>

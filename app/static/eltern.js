@@ -288,7 +288,9 @@ $("key-loeschen").addEventListener("click", async () => {
 // ---------- Sicherung ----------
 
 $("sicherung-datei").addEventListener("change", () => {
-  $("sicherung-einspielen").disabled = !$("sicherung-datei").files.length;
+  const f = $("sicherung-datei").files[0];
+  $("sicherung-name").textContent = f ? f.name : "Keine Datei ausgewählt";
+  $("sicherung-einspielen").disabled = !f;
   $("sicherung-fehler").textContent = "";
 });
 
@@ -300,6 +302,7 @@ $("sicherung-einspielen").addEventListener("click", async () => {
   const r = await api("POST", "api/eltern/sicherung", datei, { "Content-Type": "application/json" });
   if (r.ok) {
     $("sicherung-datei").value = "";
+    $("sicherung-name").textContent = "Keine Datei ausgewählt";
     $("sicherung-einspielen").disabled = true;
     $("sicherung-fehler").textContent = "";
     melde(`Sicherung eingespielt: ${r.data.name}, ${r.data.sitzungen} Sitzungen im Lernstand.`);
@@ -419,7 +422,17 @@ async function speichereSchulstoff() {
 $("schulstoff-speichern").addEventListener("click", speichereSchulstoff);
 
 // Worksheet: downscale in the browser (also drops photo metadata such as GPS), then send once.
-$("bild").addEventListener("change", () => { $("analysieren").disabled = !$("bild").files.length; });
+// Worksheet image: from the camera (phones and tablets) or from a file. The last choice counts.
+let bildDatei = null;
+for (const id of ["kamera", "bild"]) {
+  $(id).addEventListener("change", () => {
+    const f = $(id).files[0];
+    if (!f) return;
+    bildDatei = f;
+    $("bild-name").textContent = id === "kamera" ? "Foto aufgenommen" : f.name;
+    $("analysieren").disabled = false;
+  });
+}
 
 async function verkleinere(datei) {
   const bild = await createImageBitmap(datei);
@@ -463,7 +476,7 @@ function vorschlagsGruppe(titel, eintraege, text) {
 const ARTEN = { vokabeln: "Vokabelseite", grammatik: "Grammatikseite", aufgabe: "Aufgabe / Arbeitsblatt", gemischt: "Gemischt", unklar: "Nicht erkannt" };
 
 $("analysieren").addEventListener("click", async () => {
-  const datei = $("bild").files[0];
+  const datei = bildDatei;
   if (!datei) return;
   $("analysieren").disabled = true;
   melde("Das Bild wird ausgewertet … (bis zu einer Minute)");
@@ -484,7 +497,8 @@ $("analysieren").addEventListener("click", async () => {
   } catch (_) {
     melde("Das Bild konnte nicht gelesen werden.", true);
   } finally {
-    $("bild").value = "";
+    $("bild").value = ""; $("kamera").value = ""; bildDatei = null;
+    $("bild-name").textContent = "Kein Bild ausgewählt";
     $("analysieren").disabled = true;
   }
 });

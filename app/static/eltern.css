@@ -54,3 +54,16 @@ th { font-weight: 600; color: var(--leise); }
 .kachel-titel { color: var(--leise); font-size: 0.9rem; }
 .liste-text { margin: 0; padding-left: 1.2rem; }
 .liste-text:empty::before { content: "Noch nichts erfasst."; color: var(--leise); font-size: 0.9rem; margin-left: -1.2rem; }
+/* File pickers: the native input stays (keyboard, screen readers) but is hidden; its label is the button.
+   White with the accent colour as border, so it stands apart from the action buttons. */
+.datei-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); opacity: 0; }
+.datei-knopf {
+  font: inherit; padding: calc(0.45rem - 2px) calc(0.9rem - 2px); border: 2px solid var(--akzent); border-radius: 0.4rem;
+  background: #fff; color: var(--akzent); cursor: pointer; display: inline-block;
+}
+.datei-knopf:hover { background: #eef4f8; }
+.datei-input:focus-visible + .datei-knopf { outline: 3px solid #f0b429; outline-offset: 2px; }
+.datei-name { overflow-wrap: anywhere; }
+/* "Foto aufnehmen" only where there is a camera to point: phones and tablets (touch as main input). */
+.nur-touch { display: none; }
+@media (pointer: coarse) { .nur-touch { display: inline-block; } }

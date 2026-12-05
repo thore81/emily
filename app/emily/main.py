@@ -18,7 +18,7 @@ from .blatt import uebungsblatt
 from .config import Settings, load_settings
 from .lernstand import END_MESSAGE, merge_session
 from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder
-from .parser import Line, parse_reply
+from .parser import Line, answer_word, parse_reply, wortfrage
 from .privacy import filter_text, looks_like_manipulation
 from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
 from .store import (ApiKeyStore, CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
@@ -328,6 +328,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         lernstoff = app.state.lernstoff.get()
         has_material = any(lernstoff.get(k) for k in ("vokabeln", "themen", "grammatik"))
         child_turn = user_text != START_MESSAGE
+        frage = wortfrage(user_text) if child_turn else None
         if child_turn and has_material:
             sess.turns_since_exercise += 1
         # First exercise on the 3rd child turn, then about every 4th (prompt section 12).
@@ -342,6 +343,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             charakter=app.state.charakter.get(),
             lernstoff=lernstoff,
             wort_einzeln=cfg.get("wort_einzeln", True),
+            wortfrage=frage,
         )
         if due:
             sess.turns_since_exercise = 0
@@ -360,6 +362,11 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return FALLBACK_LINES["refusal"]
 
         parsed = parse_reply(result.text, s.max_visible_lines, cut_off=result.stop_reason == "max_tokens")
+        if frage and not parsed.woerter:
+            # The child asked for a word but the model left out the WORT line (prompt section 13).
+            paar = answer_word(parsed.lines, frage)
+            if paar:
+                parsed.woerter.append(paar)
         log.info(
             "chat api_ms=%d stop=%s in_tok=%d out_tok=%d lines=%d meta=%d uebung=%d woerter=%d",
             result.api_ms, result.stop_reason, result.input_tokens, result.output_tokens,

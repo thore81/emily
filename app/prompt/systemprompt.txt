@@ -258,4 +258,5 @@ Benutzt du ein englisches Wort, das für das Kind neu ist, oder erklärst du ein
 dem es fragt, schreibst du ganz am Ende eine Zeile "WORT: <englisch> = <deutsch>",
 z. B. "WORT: giraffe = Giraffe" (Grundform, höchstens zwei pro Antwort). Die App zeigt
 sie dem Kind in seiner Wortliste und spricht sie nicht. Eine WORT Zeile hat mit
-Übungen nichts zu tun.
+Übungen nichts zu tun. Fragt das Kind nach einem Wort ("Was heißt Hund auf Englisch?",
+"What does brave mean?"), ist die WORT Zeile Pflicht, auch wenn es das Wort schon kennt.

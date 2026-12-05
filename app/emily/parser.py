@@ -181,3 +181,65 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False) -> ParsedRe
         result.lines = result.lines[:max_lines]
         result.truncated = True
     return result
+
+
+# ---------------------------------------------------------------------------
+# Word questions of the child ("Was heißt Hund auf Englisch?", "What does chase mean?").
+_W = r"[„\"'«»“”]?(?P<w>[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß' \-]{0,38}?)[„\"'«»“”]?"
+_ASK_EN = [  # the child names a German word and wants the English one
+    re.compile(r"\b(?:was|wie)\s+(?:heißt|heisst|ist|bedeutet|sagt\s+man|sage\s+ich|schreibt\s+man)\s+(?:denn\s+|eigentlich\s+)?"
+               + _W + r"\s+(?:auf|in)\s+englisch", re.IGNORECASE),
+    re.compile(r"\bhow\s+do\s+(?:you|i|we)\s+say\s+" + _W + r"\s+in\s+english", re.IGNORECASE),
+    re.compile(r"\bwhat(?:'s|\s+is)\s+" + _W + r"\s+in\s+english", re.IGNORECASE),
+    re.compile(r"^\s*" + _W + r"\s+(?:auf|in)\s+englisch\s*[?!.]*\s*$", re.IGNORECASE),
+]
+_ASK_DE = [  # the child names an English word and wants its meaning
+    re.compile(r"\bwhat\s+does\s+" + _W + r"\s+mean", re.IGNORECASE),
+    re.compile(r"\bwhat\s+(?:is|means)\s+" + _W + r"\s+in\s+german", re.IGNORECASE),
+    re.compile(r"\bwhat\s+means\s+" + _W + r"\s*[?!.]*\s*$", re.IGNORECASE),
+    re.compile(r"\b(?:was|wie)\s+(?:heißt|heisst|bedeutet|ist)\s+" + _W + r"\s+(?:auf|in)\s+deutsch", re.IGNORECASE),
+    re.compile(r"\bwas\s+(?:heißt|heisst|bedeutet)\s+(?:denn\s+|eigentlich\s+)?" + _W + r"\s*[?!.]*\s*$", re.IGNORECASE),
+]
+_FILLER = re.compile(r"^(?:das\s+wort|the\s+word|das|der|die|ein|eine|a|an|the)\s+", re.IGNORECASE)
+
+
+def wortfrage(text: str) -> tuple[str, str] | None:
+    """(word, language of that word) if the child asks for a single word, else None."""
+    for lang, patterns in (("de", _ASK_EN), ("en", _ASK_DE)):
+        for p in patterns:
+            m = p.search(text or "")
+            if m:
+                w = _FILLER.sub("", m.group("w").strip(" -'")).strip(" -'")
+                if w and len(w.split()) <= 3 and w.lower() not in _NOT_A_MEANING:
+                    return w, lang
+    return None
+
+
+_MEANING = r"\s+(?:heißt|bedeutet|ist|means|is)\s+(?:auf\s+Deutsch\s+|so\s+viel\s+wie\s+)?[„\"]?(" + _GERMAN + r")[“\"]?\s*(?:[.,!?;:(]|$)"
+
+
+def answer_word(lines: list[Line], frage: tuple[str, str]) -> tuple[str, str] | None:
+    """Safety net for a word question without WORT line: take the pair from Emily's answer."""
+    wort, lang = frage
+    if lang == "de":  # German word asked: the English answer is the first «...» or a short EN line
+        for ln in lines:
+            if ln.lang == "de":
+                for m in _QUOTED.finditer(ln.text):
+                    en = m.group(1).strip(" .!?")
+                    if en and en.lower() != wort.lower() and len(en.split()) <= 3:
+                        return en, wort
+        for ln in lines:
+            bare = re.sub(r"[^\w' -]", "", ln.text).strip()
+            if ln.lang == "en" and bare and len(bare.split()) <= 2 and bare.lower() != wort.lower():
+                return bare, wort
+        return None
+    pat = re.compile(r"«?" + re.escape(wort) + r"»?" + _MEANING, re.IGNORECASE)
+    for ln in lines:
+        if ln.lang != "de":
+            continue
+        m = pat.search(ln.text)
+        if m:
+            de = re.sub(r"^(?:ein|eine|einen)\s+", "", m.group(1).strip(), flags=re.IGNORECASE)
+            if de and de.lower() not in _NOT_A_MEANING and len(de.split()) <= 4:
+                return wort.lower() if not wort.isupper() else wort, de
+    return None

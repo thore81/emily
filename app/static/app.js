@@ -214,13 +214,25 @@ function zeigeWoerter(liste) {
 }
 
 // Worksheet as a PDF: the server makes it from the session's word list (nothing is stored).
-function uebungsblatt() {
+async function uebungsblatt() {
+  let r;
+  try {
+    r = await fetch("api/uebungsblatt");
+  } catch {
+    hinweis.textContent = "Das Übungsblatt ging gerade nicht. Versuch es gleich nochmal.";
+    return;
+  }
+  if (!r.ok || r.headers.get("content-type") !== "application/pdf") {
+    // Typically after a restart of the app: the session and its word list are gone.
+    hinweis.textContent = "Das Übungsblatt ging nicht. Lade die Seite neu.";
+    return;
+  }
   const a = document.createElement("a");
-  a.href = "api/uebungsblatt";
+  a.href = URL.createObjectURL(await r.blob());
   a.download = `woerter-${new Date().toISOString().slice(0, 10)}.pdf`;
   document.body.appendChild(a);
   a.click();
-  a.remove();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 
 document.getElementById("woerter-download").addEventListener("click", uebungsblatt);

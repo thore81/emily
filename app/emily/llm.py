@@ -50,6 +50,7 @@ class PromptBuilder:
         charakter: dict | None = None,
         lernstoff: dict | None = None,
         wort_einzeln: bool = True,
+        wortfrage: tuple[str, str] | None = None,
     ) -> list[dict]:
         from .store import DEFAULT_CHARAKTER
 
@@ -83,6 +84,13 @@ class PromptBuilder:
             volatile += (
                 "\nNEUE WÖRTER: Wiederhole ein neues englisches Wort nicht allein in einer eigenen Zeile. "
                 "Nenne die Bedeutung direkt, z. B. \"DE: «Chase» heißt jagen.\", und sprich weiter."
+            )
+        if wortfrage:
+            # Only letters, spaces, ' and - (max 40 chars, checked in parser.wortfrage).
+            sprache = "deutsche" if wortfrage[1] == "de" else "englische"
+            volatile += (
+                f"\nWORTFRAGE: Das Kind fragt nach dem {sprache}n Wort \"{wortfrage[0]}\". Erkläre es kurz "
+                "und schreibe ganz am Ende die Zeile \"WORT: <englisch> = <deutsch>\" (Abschnitt 13)."
             )
         if uebung_faellig:
             volatile += (

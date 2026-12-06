@@ -20,7 +20,7 @@ from .lehrplan import LehrplanStore, format_lehrplan, lade_katalog
 from .lernstand import END_MESSAGE, merge_session
 from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder
 from .parser import Line, answer_word, parse_reply, wortfrage
-from .privacy import filter_text, looks_like_manipulation
+from .privacy import braucht_schutzpruefung, filter_text, looks_like_manipulation
 from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
 from .store import (ApiKeyStore, CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
                     SettingsStore, UsageStore, today)
@@ -72,6 +72,8 @@ def _mark_cookies_secure(response: Response) -> None:
 
 
 MAX_WORDS = 40  # per session
+SCHUTZ_MAX_TOKENS = 500  # room for a protective answer (prompt section 7)
+SCHUTZ_MAX_LINES = 10
 
 FALLBACK_LINES = {
     "error": [Line("en", "Oh, I can't hear you right now."), Line("de", "Emily ist gerade nicht erreichbar. Versuch es gleich noch einmal.")],
@@ -329,7 +331,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             _schedule_finalize(sess)  # time is up: the session ends here
         return JSONResponse({"ende": True, "fehler": ENDE_TEXT}, status_code=403)
 
-    async def _ask_emily(sess: Session, user_text: str, vorfilter: bool) -> list[Line]:
+    async def _ask_emily(sess: Session, user_text: str, vorfilter: bool, schutz: bool = False) -> list[Line]:
         llm_client: LLMClient | None = app.state.llm
         if llm_client is None:
             return FALLBACK_LINES["error"]
@@ -342,7 +344,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         if child_turn and has_material:
             sess.turns_since_exercise += 1
         # First exercise on the 3rd child turn, then about every 4th (prompt section 12).
-        due = has_material and child_turn and sess.turns_since_exercise >= (3 if sess.exercises_given == 0 else 4)
+        # Never an exercise in an answer that may have to protect the child (prompt section 7).
+        due = (has_material and child_turn and not schutz
+               and sess.turns_since_exercise >= (3 if sess.exercises_given == 0 else 4))
         system = app.state.prompt.system_blocks(
             modus=sess.modus,
             ortsliste=cfg.get("ortsliste") or [],
@@ -350,6 +354,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             restminuten=_restminuten(sess),
             vorfilter=vorfilter,
             uebung_faellig=due,
+            # The child answers the exercise of the last reply: the result line must not be forgotten.
+            uebung_auswerten=child_turn and not sess.exercise_scored and sess.turns_since_exercise == 1,
             charakter=app.state.charakter.get(),
             lernstoff=lernstoff,
             wort_einzeln=cfg.get("wort_einzeln", True),
@@ -357,6 +363,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             lehrplan=format_lehrplan(lehrplan, app.state.katalog),
             # Steer back to today's course topic on the 2nd, 5th, 8th ... child turn (prompt section 14).
             lehrplan_lenken=lehrplan["aktiv"] and child_turn and (sess.child_turns + 1) % 3 == 2,
+            schutz_pruefen=schutz,
         )
         if due:
             sess.turns_since_exercise = 0
@@ -366,7 +373,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         if messages[0]["role"] != "user":
             messages = messages[1:]
         try:
-            result = await llm_client.complete(system, messages)
+            # A protective answer (help number, adult) must not be cut off by the short answer limit.
+            result = await (llm_client.complete(system, messages, max_tokens=max(s.max_tokens, SCHUTZ_MAX_TOKENS))
+                            if schutz else llm_client.complete(system, messages))
         except LLMError:
             return FALLBACK_LINES["error"]
 
@@ -374,7 +383,10 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             log.info("chat api_ms=%d stop=refusal", result.api_ms)
             return FALLBACK_LINES["refusal"]
 
-        parsed = parse_reply(result.text, s.max_visible_lines, cut_off=result.stop_reason == "max_tokens")
+        cut_off = result.stop_reason == "max_tokens"
+        parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off)
+        if "schutz" not in parsed.meta:  # only a protective answer may be longer than usual
+            parsed = parse_reply(result.text, s.max_visible_lines, cut_off=cut_off)
         if frage and not parsed.woerter:
             # The child asked for a word but the model left out the WORT line (prompt section 13).
             paar = answer_word(parsed.lines, frage)
@@ -391,7 +403,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         if uebungen:
             sess.exercise_scored = True
         if sess.modus != "DEMO":
-            app.state.counters.add(parsed.meta)
+            # Protective answers are deliberately not counted for the parents: the worry may concern them.
+            app.state.counters.add(parsed.meta - {"schutz"})
             app.state.uebungen.add(uebungen)
             app.state.lehrplan.uebung(uebungen)
         _add_words(sess, parsed.woerter)
@@ -428,8 +441,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     async def _turn(sess: Session, text: str) -> tuple[str, dict]:
         """One child message -> Emily's reply. Caller holds sess.lock and has checked limits."""
         vorfilter = looks_like_manipulation(text)
+        schutz = braucht_schutzpruefung(text)
         safe_text = filter_text(text, app.state.config.get().get("sperrliste") or [])
-        lines = await _ask_emily(sess, safe_text, vorfilter)
+        lines = await _ask_emily(sess, safe_text, vorfilter, schutz)
         sess.child_turns += 1
         reply = _remember_reply(sess, lines)
         sess.display.append({"wer": "kind", "text": safe_text})
@@ -446,6 +460,15 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     @app.get("/")
     async def index():
         return FileResponse(s.static_dir / "index.html")
+
+    # Read-only information pages, open to everyone (no PIN): safety rules and legal notes/credits.
+    @app.get("/regeln")
+    async def regeln():
+        return FileResponse(s.static_dir / "regeln.html")
+
+    @app.get("/impressum")
+    async def impressum():
+        return FileResponse(s.static_dir / "impressum.html")
 
     @app.get("/healthz")
     async def healthz():

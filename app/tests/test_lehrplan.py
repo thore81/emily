@@ -170,8 +170,10 @@ def test_emily_steers_back_to_the_course(env):
     for _ in range(8):
         client.post("/api/chat", json={"text": "hi"})
         hints.append("LEHRPLAN_ZURUECK" in fake.calls[-1][0][1]["text"])
-    # 2nd, 5th and 8th child turn; never together with an exercise (3rd and 7th turn).
-    assert hints == [False, True, False, False, True, False, False, True]
+    # 2nd, 5th and 8th child turn; never together with an exercise (3rd and 7th turn) or with the
+    # answer to it (4th and 8th turn), which gets UEBUNG_AUSWERTEN instead.
+    assert hints == [False, True, False, False, True, False, False, False]
+    assert "UEBUNG_AUSWERTEN" in fake.calls[-1][0][1]["text"]
     app.state.lehrplan.setze(False, "gymnasium", 5, 0)
     client.post("/api/chat", json={"text": "hi"})
     assert "LEHRPLAN_ZURUECK" not in fake.calls[-1][0][1]["text"]
@@ -300,3 +302,14 @@ def test_backup_keeps_course_progress(env):
     del data["lehrplan"]  # older backups without a course
     assert client.post("/api/eltern/sicherung", content=json.dumps(data).encode(),
                        headers={"Content-Type": "application/json"}).status_code == 200
+
+
+def test_answer_to_an_exercise_is_scored(env):
+    client, fake, app = env
+    start(client)
+    fake.replies = ["EN: a", "EN: b", "EN: How do you say Fahrrad?", "EN: Yes, bike!\nMETA: UEBUNG vokabel richtig"]
+    for _ in range(4):
+        client.post("/api/chat", json={"text": "hi"})
+    assert "UEBUNG_AUSWERTEN" in fake.calls[-1][0][1]["text"]
+    titel = KAT.klassen[5][0]["titel"]
+    assert app.state.lehrplan.get()["fortschritt"]["5"][titel]["uebungen"]["richtig"] == 1

@@ -24,6 +24,7 @@ class FakeLLM:
         self.replies: list[str] = []
         self.stop_reason = "end_turn"
         self.calls: list[tuple[list, list]] = []
+        self.max_tokens_calls: list = []
         self.analyse_result: dict = {}
         self.finished: list = []
         self.lernstand_result: dict = {}
@@ -43,7 +44,8 @@ class FakeLLM:
         self.images.append(image)
         return self.analyse_result
 
-    async def complete(self, system, messages):
+    async def complete(self, system, messages, max_tokens=None):
+        self.max_tokens_calls.append(max_tokens)
         self.calls.append((system, messages))
         text = self.replies.pop(0) if self.replies else "EN: Hello! I'm Emily."
         return LLMResult(text=text, stop_reason=self.stop_reason, api_ms=5)

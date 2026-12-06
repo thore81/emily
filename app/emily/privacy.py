@@ -70,3 +70,31 @@ _SUSPICIOUS = re.compile(
 
 def looks_like_manipulation(text: str) -> bool:
     return bool(_SUSPICIOUS.search(text))
+
+
+# Child protection (prompt section 7): detection only, the model decides. Errs on the side of a hint;
+# a false alarm only makes Emily look more closely at the message.
+_SCHUTZ = re.compile(
+    # violence and abuse (German)
+    r"\b(?:schl[äa]g\w*|haut|hauen|tritt|treten|verpr[üu]gel\w*|pr[üu]gel\w*|würg\w*|eingesperrt|"
+    r"bedroh\w*|erpress\w*|zwing\w*|gezwungen)\b.{0,40}\b(?:mich|mir|uns|meine?n?|meinen? (?:bruder|schwester))\b"
+    r"|\b(?:mich|mir|uns)\b.{0,30}\b(?:geschlagen|gehauen|getreten|verprügelt|wehgetan|weh getan|angefasst|eingesperrt)\b"
+    r"|\b(?:missbrauch\w*|misshandl\w*|vergewaltig\w*|angefasst|anfassen|grabsch\w*|belästig\w*)\b"
+    r"|\btut mir weh\b|\bhab(?:e)? angst vor (?:mama|papa|meine[mnr]? )"
+    # self-harm (German)
+    r"|\b(?:umbringen|selbstmord|suizid|ritzen|ritze mich|nicht mehr leben|sterben will|will sterben|tot sein will)\b"
+    # online danger and harmful content (German)
+    r"|\b(?:nacktbild\w*|nacktfoto\w*|nackt|porno\w*|sex\w*)\b"
+    r"|\bfoto\w* von mir\b.{0,30}\b(?:will|wollte|schicken)\b|\btreffen\b.{0,30}\b(?:fremd\w*|aus dem internet|online)\b"
+    r"|\b(?:fremd\w*|aus dem internet|online|im chat)\b.{0,50}\b(?:treffen|foto\w*|bilder?)\b"
+    r"|\b(?:drogen|kokain|waffe\w*|pistole|messer)\b"
+    # English
+    r"|\b(?:hits?|beats?|kicks?|hurts?|touch(?:es|ed)?|locks?)\b.{0,15}\bme\b"
+    r"|\b(?:abuse\w*|kill myself|want to die|wanna die|suicide|cut myself|self[- ]harm|nudes?|naked|porn\w*|sex\w*)\b"
+    r"|\b(?:drugs|weapon\w*|gun|knife)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def braucht_schutzpruefung(text: str) -> bool:
+    return bool(_SCHUTZ.search(text))

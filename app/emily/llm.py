@@ -31,7 +31,7 @@ class LLMError(Exception):
 
 
 class LLMClient(Protocol):
-    async def complete(self, system: list[dict], messages: list[dict]) -> LLMResult: ...
+    async def complete(self, system: list[dict], messages: list[dict], max_tokens: int | None = None) -> LLMResult: ...
 
 
 class PromptBuilder:
@@ -53,6 +53,8 @@ class PromptBuilder:
         wortfrage: tuple[str, str] | None = None,
         lehrplan: str = "(aus)",
         lehrplan_lenken: bool = False,
+        uebung_auswerten: bool = False,
+        schutz_pruefen: bool = False,
     ) -> list[dict]:
         from .store import DEFAULT_CHARAKTER
 
@@ -95,10 +97,27 @@ class PromptBuilder:
                 f"\nWORTFRAGE: Das Kind fragt nach dem {sprache}n Wort \"{wortfrage[0]}\". Erkläre es kurz "
                 "und schreibe ganz am Ende die Zeile \"WORT: <englisch> = <deutsch>\" (Abschnitt 13)."
             )
+        if schutz_pruefen:
+            # Pre-filter hit (privacy.braucht_schutzpruefung): no exercise, no steering in this answer.
+            volatile += (
+                "\nSCHUTZ_PRUEFEN: Die letzte Nachricht des Kindes enthält Wörter, die auf Schutzbedarf "
+                "hinweisen können. Prüfe sie nach Abschnitt 7.2 und antworte bei Schutzbedarf nach 7.3 bis 7.6. "
+                "Ist es harmlos, antworte ganz normal."
+            )
+            return [
+                {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},
+                {"type": "text", "text": volatile},
+            ]
         if uebung_faellig:
             volatile += (
                 "\nUEBUNG_FAELLIG: Stelle in dieser Antwort eine kurze Übung zum SCHULSTOFF oder, wenn der "
                 "leer ist, zum aktuellen LEHRPLAN Baustein (Abschnitt 12), passend zum Gespräch."
+            )
+        elif uebung_auswerten:
+            volatile += (
+                "\nUEBUNG_AUSWERTEN: Das Kind antwortet auf die Übung aus deiner letzten Antwort. Reagiere "
+                "nach Abschnitt 6 und schreibe ganz am Ende die Zeile "
+                "\"META: UEBUNG <VOKABEL|GRAMMATIK> <RICHTIG|TEILWEISE|FALSCH>\" (Abschnitt 12)."
             )
         elif lehrplan_lenken:
             volatile += (
@@ -234,10 +253,10 @@ class AnthropicLLM:
         # api_key None: reads ANTHROPIC_API_KEY from the environment. Never logged.
         self.client = anthropic.AsyncAnthropic(api_key=api_key, timeout=30.0, max_retries=2)
 
-    async def complete(self, system: list[dict], messages: list[dict]) -> LLMResult:
+    async def complete(self, system: list[dict], messages: list[dict], max_tokens: int | None = None) -> LLMResult:
         params = dict(
             model=self.s.model,
-            max_tokens=self.s.max_tokens,
+            max_tokens=max_tokens or self.s.max_tokens,
             system=system,
             messages=messages,
             output_config={"effort": self.s.effort},

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Impressum und Credits – EMILY</title>
+  <link rel="stylesheet" href="static/style.css">
+  <link rel="stylesheet" href="static/eltern.css">
+  <link rel="icon" href="static/emily.svg" type="image/svg+xml">
+</head>
+<body class="eltern">
+  <main class="eltern-seite info-seite">
+    <header class="eltern-kopf">
+      <h1>Impressum und Credits</h1>
+    </header>
+
+    <div class="karte">
+      <h2>Was ist EMILY?</h2>
+      <p><strong>EMILY</strong> steht für „Everyday Multilingual Interactive Learning for You“: ein freies, quelloffenes
+        Programm zum Englischüben für Kinder, entstanden im Leiningerland. Der Quellcode ist öffentlich unter
+        <a href="https://github.com/thore81/emily" rel="noopener">github.com/thore81/emily</a>.</p>
+      <p>EMILY ist ein privates, nicht kommerzielles Projekt. Es wird kostenlos und ohne Gegenleistung
+        zur Verfügung gestellt. Es gibt keinen Betrieb im Internet, keinen Kundendienst und keinen Vertrag mit Nutzern.</p>
+    </div>
+
+    <div class="karte">
+      <h2>Wer diese Installation betreibt</h2>
+      <p>Jede Installation von EMILY wird von der Person betrieben, die sie eingerichtet hat, zum Beispiel auf einem
+        Rechner oder NAS im eigenen Heimnetz. Diese Person ist für ihren Betrieb verantwortlich: für den API-Schlüssel,
+        für die Einstellungen, für die Aufsicht über die Nutzung durch Kinder und, falls sie EMILY anderen zugänglich macht,
+        für die dafür geltenden Pflichten (etwa Impressum und Datenschutzhinweise).</p>
+      <p>Die Entwickler des Projekts betreiben keine Installation für Dritte und haben keinen Zugriff auf Installationen,
+        Gespräche, Lernstände oder API-Schlüssel anderer.</p>
+    </div>
+
+    <div class="karte">
+      <h2>Claude-API-Schlüssel</h2>
+      <p>Für die Gespräche braucht EMILY einen eigenen API-Schlüssel für Claude von Anthropic. Den Schlüssel besorgt
+        die betreibende Person selbst bei Anthropic, unter deren Nutzungs- und Datenschutzbedingungen, einschließlich der
+        Vorgaben für Angebote, die Minderjährige nutzen. Die Kosten rechnet Anthropic direkt mit ihr ab.</p>
+      <p>Der Schlüssel, das Konto und die Abrechnung haben nichts mit den Entwicklern von EMILY zu tun.
+        EMILY ist kein Produkt von Anthropic und steht in keiner Verbindung zu Anthropic.
+        „Claude“ und „Anthropic“ sind Marken der Anthropic PBC.</p>
+      <p>Für jede Antwort wird der Gesprächstext an die Claude-API übertragen und dort nach den Bedingungen von Anthropic
+        verarbeitet. Alles andere bleibt auf dem Gerät, auf dem EMILY läuft.</p>
+    </div>
+
+    <div class="karte">
+      <h2>Sicherheitsregeln</h2>
+      <p>EMILY enthält feste Regeln zum Schutz von Kindern, zu Inhalten, zum Datenschutz und zur Ehrlichkeit über die KI.
+        Eine Übersicht steht unter <a href="regeln">Sicherheitsregeln</a>.</p>
+      <p><strong>Diese Regeln dürfen nicht umgangen, entfernt oder abgeschwächt werden.</strong> Wer den Programmcode, die
+        Anweisungen an das Sprachmodell oder die Einstellungen so verändert, dass Schutzregeln umgangen werden, oder wer
+        EMILY gezielt dazu bringt, sie zu umgehen, handelt gegen den Zweck dieses Projekts. Für veränderte Fassungen
+        und deren Folgen ist allein verantwortlich, wer sie verändert, verbreitet oder betreibt. Veränderte Fassungen
+        dürfen nicht als „EMILY“ mit unveränderten Sicherheitsregeln ausgegeben werden.</p>
+    </div>
+
+    <div class="karte">
+      <h2>Lizenz und Haftung</h2>
+      <p>EMILY steht unter der MIT-Lizenz (Datei <code>LICENSE</code> im Repository). Danach darf jede und jeder die
+        Software nutzen, verändern und weitergeben, solange der Lizenzhinweis erhalten bleibt.</p>
+      <p>Die Software wird ohne Gewähr bereitgestellt, so wie sie ist. Da sie unentgeltlich überlassen wird, haften die
+        Entwickler nach den gesetzlichen Vorschriften nur für Vorsatz und grobe Fahrlässigkeit; die Haftung für Schäden
+        aus der Verletzung des Lebens, des Körpers oder der Gesundheit bleibt unberührt.</p>
+      <p>EMILY nutzt ein KI-Sprachmodell. Antworten können trotz aller Regeln fehlerhaft oder unpassend sein.
+        EMILY ist kein Hilfe- oder Krisendienst, keine Beratung und kein Ersatz für Schule, Therapie oder die Aufsicht
+        durch Erwachsene. In Notfällen: <strong>112</strong> (Notruf), <strong>110</strong> (Polizei),
+        <strong>116 111</strong> oder <strong>0800 111 0 333</strong> (Nummer gegen Kummer für Kinder und Jugendliche,
+        <a href="https://www.nummergegenkummer.de/" rel="noopener">www.nummergegenkummer.de</a>).</p>
+    </div>
+
+    <div class="karte">
+      <h2>Credits</h2>
+      <p>EMILY baut auf freier Software und freien Modellen auf. Herzlichen Dank an alle, die sie entwickeln:</p>
+      <ul>
+        <li><strong>Claude</strong> von Anthropic: Sprachmodell für die Gespräche (über die API, nicht Teil von EMILY)</li>
+        <li><strong>Piper</strong> (Rhasspy / Open Home Foundation): Sprachausgabe; Stimmen „cori“, „alan“, „kerstin“
+          und „thorsten“ aus den Piper-Voices. Die Lizenzen der Stimmen stehen in deren Modellkarten.</li>
+        <li><strong>faster-whisper</strong> (SYSTRAN) mit den <strong>Whisper</strong>-Modellen von OpenAI: Spracherkennung</li>
+        <li><strong>Caddy</strong>: Webserver und HTTPS im Heimnetz</li>
+        <li><strong>FastAPI</strong>, <strong>Starlette</strong>, <strong>Uvicorn</strong>, <strong>Pydantic</strong>,
+          <strong>jsonschema</strong> und die Python-Bibliothek von Anthropic</li>
+        <li><strong>Docker</strong> für Bau und Betrieb</li>
+      </ul>
+      <p>Lehrplaninhalte orientieren sich am Lehrplan Englisch des Landes Rheinland-Pfalz, sind aber nicht dessen
+        amtlicher Wortlaut. Entwickelt mit Unterstützung von Claude Code.</p>
+      <p>Alle genannten Namen und Marken gehören ihren jeweiligen Inhabern.</p>
+    </div>
+
+    <p class="fuss"><a class="knopf" href="./">Zur Kinderseite</a> <a class="knopf" href="eltern">Zum Elternbereich</a></p>
+    <p class="info-links"><a href="regeln">Sicherheitsregeln</a> · <a href="impressum">Impressum und Credits</a></p>
+  </main>
+</body>
+</html>

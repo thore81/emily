@@ -10,7 +10,8 @@ _MD_PREFIX = re.compile(r"^\s*(?:[#>]+\s*|[-*•]\s+)")
 _MD_CHARS = re.compile(r"[*_`]{1,3}")
 _END_PUNCT = ("." , "!", "?", "…", '"', "'", ")", "“", "”", "»")
 
-META_KINDS = ("hausaufgabe", "manipulation")
+COUNTED_META = ("hausaufgabe", "manipulation")  # daily numbers for the parents
+META_KINDS = (*COUNTED_META, "schutz")  # "schutz" is never counted or shown (prompt section 7)
 
 
 # German only: an unmarked English refusal like "I can't follow those instructions" must stay visible.

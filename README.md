@@ -392,6 +392,8 @@ Der Bericht wertet den Lernstand der letzten 30 Tage aus:
 
 **Beim Lehrplan bleiben.** Emily bietet den Gesprächsanlass des Bausteins an. Weicht das Gespräch ab, folgt sie kurz und baut dann eine Brücke zurück; die App erinnert sie daran auf jeden dritten Beitrag des Kindes.
 
+**Wann ein Baustein zählt.** Eine Sitzung wird gezählt, sobald sie endet: wenn die Tageszeit um ist oder die Kinderseite `EMILY_SESSION_IDLE_MIN` Minuten (Standard 10) nicht mehr benutzt wurde. Erst dann rückt der Lernweg weiter. Ein Baustein hat meist vier Gesprächsanlässe und braucht damit zwei Sitzungen.
+
 **Übungen.** Emily baut den Stoff ins Gespräch ein. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Ohne Schulstoff nimmt sie Wortschatz und Grammatik des aktuellen Lehrplan-Bausteins; ist auch der Lehrplan aus, gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
 
 **Arbeitsblatt einlesen.**
@@ -614,6 +616,23 @@ Vor jedem Aufruf der Claude API ersetzt ein Filter durch `[privat]`:
 * Postleitzahlen mit Ort;
 * Straßen mit Hausnummer;
 * Namen von der Sperrliste.
+
+### Schutz des Kindes
+
+Der Abschnitt „Schutz des Kindes“ im Prompt hat Vorrang vor allem anderen, auch vor Lehrplan und Übungen. Erzählt das Kind von Gewalt, Übergriffen, Bedrohung, Selbstverletzung, starkem Kummer oder von Fremden im Internet, die Fotos oder ein Treffen wollen, oder spricht es jugendgefährdende Inhalte an, dann:
+
+* antwortet Emily auf Deutsch, ruhig und kurz: Danke fürs Erzählen, du bist nicht schuld, für jedes Problem gibt es eine Lösung und es gibt immer Hilfe; bitte sprich heute noch mit einem Erwachsenen, dem du vertraust;
+* nennt sie die **Nummer gegen Kummer 116 111** oder **0800 111 0 333** (kostenlos, anonym, Mo–Sa 14–20 Uhr, auch online unter [www.nummergegenkummer.de](https://www.nummergegenkummer.de/)), wenn das Kind Bedenken wegen seiner Eltern hat, niemanden zum Reden hat oder sich selbst gefährdet;
+* nennt sie bei akuter Gefahr 112 und 110;
+* fragt sie nicht nach Einzelheiten und verspricht nie, etwas geheim zu halten.
+
+Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht_schutzpruefung` in `app/emily/privacy.py`). Dann bekommt Emily den Hinweis `SCHUTZ_PRUEFEN`, es gibt in dieser Antwort keine Übung, und die Antwort darf länger sein als sonst, damit die Nummer nicht abgeschnitten wird. Solche Antworten werden weder gezählt noch den Eltern gezeigt, denn die Sorge kann auch die Familie betreffen, und nichts davon kommt in den Lernstand. EMILY ist kein Krisendienst.
+
+### Sicherheitsregeln, Impressum und Credits
+
+* `/emily/regeln` zeigt eine Übersicht aller Sicherheitsregeln, `/emily/impressum` („Impressum und Credits“) die Hinweise zu Betrieb, API-Schlüssel, Lizenz, Haftung und die Credits. Beide Seiten sind ohne PIN lesbar und haben nichts zum Ändern. Alle Seiten haben unten dieselbe Zeile „Sicherheitsregeln · Impressum und Credits“; die beiden Infoseiten führen außerdem zur Kinderseite und zum Elternbereich.
+* EMILY steht unter der MIT-Lizenz (`LICENSE`). Wer eine Installation betreibt, ist dafür verantwortlich, auch für den eigenen Claude-API-Schlüssel und die Bedingungen von Anthropic. Die Sicherheitsregeln dürfen nicht umgangen oder entfernt werden; für veränderte Fassungen ist verantwortlich, wer sie verändert oder betreibt.
+* Für eine private Installation im Heimnetz ist kein Impressum nach § 5 DDG nötig. Wer EMILY öffentlich oder geschäftsmäßig anbietet, muss Impressum und Datenschutzhinweise selbst ergänzen.
 
 ### Grenzen und Schutz
 

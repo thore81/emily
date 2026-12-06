@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from .parser import META_KINDS
+from .parser import COUNTED_META as META_KINDS
 
 _lock = threading.Lock()
 

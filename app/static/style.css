@@ -74,3 +74,7 @@ body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size:
   body { font-size: 1.1rem; }
   .emily-bild { width: 64px; height: 64px; }
 }
+
+/* Links to the safety rules and legal notes, small at the bottom of the child page */
+.info-links { margin: 0; text-align: center; font-size: 0.85rem; color: var(--leise); }
+.info-links a { color: var(--leise); }

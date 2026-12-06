@@ -175,8 +175,37 @@ def _commit_date(git: Path, sha: str) -> str | None:
     return datetime.fromtimestamp(int(m.group(1)), timezone.utc).date().isoformat() if m else None
 
 
+def _parents(git: Path, sha: str) -> list[str]:
+    obj = _object(git, sha)
+    kopf = (obj or b"").split(b"\x00", 1)[-1].split(b"\n\n", 1)[0]
+    return [m.decode() for m in re.findall(rb"^parent ([0-9a-f]{40})$", kopf, re.MULTILINE)]
+
+
+def _letzter_tag(git: Path, sha: str, tag_von: dict[str, list[str]], grenze: int = 5000) -> tuple[str, int] | None:
+    """The nearest tag in the history before sha and how many commits lie in between (like git describe)."""
+    stufe, gesehen = [sha], {sha}
+    for abstand in range(1, grenze):
+        naechste = []
+        for c in stufe:
+            for p in _parents(git, c):
+                if p not in gesehen:
+                    gesehen.add(p)
+                    naechste.append(p)
+        if not naechste:
+            return None
+        treffer = sorted(t for c in naechste for t in tag_von.get(c, []))
+        if treffer:
+            return treffer[-1], abstand
+        stufe = naechste
+    return None
+
+
 def lese_version(git: Path) -> dict | None:
-    """{"commit", "kurz", "zweig", "tag", "datum"} from a .git folder, or None without one."""
+    """{"commit", "kurz", "zweig", "tag", "datum", "seit_tag", "abstand"} from a .git folder, or None without one.
+
+    tag is set only if the commit itself is tagged; otherwise seit_tag/abstand name the last tag before it
+    (shown as v0.4.0+1), so a build between two releases still shows which release it builds on.
+    """
     head = _read(git / "HEAD")
     if not head:
         return None
@@ -190,13 +219,16 @@ def lese_version(git: Path) -> dict | None:
         sha = head
     if not sha or not _SHA.match(sha):
         return None
-    tags = sorted(
-        name.removeprefix("refs/tags/") for name, ziel in refs.items()
-        if name.startswith("refs/tags/") and not name.endswith("^{}")
-        and (refs.get(name + "^{}") or _tag_target(git, ziel)) == sha
-    )
+    tag_von: dict[str, list[str]] = {}
+    for name, ziel in refs.items():
+        if name.startswith("refs/tags/") and not name.endswith("^{}"):
+            commit = refs.get(name + "^{}") or _tag_target(git, ziel)
+            tag_von.setdefault(commit, []).append(name.removeprefix("refs/tags/"))
+    tags = sorted(tag_von.get(sha, []))
+    vorher = None if tags else _letzter_tag(git, sha, tag_von)
     return {"commit": sha, "kurz": sha[:7], "zweig": zweig, "tag": tags[-1] if tags else None,
-            "datum": _commit_date(git, sha)}
+            "datum": _commit_date(git, sha), "seit_tag": vorher[0] if vorher else None,
+            "abstand": vorher[1] if vorher else None}
 
 
 def lade(pfad: Path) -> dict | None:

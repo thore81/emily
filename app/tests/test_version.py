@@ -37,7 +37,8 @@ def _git(tmp_path: Path) -> Path:
 
 def test_version_on_a_branch_with_annotated_tag(tmp_path):
     v = lese_version(_git(tmp_path))
-    assert v == {"commit": C1, "kurz": "1111111", "zweig": "main", "tag": "v0.2.0", "datum": "2026-12-05"}
+    assert v == {"commit": C1, "kurz": "1111111", "zweig": "main", "tag": "v0.2.0", "datum": "2026-12-05",
+                 "seit_tag": None, "abstand": None}
 
 
 def test_version_detached_on_packed_tag_without_loose_commit(tmp_path):
@@ -45,6 +46,21 @@ def test_version_detached_on_packed_tag_without_loose_commit(tmp_path):
     (git / "HEAD").write_text(C2 + "\n")
     v = lese_version(git)
     assert v["zweig"] is None and v["kurz"] == "2222222" and v["tag"] == "v0.1.0" and v["datum"] is None
+
+
+def test_version_between_releases_names_the_last_tag(tmp_path):
+    """A commit after a release shows the release it builds on and the distance, like git describe."""
+    git = _git(tmp_path)
+    c3, c4 = "5" * 40, "6" * 40
+    _obj(git, c3, f"commit 99\x00tree x\nparent {C1}\ncommitter A <a@example.org> 1796600000 +0100\n\nB".encode())
+    # a "parent" line in the message must not count
+    _obj(git, c4, f"commit 99\x00tree x\nparent {c3}\ncommitter A <a@example.org> 1796700000 +0100\n\n"
+                  f"parent {'7' * 40}".encode())
+    (git / "refs" / "heads" / "main").write_text(c4 + "\n")
+    v = lese_version(git)
+    assert v["tag"] is None and v["seit_tag"] == "v0.2.0" and v["abstand"] == 2
+    js = (Path(__file__).resolve().parent.parent / "static" / "eltern.js").read_text(encoding="utf-8")
+    assert "${v.seit_tag}+${v.abstand}" in js
 
 
 def test_no_git_folder(tmp_path):
@@ -61,7 +77,7 @@ def test_overview_shows_version_with_commit_link(env, tmp_path):
     from emily.eltern import _version_antwort
     v = _version_antwort(replace(app.state.settings, version_file=datei, repo_url="https://github.com/example/emily"))
     assert v == {"kurz": "1111111", "zweig": "main", "tag": "v0.2.0", "datum": "2026-12-05",
-                 "url": f"https://github.com/example/emily/commit/{C1}"}
+                 "seit_tag": None, "abstand": None, "url": f"https://github.com/example/emily/commit/{C1}"}
 
 
 def test_tapped_words_are_word_questions():

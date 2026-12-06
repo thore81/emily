@@ -847,7 +847,7 @@ def _version_antwort(s: Settings) -> dict | None:
     if v is None:
         return None
     url = f"{s.repo_url}/commit/{v['commit']}" if s.repo_url.startswith("https://") and v.get("commit") else None
-    return {k: v.get(k) for k in ("kurz", "zweig", "tag", "datum")} | {"url": url}
+    return {k: v.get(k) for k in ("kurz", "zweig", "tag", "datum", "seit_tag", "abstand")} | {"url": url}
 
 
 async def _lies_json(request: Request):

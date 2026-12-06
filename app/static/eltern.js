@@ -166,11 +166,13 @@ function uebung(u, art) {
 }
 
 // "v0.2.0 · Commit 1411c4b (main, 06.12.2026)", the commit linked to the repository.
+// Between two releases: "v0.2.0+3 · Commit ..." (3 commits after v0.2.0).
 function zeigeVersion(v) {
   const p = $("version-text");
   if (!v) { p.textContent = "Unbekannt (ohne Git-Verzeichnis gebaut)."; return; }
   const teile = [v.zweig, v.datum ? new Date(v.datum + "T12:00:00").toLocaleDateString("de-DE") : null].filter(Boolean);
-  const vorne = (v.tag ? `${v.tag} · ` : "") + "Commit ";
+  const tag = v.tag || (v.seit_tag ? `${v.seit_tag}+${v.abstand}` : null);
+  const vorne = (tag ? `${tag} · ` : "") + "Commit ";
   const hinten = teile.length ? ` (${teile.join(", ")})` : "";
   const nr = document.createElement(v.url ? "a" : "code");
   nr.textContent = v.kurz;

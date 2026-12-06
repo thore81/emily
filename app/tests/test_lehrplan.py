@@ -163,6 +163,20 @@ def test_exercises_with_course_but_without_school_material(env):
     assert hints == [False, False, True]
 
 
+def test_emily_steers_back_to_the_course(env):
+    client, fake, app = env
+    start(client)
+    hints = []
+    for _ in range(8):
+        client.post("/api/chat", json={"text": "hi"})
+        hints.append("LEHRPLAN_ZURUECK" in fake.calls[-1][0][1]["text"])
+    # 2nd, 5th and 8th child turn; never together with an exercise (3rd and 7th turn).
+    assert hints == [False, True, False, False, True, False, False, True]
+    app.state.lehrplan.setze(False, "gymnasium", 5, 0)
+    client.post("/api/chat", json={"text": "hi"})
+    assert "LEHRPLAN_ZURUECK" not in fake.calls[-1][0][1]["text"]
+
+
 def test_exercise_result_counts_for_the_block(env):
     client, fake, app = env
     fake.replies = ["EN: Hi!", "EN: a", "EN: b", "EN: How do you say Hund?", "EN: Yes!\nMETA: UEBUNG vokabel richtig"]

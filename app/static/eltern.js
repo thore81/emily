@@ -251,6 +251,31 @@ $("lernstand-loeschen").addEventListener("click", async () => {
   else melde(fehlerText(r), true);
 });
 
+$("ls-datei").addEventListener("change", () => {
+  const f = $("ls-datei").files[0];
+  $("ls-datei-name").textContent = f ? f.name : "Keine Datei ausgewählt";
+  $("ls-import").disabled = !f;
+  $("ls-fehler").textContent = "";
+});
+
+$("ls-import").addEventListener("click", async () => {
+  const datei = $("ls-datei").files[0];
+  if (!datei) return;
+  if (datei.size > 2 * 1024 * 1024) { $("ls-fehler").textContent = "Die Datei ist zu groß (höchstens 2 MB)."; return; }
+  if (!window.confirm("Lernstand einspielen? Der aktuelle Lernstand wird durch die Datei ersetzt.")) return;
+  const r = await api("POST", "api/eltern/lernstand/import", datei, { "Content-Type": "application/json" });
+  if (r.ok) {
+    $("ls-datei").value = "";
+    $("ls-datei-name").textContent = "Keine Datei ausgewählt";
+    $("ls-import").disabled = true;
+    $("ls-fehler").textContent = "";
+    melde(`Lernstand eingespielt: ${r.data.sitzungen} Sitzungen. Das Gespräch auf der Kinderseite beginnt neu.`);
+    await ladeUebersicht();
+  } else {
+    $("ls-fehler").textContent = fehlerText(r);
+  }
+});
+
 // ---------- Claude-API-Schlüssel ----------
 
 function zeigeSchluessel(d) {
@@ -904,6 +929,22 @@ $("ch-vorlage-setzen").addEventListener("click", async () => {
   const r = await api("POST", "api/eltern/charakter/standard", { vorlage: id });
   if (r.ok) { melde(`${name} ist jetzt die Figur. Das Gespräch auf der Kinderseite beginnt neu.`); await ladeCharakter(); }
   else melde(fehlerText(r), true);
+});
+
+$("rs-los").addEventListener("click", async () => {
+  const id = $("rs-vorlage").value;
+  const name = (vorlagen[id] || {}).name || id;
+  const mitLs = $("rs-lernstand").checked;
+  const frage = `${name} als Figur neu beginnen?` + (mitLs
+    ? " Die gemeinsame Historie (Lernstand) wird gelöscht. Das lässt sich nur mit einer exportierten Datei rückgängig machen."
+    : " Der Lernstand bleibt.");
+  if (!window.confirm(frage)) return;
+  const r = await api("POST", "api/eltern/figur/zuruecksetzen", { vorlage: id, lernstand: mitLs });
+  if (r.ok) {
+    melde(`Zurückgesetzt: ${name}${mitLs ? " ohne gemeinsame Historie" : ""}. Das Gespräch auf der Kinderseite beginnt neu.`);
+    await ladeCharakter();
+    await ladeUebersicht();
+  } else melde(fehlerText(r), true);
 });
 
 // ---------- Start ----------

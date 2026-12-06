@@ -302,6 +302,25 @@
             <button id="ch-speichern" type="button">Speichern</button>
           </div>
         </div>
+              <div class="karte">
+          <h2>Zurücksetzen</h2>
+          <p class="leise-text">Setzt die Figur auf eine Standardfigur zurück. Auf Wunsch vergisst sie auch die gemeinsame
+            Historie (den Lernstand: Stufe, Themen und Wörter der letzten Sitzungen) und beginnt wie beim ersten Mal mit dem Einstufen.
+            Lehrplan-Fortschritt, Schulstoff, Einstellungen und Nutzungszahlen bleiben. Tipp: Vorher den Lernstand exportieren,
+            dann lässt er sich später wieder einspielen.</p>
+          <div class="zeile">
+            <label for="rs-vorlage">Figur</label>
+            <select id="rs-vorlage">
+              <option value="emily">Emily (Mädchen)</option>
+              <option value="aaron">Aaron (Junge)</option>
+            </select>
+          </div>
+          <label class="schalter"><input id="rs-lernstand" type="checkbox" checked> Gemeinsame Historie (Lernstand) löschen</label>
+          <div class="zeile">
+            <a class="knopf" href="api/eltern/lernstand/export" download>Lernstand exportieren</a>
+            <button id="rs-los" type="button" class="gefahr">Zurücksetzen</button>
+          </div>
+        </div>
       </section>
 
       <!-- Einstellungen -->
@@ -403,6 +422,15 @@
             <a id="export" class="knopf" href="api/eltern/lernstand/export" download>Als JSON exportieren</a>
             <button id="lernstand-loeschen" type="button" class="gefahr">Lernstand löschen</button>
           </div>
+          <p class="leise-text">Eine exportierte Datei lässt sich wieder einspielen, zum Beispiel nach dem Zurücksetzen der Figur.
+            Sie ersetzt den aktuellen Lernstand und wird vorher geprüft.</p>
+          <div class="zeile">
+            <input id="ls-datei" class="datei-input" type="file" accept="application/json,.json">
+            <label for="ls-datei" class="datei-knopf">Datei auswählen</label>
+            <span id="ls-datei-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
+            <button id="ls-import" type="button" disabled>Importieren</button>
+          </div>
+          <p id="ls-fehler" class="fehler" role="alert"></p>
         </div>
       </section>
       </div>

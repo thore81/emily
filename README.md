@@ -388,6 +388,10 @@ Der Bericht wertet den Lernstand der letzten 30 Tage aus:
 
 **Eintragen.** Trage Vokabeln (englisch / deutsch), Themen und Grammatik ein und speichere. Zur Grammatik gehören ein Thema und ein Hinweis, zum Beispiel „simple past – regelmäßige Verben mit -ed“.
 
+**Korrekturen.** Kleine Fehler wiederholt Emily beiläufig richtig. Fehler beim Stoff des aktuellen Bausteins oder Schulstoffs, Fehler, die das Verständnis stören, und wiederkehrende Fehler korrigiert sie sichtbar und höflich: erst etwas Positives, dann die richtige Form, dann eine kleine Übung dazu. Höchstens eine solche Korrektur auf drei Beiträge des Kindes; wirkt es unsicher, nur Lob und beiläufige Korrektur.
+
+**Beim Lehrplan bleiben.** Emily bietet den Gesprächsanlass des Bausteins an. Weicht das Gespräch ab, folgt sie kurz und baut dann eine Brücke zurück; die App erinnert sie daran auf jeden dritten Beitrag des Kindes.
+
 **Übungen.** Emily baut den Stoff ins Gespräch ein. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Ohne Schulstoff nimmt sie Wortschatz und Grammatik des aktuellen Lehrplan-Bausteins; ist auch der Lehrplan aus, gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
 
 **Arbeitsblatt einlesen.**
@@ -438,6 +442,10 @@ Die Regeln des Prompts gelten immer und sind hier weder sichtbar noch änderbar:
 
 Ein eigener Charakter liegt nur im Volume `data` (`charakter.json`), nicht im Repository.
 
+**Zurücksetzen:** Setzt die Figur auf Emily oder Aaron zurück. Ist „Gemeinsame Historie (Lernstand) löschen“ angehakt, vergisst die Figur auch Stufe, Themen und Wörter der letzten Sitzungen und stuft das Kind wie beim ersten Mal neu ein. Lehrplan-Fortschritt, Schulstoff, Einstellungen und Nutzungszahlen bleiben. Exportiere den Lernstand vorher, dann kannst du ihn später unter **Lernstand** wieder einspielen.
+
+**Gesprächsinhalte** speichert EMILY grundsätzlich nicht, deshalb gibt es auch keinen Export des Gesprächsverlaufs. Die Figur kennt aus früheren Sitzungen nur, was im Lernstand steht (Lernthemen, Wörter, Fehlerarten). Das ist Absicht: Datensparsamkeit beim Kind und eine lose Bindung an die Figur. Emily darf kurz an Gelerntes anknüpfen („Last time you learned 'goal'.“), sagt aber nie, dass sie das Kind vermisst, und bittet nie um Geheimnisse.
+
 ### Einstellungen
 
 | Einstellung | Bedeutung |
@@ -467,7 +475,7 @@ Der Wechsel wirkt sofort, ohne Neustart.
 
 ### Lernstand
 
-Zeigt die Stufe und die Rohdaten als JSON. Du kannst nur den Lernstand als Datei **exportieren** oder ihn **löschen**. Für eine vollständige Sicherung nimm **Einstellungen › Sichern und wiederherstellen**.
+Zeigt die Stufe und die Rohdaten als JSON. Du kannst den Lernstand als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Einstellungen › Sichern und wiederherstellen**.
 
 ---
 

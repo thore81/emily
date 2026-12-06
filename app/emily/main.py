@@ -355,6 +355,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             wort_einzeln=cfg.get("wort_einzeln", True),
             wortfrage=frage,
             lehrplan=format_lehrplan(lehrplan, app.state.katalog),
+            # Steer back to today's course topic on the 2nd, 5th, 8th ... child turn (prompt section 14).
+            lehrplan_lenken=lehrplan["aktiv"] and child_turn and (sess.child_turns + 1) % 3 == 2,
         )
         if due:
             sess.turns_since_exercise = 0

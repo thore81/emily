@@ -57,3 +57,38 @@ def test_renaming_aaron_replaces_his_name_in_the_text(env):
 
 def test_pictures_exist():
     assert (STATIC / "emily.svg").exists() and (STATIC / "aaron.svg").exists()
+
+
+def test_reset_to_start_with_and_without_history(env):
+    client, _, app = env
+    eltern(client)
+    client.post("/api/eltern/charakter/standard", json={"vorlage": "aaron"})
+    app.state.lernstand.save({"version": 4, "aktuelle_stufe": "S3", "sitzungen": [], "wortschatz_wiederholen": ["goal"],
+                              "wiederkehrende_fehler": [], "stufenwechsel": []})
+    # Figure only: the history stays.
+    r = client.post("/api/eltern/figur/zuruecksetzen", json={"vorlage": "emily", "lernstand": False}).json()
+    assert r["name"] == "Emily" and not r["lernstand_geloescht"]
+    assert app.state.lernstand.get()["aktuelle_stufe"] == "S3"
+    # Export, reset with history, import again.
+    export = client.get("/api/eltern/lernstand/export").content
+    r = client.post("/api/eltern/figur/zuruecksetzen", json={"vorlage": "aaron", "lernstand": True}).json()
+    assert r["name"] == "Aaron" and app.state.lernstand.get() is None
+    r = client.post("/api/eltern/lernstand/import", content=export, headers={"content-type": "application/json"})
+    assert r.status_code == 200 and r.json()["stufe"] == "S3"
+    assert app.state.lernstand.get()["wortschatz_wiederholen"] == ["goal"]
+
+
+def test_lernstand_import_rejects_bad_files(env):
+    client, _, app = env
+    eltern(client)
+    for body in (b"kein json", b"[1, 2]", b'{"aktuelle_stufe": "S9", "sitzungen": "x"}'):
+        r = client.post("/api/eltern/lernstand/import", content=body, headers={"content-type": "application/json"})
+        assert r.status_code == 422, body
+    assert app.state.lernstand.get() is None
+    assert client.post("/api/eltern/figur/zuruecksetzen", json={"vorlage": "pirat"}).status_code == 422
+
+
+def test_reset_and_import_need_the_pin(env):
+    client, _, _ = env
+    assert client.post("/api/eltern/figur/zuruecksetzen", json={"vorlage": "emily"}).status_code == 401
+    assert client.post("/api/eltern/lernstand/import", content=b"{}", headers={"content-type": "application/json"}).status_code == 401

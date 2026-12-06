@@ -52,6 +52,7 @@ class PromptBuilder:
         wort_einzeln: bool = True,
         wortfrage: tuple[str, str] | None = None,
         lehrplan: str = "(aus)",
+        lehrplan_lenken: bool = False,
     ) -> list[dict]:
         from .store import DEFAULT_CHARAKTER
 
@@ -96,8 +97,13 @@ class PromptBuilder:
             )
         if uebung_faellig:
             volatile += (
-                "\nUEBUNG_FAELLIG: Stelle in dieser Antwort eine kurze Übung zum SCHULSTOFF "
-                "(Abschnitt 12), passend zum Gespräch."
+                "\nUEBUNG_FAELLIG: Stelle in dieser Antwort eine kurze Übung zum SCHULSTOFF oder, wenn der "
+                "leer ist, zum aktuellen LEHRPLAN Baustein (Abschnitt 12), passend zum Gespräch."
+            )
+        elif lehrplan_lenken:
+            volatile += (
+                "\nLEHRPLAN_ZURUECK: Sprecht ihr gerade nicht über den heutigen Anlass des LEHRPLANS, "
+                "bau in dieser Antwort freundlich eine Brücke dorthin (Abschnitt 14)."
             )
         return [
             {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},

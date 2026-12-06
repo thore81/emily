@@ -186,6 +186,10 @@ class VorlageIn(BaseModel):
     vorlage: str = Field(default="emily", pattern="^(emily|aaron)$")
 
 
+class FigurResetIn(VorlageIn):
+    lernstand: bool = False
+
+
 class CharakterIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=2, max_length=20)
@@ -440,6 +444,24 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.lernstand.delete()
         return {"ok": True}
 
+    @app.post("/api/eltern/lernstand/import")
+    async def lernstand_import(request: Request):
+        """Replace the Lernstand with an exported file, checked like the Lernstand in a backup."""
+        if not authorised(request):
+            return denied()
+        data = await _lies_json(request)
+        if isinstance(data, JSONResponse):
+            return data
+        try:
+            lernstand = clean_file(data, sperrliste())
+        except Exception:  # jsonschema.ValidationError and malformed values
+            lernstand = None
+        if lernstand is None:
+            return JSONResponse({"fehler": "Das ist keine gültige Lernstand-Datei."}, status_code=422)
+        app.state.lernstand.save(lernstand)
+        app.state.sessions.drop_all()
+        return {"ok": True, "sitzungen": len(lernstand.get("sitzungen", [])), "stufe": lernstand["aktuelle_stufe"]}
+
     @app.post("/api/eltern/demo")
     async def demo(request: Request):
         """Opens the chat in MODUS DEMO: no time limit, never writes Lernstand or counters."""
@@ -644,6 +666,21 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.sessions.drop_all()
         return {"ok": True, **app.state.charakter.get()}
 
+    @app.post("/api/eltern/figur/zuruecksetzen")
+    async def figur_zuruecksetzen(body: FigurResetIn, request: Request):
+        """Back to the start: built-in character, and on request without the shared history (Lernstand).
+        Course progress, school material, settings and usage numbers stay."""
+        if not authorised(request):
+            return denied()
+        if body.vorlage == "emily":
+            app.state.charakter.reset()
+        else:
+            app.state.charakter.save(VORLAGEN[body.vorlage])
+        if body.lernstand:
+            app.state.lernstand.delete()
+        app.state.sessions.drop_all()
+        return {"ok": True, "lernstand_geloescht": body.lernstand, **app.state.charakter.get()}
+
     # ---------- Claude API key ----------
 
     def key_status() -> dict:
@@ -725,16 +762,9 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         """Replace all inputs and the Lernstand with a backup file. Everything is checked before anything is written."""
         if not authorised(request):
             return denied()
-        chunks, size = [], 0
-        async for chunk in request.stream():
-            size += len(chunk)
-            if size > MAX_IMPORT_BYTES:
-                return JSONResponse({"fehler": "Die Datei ist zu groß (höchstens 2 MB)."}, status_code=413)
-            chunks.append(chunk)
-        try:
-            data = json.loads(b"".join(chunks).decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return JSONResponse({"fehler": "Das ist keine gültige JSON-Datei."}, status_code=422)
+        data = await _lies_json(request)
+        if isinstance(data, JSONResponse):
+            return data
         werte = _pruefe_sicherung(data, app.state.charakter.get()["name"])
         if isinstance(werte, str):
             return JSONResponse({"fehler": werte}, status_code=422)
@@ -797,6 +827,20 @@ def _pruefe_sicherung(data, alter_name: str) -> dict | str:
         tage[key] = wert
     return {"einstellungen": einst, "charakter": charakter, "lernstoff": _lernstoff_werte(geprueft["lernstoff"]),
             "lehrplan": lehrplan, "lernstand": lernstand, **tage}
+
+
+async def _lies_json(request: Request):
+    """Read an uploaded JSON file (at most MAX_IMPORT_BYTES); a JSONResponse with the error if it is not one."""
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_IMPORT_BYTES:
+            return JSONResponse({"fehler": "Die Datei ist zu groß (höchstens 2 MB)."}, status_code=413)
+        chunks.append(chunk)
+    try:
+        return json.loads(b"".join(chunks).decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JSONResponse({"fehler": "Das ist keine gültige JSON-Datei."}, status_code=422)
 
 
 def build_report(lernstand: dict | None, uebungen_tage: dict, heute: date, tage: int = 30) -> dict:

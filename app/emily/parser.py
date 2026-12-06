@@ -96,6 +96,54 @@ def _explained_words(lines: list[Line]) -> list[tuple[str, str]]:
     return out
 
 
+_MEANS = re.compile(r"\s+means\s+(?:in\s+German\s+)?[„\"'«]?(?P<de>[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\- ]{0,40}?)[“\"'»]?"
+                    r"\s*(?:[.,!?;:]|$)", re.IGNORECASE)
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+_PRONOUN = {"it", "this", "that", "this word", "the word", "that word"}
+
+
+def _split_german_meanings(lines: list[Line], woerter: list[tuple[str, str]]) -> list[Line]:
+    """Safety net for 'EN: "to visit" means besuchen.': a German meaning inside an EN line would be read
+    with the English voice. Such a sentence becomes 'DE: «to visit» heißt besuchen.' (prompt section 5a).
+
+    A meaning counts as German only if it is the German side of a WORT line of this reply or has an umlaut
+    or ß; English paraphrases ("It means run after.") stay as they are.
+    """
+    deutsch = {de.lower(): en for en, de in woerter}
+    out: list[Line] = []
+    for ln in lines:
+        if ln.lang != "en" or " means " not in f" {ln.text.lower()} ":
+            out.append(ln)
+            continue
+        en_teile: list[str] = []
+        for satz in _SENTENCE.split(ln.text):
+            m = _MEANS.search(satz)
+            de = m.group("de").strip() if m else ""
+            if not m or not (de.lower() in deutsch or re.search(r"[äöüßÄÖÜ]", de)):
+                en_teile.append(satz)
+                continue
+            vorher = satz[:m.start()]
+            intro, _, subjekt = vorher.rpartition(":")
+            subjekt = re.sub(r"^(?:a|an|the)\s+", "", subjekt.strip().strip("\"'„“”«»").strip(), flags=re.IGNORECASE)
+            if subjekt.lower() in _PRONOUN or not subjekt:
+                subjekt = deutsch.get(de.lower(), "")
+            if not subjekt or len(subjekt.split()) > 4:
+                en_teile.append(satz)
+                continue
+            if intro.strip():
+                en_teile.append(intro.strip() + ".")
+            if en_teile:
+                out.append(Line("en", " ".join(en_teile)))
+                en_teile = []
+            out.append(Line("de", f"«{subjekt}» heißt {de}."))
+            rest = satz[m.end():].strip()
+            if re.search(r"\w", rest):
+                en_teile.append(rest)
+        if en_teile:
+            out.append(Line("en", " ".join(en_teile)))
+    return out
+
+
 def _mark_english(lines: list[Line], words: list[str]) -> None:
     """Safety net if the model forgets «»: known English words of this reply inside DE lines get marked.
 
@@ -110,7 +158,8 @@ def _mark_english(lines: list[Line], words: list[str]) -> None:
                 known.add(bare.lower())
     if not known:
         return
-    pattern = re.compile(r"(?<![\w«])(" + "|".join(re.escape(w) for w in sorted(known, key=len, reverse=True))
+    # Not right after "heißt"/"bedeutet": that is the German meaning, even if it looks the same ("Name").
+    pattern = re.compile(r"(?<![\w«])(?<!heißt )(?<!bedeutet )(" + "|".join(re.escape(w) for w in sorted(known, key=len, reverse=True))
                          + r")(?![\w»])", re.IGNORECASE)
     for ln in lines:
         if ln.lang != "de":
@@ -170,6 +219,7 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False) -> ParsedRe
         if body:
             result.lines.append(Line("de" if tag == "DE" else "en", body))
 
+    result.lines = _split_german_meanings(result.lines, result.woerter)
     _mark_english(result.lines, [en for en, _ in result.woerter])
     have = {en.lower() for en, _ in result.woerter}
     for en, de in _explained_words(result.lines):

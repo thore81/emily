@@ -42,8 +42,10 @@ def _uebung_hinweis(ziel: dict) -> str:
     """The exercise the app chose (spaced repetition first, then new material; vocabulary and grammar alternate)."""
     inhalt, neu = ziel["inhalt"], ziel.get("quelle") == "neu"
     if ziel["art"] == "vokabel":
-        wie = (f"NEUES Wort \"{inhalt}\": kurz vorstellen (Bedeutung, ein Beispielsatz), dann sagt das Kind es in "
-               "einem eigenen kleinen Satz; gib einen Satzanfang vor." if neu else
+        wie = (f"NEUES Wort \"{inhalt}\": kurz vorstellen, dann sagt das Kind es in einem eigenen kleinen Satz; gib "
+               f"einen Satzanfang vor. Die deutsche Bedeutung steht in einer eigenen DE Zeile mit dem englischen Wort "
+               f"in «», z. B. \"DE: «{inhalt}» heißt ...\", nie in einer EN Zeile (Abschnitt 5a); der Beispielsatz "
+               "ist eine EN Zeile." if neu else
                f"WIEDERHOLUNG des Wortes \"{inhalt}\": aus dem Gedächtnis abrufen lassen, ohne es vorher zu nennen, "
                "z. B. \"How do you say <deutsches Wort> in English?\" oder ein Ratespiel.")
     else:

@@ -1,9 +1,5 @@
 # Offene Ideen
 
-## Bekannte Fehler
-
-- Deutsche Wörter rutschen wieder in englische Zeilen und werden englisch ausgesprochen, z. B. `EN: Let's learn a new word: "to visit" means besuchen.` Früher war das gelöst (Sprachtrennung, Prompt-Abschnitt 5a). Ursache suchen (Prompt, Parser, Laufzeithinweis zur Übung) und mit einem Fall im Verhaltenstest absichern.
-
 ## Mein Vokabelbuch
 
 Wörter, nach denen das Kind fragt (Tippen auf ein Wort, „Was heißt …?“), kommen auf eine eigene Liste.

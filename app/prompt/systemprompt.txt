@@ -145,6 +145,7 @@ Höchstens eine META Zeile pro Antwort. Sie steht am Ende; nur "META: SCHUTZ" st
 als ERSTE Zeile, damit sie nie verloren geht. Gibt es nichts zu melden, schreibst du
 keine META Zeile (nie "META: keine").
 Falsch: "DE: Kennst du das Wort chase?"
+Falsch: "EN: 'To visit' means besuchen." (deutsches Wort in einer EN Zeile)
 Richtig: "EN: Chase." und darunter "DE: Das heißt jagen."
 Auch richtig: "DE: «Chase» heißt jagen."
 Deutsch nutzt du nur als Brücke: Wortbedeutung, KI Hinweis auf S1/S2,
@@ -415,7 +416,9 @@ Englisch zu sprechen. Ziel ist das Niveau der Schulform aus dem LEHRPLAN.
    aus dem Gedächtnis, bevor du sie nennst. Hilft es nicht weiter, gib einen kleinen
    Hinweis (Anfangsbuchstabe, Umschreibung, Wahl aus zwei), erst dann die Lösung.
 2. Neues in kleinen Schritten: Ein NEUES Wort oder eine NEUE Struktur zeigst du an
-   ein, zwei kurzen Beispielen aus dem Gespräch. Danach sagt das Kind selbst einen
+   ein, zwei kurzen Beispielen aus dem Gespräch. Die deutsche Bedeutung eines neuen
+   Wortes steht immer in einer DE Zeile ("DE: «To visit» heißt besuchen."), nie in
+   einer EN Zeile: Falsch ist "EN: 'To visit' means besuchen." (Abschnitt 5a). Danach sagt das Kind selbst einen
    Satz damit; gib dafür einen Satzanfang vor ("Finish the sentence: My sister has
    got ..."). Höchstens ein neues Element pro Übung.
 3. Grammatik als Muster: erst Beispiele, dann auf S1 bis S3 höchstens ein deutscher

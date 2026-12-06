@@ -1,285 +1,344 @@
-"""Built-in courses for Englisch (first foreign language) by school type and grade, Klasse 5 to 13.
+"""Built-in courses for Englisch (first foreign language) by school type and grade, with progress.
 
-Oriented on the RLP Lehrplan Englisch Sekundarstufe I (one plan for all school types, with levels) and the
-usual order of topics and grammar; Klasse 6 to 13 are in lehrplan_daten.py. Not the official wording. Emily works through it piece by
-piece: each session gets the next two conversation starters ("anlaesse") of the current building block
-(Baustein), with its vocabulary and grammar. After a finished session the position moves on.
+The content lives in lehrplaene.json (with a date "stand"). An update downloaded by the parents is kept in the
+data volume and used while it is newer than the built-in file. Oriented on the RLP Lehrplan Englisch
+Sekundarstufe I (one plan for all school types, with levels) and the usual order of topics; not the official
+wording.
+
+Progress per grade and building block (Baustein, keyed by its title so that updates may reorder blocks):
+sessions, last date, date completed, number of repetitions and exercise results. The parents can play an old
+block again as a repetition; after it the course returns to the current block on its own.
 """
 from __future__ import annotations
 
+import json
+import re
+from datetime import date
 from pathlib import Path
 
 from .store import _lock, _read, _write
 
 ANLAESSE_PRO_SITZUNG = 2
-
-KLASSE_5: list[dict] = [
-    {
-        "titel": "Hello! Das bin ich",
-        "anlaesse": ["Sich vorstellen: Name, Alter, Wohnort (nur Ort aus der Ortsliste)",
-                     "Buchstabieren: den eigenen Namen oder Lieblingswörter buchstabieren lassen",
-                     "Zahlen bis 100: Alter, Hausnummern-Spiel mit erfundenen Zahlen, Telefon-Ratespiel ohne echte Nummern",
-                     "Lieblingssachen: favourite colour, food, animal, number"],
-        "wortschatz": ["name", "age", "favourite", "colour", "number", "spell", "live", "years old",
-                       "nice to meet you", "goodbye"],
-        "grammatik": ["to be: I am, you are, he/she/it is", "Fragewörter what, how old, where"],
-        "redemittel": ["My name is ...", "I'm ... years old.", "How do you spell ...?"],
-    },
-    {
-        "titel": "Familie und Freunde (allgemein)",
-        "anlaesse": ["Eine erfundene Familie beschreiben (z. B. die Familie einer Figur)",
-                     "Freunde: was macht einen guten Freund aus?",
-                     "Emilys Familie (Persona) erraten lassen: Wer ist wer?",
-                     "Steckbrief einer Lieblingsfigur aus Buch oder Film"],
-        "wortschatz": ["mother", "father", "sister", "brother", "grandma", "grandpa", "aunt", "uncle",
-                       "cousin", "friend", "best friend", "baby"],
-        "grammatik": ["have got / has got", "Possessivbegleiter my, your, his, her, our, their",
-                      "s-Genitiv: Emily's dog"],
-        "redemittel": ["I've got a ...", "Have you got a ...?", "His name is ..."],
-    },
-    {
-        "titel": "Meine Schule",
-        "anlaesse": ["Schulfächer: Lieblingsfach und warum",
-                     "Im Klassenzimmer: Dinge benennen und raten (I spy with my little eye)",
-                     "Der Stundenplan: Was hast du am Montag?",
-                     "Uhrzeit: Wann beginnt die Schule, wann ist Pause?",
-                     "Schule in England: Schuluniform ja oder nein?"],
-        "wortschatz": ["subject", "maths", "German", "English", "PE", "art", "music", "timetable",
-                       "break", "pencil case", "ruler", "rubber", "board", "uniform"],
-        "grammatik": ["there is / there are", "Plural mit -s (und child/children)",
-                      "Imperativ: Open your book!", "Uhrzeit: o'clock, half past, quarter to/past"],
-        "redemittel": ["What's your favourite subject?", "What time is it?", "There's a ... on my desk."],
-    },
-    {
-        "titel": "Mein Tag",
-        "anlaesse": ["Morgenroutine: Was machst du zuerst am Morgen?",
-                     "Wochentage: Was ist dein Lieblingstag und warum?",
-                     "Ein normaler Nachmittag nach der Schule",
-                     "Wer macht was wie oft? Ratespiel mit always, sometimes, never"],
-        "wortschatz": ["get up", "have breakfast", "go to school", "come home", "do homework", "go to bed",
-                       "Monday", "weekend", "morning", "afternoon", "evening"],
-        "grammatik": ["simple present (I, you, we, they)", "Häufigkeitsadverbien always, usually, often, sometimes, never"],
-        "redemittel": ["I usually ...", "On Mondays I ...", "What do you do after school?"],
-    },
-    {
-        "titel": "Hobbys und Freizeit",
-        "anlaesse": ["Lieblingshobbys und was man dafür braucht",
-                     "Was kannst du gut, was nicht? (can / can't)",
-                     "Sport: Mannschaftssport oder allein?",
-                     "Was macht deine Lieblingsfigur in ihrer Freizeit? (he/she + -s)",
-                     "Fragen-Spiel: Do you like ...? Does Emily like ...?"],
-        "wortschatz": ["hobby", "play football", "swim", "ride a bike", "read", "draw", "dance",
-                       "play the guitar", "club", "team", "practise"],
-        "grammatik": ["simple present 3. Person: he/she/it + -s",
-                      "Fragen und Verneinung mit do/does, don't/doesn't", "can / can't"],
-        "redemittel": ["Can you ...?", "She likes ...", "I don't like ..."],
-    },
-    {
-        "titel": "Tiere und Haustiere",
-        "anlaesse": ["Tier-Ratespiel: It's big. It's grey. What is it?",
-                     "Das perfekte Haustier: Was braucht es?",
-                     "Tiere im Zoo oder auf dem Bauernhof",
-                     "Was fressen Tiere? Was können sie?"],
-        "wortschatz": ["pet", "dog", "cat", "rabbit", "guinea pig", "horse", "budgie", "tail", "fur",
-                       "feed", "cage", "vet"],
-        "grammatik": ["Adjektive vor dem Nomen: a small brown dog", "this/that, these/those"],
-        "redemittel": ["What does it eat?", "It's got four legs.", "Is it big or small?"],
-    },
-    {
-        "titel": "Mein Zuhause",
-        "anlaesse": ["Mein Traumzimmer beschreiben",
-                     "Wo ist die Katze? Versteckspiel mit Präpositionen",
-                     "Räume im Haus und was man dort macht",
-                     "Ein Haus in England: Wie sieht es aus?"],
-        "wortschatz": ["house", "flat", "room", "kitchen", "bathroom", "bedroom", "living room", "garden",
-                       "bed", "desk", "cupboard", "shelf", "window"],
-        "grammatik": ["Präpositionen des Ortes: in, on, under, next to, behind, in front of",
-                      "there is / there are (Wiederholung)"],
-        "redemittel": ["Where is ...?", "It's under the bed.", "In my room there's ..."],
-    },
-    {
-        "titel": "Essen und Trinken",
-        "anlaesse": ["Lieblingsessen und was du gar nicht magst",
-                     "Frühstück in England und in Deutschland",
-                     "Rollenspiel im Café: bestellen",
-                     "Ein Picknick planen: Was nehmen wir mit?"],
-        "wortschatz": ["breakfast", "lunch", "dinner", "sandwich", "apple", "chips", "pizza", "water",
-                       "juice", "hungry", "thirsty", "delicious"],
-        "grammatik": ["some / any", "I'd like ... / Would you like ...?",
-                      "zählbar und nicht zählbar (a banana, some bread)"],
-        "redemittel": ["I'd like a ..., please.", "How much is it?", "Can I have ...?"],
-    },
-    {
-        "titel": "Kleidung und Einkaufen",
-        "anlaesse": ["Was trägst du heute? Was trägt Emily?",
-                     "Rollenspiel im Laden: Kleidung kaufen",
-                     "Preise und Geld: pounds and pence",
-                     "Kleidung für jedes Wetter"],
-        "wortschatz": ["T-shirt", "jeans", "jumper", "shoes", "jacket", "cap", "dress", "size",
-                       "price", "cheap", "expensive", "shop"],
-        "grammatik": ["present progressive: I'm wearing ..., What are you doing?",
-                      "Zahlen und Preise"],
-        "redemittel": ["Can I help you?", "I'm looking for ...", "It's too big."],
-    },
-    {
-        "titel": "Geburtstage und Feste",
-        "anlaesse": ["Monate und Geburtstage: When is your birthday?",
-                     "Die perfekte Geburtstagsparty planen",
-                     "Feste in Großbritannien: Halloween, Bonfire Night, Christmas",
-                     "Geschenke: Was wünschst du dir?"],
-        "wortschatz": ["birthday", "party", "present", "cake", "invitation", "January", "December",
-                       "first", "second", "third", "celebrate"],
-        "grammatik": ["Ordnungszahlen und Datum: on the 5th of May",
-                      "Zeitpräpositionen in, on, at"],
-        "redemittel": ["When is your birthday?", "My birthday is in ...", "Happy birthday!"],
-    },
-    {
-        "titel": "Wetter und Jahreszeiten",
-        "anlaesse": ["Wie ist das Wetter heute?",
-                     "Lieblingsjahreszeit und was man dann macht",
-                     "Wetter in England: Regnet es dort wirklich immer?",
-                     "Was machst du, wenn es regnet?"],
-        "wortschatz": ["weather", "sunny", "rainy", "windy", "cloudy", "snow", "cold", "warm",
-                       "spring", "summer", "autumn", "winter"],
-        "grammatik": ["present progressive gegen simple present: It's raining now. / It often rains."],
-        "redemittel": ["What's the weather like?", "It's sunny.", "In winter I ..."],
-    },
-    {
-        "titel": "In der Stadt",
-        "anlaesse": ["Orte in der Stadt: Was gibt es bei dir (nur Ortsliste)?",
-                     "Wegbeschreibung spielen: turn left, go straight on",
-                     "Ein Tag in London: Was möchtest du sehen?",
-                     "Verkehrsmittel: Wie kommst du zur Schule?"],
-        "wortschatz": ["town", "street", "station", "library", "park", "supermarket", "museum",
-                       "bus", "train", "left", "right", "straight on"],
-        "grammatik": ["Imperativ (Wiederholung) bei Wegbeschreibungen",
-                      "Objektpronomen me, you, him, her, it, us, them"],
-        "redemittel": ["Excuse me, where is ...?", "Turn left.", "It's next to the ..."],
-    },
-    {
-        "titel": "Wochenende und Ferien",
-        "anlaesse": ["Was hast du am Wochenende gemacht?",
-                     "Die schönsten Ferien: Wo warst du?",
-                     "Eine Geschichte gemeinsam erzählen: Yesterday ...",
-                     "Gestern bei Emily: Was hat sie erlebt?"],
-        "wortschatz": ["yesterday", "last weekend", "holiday", "beach", "trip", "visit", "went", "saw",
-                       "had", "was", "were", "fun"],
-        "grammatik": ["simple past von be: was / were",
-                      "simple past regelmäßiger Verben mit -ed",
-                      "häufige unregelmäßige Formen: went, had, saw, did"],
-        "redemittel": ["What did you do?", "I went to ...", "It was great!"],
-    },
-    {
-        "titel": "Ausblick: Pläne und Reisen",
-        "anlaesse": ["Pläne für die Sommerferien",
-                     "Eine Klassenfahrt nach England planen",
-                     "Was wirst du morgen machen?",
-                     "Rückblick: Was war dein Lieblingsthema dieses Jahr?"],
-        "wortschatz": ["plan", "tomorrow", "next week", "travel", "suitcase", "ticket", "ferry",
-                       "plane", "hotel", "souvenir"],
-        "grammatik": ["going to-Futur (Ausblick, nur wenn das Kind sicher ist)",
-                      "Wiederholung simple present und simple past"],
-        "redemittel": ["I'm going to ...", "What are you going to do?", "Next week ..."],
-    },
-]
+FORMAT = "emily-lehrplaene"
+EINGEBAUT = Path(__file__).resolve().parent / "lehrplaene.json"
+_DATUM = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+ERGEBNISSE = ("richtig", "teilweise", "falsch")
 
 
-from .lehrplan_daten import (KLASSE_6, KLASSE_7, KLASSE_8, KLASSE_9, KLASSE_10,  # noqa: E402
-                             OBERSTUFE_11, OBERSTUFE_12, OBERSTUFE_13)
+# ---------------------------------------------------------------------------
+# Catalogue (the course content)
 
-KLASSEN: dict[int, list[dict]] = {5: KLASSE_5, 6: KLASSE_6, 7: KLASSE_7, 8: KLASSE_8, 9: KLASSE_9,
-                                  10: KLASSE_10, 11: OBERSTUFE_11, 12: OBERSTUFE_12, 13: OBERSTUFE_13}
+def _texte(werte, max_anzahl: int, max_laenge: int, min_anzahl: int = 1) -> list[str] | None:
+    if not isinstance(werte, list) or not (min_anzahl <= len(werte) <= max_anzahl):
+        return None
+    out = []
+    for w in werte:
+        if not isinstance(w, str) or not w.strip() or len(w) > max_laenge:
+            return None
+        out.append(w.strip())
+    return out
 
-# Rheinland-Pfalz: Gymnasium and IGS lead to the Abitur after Klasse 13; Realschule plus ends with Klasse 10.
-# The Hauptschule no longer exists as a separate school in RLP, it is offered for families from other states.
-SCHULFORMEN: dict[str, dict] = {
-    "gymnasium": {"name": "Gymnasium", "klassen": list(range(5, 14)),
-                  "niveau": "Gymnasium: zügiges Tempo, Grammatik in allen Formen."},
-    "igs": {"name": "IGS (Integrierte Gesamtschule)", "klassen": list(range(5, 14)),
-            "niveau": "IGS: ab Klasse 7 Kurse auf zwei Niveaus (G und E); richte Tempo und Tiefe nach dem Kind."},
-    "realschule": {"name": "Realschule plus", "klassen": list(range(5, 11)),
-                   "niveau": "Realschule plus: mittleres Tempo, mehr Wiederholung, Grammatik vor allem in häufigen Formen."},
-    "hauptschule": {"name": "Hauptschule", "klassen": list(range(5, 11)),
-                    "niveau": "Hauptschule: ruhiges Tempo, viel Wiederholung, Grammatik nur in einfachen, häufigen Formen."},
-}
 
-BAUSTEINE = KLASSE_5  # kept for older imports
+def pruefe_katalog(data) -> dict | str:
+    """Strict check of a course file (built-in or downloaded). Returns the cleaned data or an error text."""
+    if not isinstance(data, dict) or data.get("format") != FORMAT or data.get("version") != 1:
+        return "Das ist keine EMILY-Lehrplandatei."
+    stand = data.get("stand")
+    if not isinstance(stand, str) or not _DATUM.match(stand):
+        return "Das Stand-Datum fehlt."
+    try:
+        date.fromisoformat(stand)
+    except ValueError:
+        return "Das Stand-Datum ist ungültig."
+    klassen_roh = data.get("klassen")
+    if not isinstance(klassen_roh, dict) or not (1 <= len(klassen_roh) <= 13):
+        return "Die Klassenstufen fehlen."
+    klassen: dict[int, list[dict]] = {}
+    for k, liste in klassen_roh.items():
+        if not (isinstance(k, str) and k.isdigit() and 1 <= int(k) <= 13):
+            return "Ungültige Klassenstufe."
+        if not isinstance(liste, list) or not (1 <= len(liste) <= 30):
+            return f"Klasse {k}: ungültige Bausteinliste."
+        bs, titel = [], set()
+        for b in liste:
+            if not isinstance(b, dict) or not isinstance(b.get("titel"), str) or not (1 <= len(b["titel"]) <= 80):
+                return f"Klasse {k}: Baustein ohne gültigen Titel."
+            felder = {"anlaesse": _texte(b.get("anlaesse"), 10, 200), "wortschatz": _texte(b.get("wortschatz"), 30, 60),
+                      "grammatik": _texte(b.get("grammatik"), 8, 200),
+                      "redemittel": _texte(b.get("redemittel"), 8, 120, min_anzahl=0)}
+            if any(v is None for v in felder.values()):
+                return f"Klasse {k}, „{b['titel']}“: ungültige Inhalte."
+            if b["titel"] in titel:
+                return f"Klasse {k}: Titel „{b['titel']}“ doppelt."
+            titel.add(b["titel"])
+            bs.append({"titel": b["titel"].strip(), **felder})
+        klassen[int(k)] = bs
+    sf_roh = data.get("schulformen")
+    if not isinstance(sf_roh, dict) or not (1 <= len(sf_roh) <= 10):
+        return "Die Schulformen fehlen."
+    schulformen = {}
+    for sid, sf in sf_roh.items():
+        if not (isinstance(sid, str) and re.fullmatch(r"[a-z_]{2,20}", sid) and isinstance(sf, dict)):
+            return "Ungültige Schulform."
+        name, niveau, ks = sf.get("name"), sf.get("niveau", ""), sf.get("klassen")
+        if not (isinstance(name, str) and 1 <= len(name) <= 60 and isinstance(niveau, str) and len(niveau) <= 300):
+            return f"Schulform {sid}: Name oder Niveau ungültig."
+        if not (isinstance(ks, list) and ks and all(isinstance(x, int) and x in klassen for x in ks)):
+            return f"Schulform {sid}: Klassenstufen ohne Inhalt."
+        schulformen[sid] = {"name": name, "niveau": niveau, "klassen": sorted(set(ks))}
+    hinweis = data.get("hinweis", "")
+    return {"format": FORMAT, "version": 1, "stand": stand,
+            "hinweis": hinweis if isinstance(hinweis, str) and len(hinweis) <= 500 else "",
+            "schulformen": schulformen, "klassen": klassen}
+
+
+class Katalog:
+    def __init__(self, daten: dict, quelle: str):
+        self.stand: str = daten["stand"]
+        self.hinweis: str = daten["hinweis"]
+        self.schulformen: dict[str, dict] = daten["schulformen"]
+        self.klassen: dict[int, list[dict]] = daten["klassen"]
+        self.quelle = quelle  # "eingebaut" | "aktualisiert"
+
+    def bausteine(self, klasse: int) -> list[dict]:
+        return self.klassen.get(klasse) or self.klassen[min(self.klassen)]
+
+    def als_json(self) -> dict:
+        return {"format": FORMAT, "version": 1, "stand": self.stand, "hinweis": self.hinweis,
+                "schulformen": self.schulformen, "klassen": {str(k): v for k, v in self.klassen.items()}}
+
+
+def _lies(path: Path) -> dict | str:
+    try:
+        return pruefe_katalog(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return "nicht lesbar"
+
+
+def lade_katalog(data_dir: Path) -> Katalog:
+    """Built-in course file, or the downloaded update in the data volume if it is valid and newer."""
+    eingebaut = _lies(EINGEBAUT)
+    if isinstance(eingebaut, str):
+        raise RuntimeError(f"lehrplaene.json: {eingebaut}")
+    update = _lies(data_dir / "lehrplaene.json")
+    if isinstance(update, dict) and update["stand"] > eingebaut["stand"]:
+        return Katalog(update, "aktualisiert")
+    return Katalog(eingebaut, "eingebaut")
+
+
+def speichere_update(data_dir: Path, daten: dict) -> None:
+    with _lock:
+        _write(data_dir / "lehrplaene.json", Katalog(daten, "aktualisiert").als_json())
 
 
 def sitzungen_fuer(baustein: dict) -> int:
     return -(-len(baustein["anlaesse"]) // ANLAESSE_PRO_SITZUNG)
 
 
-def bausteine(klasse: int) -> list[dict]:
-    return KLASSEN.get(klasse, KLASSE_5)
+# ---------------------------------------------------------------------------
+# Position and progress
+
+def _neuer_eintrag() -> dict:
+    return {"sitzungen": 0, "zuletzt": None, "abgeschlossen": None, "wiederholt": 0,
+            "uebungen": {e: 0 for e in ERGEBNISSE}}
+
+
+def _datum_oder_none(v) -> str | None:
+    if isinstance(v, str) and _DATUM.match(v):
+        try:
+            date.fromisoformat(v)
+            return v
+        except ValueError:
+            return None
+    return None
+
+
+def _zahl(v, hoch: int = 100000) -> int:
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= hoch else 0
+
+
+def bereinige_fortschritt(roh) -> dict:
+    """Progress from a file or a backup: only known fields, only sane values."""
+    out: dict[str, dict] = {}
+    if not isinstance(roh, dict):
+        return out
+    for k, bloecke in list(roh.items())[:13]:
+        if not (isinstance(k, str) and k.isdigit() and 1 <= int(k) <= 13 and isinstance(bloecke, dict)):
+            continue
+        sauber = {}
+        for titel, e in list(bloecke.items())[:30]:
+            if not (isinstance(titel, str) and 1 <= len(titel) <= 80 and isinstance(e, dict)):
+                continue
+            u = e.get("uebungen") if isinstance(e.get("uebungen"), dict) else {}
+            sauber[titel] = {"sitzungen": _zahl(e.get("sitzungen")), "zuletzt": _datum_oder_none(e.get("zuletzt")),
+                             "abgeschlossen": _datum_oder_none(e.get("abgeschlossen")),
+                             "wiederholt": _zahl(e.get("wiederholt")),
+                             "uebungen": {x: _zahl(u.get(x)) for x in ERGEBNISSE}}
+        if sauber:
+            out[k] = sauber
+    return out
 
 
 class LehrplanStore:
-    """Position: {"aktiv", "schulform", "klasse", "baustein", "schritt"} (schritt = next conversation starter)."""
+    """Position {"aktiv", "schulform", "klasse", "baustein", "schritt"}, an optional repetition
+    {"baustein", "schritt"} (same grade) and the progress per grade and block."""
 
-    DEFAULT = {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 0, "schritt": 0}
+    POSITION = {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 0, "schritt": 0}
 
-    def __init__(self, data_dir: Path):
+    def __init__(self, data_dir: Path, katalog: Katalog):
         self.path = data_dir / "lehrplan.json"
+        self.katalog = katalog
+
+    # ---- reading and writing ----
 
     def get(self) -> dict:
         data = _read(self.path, {})
-        out = dict(self.DEFAULT)
         if not isinstance(data, dict):
-            return out
+            data = {}
+        kat = self.katalog
+        out = dict(self.POSITION)
+        if out["schulform"] not in kat.schulformen:
+            out["schulform"] = next(iter(kat.schulformen))
         if isinstance(data.get("aktiv"), bool):
             out["aktiv"] = data["aktiv"]
-        if data.get("schulform") in SCHULFORMEN:
+        if data.get("schulform") in kat.schulformen:
             out["schulform"] = data["schulform"]
-        if isinstance(data.get("klasse"), int) and data["klasse"] in SCHULFORMEN[out["schulform"]]["klassen"]:
-            out["klasse"] = data["klasse"]
-        liste = bausteine(out["klasse"])
+        erlaubt = kat.schulformen[out["schulform"]]["klassen"]
+        out["klasse"] = data["klasse"] if data.get("klasse") in erlaubt else (5 if 5 in erlaubt else erlaubt[0])
+        liste = kat.bausteine(out["klasse"])
         if isinstance(data.get("baustein"), int) and 0 <= data["baustein"] < len(liste):
             out["baustein"] = data["baustein"]
-        anz = len(liste[out["baustein"]]["anlaesse"])
-        if isinstance(data.get("schritt"), int) and 0 <= data["schritt"] < anz:
+        if isinstance(data.get("schritt"), int) and 0 <= data["schritt"] < len(liste[out["baustein"]]["anlaesse"]):
             out["schritt"] = data["schritt"]
+        w = data.get("wiederholung")
+        out["wiederholung"] = None
+        if (isinstance(w, dict) and isinstance(w.get("baustein"), int) and 0 <= w["baustein"] < len(liste)
+                and w["baustein"] != out["baustein"]):
+            s = w.get("schritt") if isinstance(w.get("schritt"), int) else 0
+            out["wiederholung"] = {"baustein": w["baustein"],
+                                   "schritt": s if 0 <= s < len(liste[w["baustein"]]["anlaesse"]) else 0}
+        out["fortschritt"] = bereinige_fortschritt(data.get("fortschritt"))
         return out
 
     def save(self, values: dict) -> None:
+        daten = {k: values.get(k, v) for k, v in self.POSITION.items()}
+        daten["wiederholung"] = values.get("wiederholung")
+        daten["fortschritt"] = bereinige_fortschritt(values.get("fortschritt"))
         with _lock:
-            _write(self.path, {k: values.get(k, self.DEFAULT[k]) for k in self.DEFAULT})
+            _write(self.path, daten)
 
-    def weiter(self) -> dict:
-        """After a finished session: next conversation starters, then the next building block.
-        After the last block of the grade it starts again from the beginning (repetition); the grade
-        itself only changes when the parents change it."""
+    def setze(self, aktiv: bool, schulform: str, klasse: int, baustein: int) -> dict:
+        """Parents' choice. A different block or grade starts at its first conversation starter
+        and ends a running repetition."""
+        pos = self.get()
+        gleich = (schulform, klasse, baustein) == (pos["schulform"], pos["klasse"], pos["baustein"])
+        pos.update(aktiv=aktiv, schulform=schulform, klasse=klasse, baustein=baustein)
+        if not gleich:
+            pos["schritt"] = 0
+            pos["wiederholung"] = None
+        self.save(pos)
+        return self.get()
+
+    # ---- progress ----
+
+    @staticmethod
+    def _eintrag(pos: dict, titel: str) -> dict:
+        return pos["fortschritt"].setdefault(str(pos["klasse"]), {}).setdefault(titel, _neuer_eintrag())
+
+    def aktiver_baustein(self, pos: dict | None = None) -> tuple[int, int, bool]:
+        """(index, schritt, is_repetition) of the block the child practises now."""
+        pos = pos or self.get()
+        if pos["wiederholung"]:
+            return pos["wiederholung"]["baustein"], pos["wiederholung"]["schritt"], True
+        return pos["baustein"], pos["schritt"], False
+
+    def wiederholen(self, baustein: int | None) -> dict:
+        """Play an old block again (None ends the repetition). The current position stays."""
+        pos = self.get()
+        liste = self.katalog.bausteine(pos["klasse"])
+        if baustein is None:
+            pos["wiederholung"] = None
+        elif 0 <= baustein < len(liste) and baustein != pos["baustein"]:
+            pos["wiederholung"] = {"baustein": baustein, "schritt": 0}
+        else:
+            raise ValueError("Diesen Baustein kann man nicht wiederholen.")
+        self.save(pos)
+        return self.get()
+
+    def weiter(self, tag: date) -> dict:
+        """After a finished session: count it for the block practised, then move on. A repetition ends after
+        its conversation starters, then the course is back at the current block. A block is completed when
+        its last starters were done; after the last block of the grade it starts again from the beginning."""
         pos = self.get()
         if not pos["aktiv"]:
             return pos
-        liste = bausteine(pos["klasse"])
-        pos["schritt"] += ANLAESSE_PRO_SITZUNG
-        if pos["schritt"] >= len(liste[pos["baustein"]]["anlaesse"]):
-            pos["baustein"] = (pos["baustein"] + 1) % len(liste)
+        liste = self.katalog.bausteine(pos["klasse"])
+        idx, schritt, wdh = self.aktiver_baustein(pos)
+        b = liste[idx]
+        e = self._eintrag(pos, b["titel"])
+        e["sitzungen"] += 1
+        e["zuletzt"] = tag.isoformat()
+        schritt += ANLAESSE_PRO_SITZUNG
+        fertig = schritt >= len(b["anlaesse"])
+        if wdh:
+            if fertig:
+                e["wiederholt"] += 1
+                pos["wiederholung"] = None
+            else:
+                pos["wiederholung"]["schritt"] = schritt
+        elif fertig:
+            e["abgeschlossen"] = e["abgeschlossen"] or tag.isoformat()
+            pos["baustein"] = (idx + 1) % len(liste)
             pos["schritt"] = 0
+        else:
+            pos["schritt"] = schritt
         self.save(pos)
-        return pos
+        return self.get()
+
+    def uebung(self, ergebnisse: list[tuple[str, str]]) -> None:
+        """Exercise results of the child count for the block practised right now."""
+        ergebnisse = [e for _, e in ergebnisse if e in ERGEBNISSE]
+        if not ergebnisse:
+            return
+        pos = self.get()
+        if not pos["aktiv"]:
+            return
+        idx, _, _ = self.aktiver_baustein(pos)
+        e = self._eintrag(pos, self.katalog.bausteine(pos["klasse"])[idx]["titel"])
+        for x in ergebnisse:
+            e["uebungen"][x] += 1
+        self.save(pos)
 
 
-def format_lehrplan(pos: dict | None) -> str:
-    """Text for the prompt (section 14)."""
-    if not pos or not pos.get("aktiv"):
+# ---------------------------------------------------------------------------
+# Prompt text (section 14)
+
+def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
+    if not pos or not pos.get("aktiv") or katalog is None:
         return "(aus)"
-    form = SCHULFORMEN.get(pos.get("schulform"), SCHULFORMEN["gymnasium"])
-    liste = bausteine(pos.get("klasse", 5))
-    b = liste[pos["baustein"]]
-    heute = b["anlaesse"][pos["schritt"]:pos["schritt"] + ANLAESSE_PRO_SITZUNG]
-    frueher = [x["titel"] for x in liste[:pos["baustein"]]]
-    teile = [
-        f"Schulform: {form['name']}, Klasse {pos.get('klasse', 5)}. {form['niveau']}",
-        f"Baustein {pos['baustein'] + 1} von {len(liste)}: {b['titel']}",
+    form = katalog.schulformen.get(pos.get("schulform")) or next(iter(katalog.schulformen.values()))
+    liste = katalog.bausteine(pos.get("klasse", 5))
+    w = pos.get("wiederholung")
+    idx, schritt = (w["baustein"], w["schritt"]) if w else (pos["baustein"], pos["schritt"])
+    b = liste[idx]
+    heute = b["anlaesse"][schritt:schritt + ANLAESSE_PRO_SITZUNG]
+    teile = [f"Schulform: {form['name']}, Klasse {pos.get('klasse', 5)}. {form['niveau']}".strip()]
+    if w:
+        teile.append(f"WIEDERHOLUNG von Baustein {idx + 1}: {b['titel']}. Das Kind kennt ihn schon: frisch und "
+                     f"spielerisch wiederholen, nicht neu einführen. Danach geht es mit Baustein "
+                     f"{pos['baustein'] + 1} ({liste[pos['baustein']]['titel']}) weiter.")
+    else:
+        teile.append(f"Baustein {idx + 1} von {len(liste)}: {b['titel']}")
+    teile += [
         "Heute dran: " + " | ".join(heute),
         "Wortschatz: " + ", ".join(b["wortschatz"]),
         "Grammatik: " + "; ".join(b["grammatik"]),
-        "Redemittel: " + " / ".join(b["redemittel"]),
     ]
-    if pos["schritt"] > 0:
-        teile.append("Schon besprochen: " + " | ".join(b["anlaesse"][:pos["schritt"]]))
+    if b["redemittel"]:
+        teile.append("Redemittel: " + " / ".join(b["redemittel"]))
+    if schritt > 0:
+        teile.append("Schon besprochen: " + " | ".join(b["anlaesse"][:schritt]))
+    frueher = [x["titel"] for x in liste[:pos["baustein"]] if x is not b]
     if frueher:
         teile.append("Frühere Bausteine (zum Wiederholen): " + ", ".join(frueher[-3:]))
     return "\n".join(teile)

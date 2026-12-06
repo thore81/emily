@@ -67,3 +67,51 @@ th { font-weight: 600; color: var(--leise); }
 .lp-liste li { margin-bottom: 0.6rem; }
 .lp-auswahl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 0.8rem; align-items: center; margin: 0.6rem 0; }
 .lp-auswahl select { width: 100%; max-width: 28rem; }
+
+/* Layout with the Lernweg: right column on wide screens, at the bottom (horizontal) on phones. */
+body.eltern .eltern-seite { max-width: 80rem; }
+.bereich-raster { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: 1rem; align-items: start; }
+.bereich-inhalt { min-width: 0; display: flex; flex-direction: column; gap: 1rem; }
+.roadmap { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; }
+.rm-balken { height: 0.5rem; background: var(--rand); border-radius: 999px; overflow: hidden; }
+#rm-fuellung { height: 100%; width: 0; background: var(--akzent); transition: width 0.3s; }
+.rm-hinweis { background: #fff6dd; border: 1px solid #f0d58a; border-radius: 0.5rem; padding: 0.4rem 0.6rem; font-size: 0.9rem; }
+.rm-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rm-liste li { position: relative; padding-left: 1.9rem; }
+.rm-liste li::before { content: ""; position: absolute; left: 0.68rem; top: 0; bottom: 0; width: 2px; background: var(--rand); }
+.rm-liste li:first-child::before { top: 0.9rem; }
+.rm-liste li:last-child::before { bottom: calc(100% - 0.9rem); }
+.eltern .rm-punkt { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; padding: 0.35rem 0.4rem; border-radius: 0.4rem; }
+.eltern .rm-punkt:hover, .eltern .rm-punkt.gewaehlt { background: #eef4f8; }
+.eltern .rm-punkt:focus-visible { outline: 3px solid #f0b429; outline-offset: 1px; }
+.rm-marke { position: absolute; left: 0; top: 0.4rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; display: grid; place-items: center;
+  font-size: 0.75rem; font-weight: 700; background: var(--karte); border: 2px solid var(--rand); color: var(--leise); z-index: 1; }
+.rm-titel { display: block; font-size: 0.92rem; line-height: 1.3; }
+.rm-info { display: block; font-size: 0.78rem; color: var(--leise); }
+.fertig .rm-marke { background: var(--akzent); border-color: var(--akzent); color: #fff; }
+.aktuell .rm-marke { border-color: var(--akzent); color: var(--akzent); box-shadow: 0 0 0 3px #d6e6f0; }
+.aktuell .rm-titel { font-weight: 700; }
+.wiederholung .rm-marke { background: #f0b429; border-color: #f0b429; color: #222; }
+.rm-detail { border-top: 1px solid var(--rand); padding-top: 0.6rem; display: flex; flex-direction: column; gap: 0.45rem; }
+.rm-detail h3 { margin: 0; font-size: 1rem; }
+.rm-detail dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 0.6rem; font-size: 0.88rem; }
+.rm-detail dt { color: var(--leise); }
+.rm-detail dd { margin: 0; }
+.eltern .knopf.deaktiviert { opacity: 0.45; pointer-events: none; }
+.eltern .knopf.leise { background: transparent; color: var(--akzent); border: 1px solid var(--rand); }
+.lp-update { border-top: 1px solid var(--rand); padding-top: 0.6rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.lp-update ul { margin: 0.3rem 0 0 1.1rem; padding: 0; }
+.tabelle-rahmen { overflow-x: auto; }
+.lp-tabelle td, .lp-tabelle th { white-space: nowrap; }
+.lp-tabelle td:first-child { white-space: normal; min-width: 10rem; }
+
+@media (max-width: 56rem) {
+  .bereich-raster { grid-template-columns: minmax(0, 1fr); }
+  .roadmap { position: static; max-height: none; overflow: visible; }
+  .rm-liste { flex-direction: row; overflow-x: auto; gap: 0.3rem; padding-bottom: 0.4rem; scroll-snap-type: x proximity; }
+  .rm-liste li { padding-left: 0; padding-top: 1.9rem; flex: 0 0 8.5rem; scroll-snap-align: start; }
+  .rm-liste li::before { left: 0; right: 0; top: 0.68rem; bottom: auto; width: auto; height: 2px; }
+  .rm-liste li:first-child::before { left: 0.7rem; top: 0.68rem; }
+  .rm-liste li:last-child::before { right: calc(100% - 0.7rem); bottom: auto; }
+  .rm-marke { top: 0; left: 0.1rem; }
+}

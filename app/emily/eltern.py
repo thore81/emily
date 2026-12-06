@@ -23,7 +23,9 @@ from . import llm as llm_mod
 from .llm import LLMError
 from .pin import hash_pin, new_recovery_code, normalize_code, verify_pin
 from .privacy import filter_text
-from .lehrplan import KLASSEN, SCHULFORMEN, bausteine, sitzungen_fuer
+from .bausteinblatt import BlattCache, auftrag, bereinige, schluessel
+from .blatt import baustein_blatt
+from .lehrplan import Katalog, pruefe_katalog, sitzungen_fuer, speichere_update
 from .lernstand import clean_file
 from .store import VORLAGEN, PinStore, today
 
@@ -107,20 +109,76 @@ class LernstoffIn(BaseModel):
 
 
 class LehrplanIn(BaseModel):
+    """Position as chosen by the parents (the combination is checked against the course file)."""
     model_config = ConfigDict(extra="forbid")
     aktiv: bool
-    schulform: str = Field(default="gymnasium", pattern="^(" + "|".join(SCHULFORMEN) + ")$")
-    klasse: int = Field(default=5, ge=5, le=13)
+    schulform: str = Field(default="gymnasium", pattern=r"^[a-z_]{2,20}$")
+    klasse: int = Field(default=5, ge=1, le=13)
     baustein: int = Field(ge=0, le=50)
-    schritt: int = Field(default=0, ge=0, le=20)
 
-    @model_validator(mode="after")
-    def _passt(self):
-        if self.klasse not in SCHULFORMEN[self.schulform]["klassen"]:
-            raise ValueError("Diese Klassenstufe gibt es in dieser Schulform nicht.")
-        if self.baustein >= len(bausteine(self.klasse)):
-            raise ValueError("Diesen Baustein gibt es nicht.")
-        return self
+
+class LehrplanSicherungIn(LehrplanIn):
+    """Course state in a backup: position, repetition and progress (cleaned by the store)."""
+    schritt: int = Field(default=0, ge=0, le=20)
+    wiederholung: dict | None = None
+    fortschritt: dict = Field(default_factory=dict)
+
+
+class WiederholungIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    baustein: int | None = Field(default=None, ge=0, le=50)
+
+
+class UpdateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    stand: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+MAX_LEHRPLAN_BYTES = 1024 * 1024
+
+
+def hole_lehrplan(url: str) -> dict | str:
+    """Downloads a course file (https only, at most 1 MB) and checks it. Returns the cleaned data or an error."""
+    import urllib.request
+    if not url.startswith("https://"):
+        return "Keine gültige Update-Adresse eingestellt."
+    req = urllib.request.Request(url, headers={"User-Agent": "EMILY-Lehrplan-Update"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:  # noqa: S310 (https checked above)
+            roh = resp.read(MAX_LEHRPLAN_BYTES + 1)
+    except Exception as e:  # network errors, HTTP errors
+        log.warning("lehrplan_update type=%s", type(e).__name__)
+        return "Die Lehrpläne konnten gerade nicht abgerufen werden."
+    if len(roh) > MAX_LEHRPLAN_BYTES:
+        return "Die Lehrplandatei ist zu groß."
+    try:
+        return pruefe_katalog(json.loads(roh.decode("utf-8")))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return "Die Lehrplandatei ist kein gültiges JSON."
+
+
+def vergleiche_kataloge(alt: Katalog, neu: dict) -> list[str]:
+    """Short summary of what changes, per grade."""
+    out = []
+    for k in sorted(set(alt.klassen) | set(neu["klassen"])):
+        a = {b["titel"]: b for b in alt.klassen.get(k, [])}
+        n = {b["titel"]: b for b in neu["klassen"].get(k, [])}
+        dazu = [t for t in n if t not in a]
+        weg = [t for t in a if t not in n]
+        geaendert = [t for t in n if t in a and n[t] != a[t]]
+        teile = []
+        if dazu:
+            teile.append("neu: " + ", ".join(dazu))
+        if weg:
+            teile.append("entfällt: " + ", ".join(weg))
+        if geaendert:
+            teile.append(f"{len(geaendert)} überarbeitet")
+        if teile:
+            out.append(f"Klasse {k}: " + "; ".join(teile))
+    alt_sf, neu_sf = set(alt.schulformen), set(neu["schulformen"])
+    if neu_sf - alt_sf:
+        out.append("Neue Schulformen: " + ", ".join(neu["schulformen"][x]["name"] for x in sorted(neu_sf - alt_sf)))
+    return out
 
 
 class VorlageIn(BaseModel):
@@ -198,6 +256,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
     sessions: dict[str, float] = {}  # token -> expiry (absolute, 15 minutes after login)
     fails = {"count": 0, "until": 0.0}  # shared by login, PIN change and recovery code
     pins = app.state.pins = PinStore(s.data_dir, s.pin_hash)
+    app.state.hole_lehrplan = hole_lehrplan  # replaced in tests
     pin_lock = asyncio.Lock()
 
     def authorised(request: Request) -> bool:
@@ -407,27 +466,123 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.lernstoff.save(_lernstoff_werte(body))
         return {"ok": True}
 
-    # ---------- built-in course (Lehrplan by school type and grade) ----------
+    # ---------- built-in course: choice, progress, repetition, worksheets, updates ----------
+
+    def _feedback(kat: Katalog) -> dict:
+        from urllib.parse import quote
+        alter = (today(s.tz) - date.fromisoformat(kat.stand)).days
+        titel = "Lehrpläne aktualisieren"
+        text = (f"Die Lehrpläne in EMILY haben den Stand {kat.stand} (älter als 12 Monate). "
+                "Bitte prüfen, ob es neue Lehrpläne gibt, und die Datei app/emily/lehrplaene.json aktualisieren.")
+        url = f"{s.feedback_url}?title={quote(titel)}&body={quote(text)}" if s.feedback_url.startswith("https://") else ""
+        mail = f"mailto:{s.feedback_mail}?subject={quote(titel)}&body={quote(text)}" if s.feedback_mail else ""
+        return {"aktiv": alter > 365, "alter_tage": alter, "url": url, "mail": mail}
+
+    def _lehrplan_antwort() -> dict:
+        kat: Katalog = app.state.katalog
+        cache = BlattCache(s.data_dir).vorhanden()
+        return {
+            **app.state.lehrplan.get(),
+            "stand": kat.stand, "quelle": kat.quelle, "hinweis": kat.hinweis,
+            "update_moeglich": s.lehrplan_url.startswith("https://"),
+            "feedback": _feedback(kat),
+            "schulformen": {k: {"name": v["name"], "klassen": v["klassen"]} for k, v in kat.schulformen.items()},
+            "klassen": {k: [{"titel": b["titel"], "anlaesse": b["anlaesse"], "wortschatz": b["wortschatz"],
+                             "grammatik": b["grammatik"], "sitzungen": sitzungen_fuer(b),
+                             "blatt": schluessel(k, b) in cache} for b in liste]
+                        for k, liste in kat.klassen.items()},
+        }
 
     @app.get("/api/eltern/lehrplan")
     async def lehrplan_get(request: Request):
         if not authorised(request):
             return denied()
-        return {**app.state.lehrplan.get(),
-                "schulformen": {k: {"name": v["name"], "klassen": v["klassen"]} for k, v in SCHULFORMEN.items()},
-                "klassen": {k: [{"titel": b["titel"], "anlaesse": b["anlaesse"], "wortschatz": b["wortschatz"],
-                                 "grammatik": b["grammatik"], "sitzungen": sitzungen_fuer(b)} for b in liste]
-                            for k, liste in KLASSEN.items()}}
+        return _lehrplan_antwort()
 
     @app.post("/api/eltern/lehrplan")
     async def lehrplan_set(body: LehrplanIn, request: Request):
         if not authorised(request):
             return denied()
-        alt = app.state.lehrplan.get()
-        gleich = all(getattr(body, k) == alt[k] for k in ("schulform", "klasse", "baustein"))
-        app.state.lehrplan.save({"aktiv": body.aktiv, "schulform": body.schulform, "klasse": body.klasse,
-                                 "baustein": body.baustein, "schritt": alt["schritt"] if gleich else 0})
-        return {"ok": True, **app.state.lehrplan.get()}
+        kat: Katalog = app.state.katalog
+        sf = kat.schulformen.get(body.schulform)
+        if sf is None or body.klasse not in sf["klassen"] or body.baustein >= len(kat.bausteine(body.klasse)):
+            return JSONResponse({"fehler": "Diese Auswahl gibt es nicht."}, status_code=422)
+        app.state.lehrplan.setze(body.aktiv, body.schulform, body.klasse, body.baustein)
+        return {"ok": True, **_lehrplan_antwort()}
+
+    @app.post("/api/eltern/lehrplan/wiederholung")
+    async def lehrplan_wiederholung(body: WiederholungIn, request: Request):
+        """Play an old block again; afterwards the course returns to the current block. None ends it."""
+        if not authorised(request):
+            return denied()
+        try:
+            app.state.lehrplan.wiederholen(body.baustein)
+        except ValueError as e:
+            return JSONResponse({"fehler": str(e)}, status_code=422)
+        return {"ok": True, **_lehrplan_antwort()}
+
+    @app.get("/api/eltern/lehrplan/blatt")
+    async def lehrplan_blatt(request: Request, klasse: int, baustein: int, neu: int = 0):
+        """Worksheet (PDF) for one block: made once by Claude, then served from the data volume."""
+        if not authorised(request):
+            return denied()
+        kat: Katalog = app.state.katalog
+        liste = kat.klassen.get(klasse)
+        if not liste or not 0 <= baustein < len(liste):
+            return JSONResponse({"fehler": "Diesen Baustein gibt es nicht."}, status_code=404)
+        b = liste[baustein]
+        cache = BlattCache(s.data_dir)
+        key = schluessel(klasse, b)
+        inhalt = None if neu else cache.get(key)
+        if inhalt is None:
+            llm = app.state.llm
+            if llm is None or not hasattr(llm, "baustein_blatt"):
+                return JSONResponse({"fehler": "Für neue Übungsblätter wird der Claude-API-Schlüssel gebraucht."},
+                                    status_code=503)
+            pos = app.state.lehrplan.get()
+            sf = kat.schulformen.get(pos["schulform"]) or next(iter(kat.schulformen.values()))
+            try:
+                inhalt = bereinige(await llm.baustein_blatt(auftrag(klasse, sf, b)))
+            except LLMError:
+                inhalt = None
+            if inhalt is None:
+                return JSONResponse({"fehler": "Das Übungsblatt konnte nicht erstellt werden. Bitte noch einmal versuchen."},
+                                    status_code=502)
+            cache.save(key, inhalt)
+        pdf = baustein_blatt(b["titel"], f"Englisch Klasse {klasse} · Baustein {baustein + 1}",
+                             inhalt["vokabeln"], inhalt["grammatik"], today(s.tz))
+        name = re.sub(r"[^a-z0-9]+", "-", b["titel"].lower().translate(str.maketrans("äöüß", "aous"))).strip("-")
+        return Response(pdf, media_type="application/pdf", headers={
+            "Content-Disposition": f'attachment; filename="uebungsblatt-k{klasse}-{baustein + 1}-{name[:40]}.pdf"'})
+
+    @app.get("/api/eltern/lehrplan/update")
+    async def lehrplan_update_pruefen(request: Request):
+        """Looks for a newer course file in the repository. Nothing is changed here."""
+        if not authorised(request):
+            return denied()
+        neu = await asyncio.to_thread(app.state.hole_lehrplan, s.lehrplan_url)
+        if isinstance(neu, str):
+            return JSONResponse({"fehler": neu}, status_code=502)
+        kat: Katalog = app.state.katalog
+        return {"stand_lokal": kat.stand, "stand_online": neu["stand"], "neuer": neu["stand"] > kat.stand,
+                "aenderungen": vergleiche_kataloge(kat, neu) if neu["stand"] > kat.stand else []}
+
+    @app.post("/api/eltern/lehrplan/update")
+    async def lehrplan_update_uebernehmen(body: UpdateIn, request: Request):
+        """Takes over the newer course file (downloaded again and checked). Progress stays, keyed by title."""
+        if not authorised(request):
+            return denied()
+        neu = await asyncio.to_thread(app.state.hole_lehrplan, s.lehrplan_url)
+        if isinstance(neu, str):
+            return JSONResponse({"fehler": neu}, status_code=502)
+        kat: Katalog = app.state.katalog
+        if neu["stand"] != body.stand or neu["stand"] <= kat.stand:
+            return JSONResponse({"fehler": "Der Stand hat sich geändert. Bitte noch einmal suchen."}, status_code=409)
+        speichere_update(s.data_dir, neu)
+        app.state.katalog = Katalog(neu, "aktualisiert")
+        app.state.lehrplan.katalog = app.state.katalog
+        log.info("lehrplan aktualisiert stand=%s", neu["stand"])
+        return {"ok": True, **_lehrplan_antwort()}
 
     @app.post("/api/eltern/arbeitsblatt")
     async def arbeitsblatt(request: Request):
@@ -623,7 +778,7 @@ def _pruefe_sicherung(data, alter_name: str) -> dict | str:
     lehrplan = None
     if data.get("lehrplan") is not None:  # older backups have no course position
         try:
-            lehrplan = LehrplanIn.model_validate(data["lehrplan"]).model_dump()
+            lehrplan = LehrplanSicherungIn.model_validate(data["lehrplan"]).model_dump()
         except ValidationError:
             return "Der Bereich „Lehrplan“ in der Sicherung ist ungültig."
     lernstand = None

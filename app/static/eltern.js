@@ -52,6 +52,7 @@ async function zeigeBereich() {
     : "Danach musst du dich auf allen Geräten neu anmelden.";
   $("pin-hinweis").classList.toggle("warnung", ohneCode);
   await ladeUebersicht();
+  await ladeLehrplan();
 }
 
 // Shows the recovery code once; "weiter" opens the parents' area.
@@ -329,6 +330,7 @@ function punkte(ul, eintraege) {
 }
 
 async function ladeBericht() {
+  await ladeLehrplan();
   const r = await api("GET", "api/eltern/bericht");
   if (!r.ok) return;
   const d = r.data;
@@ -397,14 +399,19 @@ function setzeZeilen(id, eintraege) {
   $(id).value = eintraege.join("\n");
 }
 
-// Built-in course: school type -> grade -> building block, plus an overview of the chosen grade.
+// Built-in course: school type -> grade -> building block, the Lernweg (roadmap), the report table,
+// worksheets per block, repetition of old blocks, updates of the course file and feedback.
 let lehrplan = null;
+let rmGewaehlt = null;
+
+const datumLang = (d) => new Date(d + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
 
 function fuelleKlassen(schulform, klasse) {
   const sel = $("lp-klasse");
   sel.replaceChildren();
-  for (const k of lehrplan.schulformen[schulform].klassen) sel.append(new Option(`Klasse ${k}`, String(k)));
-  sel.value = String(lehrplan.schulformen[schulform].klassen.includes(klasse) ? klasse : lehrplan.schulformen[schulform].klassen[0]);
+  const ks = lehrplan.schulformen[schulform].klassen;
+  for (const k of ks) sel.append(new Option(`Klasse ${k}`, String(k)));
+  sel.value = String(ks.includes(klasse) ? klasse : ks[0]);
 }
 
 function fuelleBausteine(klasse, baustein) {
@@ -427,16 +434,219 @@ function fuelleBausteine(klasse, baustein) {
   $("lp-liste-titel").textContent = `Alle Bausteine von Klasse ${klasse} ansehen`;
 }
 
-function zeigeLehrplan(d) {
+// State of one block of the current grade: fertig | aktuell | wiederholung | offen, plus its progress entry.
+function bausteinZustand(i) {
+  const d = lehrplan;
+  const b = d.klassen[d.klasse][i];
+  const e = ((d.fortschritt || {})[String(d.klasse)] || {})[b.titel] || null;
+  let zustand = "offen";
+  if (d.wiederholung && d.wiederholung.baustein === i) zustand = "wiederholung";
+  else if (i === d.baustein) zustand = "aktuell";
+  else if (e && e.abgeschlossen) zustand = "fertig";
+  return { b, e, zustand };
+}
+
+function uebungenText(e) {
+  if (!e) return "–";
+  const u = e.uebungen;
+  const n = u.richtig + u.teilweise + u.falsch;
+  return n ? `${u.richtig} ✓ · ${u.teilweise} ~ · ${u.falsch} ✗` : "–";
+}
+
+function zeigeRoadmap() {
+  const d = lehrplan;
+  const liste = d.klassen[d.klasse];
+  const fertig = liste.filter((_, i) => bausteinZustand(i).zustand === "fertig" || ((d.fortschritt[String(d.klasse)] || {})[liste[i].titel] || {}).abgeschlossen).length;
+  $("rm-kopf").textContent = d.aktiv ? `${d.schulformen[d.schulform].name} · Klasse ${d.klasse}` : "Lehrplan ist aus";
+  $("rm-zahl").textContent = `${fertig} von ${liste.length} Bausteinen abgeschlossen`;
+  $("rm-fuellung").style.width = `${Math.round((fertig / liste.length) * 100)}%`;
+  const w = d.wiederholung;
+  $("rm-wdh").hidden = !w;
+  if (w) $("rm-wdh").textContent = `Wiederholung läuft: „${liste[w.baustein].titel}“. Danach geht es mit „${liste[d.baustein].titel}“ weiter.`;
+  const ol = $("rm-liste");
+  ol.replaceChildren();
+  liste.forEach((_, i) => {
+    const { b, e, zustand } = bausteinZustand(i);
+    const li = document.createElement("li");
+    li.className = zustand;
+    const knopf = document.createElement("button");
+    knopf.type = "button";
+    knopf.className = "rm-punkt" + (rmGewaehlt === i ? " gewaehlt" : "");
+    const marke = document.createElement("span");
+    marke.className = "rm-marke";
+    marke.textContent = zustand === "fertig" ? "✓" : zustand === "wiederholung" ? "↻" : String(i + 1);
+    const titel = document.createElement("span");
+    titel.className = "rm-titel";
+    titel.textContent = b.titel;
+    const info = document.createElement("span");
+    info.className = "rm-info";
+    if (zustand === "aktuell") info.textContent = `jetzt dran · ${Math.min(d.schritt, b.anlaesse.length)} von ${b.anlaesse.length} Anlässen`;
+    else if (zustand === "wiederholung") info.textContent = `Wiederholung · ${d.wiederholung.schritt} von ${b.anlaesse.length}`;
+    else if (zustand === "fertig") info.textContent = `abgeschlossen ${datumKurz(e.abgeschlossen)}${e.wiederholt ? ` · ${e.wiederholt}× wiederholt` : ""}`;
+    else info.textContent = e && e.sitzungen ? `${e.sitzungen} Sitzungen` : `etwa ${b.sitzungen} Sitzungen`;
+    knopf.setAttribute("aria-label", `${i + 1}. ${b.titel}: ${info.textContent}`);
+    knopf.append(titel, info);
+    li.append(marke, knopf);
+    knopf.addEventListener("click", () => { rmGewaehlt = rmGewaehlt === i ? null : i; zeigeRoadmap(); });
+    ol.append(li);
+  });
+  zeigeDetail();
+}
+
+function zeigeDetail() {
+  const box = $("rm-detail");
+  if (rmGewaehlt === null || !lehrplan.klassen[lehrplan.klasse][rmGewaehlt]) { box.hidden = true; return; }
+  const i = rmGewaehlt;
+  const { b, e, zustand } = bausteinZustand(i);
+  box.hidden = false;
+  box.replaceChildren();
+  const h = document.createElement("h3");
+  h.textContent = `${i + 1}. ${b.titel}`;
+  const dl = document.createElement("dl");
+  const STATUS = { fertig: "abgeschlossen", aktuell: "wird gerade geübt", wiederholung: "wird wiederholt", offen: "noch offen" };
+  const felder = [
+    ["Stand", STATUS[zustand] + (e && e.abgeschlossen ? ` (${datumLang(e.abgeschlossen)})` : "")],
+    ["Sitzungen", e ? String(e.sitzungen) : "0"],
+    ["Zuletzt", e && e.zuletzt ? datumLang(e.zuletzt) : "–"],
+    ["Wiederholt", e && e.wiederholt ? `${e.wiederholt}×` : "–"],
+    ["Übungen", uebungenText(e)],
+    ["Grammatik", b.grammatik.join("; ")],
+    ["Wörter", b.wortschatz.join(", ")],
+  ];
+  for (const [k, v] of felder) {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    dl.append(dt, dd);
+  }
+  const knoepfe = document.createElement("div");
+  knoepfe.className = "zeile";
+  const blatt = document.createElement("button");
+  blatt.type = "button";
+  blatt.textContent = "Übungsblatt (PDF)";
+  blatt.addEventListener("click", () => ladeBlatt(i, false, blatt));
+  knoepfe.append(blatt);
+  if (b.blatt) {
+    const neu = document.createElement("button");
+    neu.type = "button";
+    neu.className = "leise";
+    neu.textContent = "Neu erstellen";
+    neu.addEventListener("click", () => ladeBlatt(i, true, neu));
+    knoepfe.append(neu);
+  }
+  if (zustand === "wiederholung") {
+    const stopp = document.createElement("button");
+    stopp.type = "button";
+    stopp.className = "leise";
+    stopp.textContent = "Wiederholung beenden";
+    stopp.addEventListener("click", () => setzeWiederholung(null));
+    knoepfe.append(stopp);
+  } else if (zustand !== "aktuell" && lehrplan.aktiv) {
+    const wdh = document.createElement("button");
+    wdh.type = "button";
+    wdh.className = "leise";
+    wdh.textContent = "Wiederholen";
+    wdh.addEventListener("click", () => setzeWiederholung(i));
+    knoepfe.append(wdh);
+  }
+  const hinweis = document.createElement("p");
+  hinweis.className = "leise-text";
+  hinweis.textContent = b.blatt
+    ? "Das Übungsblatt ist gespeichert; Herunterladen kostet nichts. „Neu erstellen“ fragt Claude erneut (einige Cent)."
+    : "Beim ersten Herunterladen erstellt Claude das Blatt (einige Cent, bis zu einer Minute); danach ist es gespeichert.";
+  box.append(h, dl, knoepfe, hinweis);
+}
+
+async function ladeBlatt(i, neu, knopf) {
+  const alt = knopf.textContent;
+  knopf.disabled = true;
+  knopf.textContent = neu || !lehrplan.klassen[lehrplan.klasse][i].blatt ? "Wird erstellt …" : "Wird geladen …";
+  try {
+    const r = await fetch(`api/eltern/lehrplan/blatt?klasse=${lehrplan.klasse}&baustein=${i}${neu ? "&neu=1" : ""}`, { credentials: "same-origin" });
+    if (r.status === 401) { zeigeAnmeldung(); return; }
+    if (!r.ok || r.headers.get("content-type") !== "application/pdf") {
+      let text = "Das Übungsblatt ging gerade nicht.";
+      try { text = (await r.json()).fehler || text; } catch (_) { /* no JSON */ }
+      melde(text, true);
+      return;
+    }
+    const name = (r.headers.get("content-disposition") || "").match(/filename="([^"]+)"/);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = name ? name[1] : "uebungsblatt.pdf";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    await ladeLehrplan();
+  } finally {
+    knopf.disabled = false;
+    knopf.textContent = alt;
+  }
+}
+
+async function setzeWiederholung(i) {
+  if (i !== null) {
+    const b = lehrplan.klassen[lehrplan.klasse][i];
+    if (!window.confirm(`„${b.titel}“ wiederholen? Die Figur übt ihn in den nächsten Sitzungen und kehrt danach von selbst zu „${lehrplan.klassen[lehrplan.klasse][lehrplan.baustein].titel}“ zurück.`)) return;
+  }
+  const r = await api("POST", "api/eltern/lehrplan/wiederholung", { baustein: i });
+  if (r.ok) { melde(i === null ? "Wiederholung beendet." : "Wiederholung eingeplant."); zeigeLehrplanDaten(r.data); }
+  else melde(fehlerText(r), true);
+}
+
+function zeigeBerichtLehrplan() {
+  const d = lehrplan;
+  const tb = $("bl-zeilen");
+  if (!tb) return;
+  tb.replaceChildren();
+  $("bl-kopf").textContent = `${d.schulformen[d.schulform].name}, Klasse ${d.klasse}${d.aktiv ? "" : " (Lehrplan ist aus)"}`;
+  const STAND = { fertig: "✓ abgeschlossen", aktuell: "● jetzt dran", wiederholung: "↻ Wiederholung", offen: "offen" };
+  d.klassen[d.klasse].forEach((_, i) => {
+    const { b, e, zustand } = bausteinZustand(i);
+    const tr = document.createElement("tr");
+    for (const v of [`${i + 1}. ${b.titel}`, STAND[zustand] + (e && e.abgeschlossen ? ` ${datumKurz(e.abgeschlossen)}` : ""),
+      e ? String(e.sitzungen) : "0", uebungenText(e), e && e.zuletzt ? datumKurz(e.zuletzt) : "–"]) {
+      const td = document.createElement("td");
+      td.textContent = v;
+      tr.append(td);
+    }
+    tb.append(tr);
+  });
+}
+
+function zeigeUpdateBereich() {
+  const d = lehrplan;
+  $("lp-stand-datum").textContent = `Stand der Lehrpläne: ${datumLang(d.stand)}${d.quelle === "aktualisiert" ? " (aktualisiert)" : ""}`;
+  $("lp-suchen").hidden = !d.update_moeglich;
+  const fb = d.feedback;
+  for (const [id, url] of [["lp-feedback", fb.url], ["lp-feedback-mail", fb.mail]]) {
+    const el = $(id);
+    el.hidden = !url;
+    el.href = fb.aktiv && url ? url : "#";
+    el.classList.toggle("deaktiviert", !fb.aktiv);
+    el.setAttribute("aria-disabled", String(!fb.aktiv));
+  }
+  $("lp-feedback-text").textContent = fb.aktiv
+    ? "Die Lehrpläne sind älter als 12 Monate. Über den Knopf kannst du eine Aktualisierung anfragen (auf GitHub braucht es ein Konto)."
+    : "Eine Anfrage nach neuen Lehrplänen ist möglich, sobald der Stand älter als 12 Monate ist.";
+}
+
+function zeigeLehrplanDaten(d) {
+  lehrplan = d;
   $("lp-aktiv").checked = d.aktiv;
   $("lp-schulform").value = d.schulform;
   fuelleKlassen(d.schulform, d.klasse);
   fuelleBausteine(d.klasse, d.baustein);
-  const b = d.klassen[d.klasse][d.baustein];
-  const heute = b.anlaesse.slice(d.schritt, d.schritt + 2).join(" · ");
+  const liste = d.klassen[d.klasse];
+  const w = d.wiederholung;
+  const b = liste[w ? w.baustein : d.baustein];
+  const s0 = w ? w.schritt : d.schritt;
+  const heute = b.anlaesse.slice(s0, s0 + 2).join(" · ");
   $("lp-stand").textContent = d.aktiv
-    ? `Nächste Sitzung: ${d.schulformen[d.schulform].name}, Klasse ${d.klasse}, Baustein ${d.baustein + 1} von ${d.klassen[d.klasse].length}, „${b.titel}“: ${heute}`
+    ? `Nächste Sitzung: ${d.schulformen[d.schulform].name}, Klasse ${d.klasse}, ${w ? "Wiederholung von " : ""}Baustein ${(w ? w.baustein : d.baustein) + 1} von ${liste.length}, „${b.titel}“: ${heute}`
     : "Der Lehrplan ist aus. Die Figur wählt Themen aus ihrer allgemeinen Themenliste.";
+  zeigeUpdateBereich();
+  zeigeRoadmap();
+  zeigeBerichtLehrplan();
 }
 
 async function ladeLehrplan() {
@@ -446,7 +656,7 @@ async function ladeLehrplan() {
   const sel = $("lp-schulform");
   sel.replaceChildren();
   for (const [id, f] of Object.entries(lehrplan.schulformen)) sel.append(new Option(f.name, id));
-  zeigeLehrplan(lehrplan);
+  zeigeLehrplanDaten(lehrplan);
 }
 
 $("lp-schulform").addEventListener("change", () => {
@@ -459,8 +669,49 @@ $("lp-speichern").addEventListener("click", async () => {
   const body = { aktiv: $("lp-aktiv").checked, schulform: $("lp-schulform").value,
                  klasse: Number($("lp-klasse").value), baustein: Number($("lp-baustein").value) };
   const r = await api("POST", "api/eltern/lehrplan", body);
-  if (r.ok) { melde("Lehrplan gespeichert."); await ladeLehrplan(); }
+  if (r.ok) { melde("Lehrplan gespeichert."); rmGewaehlt = null; zeigeLehrplanDaten(r.data); }
   else melde(fehlerText(r), true);
+});
+
+let gefundenerStand = null;
+$("lp-suchen").addEventListener("click", async () => {
+  const knopf = $("lp-suchen");
+  const box = $("lp-update-ergebnis");
+  knopf.disabled = true;
+  box.hidden = false;
+  box.textContent = "Suche läuft …";
+  $("lp-uebernehmen").hidden = true;
+  const r = await api("GET", "api/eltern/lehrplan/update");
+  knopf.disabled = false;
+  if (!r.ok) { box.textContent = fehlerText(r); return; }
+  box.replaceChildren();
+  if (!r.data.neuer) {
+    box.textContent = `Die Lehrpläne sind aktuell (Stand ${datumLang(r.data.stand_lokal)}).`;
+    return;
+  }
+  gefundenerStand = r.data.stand_online;
+  const p = document.createElement("p");
+  p.textContent = `Neuer Stand verfügbar: ${datumLang(r.data.stand_online)} (bisher ${datumLang(r.data.stand_lokal)}).`;
+  const ul = document.createElement("ul");
+  for (const z of r.data.aenderungen.length ? r.data.aenderungen : ["kleinere Änderungen"]) {
+    const li = document.createElement("li");
+    li.textContent = z;
+    ul.append(li);
+  }
+  box.append(p, ul);
+  $("lp-uebernehmen").hidden = false;
+});
+
+$("lp-uebernehmen").addEventListener("click", async () => {
+  if (!gefundenerStand) return;
+  if (!window.confirm("Neue Lehrpläne übernehmen? Der Fortschritt bleibt erhalten (Bausteine mit gleichem Titel).")) return;
+  const r = await api("POST", "api/eltern/lehrplan/update", { stand: gefundenerStand });
+  if (r.ok) {
+    melde("Neue Lehrpläne übernommen.");
+    $("lp-uebernehmen").hidden = true;
+    $("lp-update-ergebnis").hidden = true;
+    zeigeLehrplanDaten(r.data);
+  } else melde(fehlerText(r), true);
 });
 
 async function ladeSchulstoff() {

@@ -156,48 +156,68 @@ def _salat(wort: str, rnd: random.Random) -> str:
 
 
 def uebungsblatt(woerter: list[dict], name: str, tag: date, rnd: random.Random | None = None) -> bytes:
-    """woerter: [{"en", "de"}] (already filtered). Returns the PDF bytes."""
+    """Child page: new words of a session. woerter: [{"en", "de"}] (already filtered). Returns the PDF bytes."""
+    datum = tag.strftime("%d.%m.%Y")
+    return _blatt("Meine neuen Wörter", f"Aus dem Gespräch mit {name} am {datum}", woerter, [],
+                  f"Meine neuen Wörter – {datum}", rnd)
+
+
+def baustein_blatt(titel: str, untertitel: str, woerter: list[dict], grammatik: list[dict], tag: date,
+                   rnd: random.Random | None = None) -> bytes:
+    """Parents' area: worksheet for one building block of the course, with vocabulary and grammar.
+    grammatik: [{"thema", "anleitung", "saetze": [{"satz" (with ___), "loesung"}]}]."""
+    return _blatt(titel, f"{untertitel} · {tag.strftime('%d.%m.%Y')}", woerter, grammatik, titel, rnd)
+
+
+def _blatt(titel: str, untertitel: str, woerter: list[dict], grammatik: list[dict], pdf_titel: str,
+           rnd: random.Random | None) -> bytes:
     rnd = rnd or random.Random()
     w = [x for x in woerter if x.get("en") and x.get("de")]
-    datum = tag.strftime("%d.%m.%Y")
     buchst = "abcdefghijklmnopqrstuvwxyz"
     sp1, sp2 = RAND, 300.0
     p = Seiten()
 
-    p.text(RAND, "Meine neuen Wörter", 22, "F2")
-    p.y += 30
-    p.absatz(f"Aus dem Gespräch mit {name} am {datum}", 10, farbe=GRAU)
+    for z in umbrechen(titel, A4_W - 2 * RAND, 22, "F2"):
+        p.text(RAND, z, 22, "F2")
+        p.y += 30
+    p.absatz(untertitel, 10, farbe=GRAU)
     p.y += 2
     p.absatz("Name: ______________________", 11)
 
-    nr = 1
-    p.ueberschrift(f"{nr}. Wortliste")
-    p.zeile([(sp1, 230, "English", "F1", 9), (sp2, 240, "Deutsch", "F1", 9)], abstand=4, trennlinie=True,
-           farbe=GRAU)
-    for x in w:
-        p.zeile([(sp1, 230, x["en"], "F2", 12), (sp2, 240, x["de"], "F1", 12)], trennlinie=True)
-    p.y += 4
-    p.absatz("Tipp: Decke eine Spalte mit einem Blatt ab und sag die Wörter laut.", 10, farbe=GRAU)
+    nr = 0
+    if w:
+        nr += 1
+        p.ueberschrift(f"{nr}. Wortliste")
+        p.zeile([(sp1, 230, "English", "F1", 9), (sp2, 240, "Deutsch", "F1", 9)], abstand=4, trennlinie=True,
+               farbe=GRAU)
+        for x in w:
+            p.zeile([(sp1, 230, x["en"], "F2", 12), (sp2, 240, x["de"], "F1", 12)], trennlinie=True)
+        p.y += 4
+        p.absatz("Tipp: Decke eine Spalte mit einem Blatt ab und sag die Wörter laut.", 10, farbe=GRAU)
 
-    rechts = list(range(len(w)))
+    verb = w[:]
+    if len(verb) > 12:
+        verb = rnd.sample(verb, 12)
+    rechts = list(range(len(verb)))
     rnd.shuffle(rechts)
-    if len(w) >= 2:
+    if len(verb) >= 2:
         nr += 1
         p.ueberschrift(f"{nr}. Verbinde: Was passt zusammen?")
-        for i, x in enumerate(w):
+        for i, x in enumerate(verb):
             p.zeile([(sp1, 230, f"{i + 1}. {x['en']}", "F2", 12),
-                     (sp2, 240, f"{buchst[i % 26]})  {w[rechts[i]]['de']}", "F1", 12)])
+                     (sp2, 240, f"{buchst[i % 26]})  {verb[rechts[i]]['de']}", "F1", 12)])
         p.y += 6
-        p.absatz("   ".join(f"{i + 1} – ___" for i in range(len(w))), 12)
+        p.absatz("   ".join(f"{i + 1} – ___" for i in range(len(verb))), 12)
 
-    nr += 1
-    p.ueberschrift(f"{nr}. Wie heißt das auf Englisch?")
-    reihe = w[:]
-    rnd.shuffle(reihe)
-    for x in reihe:
-        p.zeile([(sp1, 230, x["de"], "F1", 12)], abstand=12, schreiblinie=(sp2, A4_W - RAND))
+    if w:
+        nr += 1
+        p.ueberschrift(f"{nr}. Wie heißt das auf Englisch?")
+        reihe = w[:]
+        rnd.shuffle(reihe)
+        for x in reihe:
+            p.zeile([(sp1, 230, x["de"], "F1", 12)], abstand=12, schreiblinie=(sp2, A4_W - RAND))
 
-    salat = [x for x in w if x["en"].isascii() and x["en"].isalpha() and len(x["en"]) >= 3]
+    salat = [x for x in w if x["en"].isascii() and x["en"].isalpha() and len(x["en"]) >= 3][:8]
     if salat:
         nr += 1
         p.ueberschrift(f"{nr}. Buchstabensalat")
@@ -207,13 +227,27 @@ def uebungsblatt(woerter: list[dict], name: str, tag: date, rnd: random.Random |
             p.zeile([(sp1, 150, _salat(x["en"], rnd), "F3", 12), (215, 140, f"({x['de']})", "F1", 11)],
                     abstand=12, schreiblinie=(370, A4_W - RAND))
 
+    for g in grammatik:
+        nr += 1
+        p.ueberschrift(f"{nr}. Grammatik: {g['thema']}")
+        if g.get("anleitung"):
+            p.absatz(g["anleitung"], 10, farbe=GRAU)
+            p.y += 4
+        for i, z in enumerate(g["saetze"], 1):
+            p.zeile([(sp1, A4_W - 2 * RAND, f"{i}. " + z["satz"].replace("___", "__________"), "F1", 12)], abstand=10)
+
     p.neue_seite()
     p.text(RAND, "Lösungen", 16, "F2")
     p.y += 26
-    if len(w) >= 2:
+    if len(verb) >= 2:
         pos = {orig: i for i, orig in enumerate(rechts)}
-        loes = ", ".join(f"{i + 1} – {buchst[pos[i] % 26]}" for i in range(len(w)))
+        loes = ", ".join(f"{i + 1} – {buchst[pos[i] % 26]}" for i in range(len(verb)))
         p.absatz(f"Verbinde: {loes}", 11)
         p.y += 6
-    p.absatz("Englisch: " + "; ".join(f"{x['de']} = {x['en']}" for x in w), 11)
-    return p.als_pdf(f"Meine neuen Wörter – {datum}")
+    if w:
+        p.absatz("Englisch: " + "; ".join(f"{x['de']} = {x['en']}" for x in w), 11)
+        p.y += 6
+    for g in grammatik:
+        p.absatz(f"{g['thema']}: " + "; ".join(f"{i}. {z['loesung']}" for i, z in enumerate(g["saetze"], 1)), 11)
+        p.y += 6
+    return p.als_pdf(pdf_titel)

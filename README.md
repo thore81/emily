@@ -378,6 +378,14 @@ Der Bericht wertet den Lernstand der letzten 30 Tage aus:
 
 **Lehrplan.** Eingebaut sind Lehrpläne für Englisch als erste Fremdsprache, in drei Ebenen wählbar: Schulform (Gymnasium, IGS, Realschule plus, Hauptschule), Klassenstufe (Gymnasium und IGS 5 bis 13, Realschule plus und Hauptschule 5 bis 10) und Baustein. Klasse 5 hat 14 Bausteine von „Hello! Das bin ich“ bis „Ausblick: Pläne und Reisen“, die höheren Klassen je 4 bis 9, in der Oberstufe nach Themen (z. B. American Dream, Globalisierung, Shakespeare). Jeder Baustein hat Gesprächsanlässe, Wortschatz, Grammatik und Redemittel. Die Listen orientieren sich am Lehrplan Rheinland-Pfalz (ein Lehrplan für alle Schulformen der Sekundarstufe I, mit Niveaus) und der üblichen Reihenfolge im Schuljahr, sind aber nicht der amtliche Wortlaut. Die Schulform bestimmt Tempo und Tiefe. Emily bekommt pro Sitzung die nächsten zwei Gesprächsanlässe; nach jeder Sitzung mit mindestens zwei Beiträgen des Kindes rückt die App weiter, nach dem letzten Baustein beginnt die Klassenstufe von vorn (die Klassenstufe selbst wechselst du). Im Reiter „Schulstoff“ schaltest du den Lehrplan ein oder aus und wählst Schulform, Klassenstufe und Baustein. Der Stand ist Teil der Sicherung.
 
+**Lernweg.** Rechts neben dem Elternbereich (auf dem Handy ganz unten, waagerecht zum Wischen) zeigt der Lernweg alle Bausteine der gewählten Klassenstufe: abgeschlossen (✓ mit Datum), aktuell, in Wiederholung (↻) und offen. Ein Klick auf einen Baustein zeigt Sitzungen, Übungsergebnisse und Inhalt. Gezählt wird ab diesem Update, ältere Sitzungen werden nicht nachgetragen.
+
+**Wiederholen.** Jeden Baustein kannst du jederzeit wiederholen lassen („Wiederholen“ im Lernweg). Emily übt ihn dann eine Runde (zwei Sitzungen mit seinen Gesprächsanlässen) und kehrt danach von selbst zum aktuellen Baustein zurück. Eine laufende Wiederholung lässt sich auch vorzeitig beenden. Im Reiter „Bericht“ steht unter „Lehrplan-Fortschritt“ für jeden Baustein, ob er abgeschlossen ist, wie viele Sitzungen und Übungen es gab und wann zuletzt.
+
+**Übungsblatt pro Baustein.** Im Lernweg lädt „Übungsblatt (PDF)“ ein Blatt mit Vokabelübungen (Verbinden, Buchstabensalat, Übersetzen) und Lückentexten zur Grammatik des Bausteins, mit Lösungsseite. Claude erstellt den Inhalt beim ersten Mal (dafür braucht es den API-Schlüssel, Kosten: wenige Cent), danach liegt er im Datenvolume und kostet nichts mehr. „Neu erstellen“ holt einen frischen Inhalt.
+
+**Lehrpläne aktualisieren.** Die Lehrpläne liegen als `app/emily/lehrplaene.json` mit Stand-Datum im Repository. Im Reiter „Schulstoff“ steht, von wann deine Lehrpläne sind. „Nach neuen Lehrplänen suchen“ lädt die Datei aus dem GitHub-Repository (`EMILY_LEHRPLAN_URL`), prüft sie und zeigt, was sich geändert hat; „Übernehmen“ speichert sie im Datenvolume. Der Fortschritt bleibt erhalten. Ist der Stand älter als 12 Monate, wird „Neue Lehrpläne anfragen“ aktiv: Der Knopf öffnet ein vorausgefülltes Issue auf GitHub (dafür braucht es ein GitHub-Konto). Wer lieber per Mail fragt, trägt in `.env` eine Adresse als `EMILY_FEEDBACK_MAIL` ein; dann erscheint zusätzlich ein Mail-Knopf.
+
 **Eintragen.** Trage Vokabeln (englisch / deutsch), Themen und Grammatik ein und speichere. Zur Grammatik gehören ein Thema und ein Hinweis, zum Beispiel „simple past – regelmäßige Verben mit -ed“.
 
 **Übungen.** Emily baut den Stoff ins Gespräch ein. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Ohne Schulstoff nimmt sie Wortschatz und Grammatik des aktuellen Lehrplan-Bausteins; ist auch der Lehrplan aus, gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
@@ -487,7 +495,7 @@ docker compose up -d stt tts modelle-stt modelle-tts
 | `EMILY_MAX_TOKENS` | `200` | Höchstlänge einer Antwort. Zusätzlich zeigt der Server höchstens 6 Zeilen. |
 | `EMILY_THINKING` | `off` | Ob das Modell vor der Antwort intern nachdenkt (Details darunter). |
 | `EMILY_FALLBACKS` | `off` | Mit `default` nutzt der Server ein Ausweichmodell, falls das Hauptmodell ablehnt. Geht nur mit Opus oder Sonnet, nicht mit Haiku 5.5. |
-| `EMILY_ANALYSE_MODEL` | `claude-haiku-5-5` | Modell zum Auslesen von Arbeitsblättern im Elternbereich |
+| `EMILY_ANALYSE_MODEL` | `claude-haiku-5-5` | Modell zum Auslesen von Arbeitsblättern und zum Erstellen der Übungsblätter pro Baustein im Elternbereich |
 
 Zu `EMILY_THINKING`:
 
@@ -501,6 +509,14 @@ Zu `EMILY_THINKING`:
 | `EMILY_DAILY_MINUTES` | `15` | Tageslimit, solange im Elternbereich keines gespeichert ist |
 | `EMILY_SESSION_IDLE_MIN` | `10` | Hat die Seite so viele Minuten kein Lebenszeichen gesendet, endet die Sitzung und ihr Lernstand wird geschrieben. |
 | `EMILY_ELTERN_PIN_HASH` | leer | Nur für ältere Installationen: PIN-Hash aus dem Kommandozeilen-Werkzeug. Normalerweise leer lassen und die PIN im Browser anlegen, siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen). |
+
+### Lehrpläne und Rückmeldung
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `EMILY_LEHRPLAN_URL` | `lehrplaene.json` im GitHub-Repository (Zweig `main`) | Quelle für „Nach neuen Lehrplänen suchen“. Nur HTTPS. |
+| `EMILY_FEEDBACK_URL` | Issue-Formular des GitHub-Repositorys | Ziel des Knopfs „Neue Lehrpläne anfragen“ |
+| `EMILY_FEEDBACK_MAIL` | leer | Ist eine Adresse eingetragen, gibt es zusätzlich einen Mail-Knopf. |
 
 ### Zugang
 

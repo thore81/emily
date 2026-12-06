@@ -53,6 +53,13 @@ class Settings:
     default_daily_minutes: int = field(default_factory=lambda: _int("EMILY_DAILY_MINUTES", 15, 1, 30))
     tz: ZoneInfo = ZoneInfo("Europe/Berlin")
     cookie_secure: bool = field(default_factory=lambda: os.environ.get("EMILY_COOKIE_SECURE", "0") == "1")
+    # Course updates: the course file in the public repository (empty = no update check).
+    lehrplan_url: str = field(default_factory=lambda: os.environ.get(
+        "EMILY_LEHRPLAN_URL", "https://raw.githubusercontent.com/thore81/emily/main/app/emily/lehrplaene.json").strip())
+    feedback_url: str = field(default_factory=lambda: os.environ.get(
+        "EMILY_FEEDBACK_URL", "https://github.com/thore81/emily/issues/new").strip())
+    # Optional address for feedback by e-mail; only in the local .env, never in the repository.
+    feedback_mail: str = field(default_factory=lambda: os.environ.get("EMILY_FEEDBACK_MAIL", "").strip())
     # Path prefix the app is served under ("/emily" in the container, "" in tests). See main.with_prefix.
     base_path: str = ""
 

@@ -86,6 +86,8 @@
         <button type="button" data-reiter="lernstand">Lernstand</button>
       </nav>
       <p id="meldung" class="meldung" role="status"></p>
+      <div class="bereich-raster">
+      <div class="bereich-inhalt">
 
       <!-- Übersicht -->
       <section id="uebersicht" class="reiter-inhalt">
@@ -144,6 +146,16 @@
           <p class="leise-text">Zum Wiederholen vorgemerkt: <span id="b-wiederholen">–</span></p>
         </div>
         <div class="karte">
+          <h2>Lehrplan-Fortschritt</h2>
+          <p id="bl-kopf" class="leise-text"></p>
+          <div class="tabelle-rahmen">
+            <table class="lp-tabelle">
+              <thead><tr><th>Baustein</th><th>Stand</th><th>Sitzungen</th><th>Übungen</th><th>Zuletzt</th></tr></thead>
+              <tbody id="bl-zeilen"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="karte">
           <h2>Hier braucht das Kind Hilfe</h2>
           <ul id="b-hilfe" class="liste-text"></ul>
           <p class="leise-text">Wiederkehrende Fehler: <span id="b-fehler">–</span></p>
@@ -184,6 +196,19 @@
             <summary id="lp-liste-titel">Alle Bausteine ansehen</summary>
             <ol id="lp-liste" class="lp-liste"></ol>
           </details>
+          <div class="lp-update">
+            <p id="lp-stand-datum" class="leise-text"></p>
+            <div class="zeile">
+              <button id="lp-suchen" type="button" class="leise">Nach neuen Lehrplänen suchen</button>
+              <button id="lp-uebernehmen" type="button" hidden>Neue Lehrpläne übernehmen</button>
+            </div>
+            <div id="lp-update-ergebnis" class="leise-text" hidden></div>
+            <div class="zeile">
+              <a id="lp-feedback" class="knopf leise deaktiviert" href="#" target="_blank" rel="noopener" aria-disabled="true">Neue Lehrpläne anfragen (GitHub)</a>
+              <a id="lp-feedback-mail" class="knopf leise deaktiviert" href="#" aria-disabled="true" hidden>Per E-Mail anfragen</a>
+            </div>
+            <p id="lp-feedback-text" class="leise-text"></p>
+          </div>
         </div>
 
         <div class="karte">
@@ -380,6 +405,19 @@
           </div>
         </div>
       </section>
+      </div>
+
+      <!-- Lernweg (Roadmap): right of the content, at the bottom on phones -->
+      <aside id="roadmap" class="karte roadmap" aria-labelledby="rm-titel">
+        <h2 id="rm-titel">Lernweg</h2>
+        <p id="rm-kopf" class="leise-text"></p>
+        <div class="rm-balken" aria-hidden="true"><div id="rm-fuellung"></div></div>
+        <p id="rm-zahl" class="leise-text"></p>
+        <p id="rm-wdh" class="rm-hinweis" hidden></p>
+        <ol id="rm-liste" class="rm-liste"></ol>
+        <div id="rm-detail" class="rm-detail" hidden></div>
+      </aside>
+      </div>
     </div>
 
     <p class="fuss"><a class="knopf" href="./">Zur Kinderseite</a></p>

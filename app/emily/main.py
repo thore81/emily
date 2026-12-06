@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict
 
 from .blatt import uebungsblatt
 from .config import Settings, load_settings
-from .lehrplan import LehrplanStore
+from .lehrplan import LehrplanStore, format_lehrplan, lade_katalog
 from .lernstand import END_MESSAGE, merge_session
 from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder
 from .parser import Line, answer_word, parse_reply, wortfrage
@@ -194,7 +194,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     app.state.uebungen = ExerciseStore(s.data_dir, s.tz)
     app.state.charakter = CharacterStore(s.data_dir)
     app.state.lernstoff = MaterialStore(s.data_dir)
-    app.state.lehrplan = LehrplanStore(s.data_dir)
+    app.state.katalog = lade_katalog(s.data_dir)
+    app.state.lehrplan = LehrplanStore(s.data_dir, app.state.katalog)
     app.state.api_key = ApiKeyStore(s.data_dir)
     # Only a client created here may be replaced when the parents enter a new key (tests pass their own).
     app.state.llm_managed = llm is None
@@ -284,8 +285,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         sess.finalized = True
         # The course moves on after every real session, also if the Lernstand call fails.
         lehrplan_vorher = app.state.lehrplan.get()  # same prompt as in the conversation (prompt cache)
-        pos = app.state.lehrplan.weiter()
-        log.info("lehrplan baustein=%d schritt=%d", pos["baustein"], pos["schritt"])
+        pos = app.state.lehrplan.weiter(today(s.tz))
+        log.info("lehrplan baustein=%d schritt=%d wiederholung=%s", pos["baustein"], pos["schritt"],
+                 bool(pos["wiederholung"]))
         llm_client = app.state.llm
         if llm_client is None or not hasattr(llm_client, "finish_session"):
             return
@@ -293,7 +295,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         system = app.state.prompt.system_blocks(
             modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=app.state.lernstand.get(),
             restminuten=0, charakter=app.state.charakter.get(), lernstoff=app.state.lernstoff.get(),
-            wort_einzeln=cfg.get("wort_einzeln", True), lehrplan=lehrplan_vorher,
+            wort_einzeln=cfg.get("wort_einzeln", True),
+            lehrplan=format_lehrplan(lehrplan_vorher, app.state.katalog),
         )
         messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
         if messages[0]["role"] != "user":
@@ -351,7 +354,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             lernstoff=lernstoff,
             wort_einzeln=cfg.get("wort_einzeln", True),
             wortfrage=frage,
-            lehrplan=lehrplan,
+            lehrplan=format_lehrplan(lehrplan, app.state.katalog),
         )
         if due:
             sess.turns_since_exercise = 0
@@ -388,6 +391,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         if sess.modus != "DEMO":
             app.state.counters.add(parsed.meta)
             app.state.uebungen.add(uebungen)
+            app.state.lehrplan.uebung(uebungen)
         _add_words(sess, parsed.woerter)
         if not parsed.lines:
             return FALLBACK_LINES["empty"]

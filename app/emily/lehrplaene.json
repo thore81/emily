@@ -1,0 +1,1940 @@
+{
+ "format": "emily-lehrplaene",
+ "version": 1,
+ "stand": "2026-12-06",
+ "hinweis": "Orientiert am Lehrplan Englisch Sekundarstufe I Rheinland-Pfalz und der üblichen Reihenfolge im Schuljahr; nicht der amtliche Wortlaut.",
+ "schulformen": {
+  "gymnasium": {
+   "name": "Gymnasium",
+   "klassen": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "niveau": "Gymnasium: zügiges Tempo, Grammatik in allen Formen."
+  },
+  "igs": {
+   "name": "IGS (Integrierte Gesamtschule)",
+   "klassen": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ],
+   "niveau": "IGS: ab Klasse 7 Kurse auf zwei Niveaus (G und E); richte Tempo und Tiefe nach dem Kind."
+  },
+  "realschule": {
+   "name": "Realschule plus",
+   "klassen": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "niveau": "Realschule plus: mittleres Tempo, mehr Wiederholung, Grammatik vor allem in häufigen Formen."
+  },
+  "hauptschule": {
+   "name": "Hauptschule",
+   "klassen": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "niveau": "Hauptschule: ruhiges Tempo, viel Wiederholung, Grammatik nur in einfachen, häufigen Formen."
+  }
+ },
+ "klassen": {
+  "5": [
+   {
+    "titel": "Hello! Das bin ich",
+    "anlaesse": [
+     "Sich vorstellen: Name, Alter, Wohnort (nur Ort aus der Ortsliste)",
+     "Buchstabieren: den eigenen Namen oder Lieblingswörter buchstabieren lassen",
+     "Zahlen bis 100: Alter, Hausnummern-Spiel mit erfundenen Zahlen, Telefon-Ratespiel ohne echte Nummern",
+     "Lieblingssachen: favourite colour, food, animal, number"
+    ],
+    "wortschatz": [
+     "name",
+     "age",
+     "favourite",
+     "colour",
+     "number",
+     "spell",
+     "live",
+     "years old",
+     "nice to meet you",
+     "goodbye"
+    ],
+    "grammatik": [
+     "to be: I am, you are, he/she/it is",
+     "Fragewörter what, how old, where"
+    ],
+    "redemittel": [
+     "My name is ...",
+     "I'm ... years old.",
+     "How do you spell ...?"
+    ]
+   },
+   {
+    "titel": "Familie und Freunde (allgemein)",
+    "anlaesse": [
+     "Eine erfundene Familie beschreiben (z. B. die Familie einer Figur)",
+     "Freunde: was macht einen guten Freund aus?",
+     "Emilys Familie (Persona) erraten lassen: Wer ist wer?",
+     "Steckbrief einer Lieblingsfigur aus Buch oder Film"
+    ],
+    "wortschatz": [
+     "mother",
+     "father",
+     "sister",
+     "brother",
+     "grandma",
+     "grandpa",
+     "aunt",
+     "uncle",
+     "cousin",
+     "friend",
+     "best friend",
+     "baby"
+    ],
+    "grammatik": [
+     "have got / has got",
+     "Possessivbegleiter my, your, his, her, our, their",
+     "s-Genitiv: Emily's dog"
+    ],
+    "redemittel": [
+     "I've got a ...",
+     "Have you got a ...?",
+     "His name is ..."
+    ]
+   },
+   {
+    "titel": "Meine Schule",
+    "anlaesse": [
+     "Schulfächer: Lieblingsfach und warum",
+     "Im Klassenzimmer: Dinge benennen und raten (I spy with my little eye)",
+     "Der Stundenplan: Was hast du am Montag?",
+     "Uhrzeit: Wann beginnt die Schule, wann ist Pause?",
+     "Schule in England: Schuluniform ja oder nein?"
+    ],
+    "wortschatz": [
+     "subject",
+     "maths",
+     "German",
+     "English",
+     "PE",
+     "art",
+     "music",
+     "timetable",
+     "break",
+     "pencil case",
+     "ruler",
+     "rubber",
+     "board",
+     "uniform"
+    ],
+    "grammatik": [
+     "there is / there are",
+     "Plural mit -s (und child/children)",
+     "Imperativ: Open your book!",
+     "Uhrzeit: o'clock, half past, quarter to/past"
+    ],
+    "redemittel": [
+     "What's your favourite subject?",
+     "What time is it?",
+     "There's a ... on my desk."
+    ]
+   },
+   {
+    "titel": "Mein Tag",
+    "anlaesse": [
+     "Morgenroutine: Was machst du zuerst am Morgen?",
+     "Wochentage: Was ist dein Lieblingstag und warum?",
+     "Ein normaler Nachmittag nach der Schule",
+     "Wer macht was wie oft? Ratespiel mit always, sometimes, never"
+    ],
+    "wortschatz": [
+     "get up",
+     "have breakfast",
+     "go to school",
+     "come home",
+     "do homework",
+     "go to bed",
+     "Monday",
+     "weekend",
+     "morning",
+     "afternoon",
+     "evening"
+    ],
+    "grammatik": [
+     "simple present (I, you, we, they)",
+     "Häufigkeitsadverbien always, usually, often, sometimes, never"
+    ],
+    "redemittel": [
+     "I usually ...",
+     "On Mondays I ...",
+     "What do you do after school?"
+    ]
+   },
+   {
+    "titel": "Hobbys und Freizeit",
+    "anlaesse": [
+     "Lieblingshobbys und was man dafür braucht",
+     "Was kannst du gut, was nicht? (can / can't)",
+     "Sport: Mannschaftssport oder allein?",
+     "Was macht deine Lieblingsfigur in ihrer Freizeit? (he/she + -s)",
+     "Fragen-Spiel: Do you like ...? Does Emily like ...?"
+    ],
+    "wortschatz": [
+     "hobby",
+     "play football",
+     "swim",
+     "ride a bike",
+     "read",
+     "draw",
+     "dance",
+     "play the guitar",
+     "club",
+     "team",
+     "practise"
+    ],
+    "grammatik": [
+     "simple present 3. Person: he/she/it + -s",
+     "Fragen und Verneinung mit do/does, don't/doesn't",
+     "can / can't"
+    ],
+    "redemittel": [
+     "Can you ...?",
+     "She likes ...",
+     "I don't like ..."
+    ]
+   },
+   {
+    "titel": "Tiere und Haustiere",
+    "anlaesse": [
+     "Tier-Ratespiel: It's big. It's grey. What is it?",
+     "Das perfekte Haustier: Was braucht es?",
+     "Tiere im Zoo oder auf dem Bauernhof",
+     "Was fressen Tiere? Was können sie?"
+    ],
+    "wortschatz": [
+     "pet",
+     "dog",
+     "cat",
+     "rabbit",
+     "guinea pig",
+     "horse",
+     "budgie",
+     "tail",
+     "fur",
+     "feed",
+     "cage",
+     "vet"
+    ],
+    "grammatik": [
+     "Adjektive vor dem Nomen: a small brown dog",
+     "this/that, these/those"
+    ],
+    "redemittel": [
+     "What does it eat?",
+     "It's got four legs.",
+     "Is it big or small?"
+    ]
+   },
+   {
+    "titel": "Mein Zuhause",
+    "anlaesse": [
+     "Mein Traumzimmer beschreiben",
+     "Wo ist die Katze? Versteckspiel mit Präpositionen",
+     "Räume im Haus und was man dort macht",
+     "Ein Haus in England: Wie sieht es aus?"
+    ],
+    "wortschatz": [
+     "house",
+     "flat",
+     "room",
+     "kitchen",
+     "bathroom",
+     "bedroom",
+     "living room",
+     "garden",
+     "bed",
+     "desk",
+     "cupboard",
+     "shelf",
+     "window"
+    ],
+    "grammatik": [
+     "Präpositionen des Ortes: in, on, under, next to, behind, in front of",
+     "there is / there are (Wiederholung)"
+    ],
+    "redemittel": [
+     "Where is ...?",
+     "It's under the bed.",
+     "In my room there's ..."
+    ]
+   },
+   {
+    "titel": "Essen und Trinken",
+    "anlaesse": [
+     "Lieblingsessen und was du gar nicht magst",
+     "Frühstück in England und in Deutschland",
+     "Rollenspiel im Café: bestellen",
+     "Ein Picknick planen: Was nehmen wir mit?"
+    ],
+    "wortschatz": [
+     "breakfast",
+     "lunch",
+     "dinner",
+     "sandwich",
+     "apple",
+     "chips",
+     "pizza",
+     "water",
+     "juice",
+     "hungry",
+     "thirsty",
+     "delicious"
+    ],
+    "grammatik": [
+     "some / any",
+     "I'd like ... / Would you like ...?",
+     "zählbar und nicht zählbar (a banana, some bread)"
+    ],
+    "redemittel": [
+     "I'd like a ..., please.",
+     "How much is it?",
+     "Can I have ...?"
+    ]
+   },
+   {
+    "titel": "Kleidung und Einkaufen",
+    "anlaesse": [
+     "Was trägst du heute? Was trägt Emily?",
+     "Rollenspiel im Laden: Kleidung kaufen",
+     "Preise und Geld: pounds and pence",
+     "Kleidung für jedes Wetter"
+    ],
+    "wortschatz": [
+     "T-shirt",
+     "jeans",
+     "jumper",
+     "shoes",
+     "jacket",
+     "cap",
+     "dress",
+     "size",
+     "price",
+     "cheap",
+     "expensive",
+     "shop"
+    ],
+    "grammatik": [
+     "present progressive: I'm wearing ..., What are you doing?",
+     "Zahlen und Preise"
+    ],
+    "redemittel": [
+     "Can I help you?",
+     "I'm looking for ...",
+     "It's too big."
+    ]
+   },
+   {
+    "titel": "Geburtstage und Feste",
+    "anlaesse": [
+     "Monate und Geburtstage: When is your birthday?",
+     "Die perfekte Geburtstagsparty planen",
+     "Feste in Großbritannien: Halloween, Bonfire Night, Christmas",
+     "Geschenke: Was wünschst du dir?"
+    ],
+    "wortschatz": [
+     "birthday",
+     "party",
+     "present",
+     "cake",
+     "invitation",
+     "January",
+     "December",
+     "first",
+     "second",
+     "third",
+     "celebrate"
+    ],
+    "grammatik": [
+     "Ordnungszahlen und Datum: on the 5th of May",
+     "Zeitpräpositionen in, on, at"
+    ],
+    "redemittel": [
+     "When is your birthday?",
+     "My birthday is in ...",
+     "Happy birthday!"
+    ]
+   },
+   {
+    "titel": "Wetter und Jahreszeiten",
+    "anlaesse": [
+     "Wie ist das Wetter heute?",
+     "Lieblingsjahreszeit und was man dann macht",
+     "Wetter in England: Regnet es dort wirklich immer?",
+     "Was machst du, wenn es regnet?"
+    ],
+    "wortschatz": [
+     "weather",
+     "sunny",
+     "rainy",
+     "windy",
+     "cloudy",
+     "snow",
+     "cold",
+     "warm",
+     "spring",
+     "summer",
+     "autumn",
+     "winter"
+    ],
+    "grammatik": [
+     "present progressive gegen simple present: It's raining now. / It often rains."
+    ],
+    "redemittel": [
+     "What's the weather like?",
+     "It's sunny.",
+     "In winter I ..."
+    ]
+   },
+   {
+    "titel": "In der Stadt",
+    "anlaesse": [
+     "Orte in der Stadt: Was gibt es bei dir (nur Ortsliste)?",
+     "Wegbeschreibung spielen: turn left, go straight on",
+     "Ein Tag in London: Was möchtest du sehen?",
+     "Verkehrsmittel: Wie kommst du zur Schule?"
+    ],
+    "wortschatz": [
+     "town",
+     "street",
+     "station",
+     "library",
+     "park",
+     "supermarket",
+     "museum",
+     "bus",
+     "train",
+     "left",
+     "right",
+     "straight on"
+    ],
+    "grammatik": [
+     "Imperativ (Wiederholung) bei Wegbeschreibungen",
+     "Objektpronomen me, you, him, her, it, us, them"
+    ],
+    "redemittel": [
+     "Excuse me, where is ...?",
+     "Turn left.",
+     "It's next to the ..."
+    ]
+   },
+   {
+    "titel": "Wochenende und Ferien",
+    "anlaesse": [
+     "Was hast du am Wochenende gemacht?",
+     "Die schönsten Ferien: Wo warst du?",
+     "Eine Geschichte gemeinsam erzählen: Yesterday ...",
+     "Gestern bei Emily: Was hat sie erlebt?"
+    ],
+    "wortschatz": [
+     "yesterday",
+     "last weekend",
+     "holiday",
+     "beach",
+     "trip",
+     "visit",
+     "went",
+     "saw",
+     "had",
+     "was",
+     "were",
+     "fun"
+    ],
+    "grammatik": [
+     "simple past von be: was / were",
+     "simple past regelmäßiger Verben mit -ed",
+     "häufige unregelmäßige Formen: went, had, saw, did"
+    ],
+    "redemittel": [
+     "What did you do?",
+     "I went to ...",
+     "It was great!"
+    ]
+   },
+   {
+    "titel": "Ausblick: Pläne und Reisen",
+    "anlaesse": [
+     "Pläne für die Sommerferien",
+     "Eine Klassenfahrt nach England planen",
+     "Was wirst du morgen machen?",
+     "Rückblick: Was war dein Lieblingsthema dieses Jahr?"
+    ],
+    "wortschatz": [
+     "plan",
+     "tomorrow",
+     "next week",
+     "travel",
+     "suitcase",
+     "ticket",
+     "ferry",
+     "plane",
+     "hotel",
+     "souvenir"
+    ],
+    "grammatik": [
+     "going to-Futur (Ausblick, nur wenn das Kind sicher ist)",
+     "Wiederholung simple present und simple past"
+    ],
+    "redemittel": [
+     "I'm going to ...",
+     "What are you going to do?",
+     "Next week ..."
+    ]
+   }
+  ],
+  "6": [
+   {
+    "titel": "Ein Ausflug nach London",
+    "anlaesse": [
+     "Was möchtest du in London sehen?",
+     "Mit der U-Bahn unterwegs: the Tube",
+     "Ein Tag im Museum",
+     "Postkarte aus London erzählen"
+    ],
+    "wortschatz": [
+     "sights",
+     "tower",
+     "bridge",
+     "underground",
+     "map",
+     "ticket",
+     "visit",
+     "famous",
+     "guide",
+     "river"
+    ],
+    "grammatik": [
+     "simple past: Fragen und Verneinung mit did",
+     "unregelmäßige Verben (Wiederholung)"
+    ],
+    "redemittel": [
+     "Did you see ...?",
+     "We went to ...",
+     "It was amazing."
+    ]
+   },
+   {
+    "titel": "Abenteuer und Geschichten",
+    "anlaesse": [
+     "Eine spannende Geschichte gemeinsam weitererzählen",
+     "Was geschah gerade, als ...?",
+     "Ein Missgeschick erzählen",
+     "Detektivspiel: Wer war es?"
+    ],
+    "wortschatz": [
+     "suddenly",
+     "scared",
+     "noise",
+     "dark",
+     "adventure",
+     "escape",
+     "lost",
+     "find",
+     "strange",
+     "clue"
+    ],
+    "grammatik": [
+     "past progressive: I was walking when ...",
+     "simple past und past progressive"
+    ],
+    "redemittel": [
+     "While I was ..., ...",
+     "Suddenly ...",
+     "What happened next?"
+    ]
+   },
+   {
+    "titel": "Vergleiche: größer, schneller, am besten",
+    "anlaesse": [
+     "Tiere vergleichen",
+     "Rekorde: das höchste, schnellste, längste",
+     "Lieblingsdinge im Vergleich",
+     "Quiz: Which is bigger?"
+    ],
+    "wortschatz": [
+     "tall",
+     "fast",
+     "heavy",
+     "dangerous",
+     "popular",
+     "expensive",
+     "than",
+     "the best",
+     "the worst",
+     "record"
+    ],
+    "grammatik": [
+     "Steigerung der Adjektive: -er/-est, more/most",
+     "unregelmäßig: good, better, best",
+     "as ... as"
+    ],
+    "redemittel": [
+     "X is bigger than Y.",
+     "It's the fastest ...",
+     "I think ... is better."
+    ]
+   },
+   {
+    "titel": "Gesund und fit",
+    "anlaesse": [
+     "Sport und Bewegung im Alltag",
+     "Gesundes Essen: Was ist gut für dich?",
+     "Beim Arzt: Was fehlt dir?",
+     "Tipps für einen guten Tag"
+    ],
+    "wortschatz": [
+     "healthy",
+     "ill",
+     "headache",
+     "stomach ache",
+     "doctor",
+     "exercise",
+     "sleep",
+     "fit",
+     "advice",
+     "medicine"
+    ],
+    "grammatik": [
+     "must / mustn't / needn't",
+     "should / shouldn't"
+    ],
+    "redemittel": [
+     "You should ...",
+     "What's wrong?",
+     "I've got a headache."
+    ]
+   },
+   {
+    "titel": "Pläne und Vorhersagen",
+    "anlaesse": [
+     "Was machst du am Wochenende?",
+     "Wie sieht die Welt in 50 Jahren aus?",
+     "Wettervorhersage spielen",
+     "Ein Ausflug wird geplant"
+    ],
+    "wortschatz": [
+     "plan",
+     "future",
+     "tomorrow",
+     "probably",
+     "maybe",
+     "robot",
+     "forecast",
+     "trip",
+     "arrange",
+     "invite"
+    ],
+    "grammatik": [
+     "going to-Futur für Pläne",
+     "will-Futur für Vorhersagen"
+    ],
+    "redemittel": [
+     "I'm going to ...",
+     "I think it will ...",
+     "What are you going to do?"
+    ]
+   },
+   {
+    "titel": "Auf dem Land",
+    "anlaesse": [
+     "Stadt oder Land: Wo lebst du lieber?",
+     "Ein Tag auf dem Bauernhof",
+     "Natur und Tiere im Wald",
+     "Ein Picknick am Fluss"
+    ],
+    "wortschatz": [
+     "countryside",
+     "farm",
+     "field",
+     "hill",
+     "forest",
+     "lake",
+     "cow",
+     "sheep",
+     "quiet",
+     "village"
+    ],
+    "grammatik": [
+     "Adverbien der Art und Weise: quickly, carefully",
+     "Adjektiv oder Adverb?"
+    ],
+    "redemittel": [
+     "I'd rather live ...",
+     "It's quieter in ...",
+     "The farmer works hard."
+    ]
+   },
+   {
+    "titel": "Freundschaft",
+    "anlaesse": [
+     "Was ist ein guter Freund?",
+     "Ein Streit und wie man sich verträgt",
+     "Gemeinsame Pläne machen",
+     "Einladen und absagen"
+    ],
+    "wortschatz": [
+     "friendship",
+     "trust",
+     "argue",
+     "sorry",
+     "help",
+     "share",
+     "secret",
+     "promise",
+     "together",
+     "lonely"
+    ],
+    "grammatik": [
+     "Possessivpronomen mine, yours, his, hers",
+     "some/any, somebody, anything"
+    ],
+    "redemittel": [
+     "That's mine.",
+     "I'm sorry that ...",
+     "Would you like to ...?"
+    ]
+   },
+   {
+    "titel": "Erste Erfahrungen: present perfect",
+    "anlaesse": [
+     "Was hast du schon einmal gemacht?",
+     "Have you ever ...? Fragespiel",
+     "Dinge, die du noch nie gemacht hast",
+     "Gerade passiert: just"
+    ],
+    "wortschatz": [
+     "ever",
+     "never",
+     "already",
+     "yet",
+     "just",
+     "try",
+     "taste",
+     "climb",
+     "meet",
+     "experience"
+    ],
+    "grammatik": [
+     "present perfect: Einführung mit ever, never, already, yet, just"
+    ],
+    "redemittel": [
+     "Have you ever ...?",
+     "I've never ...",
+     "I've just ..."
+    ]
+   },
+   {
+    "titel": "Ferien in Großbritannien",
+    "anlaesse": [
+     "Ferienorte am Meer",
+     "Camping oder Hotel?",
+     "Eine Reise mit der Fähre",
+     "Was packst du ein?"
+    ],
+    "wortschatz": [
+     "seaside",
+     "beach",
+     "camping",
+     "tent",
+     "ferry",
+     "coast",
+     "luggage",
+     "souvenir",
+     "sunburn",
+     "castle"
+    ],
+    "grammatik": [
+     "Wiederholung simple past und going to",
+     "Fragewörter (Wiederholung)"
+    ],
+    "redemittel": [
+     "Where did you stay?",
+     "We're going to ...",
+     "I packed ..."
+    ]
+   }
+  ],
+  "7": [
+   {
+    "titel": "Schottland und Wales",
+    "anlaesse": [
+     "Was weißt du über Schottland?",
+     "Burgen und Legenden",
+     "Das Ungeheuer von Loch Ness",
+     "Sprachen in Großbritannien"
+    ],
+    "wortschatz": [
+     "Scotland",
+     "Wales",
+     "castle",
+     "legend",
+     "monster",
+     "Highlands",
+     "language",
+     "flag",
+     "kilt",
+     "bagpipes"
+    ],
+    "grammatik": [
+     "present perfect mit since und for",
+     "present perfect oder simple past?"
+    ],
+    "redemittel": [
+     "I've lived here for ...",
+     "Have you been to ...?",
+     "When did you ...?"
+    ]
+   },
+   {
+    "titel": "Medien und Freizeit",
+    "anlaesse": [
+     "Lieblingsserie oder Lieblingsfilm",
+     "Wie viel Zeit vor dem Bildschirm?",
+     "Eine Filmkritik in zwei Sätzen",
+     "Podcasts und Musik"
+    ],
+    "wortschatz": [
+     "screen",
+     "series",
+     "episode",
+     "channel",
+     "review",
+     "stream",
+     "download",
+     "advert",
+     "online",
+     "message"
+    ],
+    "grammatik": [
+     "Relativsätze mit who, which, that",
+     "contact clauses"
+    ],
+    "redemittel": [
+     "It's a film which ...",
+     "The actor who ...",
+     "I'd recommend ..."
+    ]
+   },
+   {
+    "titel": "Wenn ..., dann ...",
+    "anlaesse": [
+     "Was passiert, wenn es morgen schneit?",
+     "Pläne mit Bedingungen",
+     "Ratschläge: If I were you ... (nur Ausblick)",
+     "Kettenspiel: If I win, ..."
+    ],
+    "wortschatz": [
+     "if",
+     "unless",
+     "win",
+     "lose",
+     "weather",
+     "chance",
+     "decide",
+     "choose",
+     "condition",
+     "possible"
+    ],
+    "grammatik": [
+     "if-Sätze Typ I",
+     "will-Futur (Wiederholung)"
+    ],
+    "redemittel": [
+     "If it rains, we'll ...",
+     "Unless ...",
+     "What will you do if ...?"
+    ]
+   },
+   {
+    "titel": "Mysterien und Rätsel",
+    "anlaesse": [
+     "Ein ungelöstes Rätsel",
+     "Eine Geistergeschichte erzählen",
+     "Detektiv spielen: Hinweise sammeln",
+     "Was ist wirklich passiert?"
+    ],
+    "wortschatz": [
+     "mystery",
+     "ghost",
+     "detective",
+     "evidence",
+     "solve",
+     "suspect",
+     "witness",
+     "disappear",
+     "believe",
+     "explain"
+    ],
+    "grammatik": [
+     "past progressive und simple past (Wiederholung)",
+     "reflexive Pronomen myself, yourself"
+    ],
+    "redemittel": [
+     "I think ... did it because ...",
+     "Maybe ...",
+     "It can't be ..."
+    ]
+   },
+   {
+    "titel": "New York",
+    "anlaesse": [
+     "Was möchtest du in New York sehen?",
+     "Leben in einer großen Stadt",
+     "Ein Spaziergang durch den Central Park",
+     "Englisch in den USA: anders als in England?"
+    ],
+    "wortschatz": [
+     "skyscraper",
+     "subway",
+     "block",
+     "apartment",
+     "downtown",
+     "neighbourhood",
+     "yellow cab",
+     "statue",
+     "crowd",
+     "noisy"
+    ],
+    "grammatik": [
+     "Passiv im simple present und simple past",
+     "britisches und amerikanisches Englisch"
+    ],
+    "redemittel": [
+     "It was built in ...",
+     "In the US they say ...",
+     "I'd love to see ..."
+    ]
+   },
+   {
+    "titel": "Schule hier und anderswo",
+    "anlaesse": [
+     "Schule in Großbritannien und den USA",
+     "Ein perfekter Schultag",
+     "Regeln in der Schule",
+     "Klassenfahrt-Erinnerungen"
+    ],
+    "wortschatz": [
+     "rules",
+     "allowed",
+     "uniform",
+     "detention",
+     "term",
+     "grade",
+     "canteen",
+     "club",
+     "exam",
+     "timetable"
+    ],
+    "grammatik": [
+     "Ersatzformen der Modalverben: have to, be allowed to, be able to"
+    ],
+    "redemittel": [
+     "We have to ...",
+     "We aren't allowed to ...",
+     "In my school ..."
+    ]
+   },
+   {
+    "titel": "Sport und Teamgeist",
+    "anlaesse": [
+     "Teamsport oder Einzelsport?",
+     "Ein spannendes Spiel erzählen",
+     "Fair Play",
+     "Neue Sportarten ausprobieren"
+    ],
+    "wortschatz": [
+     "match",
+     "team",
+     "coach",
+     "score",
+     "win",
+     "lose",
+     "training",
+     "fair",
+     "competition",
+     "champion"
+    ],
+    "grammatik": [
+     "Adverbien (Wiederholung und Steigerung)",
+     "Gerundium nach like, love, hate"
+    ],
+    "redemittel": [
+     "I enjoy playing ...",
+     "We played really well.",
+     "It's fair to ..."
+    ]
+   },
+   {
+    "titel": "Hilfsbereitschaft und Projekte",
+    "anlaesse": [
+     "Wie kann man anderen helfen?",
+     "Ein Schulprojekt planen",
+     "Ehrenamt: Was würdest du gern machen?",
+     "Spenden sammeln: Ideen"
+    ],
+    "wortschatz": [
+     "help",
+     "volunteer",
+     "charity",
+     "raise money",
+     "project",
+     "organise",
+     "community",
+     "neighbour",
+     "support",
+     "idea"
+    ],
+    "grammatik": [
+     "will und going to (Wiederholung)",
+     "Infinitiv mit to: want to, decide to"
+    ],
+    "redemittel": [
+     "We could ...",
+     "Let's ...",
+     "I'd like to help with ..."
+    ]
+   }
+  ],
+  "8": [
+   {
+    "titel": "Unterwegs in den USA",
+    "anlaesse": [
+     "Ein Roadtrip durch die USA",
+     "Nationalparks",
+     "Unterschiedliche Regionen: Kalifornien, Texas, Florida",
+     "Was würdest du einpacken?"
+    ],
+    "wortschatz": [
+     "road trip",
+     "national park",
+     "desert",
+     "coast",
+     "canyon",
+     "state",
+     "highway",
+     "motel",
+     "landscape",
+     "border"
+    ],
+    "grammatik": [
+     "if-Sätze Typ II",
+     "would"
+    ],
+    "redemittel": [
+     "If I went to ..., I would ...",
+     "I'd love to ...",
+     "It would be ..."
+    ]
+   },
+   {
+    "titel": "Jugendliche in den USA",
+    "anlaesse": [
+     "High School: was ist anders?",
+     "Freizeit amerikanischer Jugendlicher",
+     "Prom und Homecoming",
+     "Ein Austauschjahr: ja oder nein?"
+    ],
+    "wortschatz": [
+     "high school",
+     "grade",
+     "sophomore",
+     "locker",
+     "cheerleader",
+     "prom",
+     "exchange student",
+     "host family",
+     "homesick",
+     "culture"
+    ],
+    "grammatik": [
+     "indirekte Rede: Aussagen",
+     "Zeitverschiebung (backshift)"
+    ],
+    "redemittel": [
+     "She said that ...",
+     "He told me ...",
+     "I'd like to ..."
+    ]
+   },
+   {
+    "titel": "Geschichte erleben",
+    "anlaesse": [
+     "Eine historische Person vorstellen",
+     "Was war vor 100 Jahren anders?",
+     "Erfindungen, die die Welt verändert haben",
+     "Eine Zeitreise"
+    ],
+    "wortschatz": [
+     "history",
+     "century",
+     "invention",
+     "invent",
+     "discover",
+     "war",
+     "peace",
+     "king",
+     "queen",
+     "change"
+    ],
+    "grammatik": [
+     "past perfect",
+     "Passiv (Wiederholung, alle Zeiten)"
+    ],
+    "redemittel": [
+     "Before ..., people had ...",
+     "It was invented by ...",
+     "In the past ..."
+    ]
+   },
+   {
+    "titel": "Kanada",
+    "anlaesse": [
+     "Was weißt du über Kanada?",
+     "Zwei Sprachen in einem Land",
+     "Natur und Wildnis",
+     "Leben im Winter"
+    ],
+    "wortschatz": [
+     "Canada",
+     "wilderness",
+     "lake",
+     "bear",
+     "moose",
+     "maple",
+     "French",
+     "snow",
+     "Indigenous",
+     "province"
+    ],
+    "grammatik": [
+     "Relativsätze (Wiederholung), auch non-defining",
+     "Mengenangaben: much, many, a lot of"
+    ],
+    "redemittel": [
+     "Canada, which is ..., ...",
+     "There are many ...",
+     "I didn't know that ..."
+    ]
+   },
+   {
+    "titel": "Berufe und Zukunft",
+    "anlaesse": [
+     "Traumberuf",
+     "Was braucht man für einen guten Job?",
+     "Ein Praktikum",
+     "Berufe der Zukunft"
+    ],
+    "wortschatz": [
+     "job",
+     "career",
+     "skill",
+     "apply",
+     "interview",
+     "salary",
+     "training",
+     "experience",
+     "responsible",
+     "future"
+    ],
+    "grammatik": [
+     "will-Futur, going to, present progressive für die Zukunft",
+     "Gerundium nach Präpositionen"
+    ],
+    "redemittel": [
+     "I'm interested in ...",
+     "I'm good at ...",
+     "In the future I'd like to ..."
+    ]
+   },
+   {
+    "titel": "Digitales Leben",
+    "anlaesse": [
+     "Soziale Medien: Vor- und Nachteile",
+     "Online sicher bleiben",
+     "Ein Tag ohne Handy",
+     "Fake News erkennen"
+    ],
+    "wortschatz": [
+     "social media",
+     "post",
+     "profile",
+     "privacy",
+     "password",
+     "online",
+     "fake",
+     "share",
+     "follower",
+     "app"
+    ],
+    "grammatik": [
+     "Modalverben (Wiederholung): may, might, could",
+     "Meinungen ausdrücken"
+    ],
+    "redemittel": [
+     "In my opinion ...",
+     "On the one hand ..., on the other hand ...",
+     "I agree / I disagree."
+    ]
+   },
+   {
+    "titel": "Musik und Kultur",
+    "anlaesse": [
+     "Lieblingsmusik und warum",
+     "Ein Konzert erzählen",
+     "Musikrichtungen aus den USA",
+     "Kultur in der eigenen Region (Ortsliste)"
+    ],
+    "wortschatz": [
+     "music",
+     "band",
+     "concert",
+     "lyrics",
+     "genre",
+     "festival",
+     "album",
+     "perform",
+     "audience",
+     "culture"
+    ],
+    "grammatik": [
+     "Passiv mit Modalverben: can be done",
+     "Adjektive mit -ed und -ing"
+    ],
+    "redemittel": [
+     "I'm into ...",
+     "It was amazing / I was amazed.",
+     "It can be heard ..."
+    ]
+   }
+  ],
+  "9": [
+   {
+    "titel": "Australien",
+    "anlaesse": [
+     "Was weißt du über Australien?",
+     "Tiere, die es nur dort gibt",
+     "Leben im Outback",
+     "Die Geschichte der Aborigines (respektvoll)"
+    ],
+    "wortschatz": [
+     "Australia",
+     "outback",
+     "kangaroo",
+     "koala",
+     "reef",
+     "desert",
+     "Aboriginal",
+     "culture",
+     "climate",
+     "distance"
+    ],
+    "grammatik": [
+     "if-Sätze Typ III",
+     "Wiederholung Typ I und II"
+    ],
+    "redemittel": [
+     "If I had known ..., I would have ...",
+     "It's famous for ..."
+    ]
+   },
+   {
+    "titel": "Indien und die englischsprachige Welt",
+    "anlaesse": [
+     "Englisch als Weltsprache",
+     "Indien: Vielfalt und Kontraste",
+     "Essen aus aller Welt in Großbritannien",
+     "Mehrsprachig aufwachsen"
+    ],
+    "wortschatz": [
+     "language",
+     "diversity",
+     "culture",
+     "tradition",
+     "colony",
+     "independence",
+     "festival",
+     "spicy",
+     "religion",
+     "multicultural"
+    ],
+    "grammatik": [
+     "Partizipialkonstruktionen (Einführung)",
+     "Gerundium oder Infinitiv"
+    ],
+    "redemittel": [
+     "What I find interesting is ...",
+     "Compared to ...",
+     "In many countries ..."
+    ]
+   },
+   {
+    "titel": "Umwelt und Klima",
+    "anlaesse": [
+     "Was kann jeder für die Umwelt tun?",
+     "Plastik im Meer",
+     "Klimawandel: Ursachen und Folgen",
+     "Eine umweltfreundliche Schule"
+    ],
+    "wortschatz": [
+     "environment",
+     "climate change",
+     "pollution",
+     "recycle",
+     "waste",
+     "energy",
+     "renewable",
+     "protect",
+     "species",
+     "sustainable"
+    ],
+    "grammatik": [
+     "Passiv (Wiederholung)",
+     "Modalverben für Vorschläge: should, ought to"
+    ],
+    "redemittel": [
+     "We should ...",
+     "It's important to ...",
+     "If we don't ..., ..."
+    ]
+   },
+   {
+    "titel": "Erwachsen werden",
+    "anlaesse": [
+     "Was bedeutet erwachsen sein?",
+     "Rechte und Pflichten mit 16",
+     "Vorbilder",
+     "Druck von Freunden"
+    ],
+    "wortschatz": [
+     "responsibility",
+     "independent",
+     "rights",
+     "rule",
+     "role model",
+     "pressure",
+     "decision",
+     "trust",
+     "adult",
+     "freedom"
+    ],
+    "grammatik": [
+     "indirekte Rede: Fragen und Aufforderungen",
+     "Konjunktionen: although, however, therefore"
+    ],
+    "redemittel": [
+     "Although ..., ...",
+     "She asked me whether ...",
+     "I think it's fair that ..."
+    ]
+   },
+   {
+    "titel": "Irland",
+    "anlaesse": [
+     "Was weißt du über Irland?",
+     "Musik, Tanz und Feste: St Patrick's Day",
+     "Irland und Nordirland",
+     "Auswandern nach Amerika"
+    ],
+    "wortschatz": [
+     "Ireland",
+     "Irish",
+     "green",
+     "emigrate",
+     "famine",
+     "tradition",
+     "pub",
+     "Celtic",
+     "border",
+     "peace"
+    ],
+    "grammatik": [
+     "Relativsätze (Wiederholung)",
+     "Partizipien als Adjektive"
+    ],
+    "redemittel": [
+     "Ireland is known for ...",
+     "Many people emigrated because ..."
+    ]
+   },
+   {
+    "titel": "Bewerbung und Arbeitswelt",
+    "anlaesse": [
+     "Ein Vorstellungsgespräch üben",
+     "Stärken und Schwächen",
+     "Lebenslauf: was gehört hinein?",
+     "Ferienjob im Ausland"
+    ],
+    "wortschatz": [
+     "application",
+     "CV",
+     "strength",
+     "weakness",
+     "interview",
+     "employer",
+     "experience",
+     "reliable",
+     "motivated",
+     "part-time"
+    ],
+    "grammatik": [
+     "formelles und informelles Englisch",
+     "Fragen im Vorstellungsgespräch"
+    ],
+    "redemittel": [
+     "I'm applying for ...",
+     "One of my strengths is ...",
+     "I'd be happy to ..."
+    ]
+   }
+  ],
+  "10": [
+   {
+    "titel": "Globale Themen",
+    "anlaesse": [
+     "Was verbindet die Welt? Globalisierung im Alltag",
+     "Kleidung: wo kommt sie her?",
+     "Fairer Handel",
+     "Reisen und Tourismus: Fluch oder Segen?"
+    ],
+    "wortschatz": [
+     "globalisation",
+     "trade",
+     "fair trade",
+     "product",
+     "factory",
+     "worker",
+     "consumer",
+     "company",
+     "effect",
+     "developing country"
+    ],
+    "grammatik": [
+     "gemischte if-Sätze (Einführung)",
+     "Wiederholung aller if-Sätze"
+    ],
+    "redemittel": [
+     "One effect of ... is ...",
+     "If companies ..., ...",
+     "I'm convinced that ..."
+    ]
+   },
+   {
+    "titel": "Medien und Demokratie",
+    "anlaesse": [
+     "Woher bekommst du Nachrichten?",
+     "Pressefreiheit",
+     "Wählen mit 16?",
+     "Eine Debatte führen"
+    ],
+    "wortschatz": [
+     "news",
+     "journalist",
+     "freedom",
+     "vote",
+     "election",
+     "democracy",
+     "debate",
+     "argument",
+     "source",
+     "influence"
+    ],
+    "grammatik": [
+     "Passiv (alle Formen, Wiederholung)",
+     "Argumentieren: linking words"
+    ],
+    "redemittel": [
+     "First of all ...",
+     "Furthermore ...",
+     "To sum up ..."
+    ]
+   },
+   {
+    "titel": "Südafrika",
+    "anlaesse": [
+     "Was weißt du über Südafrika?",
+     "Nelson Mandela",
+     "Eine Regenbogennation: Vielfalt",
+     "Natur und Safari"
+    ],
+    "wortschatz": [
+     "South Africa",
+     "apartheid",
+     "freedom",
+     "equality",
+     "rainbow nation",
+     "township",
+     "wildlife",
+     "president",
+     "struggle",
+     "reconciliation"
+    ],
+    "grammatik": [
+     "Partizipialsätze",
+     "indirekte Rede (Wiederholung)"
+    ],
+    "redemittel": [
+     "He fought for ...",
+     "It is said that ...",
+     "What impressed me most is ..."
+    ]
+   },
+   {
+    "titel": "Kurzgeschichten",
+    "anlaesse": [
+     "Eine Kurzgeschichte gemeinsam erfinden",
+     "Was macht eine gute Geschichte aus?",
+     "Figuren beschreiben",
+     "Ein überraschendes Ende"
+    ],
+    "wortschatz": [
+     "character",
+     "plot",
+     "setting",
+     "narrator",
+     "ending",
+     "conflict",
+     "tension",
+     "atmosphere",
+     "describe",
+     "twist"
+    ],
+    "grammatik": [
+     "Zeitformen im Erzählen",
+     "Stilmittel benennen (einfach)"
+    ],
+    "redemittel": [
+     "The main character is ...",
+     "The story is set in ...",
+     "At the end ..."
+    ]
+   },
+   {
+    "titel": "Zukunftspläne",
+    "anlaesse": [
+     "Nach der 10. Klasse: Schule, Ausbildung, Ausland?",
+     "Ein Jahr im Ausland",
+     "Ein Traum für die Zukunft",
+     "Was wird sich ändern?"
+    ],
+    "wortschatz": [
+     "future",
+     "plan",
+     "apprenticeship",
+     "university",
+     "gap year",
+     "abroad",
+     "goal",
+     "dream",
+     "opportunity",
+     "challenge"
+    ],
+    "grammatik": [
+     "future progressive und future perfect (Ausblick)",
+     "will/going to (Wiederholung)"
+    ],
+    "redemittel": [
+     "In five years I'll be ...",
+     "By then I'll have ...",
+     "My goal is to ..."
+    ]
+   }
+  ],
+  "11": [
+   {
+    "titel": "Identität und Erwachsenwerden",
+    "anlaesse": [
+     "Was macht Identität aus?",
+     "Zugehörigkeit: Familie, Freunde, Herkunft",
+     "Coming-of-Age in Büchern und Filmen",
+     "Erwartungen der Gesellschaft"
+    ],
+    "wortschatz": [
+     "identity",
+     "belonging",
+     "expectation",
+     "peer group",
+     "self-confidence",
+     "conflict",
+     "independence",
+     "values",
+     "background",
+     "stereotype"
+    ],
+    "grammatik": [
+     "Argumentieren und Meinungen begründen",
+     "Textanalyse: Erzählperspektive"
+    ],
+    "redemittel": [
+     "It could be argued that ...",
+     "From my point of view ...",
+     "This shows that ..."
+    ]
+   },
+   {
+    "titel": "Großbritannien heute",
+    "anlaesse": [
+     "Das Vereinigte Königreich: vier Nationen",
+     "Monarchie: noch zeitgemäß?",
+     "Multikulturelles Großbritannien",
+     "Brexit und Europa"
+    ],
+    "wortschatz": [
+     "monarchy",
+     "parliament",
+     "nation",
+     "multicultural",
+     "immigration",
+     "Brexit",
+     "tradition",
+     "modern",
+     "society",
+     "heritage"
+    ],
+    "grammatik": [
+     "Partizipial- und Gerundialkonstruktionen",
+     "Stil: formell und informell"
+    ],
+    "redemittel": [
+     "On the whole ...",
+     "Critics claim that ...",
+     "Nevertheless ..."
+    ]
+   },
+   {
+    "titel": "Der amerikanische Traum",
+    "anlaesse": [
+     "Was ist der American Dream?",
+     "Vom Tellerwäscher zum Millionär: Mythos?",
+     "Einwanderung in die USA",
+     "Chancengleichheit"
+    ],
+    "wortschatz": [
+     "American Dream",
+     "opportunity",
+     "equality",
+     "immigrant",
+     "success",
+     "wealth",
+     "poverty",
+     "myth",
+     "freedom",
+     "pursuit"
+    ],
+    "grammatik": [
+     "Konditionalsätze (alle Typen)",
+     "Inversion zur Betonung (Ausblick)"
+    ],
+    "redemittel": [
+     "The idea that ...",
+     "Not only ... but also ...",
+     "Whether ... or not ..."
+    ]
+   },
+   {
+    "titel": "Medien und digitale Welt",
+    "anlaesse": [
+     "Algorithmen und Filterblasen",
+     "Künstliche Intelligenz im Alltag",
+     "Influencer: Vorbild oder Werbung?",
+     "Datenschutz"
+    ],
+    "wortschatz": [
+     "algorithm",
+     "filter bubble",
+     "artificial intelligence",
+     "influencer",
+     "data",
+     "privacy",
+     "manipulation",
+     "digital",
+     "platform",
+     "regulation"
+    ],
+    "grammatik": [
+     "Passiv und unpersönliche Konstruktionen: It is said that ...",
+     "Diskussionsredemittel"
+    ],
+    "redemittel": [
+     "There is no doubt that ...",
+     "It is often claimed that ...",
+     "I'd like to add ..."
+    ]
+   }
+  ],
+  "12": [
+   {
+    "titel": "Globalisierung und Verantwortung",
+    "anlaesse": [
+     "Gewinner und Verlierer der Globalisierung",
+     "Arbeitsbedingungen weltweit",
+     "Konsum und Verantwortung",
+     "Global Citizenship"
+    ],
+    "wortschatz": [
+     "globalisation",
+     "inequality",
+     "exploitation",
+     "responsibility",
+     "consumer",
+     "supply chain",
+     "sustainability",
+     "multinational",
+     "outsourcing",
+     "citizen"
+    ],
+    "grammatik": [
+     "Konzessive und kausale Verknüpfungen",
+     "Mediation: Inhalte sinngemäß übertragen"
+    ],
+    "redemittel": [
+     "Despite the fact that ...",
+     "As a consequence ...",
+     "It is essential to ..."
+    ]
+   },
+   {
+    "titel": "Umwelt und Zukunft",
+    "anlaesse": [
+     "Klimaschutz: Was muss passieren?",
+     "Jugendliche Aktivisten",
+     "Technik als Lösung?",
+     "Eine nachhaltige Stadt"
+    ],
+    "wortschatz": [
+     "climate crisis",
+     "emission",
+     "activist",
+     "protest",
+     "technology",
+     "renewable",
+     "carbon",
+     "future generations",
+     "policy",
+     "sustainable"
+    ],
+    "grammatik": [
+     "Modalverben der Vermutung (must have, might have)",
+     "Argumentation"
+    ],
+    "redemittel": [
+     "Unless we act now ...",
+     "It might have been ...",
+     "The key question is ..."
+    ]
+   },
+   {
+    "titel": "Postkoloniale Welt",
+    "anlaesse": [
+     "Das Erbe des British Empire",
+     "Indien oder Nigeria heute",
+     "Englisch als Weltsprache: Vor- und Nachteile",
+     "Literatur aus Afrika oder Asien"
+    ],
+    "wortschatz": [
+     "empire",
+     "colonialism",
+     "independence",
+     "legacy",
+     "identity",
+     "language",
+     "heritage",
+     "post-colonial",
+     "diversity",
+     "power"
+    ],
+    "grammatik": [
+     "Partizipialsätze (Wiederholung)",
+     "Textanalyse: Stilmittel"
+    ],
+    "redemittel": [
+     "The legacy of ...",
+     "This reflects ...",
+     "In contrast to ..."
+    ]
+   },
+   {
+    "titel": "Shakespeare und Drama",
+    "anlaesse": [
+     "Wer war Shakespeare?",
+     "Liebe und Macht in seinen Stücken",
+     "Warum lesen wir ihn heute noch?",
+     "Eine Szene modern nacherzählen"
+    ],
+    "wortschatz": [
+     "play",
+     "tragedy",
+     "comedy",
+     "stage",
+     "audience",
+     "character",
+     "soliloquy",
+     "conflict",
+     "fate",
+     "ambition"
+    ],
+    "grammatik": [
+     "Stilmittel und Wirkung",
+     "Analyse sprachlicher Mittel"
+    ],
+    "redemittel": [
+     "The playwright uses ... to ...",
+     "This scene shows ...",
+     "The audience feels ..."
+    ]
+   }
+  ],
+  "13": [
+   {
+    "titel": "Wissenschaft und Ethik",
+    "anlaesse": [
+     "Grenzen der Forschung",
+     "Gentechnik: Chance oder Risiko?",
+     "Künstliche Intelligenz und Verantwortung",
+     "Wer entscheidet?"
+    ],
+    "wortschatz": [
+     "ethics",
+     "genetic engineering",
+     "research",
+     "risk",
+     "benefit",
+     "responsibility",
+     "consequence",
+     "regulation",
+     "dilemma",
+     "progress"
+    ],
+    "grammatik": [
+     "Komplexe Satzgefüge",
+     "gemischte Konditionalsätze"
+    ],
+    "redemittel": [
+     "Had scientists known ..., ...",
+     "The question arises whether ...",
+     "Weighing the pros and cons ..."
+    ]
+   },
+   {
+    "titel": "Utopie und Dystopie",
+    "anlaesse": [
+     "Eine ideale Gesellschaft",
+     "Dystopische Romane und Filme",
+     "Überwachung",
+     "Was wir daraus lernen können"
+    ],
+    "wortschatz": [
+     "utopia",
+     "dystopia",
+     "surveillance",
+     "control",
+     "society",
+     "freedom",
+     "rebel",
+     "totalitarian",
+     "warning",
+     "vision"
+    ],
+    "grammatik": [
+     "Inversion und Betonung",
+     "Textanalyse: Erzähler und Wirkung"
+    ],
+    "redemittel": [
+     "Never before has ...",
+     "The novel warns ...",
+     "This could be seen as ..."
+    ]
+   },
+   {
+    "titel": "Politik und Gesellschaft",
+    "anlaesse": [
+     "Demokratie in GB und den USA",
+     "Wahlen und Beteiligung",
+     "Rechte von Minderheiten",
+     "Proteste und Bewegungen"
+    ],
+    "wortschatz": [
+     "democracy",
+     "constitution",
+     "election",
+     "minority",
+     "rights",
+     "movement",
+     "protest",
+     "justice",
+     "equality",
+     "participation"
+    ],
+    "grammatik": [
+     "Argumentation und Erörterung",
+     "Zitate einbinden"
+    ],
+    "redemittel": [
+     "According to ...",
+     "This raises the question ...",
+     "In conclusion ..."
+    ]
+   },
+   {
+    "titel": "Arbeit und Zukunft",
+    "anlaesse": [
+     "Arbeitswelt im Wandel",
+     "Studium oder Ausbildung?",
+     "Arbeiten im Ausland",
+     "Work-Life-Balance"
+    ],
+    "wortschatz": [
+     "career",
+     "automation",
+     "flexibility",
+     "work-life balance",
+     "qualification",
+     "abroad",
+     "ambition",
+     "motivation",
+     "job market",
+     "skills"
+    ],
+    "grammatik": [
+     "Bewerbungssprache und formelle Register",
+     "Wiederholung aller Zeiten"
+    ],
+    "redemittel": [
+     "I'm particularly interested in ...",
+     "I believe I'm suited for ...",
+     "Looking ahead ..."
+    ]
+   }
+  ]
+ }
+}

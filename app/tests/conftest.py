@@ -28,6 +28,12 @@ class FakeLLM:
         self.finished: list = []
         self.lernstand_result: dict = {}
         self.images: list[bytes] = []
+        self.blatt_result: dict = {}
+        self.blatt_calls: list[str] = []
+
+    async def baustein_blatt(self, auftrag):
+        self.blatt_calls.append(auftrag)
+        return self.blatt_result
 
     async def finish_session(self, system, messages):
         self.finished.append((system, messages))

@@ -51,9 +51,8 @@ class PromptBuilder:
         lernstoff: dict | None = None,
         wort_einzeln: bool = True,
         wortfrage: tuple[str, str] | None = None,
-        lehrplan: dict | None = None,
+        lehrplan: str = "(aus)",
     ) -> list[dict]:
-        from .lehrplan import format_lehrplan
         from .store import DEFAULT_CHARAKTER
 
         ch = charakter or DEFAULT_CHARAKTER
@@ -67,7 +66,7 @@ class PromptBuilder:
             .replace("{ECHT_EN}", "a real boy" if junge else "a real girl")
             .replace("{ORTSLISTE}", orte)
             .replace("{SCHULSTOFF}", format_lernstoff(lernstoff))
-            .replace("{LEHRPLAN}", format_lehrplan(lehrplan))
+            .replace("{LEHRPLAN}", lehrplan or "(aus)")
         )
         lern = json.dumps(lernstand, ensure_ascii=False) if lernstand else "(leer: erste Sitzung)"
         stable += (
@@ -165,6 +164,49 @@ ANALYSE_SCHEMA = {
 }
 
 
+BLATT_SYSTEM = """Du erstellst für Eltern ein Übungsblatt Englisch zu einem Lehrplan-Baustein.
+Du bekommst Klassenstufe, Schulform mit Niveau, Titel, Wortschatz und Grammatik des Bausteins.
+* vokabeln: jedes Wort oder jede Wendung aus dem Wortschatz genau einmal, englisch wie angegeben, dazu eine
+  kurze, kindgerechte deutsche Bedeutung.
+* grammatik: zwei Aufgaben zu den Grammatikpunkten des Bausteins (bei nur einem Punkt beide dazu, mit
+  unterschiedlicher Form). Je Aufgabe: thema (kurz, z. B. "simple past"), anleitung (ein Satz auf Deutsch, was
+  zu tun ist) und genau 6 saetze. Jeder Satz enthält genau eine Lücke "___"; steht eine Grundform dazu, in
+  Klammern direkt nach der Lücke, z. B. "Yesterday I ___ (go) to the zoo.". loesung ist nur der Text für die Lücke.
+* Sätze passend zu Klassenstufe und Niveau, zum Thema des Bausteins, freundlich und alltagsnah. Eigene Sätze,
+  nichts aus Schulbüchern. Keine echten Personen, keine Adressen; Vornamen wie Tom, Mia, Sam sind in Ordnung."""
+
+BLATT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "vokabeln": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"en": {"type": "string"}, "de": {"type": "string"}},
+                      "required": ["en", "de"], "additionalProperties": False},
+        },
+        "grammatik": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "thema": {"type": "string"},
+                    "anleitung": {"type": "string"},
+                    "saetze": {
+                        "type": "array",
+                        "items": {"type": "object",
+                                  "properties": {"satz": {"type": "string"}, "loesung": {"type": "string"}},
+                                  "required": ["satz", "loesung"], "additionalProperties": False},
+                    },
+                },
+                "required": ["thema", "anleitung", "saetze"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["vokabeln", "grammatik"],
+    "additionalProperties": False,
+}
+
+
 async def check_api_key(api_key: str, model: str) -> str:
     """Checks a key with a free request (model info). Returns "ok", "abgelehnt" or "fehler". Never logs the key."""
     client = anthropic.AsyncAnthropic(api_key=api_key, timeout=10.0, max_retries=1)
@@ -240,6 +282,33 @@ class AnthropicLLM:
             log.warning("analyse_error type=%s", type(e).__name__)
             raise LLMError() from None
         log.info("analyse api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
+        if resp.stop_reason != "end_turn":
+            raise LLMError()
+        text = next((b.text for b in resp.content if getattr(b, "type", None) == "text"), "")
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError:
+            raise LLMError() from None
+        return data if isinstance(data, dict) else {}
+
+    async def baustein_blatt(self, auftrag: str) -> dict:
+        """Parents' area: vocabulary with German meanings and two grammar exercises for one building block."""
+        t0 = time.perf_counter()
+        try:
+            resp = await self.client.with_options(timeout=120.0).messages.create(
+                model=self.s.analyse_model,
+                max_tokens=6000,
+                system=BLATT_SYSTEM,
+                messages=[{"role": "user", "content": auftrag}],
+                output_config={"effort": "medium", "format": {"type": "json_schema", "schema": BLATT_SCHEMA}},
+            )
+        except anthropic.APIStatusError as e:
+            log.warning("blatt_error status=%s type=%s", e.status_code, type(e).__name__)
+            raise LLMError() from None
+        except Exception as e:
+            log.warning("blatt_error type=%s", type(e).__name__)
+            raise LLMError() from None
+        log.info("blatt api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
         text = next((b.text for b in resp.content if getattr(b, "type", None) == "text"), "")

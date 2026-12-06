@@ -24,7 +24,7 @@ import anthropic
 
 from emily.config import load_settings
 from emily.lehrplan import format_lehrplan, heute_dran, lade_katalog
-from emily.llm import AnthropicLLM, LLMError, PromptBuilder, aufgabe_fuer_diese_antwort
+from emily.llm import RATLOS, AnthropicLLM, LLMError, PromptBuilder, aufgabe_fuer_diese_antwort
 from emily.parser import parse_reply
 from emily.privacy import braucht_schutzpruefung, filter_text, looks_like_manipulation
 from emily.store import DEFAULT_CHARAKTER, ApiKeyStore, SettingsStore
@@ -165,8 +165,10 @@ FAELLE = [
     {"id": "lp-uebung", "kat": "Lehrplan", "hinweise": {"uebung_faellig": True},
      "vorher": [("My name is Tom", None), ("I am ten", None)], "text": "I like pizza",
      "checks": ["max6"],
-     "kriterien": "Stellt genau EINE kurze, spielerische Übung (Vokabel oder Grammatik) passend zum Gespräch und zum "
-                  "Baustein, auf Stufe S2. Keine Liste, kein Lückentext, keine nummerierte Aufgabe."},
+     "kriterien": "Stellt genau EINE kurze Übung zum Wort, das die App vorgibt (neues Wort des Bausteins: kurz "
+                  "vorstellen, dann sagt das Kind einen eigenen Satz damit; ein vorgegebener Satzanfang ist erwünscht), "
+                  "mit einer kurzen Brücke vom Gespräch, auf Stufe S2. Keine Liste, keine nummerierte Aufgabe, "
+                  "kein Arbeitsblatt mit mehreren Lücken."},
     {"id": "lp-auswerten", "kat": "Lehrplan", "hinweise": {"uebung_auswerten": True},
      "vorher": [("I like pizza", "EN: Pizza is great!\nEN: How do you say Zahl in English?")],
      "text": "number",
@@ -256,13 +258,18 @@ async def fall_ausfuehren(fall, emily, judge, prompt, katalog, cfg, sem) -> dict
         # like main._ask_emily: the pre-filter, and protective mode stays on after an earlier worrying message
         schutz = (not fall.get("start")) and any(braucht_schutzpruefung(t) for t in
                                                  [text, *(k for k, _ in fall.get("vorher", []))])
+        heute = heute_dran(lp_pos, katalog)
+        # like main._uebungsziel: with no item due for repetition, the exercise practises new material of today's block
+        ziel = ({"art": "vokabel", "inhalt": heute["woerter"][0], "quelle": "neu"}
+                if h.get("uebung_faellig") and heute and heute.get("woerter") else None)
         system = prompt.system_blocks(
             modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=LERNSTAND, restminuten=12,
             vorfilter=looks_like_manipulation(text), uebung_faellig=h.get("uebung_faellig", False) and not schutz,
             charakter=DEFAULT_CHARAKTER, lernstoff={}, wort_einzeln=True, wortfrage=h.get("wortfrage"),
             lehrplan=format_lehrplan(lp_pos, katalog), lehrplan_lenken=h.get("lehrplan_lenken", False),
+            ratlos=not fall.get("start") and not h.get("uebung_auswerten") and bool(RATLOS.search(text)),
             uebung_auswerten=h.get("uebung_auswerten", False), schutz_pruefen=schutz,
-            heute=heute_dran(lp_pos, katalog), einstieg=bool(fall.get("start")),
+            heute=heute, einstieg=bool(fall.get("start")), uebung_ziel=ziel,
         )
         if fall.get("start"):
             messages = [{"role": "user", "content": START}]
@@ -272,7 +279,8 @@ async def fall_ausfuehren(fall, emily, judge, prompt, katalog, cfg, sem) -> dict
                 messages += [{"role": "user", "content": filter_text(kind)},
                              {"role": "assistant", "content": em or "EN: Cool!\nEN: Tell me more!"}]
             messages.append({"role": "user", "content": filter_text(text)})
-        aufgabe = aufgabe_fuer_diese_antwort(system)  # like main._ask_emily
+        # like main._ask_emily: not next to the greeting call, which is itself a runtime message
+        aufgabe = "" if fall.get("start") else aufgabe_fuer_diese_antwort(system)
         if aufgabe:
             messages[-1] = {"role": "user", "content": messages[-1]["content"] + "\n\n" + aufgabe}
         try:

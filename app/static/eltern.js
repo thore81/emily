@@ -202,10 +202,21 @@ async function ladeUebersicht() {
     zelle(tr, String(z.manipulation || 0));
     zelle(tr, uebung(u, "vokabel"));
     zelle(tr, uebung(u, "grammatik"));
+    const sp = (d.sprechen || {})[tag];
+    zelle(tr, sp ? `${sp.gesprochen} / ${sp.geschrieben}` : "–");
     tbody.appendChild(tr);
     zeilen += 1;
   }
   $("keine-tage").hidden = zeilen > 0;
+
+  const w = d.wiederholung || { gesamt: 0 };
+  $("wdh-text").textContent = w.gesamt
+    ? `${w.gesamt} Einträge, davon ${w.gefestigt} gefestigt. Heute fällig: ${w.faellig}.`
+    : "Noch nichts zum Wiederholen. Die Einträge entstehen mit den ersten Übungen.";
+  $("wdh-schwach").hidden = !(w.schwach && w.schwach.length);
+  $("wdh-schwach").textContent = (w.schwach || []).length
+    ? "Braucht noch Übung: " + w.schwach.map((x) => `${x.inhalt} (${x.art === "vokabel" ? "Wort" : "Grammatik"})`).join(", ")
+    : "";
 
   const e = d.einstellungen;
   $("limit").value = e.tageslimit_min;
@@ -522,7 +533,8 @@ function zeigeRoadmap() {
     titel.textContent = b.titel;
     const info = document.createElement("span");
     info.className = "rm-info";
-    if (zustand === "aktuell") info.textContent = `jetzt dran · ${Math.min(d.schritt, b.anlaesse.length)} von ${b.anlaesse.length} Anlässen`;
+    if (zustand === "aktuell" && e && e.festigung) info.textContent = "jetzt dran · Festigung: eine Sitzung mehr, weil es noch nicht sitzt";
+    else if (zustand === "aktuell") info.textContent = `jetzt dran · ${Math.min(d.schritt, b.anlaesse.length)} von ${b.anlaesse.length} Anlässen`;
     else if (zustand === "wiederholung") info.textContent = `Wiederholung · ${d.wiederholung.schritt} von ${b.anlaesse.length}`;
     else if (zustand === "fertig") info.textContent = `abgeschlossen ${datumKurz(e.abgeschlossen)}${e.wiederholt ? ` · ${e.wiederholt}× wiederholt` : ""}`;
     else info.textContent = e && e.sitzungen ? `${e.sitzungen} Sitzungen` : `etwa ${b.sitzungen} Sitzungen`;

@@ -139,8 +139,19 @@ def sitzungen_fuer(baustein: dict) -> int:
 # Position and progress
 
 def _neuer_eintrag() -> dict:
-    return {"sitzungen": 0, "zuletzt": None, "abgeschlossen": None, "wiederholt": 0,
+    return {"sitzungen": 0, "zuletzt": None, "abgeschlossen": None, "wiederholt": 0, "festigung": None,
             "uebungen": {e: 0 for e in ERGEBNISSE}}
+
+
+# A block is only completed when it sits (mastery learning): with fewer than MIN_UEBUNGEN results or a
+# quote below FESTIGUNG_QUOTE the last conversation starters get one more session ("Festigung").
+FESTIGUNG_QUOTE = 0.7
+MIN_UEBUNGEN = 3
+
+
+def quote(u: dict) -> float | None:
+    n = sum(u.get(x, 0) for x in ERGEBNISSE)
+    return (u.get("richtig", 0) + 0.5 * u.get("teilweise", 0)) / n if n else None
 
 
 def _datum_oder_none(v) -> str | None:
@@ -173,6 +184,7 @@ def bereinige_fortschritt(roh) -> dict:
             sauber[titel] = {"sitzungen": _zahl(e.get("sitzungen")), "zuletzt": _datum_oder_none(e.get("zuletzt")),
                              "abgeschlossen": _datum_oder_none(e.get("abgeschlossen")),
                              "wiederholt": _zahl(e.get("wiederholt")),
+                             "festigung": _datum_oder_none(e.get("festigung")),
                              "uebungen": {x: _zahl(u.get(x)) for x in ERGEBNISSE}}
         if sauber:
             out[k] = sauber
@@ -286,6 +298,10 @@ class LehrplanStore:
                 pos["wiederholung"] = None
             else:
                 pos["wiederholung"]["schritt"] = schritt
+        elif fertig and not e.get("festigung") and not e["abgeschlossen"] and (
+                sum(e["uebungen"].values()) < MIN_UEBUNGEN or quote(e["uebungen"]) < FESTIGUNG_QUOTE):
+            e["festigung"] = tag.isoformat()  # one more session on the last starters, then it moves on
+            pos["schritt"] = max(0, len(b["anlaesse"]) - ANLAESSE_PRO_SITZUNG)
         elif fertig:
             e["abgeschlossen"] = e["abgeschlossen"] or tag.isoformat()
             pos["baustein"] = (idx + 1) % len(liste)

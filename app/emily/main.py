@@ -19,12 +19,12 @@ from .blatt import uebungsblatt
 from .config import Settings, load_settings
 from .lehrplan import LehrplanStore, format_lehrplan, heute_dran, lade_katalog
 from .lernstand import END_MESSAGE, merge_session
-from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder, aufgabe_fuer_diese_antwort
+from .llm import RATLOS, AnthropicLLM, LLMClient, LLMError, PromptBuilder, aufgabe_fuer_diese_antwort
 from .parser import Line, answer_word, parse_reply, wortfrage
 from .privacy import braucht_schutzpruefung, filter_text, looks_like_manipulation
 from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
 from .store import (ApiKeyStore, CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
-                    SettingsStore, UsageStore, today)
+                    SettingsStore, SprechStore, UsageStore, WiederholStore, today)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("emily")
@@ -50,6 +50,7 @@ SPEECH_ERRORS = {
 # The child says goodbye: no exercise in the answer (prompt section 4d, loose bond 7.1).
 ABSCHIED = re.compile(r"\b(?:bye|goodbye|tsch(?:ü|ue)ss?|ciao|gute nacht|good night|ich muss (?:jetzt )?"
                       r"(?:los|weg|gehen|aufhören|essen)|ich hör(?:e)? (?:jetzt )?auf)\b", re.IGNORECASE)
+LEHRPLAN_MIN_ZUEGE = 5  # child turns a unit needs to move the course on
 START_MESSAGE = "[Laufzeitumgebung: Die Sitzung beginnt. Das Kind hat die App geöffnet. Begrüße es.]"
 
 CSP = (
@@ -98,6 +99,8 @@ class Session:
     exercises_given: int = 0
     exercise_scored: bool = True  # result of the last exercise already counted
     schutz_folge: bool = False  # a protective answer was given in this session (prompt section 7)
+    uebung_ziel: dict | None = None  # what the last exercise practised ({art, inhalt, quelle})
+    geuebt: set = field(default_factory=set)  # repetition keys practised in this session
     child_turns: int = 0
     seconds: float = 0.0  # counted usage of this session (for dauer_min in the Lernstand)
     finalized: bool = False  # Lernstand written (or not needed)
@@ -199,6 +202,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     app.state.lernstand = LernstandStore(s.data_dir)
     app.state.usage = UsageStore(s.data_dir, s.tz)
     app.state.uebungen = ExerciseStore(s.data_dir, s.tz)
+    app.state.wiederholung = WiederholStore(s.data_dir, s.tz)
+    app.state.sprechen = SprechStore(s.data_dir, s.tz)
     app.state.charakter = CharacterStore(s.data_dir)
     app.state.lernstoff = MaterialStore(s.data_dir)
     app.state.katalog = lade_katalog(s.data_dir)
@@ -292,9 +297,11 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         sess.finalized = True
         # The course moves on after every real session, also if the Lernstand call fails.
         lehrplan_vorher = app.state.lehrplan.get()  # same prompt as in the conversation (prompt cache)
-        pos = app.state.lehrplan.weiter(today(s.tz))
-        log.info("lehrplan baustein=%d schritt=%d wiederholung=%s", pos["baustein"], pos["schritt"],
-                 bool(pos["wiederholung"]))
+        # Several short units a day are welcome, but only a real one (enough turns) moves the course on.
+        if sess.child_turns >= LEHRPLAN_MIN_ZUEGE:
+            pos = app.state.lehrplan.weiter(today(s.tz))
+            log.info("lehrplan baustein=%d schritt=%d wiederholung=%s", pos["baustein"], pos["schritt"],
+                     bool(pos["wiederholung"]))
         llm_client = app.state.llm
         if llm_client is None or not hasattr(llm_client, "finish_session"):
             return
@@ -316,6 +323,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         merged = merge_session(app.state.lernstand.get(), result, today(s.tz).isoformat(),
                                round(sess.seconds / 60), cfg.get("sperrliste") or [])
         app.state.lernstand.save(merged)
+        for w in merged["sitzungen"][-1].get("neue_woerter", []) if merged.get("sitzungen") else []:
+            # New words go into spaced repetition; not understood yet = due again today.
+            app.state.wiederholung.neu("vokabel", w.get("wort", ""), sofort=w.get("verstanden") != "ja")
         log.info("lernstand_written sitzungen=%d", len(merged["sitzungen"]))
 
     def _schedule_finalize(sess: Session) -> None:
@@ -336,6 +346,31 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             _schedule_finalize(sess)  # time is up: the session ends here
         return JSONResponse({"ende": True, "fehler": ENDE_TEXT}, status_code=403)
 
+    def _uebungsziel(sess: Session, lernstoff: dict, heute: dict | None) -> dict | None:
+        """What the next exercise practises: vocabulary and grammar alternate (interleaving); due items from the
+        repetition store come first (spaced retrieval), then new material from Schulstoff and today's block."""
+        store: WiederholStore = app.state.wiederholung
+        art = ("vokabel", "grammatik")[sess.exercises_given % 2]
+        andere = "grammatik" if art == "vokabel" else "vokabel"
+        ziel = None
+        for a in (art, andere):
+            f = store.faellig(a, ausser=sess.geuebt, n=1)
+            if f:
+                ziel = {"art": a, "inhalt": f[0]["inhalt"], "quelle": "wiederholung"}
+                break
+        if ziel is None:
+            neu = {"vokabel": [v["en"] for v in lernstoff.get("vokabeln", [])] + (heute or {}).get("woerter", []),
+                   "grammatik": [g["thema"] for g in lernstoff.get("grammatik", [])] + (heute or {}).get("grammatik", [])}
+            for a in (art, andere):
+                kandidat = next((x for x in neu[a] if WiederholStore._key(a, x) not in sess.geuebt
+                                 and not store.bekannt(a, x)), None)
+                if kandidat:
+                    ziel = {"art": a, "inhalt": kandidat, "quelle": "neu"}
+                    break
+        if ziel:
+            sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
+        return ziel
+
     async def _ask_emily(sess: Session, user_text: str, vorfilter: bool, schutz: bool = False) -> list[Line]:
         llm_client: LLMClient | None = app.state.llm
         if llm_client is None:
@@ -350,10 +385,15 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         treffer, schutz = schutz, schutz or sess.schutz_folge
         if child_turn and has_material:
             sess.turns_since_exercise += 1
-        # First exercise on the 3rd child turn, then about every 4th (prompt section 12).
+        # Many short retrieval exercises: the first on the 2nd child turn, then on every 3rd (prompt section 12a).
         # Never an exercise in an answer that may have to protect the child (prompt section 7).
         due = (has_material and child_turn and not schutz and not ABSCHIED.search(user_text)
-               and sess.turns_since_exercise >= (3 if sess.exercises_given == 0 else 4))
+               and sess.turns_since_exercise >= (2 if sess.exercises_given == 0 else 3))
+        heute = heute_dran(lehrplan, app.state.katalog)
+        # The child answers the exercise of the last reply: the result line must not be forgotten.
+        auswerten = child_turn and not sess.exercise_scored and sess.turns_since_exercise == 1
+        if due:
+            sess.uebung_ziel = _uebungsziel(sess, lernstoff, heute)
         system = app.state.prompt.system_blocks(
             modus=sess.modus,
             ortsliste=cfg.get("ortsliste") or [],
@@ -361,25 +401,29 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             restminuten=_restminuten(sess),
             vorfilter=vorfilter,
             uebung_faellig=due,
-            # The child answers the exercise of the last reply: the result line must not be forgotten.
-            uebung_auswerten=child_turn and not sess.exercise_scored and sess.turns_since_exercise == 1,
+            uebung_auswerten=auswerten,
+            # "I don't know" outside an exercise: a real change of topic (prompt section 4).
+            ratlos=child_turn and not auswerten and bool(RATLOS.search(user_text)),
             charakter=app.state.charakter.get(),
             lernstoff=lernstoff,
             wort_einzeln=cfg.get("wort_einzeln", True),
             wortfrage=frage,
             lehrplan=format_lehrplan(lehrplan, app.state.katalog),
-            # Steer back to today's course topic on the 2nd, 5th, 8th ... child turn (prompt section 14).
-            lehrplan_lenken=lehrplan["aktiv"] and child_turn and (sess.child_turns + 1) % 3 == 2,
+            # Rhythm of three: exercise (2nd, 5th, 8th child turn), its evaluation (3rd, 6th ...), then back to
+            # today's course topic (4th, 7th, 10th ...; prompt section 14).
+            lehrplan_lenken=lehrplan["aktiv"] and child_turn and sess.child_turns >= 3 and (sess.child_turns + 1) % 3 == 1,
             schutz_pruefen=treffer,
             schutz_folge=sess.schutz_folge and not treffer,
-            heute=heute_dran(lehrplan, app.state.katalog),
+            heute=heute,
             einstieg=not child_turn,
+            uebung_ziel=sess.uebung_ziel if (due or not sess.exercise_scored) else None,
         )
         if due:
             sess.turns_since_exercise = 0
             sess.exercises_given += 1
             sess.exercise_scored = False
-        aufgabe = aufgabe_fuer_diese_antwort(system)
+        # The greeting call is itself a runtime message; repeating hints next to it made the model talk about it.
+        aufgabe = aufgabe_fuer_diese_antwort(system) if child_turn else ""
         aktuell = f"{user_text}\n\n{aufgabe}" if aufgabe else user_text  # only for this call, not the history
         messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": aktuell}]
         if messages[0]["role"] != "user":
@@ -426,6 +470,11 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             app.state.counters.add(parsed.meta - {"schutz"})
             app.state.uebungen.add(uebungen)
             app.state.lehrplan.uebung(uebungen)
+            ziel = sess.uebung_ziel
+            if uebungen and ziel:
+                app.state.wiederholung.ergebnis(ziel["art"], ziel["inhalt"], uebungen[0][1])
+                if uebungen[0][1] == "falsch":  # may come again later in this session (spacing within a unit)
+                    sess.geuebt.discard(WiederholStore._key(ziel["art"], ziel["inhalt"]))
         _add_words(sess, parsed.woerter)
         if not parsed.lines:
             return FALLBACK_LINES["empty"]
@@ -457,8 +506,10 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         sess.reply_lines = list(lines)
         return {"wer": "emily", "zeilen": [ln.as_dict() for ln in lines], "ton": sess.reply_id}
 
-    async def _turn(sess: Session, text: str) -> tuple[str, dict]:
+    async def _turn(sess: Session, text: str, gesprochen: bool = False) -> tuple[str, dict]:
         """One child message -> Emily's reply. Caller holds sess.lock and has checked limits."""
+        if sess.modus != "DEMO":
+            app.state.sprechen.add(gesprochen)  # numbers only: spoken or typed
         vorfilter = looks_like_manipulation(text)
         schutz = braucht_schutzpruefung(text)
         safe_text = filter_text(text, app.state.config.get().get("sperrliste") or [])
@@ -482,10 +533,14 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     async def index():
         return FileResponse(s.static_dir / "index.html")
 
-    # Read-only information pages, open to everyone (no PIN): safety rules and legal notes/credits.
+    # Read-only information pages, open to everyone (no PIN): safety rules, teaching methods, legal notes/credits.
     @app.get("/regeln")
     async def regeln():
         return FileResponse(s.static_dir / "regeln.html")
+
+    @app.get("/didaktik")
+    async def didaktik():
+        return FileResponse(s.static_dir / "didaktik.html")
 
     @app.get("/impressum")
     async def impressum():
@@ -628,7 +683,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             if len(text) > s.max_input_chars:
                 return JSONResponse({"fehler": "Das war zu lang. Sag es bitte kürzer."}, status_code=422)
             t0 = time.perf_counter()
-            safe_text, reply = await _turn(sess, text)
+            safe_text, reply = await _turn(sess, text, gesprochen=True)
         log.info("voice stt_ms=%d audio_s=%.1f lang=%s turn_ms=%d", tr.ms, tr.sekunden, tr.sprache,
                  (time.perf_counter() - t0) * 1000)
         return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "woerter": _woerter(sess)}

@@ -78,6 +78,8 @@ def test_import_restores_everything_on_a_new_installation(tmp_path):
     ls["sitzungen"].append({"datum": "2026-12-02", "dauer_min": 9})
     alt.state.lernstand.save(ls)
     alt.state.uebungen.add([("vokabel", "richtig")])
+    alt.state.wiederholung.ergebnis("vokabel", "aunt", "falsch")
+    alt.state.sprechen.add(True)
     sicherung = c1.get("/api/eltern/sicherung").content
     c1.__exit__(None, None, None)
 
@@ -92,6 +94,8 @@ def test_import_restores_everything_on_a_new_installation(tmp_path):
     assert neu.state.lernstoff.get()["themen"] == ["Pets"]
     assert neu.state.lernstand.get()["aktuelle_stufe"] == "S4"
     assert sum(sum(t["vokabel"].values()) for t in neu.state.uebungen.all().values()) == 1
+    assert neu.state.wiederholung.all()["vokabel|aunt"]["falsch"] == 1
+    assert list(neu.state.sprechen.all().values()) == [{"gesprochen": 1, "geschrieben": 0}]
     # The PIN of the new installation stays.
     assert c2.post("/api/eltern/login", json={"pin": "1357"}).status_code == 200
     # Export of the new installation equals the imported file (apart from the date).

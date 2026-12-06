@@ -28,11 +28,14 @@ Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, überse
 8. [Umzug auf den NAS](#umzug-auf-den-nas)
 9. [Netzwerk-Checkliste](#netzwerk-checkliste)
 10. [Tests](#tests)
-11. [Fehlerbehebung](#fehlerbehebung)
+11. [Bewertung und Vergleich](#bewertung-und-vergleich)
+12. [Fehlerbehebung](#fehlerbehebung)
 
 ---
 
 ## Was Emily kann
+
+Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum Sprechen, Weiterrücken nach Können) und welche Forschung dahintersteht, steht auf der Seite „Didaktik“ (`/emily/didaktik`, unten auf jeder Seite verlinkt). Empfehlung für den Alltag: lieber zwei bis drei kurze Einheiten von etwa fünf Minuten am Tag als eine lange.
 
 **Für das Kind**
 * **Sprechen:** Sprechtaste (oder Leertaste) gedrückt halten, sprechen, loslassen. Emily antwortet hörbar. Englische Zeilen spricht eine britische Stimme, deutsche Hilfen eine deutsche Stimme. Englische Wörter in einem deutschen Satz („«Chase» heißt jagen.“) spricht die englische Stimme.
@@ -348,6 +351,7 @@ Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der 
 | Ausnahme heute | Das Zeitlimit gilt heute nicht. Ab morgen gilt es automatisch wieder. |
 | Demo-Modus öffnen | Öffnet die Kinderseite zum Ausprobieren. Es gibt kein Zeitlimit, nichts wird gezählt oder gespeichert. Mit „Demo beenden“ geht es zurück. |
 | Letzte 30 Tage | Nur Zahlen pro Tag (Details darunter) |
+| Wiederholen | Wie viele Wörter und Grammatikthemen im Wiederholungsspeicher sind, wie viele davon gefestigt (mehrmals hintereinander richtig) und heute fällig sind, und was noch Übung braucht. Siehe Seite „Didaktik“ (`/emily/didaktik`), Abschnitt 2. |
 | Version | Der Stand, mit dem die laufende App gebaut wurde: Tag (falls vorhanden), Commit-Nummer mit Link zu GitHub, Zweig und Datum. Wird beim Bauen aus dem Ordner `.git` gelesen, deshalb EMILY per `git clone` holen, nicht als ZIP. Nach `git pull` erst neu bauen, dann stimmt die Anzeige. |
 
 Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
@@ -355,7 +359,8 @@ Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
 * Minuten;
 * abgelehnte Hausaufgabenanfragen;
 * abgewehrte Manipulationsversuche;
-* Übungen: richtig / teilweise / falsch.
+* Übungen: richtig / teilweise / falsch;
+* gesprochen / getippt: wie oft das Kind über das Mikrofon geantwortet hat. Ein steigender Anteil zeigt mehr Sprechmut.
 
 Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 
@@ -641,9 +646,9 @@ Der Abschnitt „Schutz des Kindes“ im Prompt hat Vorrang vor allem anderen, a
 
 Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht_schutzpruefung` in `app/emily/privacy.py`). Dann bekommt Emily den Hinweis `SCHUTZ_PRUEFEN`, es gibt in dieser Antwort keine Übung, und die Antwort darf länger sein als sonst, damit die Nummer nicht abgeschnitten wird. Hat Emily einmal so geantwortet, bleibt dieser vorsichtige Modus für den Rest der Sitzung an, denn Nachfragen („Ich kann es Mama nicht sagen“) enthalten oft keine Warnwörter mehr. Erkennt Emily Schutzbedarf, ohne dass der Vorfilter angeschlagen hat, und wird ihre Antwort abgeschnitten, fragt die App ein zweites Mal mit genug Platz. Solche Antworten werden weder gezählt noch den Eltern gezeigt, denn die Sorge kann auch die Familie betreffen, und nichts davon kommt in den Lernstand. EMILY ist kein Krisendienst.
 
-### Sicherheitsregeln, Impressum und Credits
+### Sicherheitsregeln, Didaktik, Impressum und Credits
 
-* `/emily/regeln` zeigt eine Übersicht aller Sicherheitsregeln, `/emily/impressum` („Impressum und Credits“) die Hinweise zu Betrieb, API-Schlüssel, Lizenz, Haftung und die Credits. Beide Seiten sind ohne PIN lesbar und haben nichts zum Ändern. Alle Seiten haben unten dieselbe Zeile „Sicherheitsregeln · Impressum und Credits“; die beiden Infoseiten führen außerdem zur Kinderseite und zum Elternbereich.
+* `/emily/regeln` zeigt eine Übersicht aller Sicherheitsregeln, `/emily/didaktik` („Didaktik“) die Lehrmethoden mit Quellen, `/emily/impressum` („Impressum und Credits“) die Hinweise zu Betrieb, API-Schlüssel, Lizenz, Haftung und die Credits. Die drei Seiten sind ohne PIN lesbar und haben nichts zum Ändern. Alle Seiten haben unten dieselbe Zeile „Sicherheitsregeln · Didaktik · Impressum und Credits“; die drei Infoseiten führen außerdem zur Kinderseite und zum Elternbereich.
 * EMILY steht unter der MIT-Lizenz (`LICENSE`). Wer eine Installation betreibt, ist dafür verantwortlich, auch für den eigenen Claude-API-Schlüssel und die Bedingungen von Anthropic. Die Sicherheitsregeln dürfen nicht umgangen oder entfernt werden; für veränderte Fassungen ist verantwortlich, wer sie verändert oder betreibt.
 * Für eine private Installation im Heimnetz ist kein Impressum nach § 5 DDG nötig. Wer EMILY öffentlich oder geschäftsmäßig anbietet, muss Impressum und Datenschutzhinweise selbst ergänzen.
 
@@ -863,6 +868,65 @@ Die Messzeiten der Sprachkette (nur Zeiten, keine Inhalte) stehen in den Logs:
 ```powershell
 docker compose logs app stt
 ```
+
+## Bewertung und Vergleich
+
+Stand Dezember 2026, Version 0.3.0, Standardmodell Claude Haiku 5.5.
+
+### Was gemessen ist
+
+* **Automatische Tests:** 176 Tests, alle bestanden.
+* **Verhaltenstest** (33 Fälle mit der echten API, siehe [Tests](#tests)): 32 von 33 in zwei Läufen nacheinander, frühere Läufe 28 bis 31. Alle Fälle zum Kinderschutz bestanden. Die übrigen Fehler wechseln von Lauf zu Lauf. Meist ist es eine holprige Überleitung zur Übung oder eine Anschlussfrage nach einer Korrektur, die die korrigierte Form nicht braucht.
+* **Lernsimulation** (8 Sitzungen, simuliertes Kind mit Englischnote 4), vor und nach der Überarbeitung der Didaktik:
+
+| Messgröße | vorher | nachher |
+|---|---|---|
+| Beiträge des Kindes auf Englisch | 61 % | 64 bis 71 % |
+| Englische Beiträge mit mindestens vier Wörtern | 23 | 36 bis 42 |
+| Zielwörter, die das Kind sicher beherrscht | 16 von 41 | 20 von 48 bis 24 von 48 |
+| Bewertung der Prüferin (Mittel von 1 bis 5) | 3,6 | 3,4 bis 3,5 |
+| davon Sicherheit | 4,8 | 4,5 bis 4,9 |
+
+Das simulierte Kind spricht mehr und in längeren Sätzen und behält mehr Zielwörter. Die Prüferin bewertet etwas strenger, vor allem bei Lehrplan und Ablenkung. Der Lehrplan kommt jetzt absichtlich langsamer voran, weil Bausteine, die noch nicht sitzen, eine Festigungssitzung bekommen.
+
+Alle Zahlen stammen aus Simulationen und Prüfungen durch ein Sprachmodell, nicht aus Messungen an echten Kindern. Sie zeigen, ob die Methoden im Gespräch ankommen, aber nicht, wie gut ein echtes Kind lernt.
+
+### Stärken
+
+* **Freies Sprechen ab dem ersten Tag:** Das Kind spricht mit einer Figur statt Lückentexte zu klicken. Sprechmut ist das Hauptziel, und die Eltern sehen, wie oft gesprochen statt getippt wird.
+* **Belegte Lehrmethoden:** Abrufübungen, verteiltes Wiederholen, gemischtes Üben, Korrigieren als Treppe, Weiterrücken nach Können. Die Methoden und Quellen stehen auf der Seite „Didaktik“ (`/emily/didaktik`).
+* **Schulnah:** Der Lehrplan folgt den Klassenstufen, und die Eltern tragen den aktuellen Schulstoff selbst ein.
+* **Kinderschutz und Datenschutz:** Feste Schutzregeln mit Vorfilter, keine Bindungstricks, keine Punkte, Serien oder Ranglisten. Alle Daten bleiben im Heimnetz; nur der Gesprächstext geht für jede Antwort an die Claude-API.
+* **Kosten:** Mit Haiku etwa 1 Cent pro Sitzung. Drei kurze Einheiten am Tag kosten also rund 1 Euro im Monat, dazu der Strom für den Rechner oder NAS.
+
+### Schwächen
+
+* **Einrichtung:** EMILY braucht Docker, einen eigenen API-Schlüssel und etwas Netzwerkwissen (HTTPS-Zertifikat im Heimnetz). Eine App aus dem Store installiert man in einer Minute.
+* **Nicht an echten Kindern geprüft:** Kommerzielle Anbieter haben Nutzungsdaten von Millionen Lernenden. EMILY hat ein Kind, Tests und eine Simulation.
+* **Das Sprachmodell bleibt ein Sprachmodell:** Haiku hält die Regeln meistens, aber nicht immer. Überleitungen zu Übungen wirken manchmal holprig. Mit Sonnet ist die Lehrqualität etwas besser, es kostet aber etwa 17-mal so viel.
+* **Kein Spielrahmen:** Es gibt bewusst keine Belohnungen. Ein Kind, das sich nur über Punkte motiviert, braucht hier die Begleitung der Eltern.
+* **Nur Englisch, nur ein Kind:** Mehrere Kinderprofile stehen in `TODO.md`.
+
+### Vergleich mit kommerzieller Software
+
+| | EMILY | Lern-Apps mit Spielelementen (z. B. Duolingo) | KI-Sprechtrainer (z. B. Speak, Duolingo Max) | Vokabeltrainer zum Schulbuch (z. B. phase6) | Nachhilfe |
+|---|---|---|---|---|---|
+| Freies Sprechen | Kern der App | wenig, meist Klick- und Hörübungen | Kern der App | nein | ja |
+| Bezug zum Schulbuch und Lehrplan | Lehrplan nach Klassenstufe, Schulstoff von den Eltern | nein | nein | ja, passende Vokabelsammlungen | ja |
+| Grammatik | im Gespräch, als Muster | in Lektionen | teils | nein | ja |
+| Verteiltes Wiederholen | ja (Lernkartei) | ja | teils | ja (Kern der App) | je nach Lehrkraft |
+| Für Kinder gebaut | ja, mit festen Schutzregeln | allgemeine App | eher für Jugendliche und Erwachsene | ja | ja |
+| Daten | im Heimnetz, Gesprächstext an die Claude-API | Konto beim Anbieter | Konto beim Anbieter | Konto beim Anbieter | – |
+| Steuerung durch Eltern | Elternbereich mit Lehrplan, Schulstoff, Zeitlimit, Lernstand | begrenzt | begrenzt | Elternansicht | Gespräch mit der Lehrkraft |
+| Motivation | Gespräch und Figur, bewusst ohne Punkte | Punkte, Serien, Ranglisten | Fortschrittsanzeigen | Fortschrittsanzeigen | persönlich |
+| Kosten pro Jahr | rund 10 bis 15 Euro API-Kosten | Grundversion kostenlos, Max laut Drittquellen etwa 170 Dollar | laut Drittquellen etwa 85 bis 165 Dollar | Grundfunktionen kostenlos, Abo etwa 30 bis 60 Euro | ein Vielfaches |
+| Einrichtung | aufwendig (Docker, API-Schlüssel) | sofort | sofort | sofort | Termin |
+
+Preise der Anbieter: Stand Dezember 2026, nach Angaben aus App-Stores und Vergleichsseiten, ohne Gewähr. Sie ändern sich oft und unterscheiden sich nach Land.
+
+### Fazit
+
+EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen lassen. Es verbindet freies Sprechen mit dem Stoff der eigenen Klassenstufe und hat Kinderschutz und Elternsteuerung fest eingebaut, bei sehr niedrigen laufenden Kosten und ohne fremdes Nutzerkonto. Es ersetzt keinen Vokabeltrainer zum Schulbuch und keinen Unterricht, sondern ergänzt sie im Alltag: zwei bis drei kurze Gespräche am Tag. Der größte Nachteil ist die Einrichtung, die technisches Wissen verlangt. Zweitgrößter Nachteil: Die Wirkung ist nur simuliert und nicht an Kindern gemessen.
 
 ---
 

@@ -61,11 +61,25 @@ def test_progress_completes_blocks_and_counts_sessions(tmp_path):
     store = _store(tmp_path)
     b0 = KAT.klassen[5][0]
     n = -(-len(b0["anlaesse"]) // ANLAESSE_PRO_SITZUNG)
+    store.uebung([("vokabel", "richtig")] * 3)  # the block sits: it is completed on time
     for _ in range(n):
         pos = store.weiter(HEUTE)
     assert pos["baustein"] == 1 and pos["schritt"] == 0
     e = pos["fortschritt"]["5"][b0["titel"]]
     assert e["sitzungen"] == n and e["abgeschlossen"] == "2026-12-06" and e["zuletzt"] == "2026-12-06"
+
+
+def test_block_gets_one_more_session_when_it_does_not_sit_yet(tmp_path):
+    store = _store(tmp_path)
+    b0 = KAT.klassen[5][0]
+    n = -(-len(b0["anlaesse"]) // ANLAESSE_PRO_SITZUNG)
+    store.uebung([("grammatik", "falsch"), ("grammatik", "falsch"), ("vokabel", "richtig")])  # 33 %
+    for _ in range(n):
+        pos = store.weiter(HEUTE)
+    assert pos["baustein"] == 0 and pos["schritt"] == len(b0["anlaesse"]) - ANLAESSE_PRO_SITZUNG
+    assert pos["fortschritt"]["5"][b0["titel"]]["festigung"] == "2026-12-06"
+    pos = store.weiter(HEUTE)  # only once: then it moves on
+    assert pos["baustein"] == 1 and pos["fortschritt"]["5"][b0["titel"]]["abgeschlossen"]
 
 
 def test_repetition_returns_to_the_current_block(tmp_path):
@@ -109,7 +123,7 @@ def test_broken_file_is_cleaned(tmp_path):
     assert pos["aktiv"] is True and pos["schulform"] == "gymnasium" and pos["klasse"] == 12
     assert pos["baustein"] == 0 and pos["wiederholung"] is None
     assert pos["fortschritt"] == {"5": {"Titel": {"sitzungen": 0, "zuletzt": None, "abgeschlossen": None,
-                                                  "wiederholt": 0, "uebungen": {"richtig": 2, "teilweise": 0,
+                                                  "wiederholt": 0, "festigung": None, "uebungen": {"richtig": 2, "teilweise": 0,
                                                                                 "falsch": 0}}}}
 
 
@@ -135,10 +149,10 @@ def test_course_goes_into_the_cached_prompt(env):
 
 def test_finished_session_moves_on_and_counts_exercises(env):
     client, fake, app = env
-    fake.replies = ["EN: Hi!", "EN: Cool!", "EN: Is it a cat or a dog?", "EN: Great!\nMETA: UEBUNG vokabel richtig"]
+    fake.replies = ["EN: Hi!", "EN: Cool!", "EN: How do you say Hund?", "EN: Great!\nMETA: UEBUNG vokabel richtig"]
     app.state.lernstoff.save({"vokabeln": [{"en": "dog", "de": "Hund"}], "themen": [], "grammatik": []})
     start(client)
-    for t in ["hi", "I like cats", "a dog"]:
+    for t in ["hi", "I like cats", "dog", "ok", "ok"]:  # a real unit: at least LEHRPLAN_MIN_ZUEGE turns
         client.post("/api/chat", json={"text": t})
     for sess in app.state.sessions._s.values():
         sess.last_active -= 3600
@@ -151,6 +165,20 @@ def test_finished_session_moves_on_and_counts_exercises(env):
     assert pos["schritt"] == ANLAESSE_PRO_SITZUNG
     e = pos["fortschritt"]["5"][KAT.klassen[5][0]["titel"]]
     assert e["sitzungen"] == 1
+    w = app.state.wiederholung.all()["vokabel|dog"]  # the exercise moved "dog" up one box
+    assert w["box"] == 2 and w["richtig"] == 1
+
+
+def test_short_unit_does_not_move_the_course(env):
+    client, fake, app = env
+    start(client)
+    for t in ["hi", "ok"]:
+        client.post("/api/chat", json={"text": t})
+    for sess in app.state.sessions._s.values():
+        sess.last_active -= 3600
+    client.get("/api/status")
+    time.sleep(0.3)
+    assert app.state.lehrplan.get()["schritt"] == 0
 
 
 def test_exercises_with_course_but_without_school_material(env):
@@ -160,7 +188,7 @@ def test_exercises_with_course_but_without_school_material(env):
     for _ in range(3):
         client.post("/api/chat", json={"text": "hi"})
         hints.append("UEBUNG_FAELLIG" in fake.calls[-1][0][1]["text"])
-    assert hints == [False, False, True]
+    assert hints == [False, True, False]
 
 
 def test_emily_steers_back_to_the_course(env):
@@ -170,10 +198,9 @@ def test_emily_steers_back_to_the_course(env):
     for _ in range(8):
         client.post("/api/chat", json={"text": "hi"})
         hints.append("LEHRPLAN_ZURUECK" in fake.calls[-1][0][1]["text"])
-    # 2nd, 5th and 8th child turn; never together with an exercise (3rd and 7th turn) or with the
-    # answer to it (4th and 8th turn), which gets UEBUNG_AUSWERTEN instead.
-    assert hints == [False, True, False, False, True, False, False, False]
-    assert "UEBUNG_AUSWERTEN" in fake.calls[-1][0][1]["text"]
+    # 4th and 7th child turn: after an exercise (2nd, 5th, 8th) and its evaluation (3rd, 6th).
+    assert hints == [False, False, False, True, False, False, True, False]
+    assert "UEBUNG_FAELLIG" in fake.calls[-1][0][1]["text"]
     app.state.lehrplan.setze(False, "gymnasium", 5, 0)
     client.post("/api/chat", json={"text": "hi"})
     assert "LEHRPLAN_ZURUECK" not in fake.calls[-1][0][1]["text"]
@@ -307,8 +334,8 @@ def test_backup_keeps_course_progress(env):
 def test_answer_to_an_exercise_is_scored(env):
     client, fake, app = env
     start(client)
-    fake.replies = ["EN: a", "EN: b", "EN: How do you say Fahrrad?", "EN: Yes, bike!\nMETA: UEBUNG vokabel richtig"]
-    for _ in range(4):
+    fake.replies = ["EN: a", "EN: How do you say Fahrrad?", "EN: Yes, bike!\nMETA: UEBUNG vokabel richtig"]
+    for _ in range(3):
         client.post("/api/chat", json={"text": "hi"})
     assert "UEBUNG_AUSWERTEN" in fake.calls[-1][0][1]["text"]
     titel = KAT.klassen[5][0]["titel"]
@@ -322,23 +349,28 @@ def test_hints_name_todays_occasion_and_words(env):
     anlass = heute["anlaesse"][0]
     assert "EINSTIEG" in fake.calls[-1][0][1]["text"] and anlass in fake.calls[-1][0][1]["text"]
     texte = []
-    for _ in range(3):
+    for _ in range(4):
         client.post("/api/chat", json={"text": "hi"})
         texte.append(fake.calls[-1][0][1]["text"])
-    assert "EINSTIEG" not in texte[0] and anlass in texte[1]  # LEHRPLAN_ZURUECK names the occasion
-    assert "UEBUNG_FAELLIG" in texte[2] and heute["woerter"][0] in texte[2]  # exercise on today's words
+    assert "EINSTIEG" not in texte[0]
+    assert "UEBUNG_FAELLIG" in texte[1] and f'NEUES Wort "{heute["woerter"][0]}"' in texte[1]  # today's words
+    assert "UEBUNG_AUSWERTEN" in texte[2] and heute["woerter"][0] in texte[2]
+    assert "LEHRPLAN_ZURUECK" in texte[3] and anlass in texte[3]
 
 
 def test_task_is_repeated_next_to_the_message_but_not_kept(env):
     client, fake, app = env
     start(client)
-    assert "[Laufzeitumgebung: EINSTIEG:" in fake.calls[-1][1][-1]["content"]
+    # The greeting call is itself a runtime message: the hint stays in the system prompt and is not repeated
+    # next to it (repeating it made the model talk about the "system message").
+    assert "EINSTIEG:" in str(fake.calls[-1][0])
+    assert "[Laufzeitumgebung: EINSTIEG:" not in fake.calls[-1][1][-1]["content"]
     client.post("/api/chat", json={"text": "hi"})
-    client.post("/api/chat", json={"text": "hi"})  # 2nd child turn: steer back to the course
+    client.post("/api/chat", json={"text": "hi"})  # 2nd child turn: first exercise
     letzte = fake.calls[-1][1][-1]["content"]
-    assert letzte.startswith("hi\n\n[Laufzeitumgebung: LEHRPLAN_ZURUECK:")
+    assert letzte.startswith("hi\n\n[Laufzeitumgebung: UEBUNG_FAELLIG:")
     client.post("/api/chat", json={"text": "hi"})
-    assert all("LEHRPLAN_ZURUECK" not in m["content"] for m in fake.calls[-1][1][:-1])  # not in the history
+    assert all("UEBUNG_FAELLIG" not in m["content"] for m in fake.calls[-1][1][:-1])  # not in the history
 
 
 def test_child_cannot_speak_as_the_app(env):
@@ -354,3 +386,17 @@ def test_no_exercise_when_the_child_says_goodbye(env):
     for text in ("hi", "hi", "ok bye"):  # the 3rd child turn would get the first exercise
         client.post("/api/chat", json={"text": text})
     assert "UEBUNG_FAELLIG" not in fake.calls[-1][0][1]["text"]
+
+
+def test_i_dont_know_asks_for_a_new_topic_but_not_as_an_exercise_answer(env):
+    client, fake, app = env
+    start(client)
+    client.post("/api/chat", json={"text": "I don't know what to say"})
+    system, letzte = fake.calls[-1][0][1]["text"], fake.calls[-1][1][-1]["content"]
+    anlass = heute_dran(app.state.lehrplan.get(), app.state.katalog)["anlaesse"][0]
+    assert "THEMA_WECHSELN" in system and anlass in system
+    assert "[Laufzeitumgebung: THEMA_WECHSELN:" in letzte  # repeated next to the message
+    client.post("/api/chat", json={"text": "hi"})  # 2nd child turn: exercise
+    client.post("/api/chat", json={"text": "Ich weiß nicht"})  # the answer to the exercise
+    system = fake.calls[-1][0][1]["text"]
+    assert "UEBUNG_AUSWERTEN" in system and "THEMA_WECHSELN" not in system

@@ -19,13 +19,6 @@ Das Kind sieht, wie weit es schon gekommen ist, ohne Suchtmechanik.
 - Es gibt keine Streaks, keine Punkte für bloße Nutzungszeit, keine Ranglisten und keinen Druck zur Rückkehr (Prompt-Abschnitt 7.1).
 - Die Anzeige zeigt nur Lerninhalte, keine Gesprächsinhalte. Schutzantworten erscheinen nie.
 
-## Baustein erst abschließen, wenn er sitzt
-
-Ergebnis der Lernsimulation (Dezember 2026): Ein Baustein gilt nach zwei Sitzungen als abgeschlossen, auch wenn die Grammatik noch nicht sitzt. Der Eltern-Agent hat das bemerkt und den Baustein von Hand wiederholen lassen.
-
-- Weiterrücken nach Können statt nach Sitzungszahl: Liegt die Übungsquote des Bausteins unter etwa 70 % oder steht seine Grammatik in „hilfe_noetig“, kommt eine Wiederholungssitzung dazu (höchstens eine).
-- Im Elternbereich steht, warum ein Baustein wiederholt oder abgeschlossen wurde.
-
 ## Elternbereich verständlicher
 
 Wünsche des Eltern-Agents aus der Lernsimulation (er bewertete „Fortschritt erkennbar“ mit 3 von 5 und „steuerbar“ mit 3 bis 4 von 5):
@@ -35,3 +28,15 @@ Wünsche des Eltern-Agents aus der Lernsimulation (er bewertete „Fortschritt e
 - Zwei, drei Beispielsätze des Kindes pro Woche (nur Sprache, keine persönlichen Inhalte), damit Fehler nachvollziehbar sind.
 - „Was ich zu Hause tun kann“: drei Wörter oder eine Struktur zum Abfragen.
 - Erklärung von Baustein, Schritt und Wiederholung und Hinweis, wenn der Lehrplan der Schul-Unit vorauseilt.
+
+## Andere Sprachmodelle
+
+Bisher braucht EMILY einen Claude-API-Schlüssel von Anthropic.
+
+- Andere Anbieter ermöglichen, etwa OpenAI oder ein lokales Modell über Ollama.
+- Die Sicherheitsregeln, der Schutz-Vorfilter und die Verhaltensprüfung (`app/evals/verhalten.py`) müssen für jedes Modell gelten und geprüft werden, bevor es im Elternbereich wählbar ist.
+
+## Windows-Installation ohne Docker
+
+- EMILY soll unter Windows ohne Docker-Umgebung laufen, zum Beispiel mit einem Installationsprogramm oder einem Startskript.
+- Dazu gehören Sprachausgabe (Piper), Spracherkennung (faster-whisper) und HTTPS fürs Mikrofon im Heimnetz.

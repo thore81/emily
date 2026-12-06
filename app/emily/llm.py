@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import logging
 import time
 from dataclasses import dataclass
@@ -37,7 +38,30 @@ class LLMClient(Protocol):
     async def complete(self, system: list[dict], messages: list[dict], max_tokens: int | None = None) -> LLMResult: ...
 
 
-AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "LEHRPLAN_ZURUECK")
+def _uebung_hinweis(ziel: dict) -> str:
+    """The exercise the app chose (spaced repetition first, then new material; vocabulary and grammar alternate)."""
+    inhalt, neu = ziel["inhalt"], ziel.get("quelle") == "neu"
+    if ziel["art"] == "vokabel":
+        wie = (f"NEUES Wort \"{inhalt}\": kurz vorstellen (Bedeutung, ein Beispielsatz), dann sagt das Kind es in "
+               "einem eigenen kleinen Satz; gib einen Satzanfang vor." if neu else
+               f"WIEDERHOLUNG des Wortes \"{inhalt}\": aus dem Gedächtnis abrufen lassen, ohne es vorher zu nennen, "
+               "z. B. \"How do you say <deutsches Wort> in English?\" oder ein Ratespiel.")
+    else:
+        wie = (f"NEUE Struktur \"{inhalt}\": zwei sehr kurze Beispielsätze aus dem Gespräch vormachen, dann sagt das "
+               "Kind einen eigenen Satz nach diesem Muster; gib den Satzanfang vor." if neu else
+               f"WIEDERHOLUNG der Struktur \"{inhalt}\": eine Frage, deren Antwort genau diese Struktur braucht, "
+               "oder zwei Formen zur Wahl.")
+    return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a). " + wie
+            + " Bau sie mit einer kurzen Brücke ins laufende Gespräch ein. Deine letzte EN Zeile ist diese "
+            "Übungsfrage; noch keine META Zeile.")
+
+
+AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK")
+
+# The child does not know what to say. Outside an exercise the app asks for a real change of topic: left to itself
+# the model tended to stay with the old topic ("Is your cat fast or slow?").
+RATLOS = re.compile(r"\b(?:i don'?t know|i dunno|no idea|wei(?:ß|ss) (?:ich )?nicht|keine ahnung|"
+                    r"mir f(?:ä|ae)llt nichts ein)\b", re.IGNORECASE)
 
 
 def aufgabe_fuer_diese_antwort(system: list[dict]) -> str | None:
@@ -69,9 +93,11 @@ class PromptBuilder:
         wortfrage: tuple[str, str] | None = None,
         lehrplan: str = "(aus)",
         lehrplan_lenken: bool = False,
+        ratlos: bool = False,
         uebung_auswerten: bool = False,
         schutz_pruefen: bool = False,
         schutz_folge: bool = False,
+        uebung_ziel: dict | None = None,
         heute: dict | None = None,
         einstieg: bool = False,
     ) -> list[dict]:
@@ -147,7 +173,9 @@ class PromptBuilder:
                 f"\nEINSTIEG: Nach KI Hinweis und Begrüßung führt deine erste Frage direkt zum heutigen Anlass: "
                 f"\"{anlass}\". An frühere Sitzungen knüpfst du erst später an."
             )
-        if uebung_faellig:
+        if uebung_faellig and uebung_ziel:
+            volatile += "\n" + _uebung_hinweis(uebung_ziel)
+        elif uebung_faellig:
             volatile += (
                 "\nUEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12), passend zum "
                 "Gespräch. Eine Übung fragt ein Wort oder eine Form ab, z. B. \"How do you say Zahl in English?\" "
@@ -158,10 +186,20 @@ class PromptBuilder:
                 volatile += (f" Nimm eines dieser Wörter: {', '.join(heute['woerter'])}; "
                              f"oder diese Grammatik: {'; '.join(heute['grammatik'])}.")
         elif uebung_auswerten:
+            worum = f" zu \"{uebung_ziel['inhalt']}\"" if uebung_ziel else ""
             volatile += (
-                "\nUEBUNG_AUSWERTEN: Das Kind antwortet auf die Übung aus deiner letzten Antwort. Lob oder "
-                "korrigiere nach Abschnitt 6 und frag weiter. PFLICHT: Die letzte Zeile deiner Antwort lautet "
+                f"\nUEBUNG_AUSWERTEN: Das Kind antwortet auf die Übung{worum} aus deiner letzten Antwort. Werte "
+                "nach Abschnitt 6 und 12a aus: richtig = kurz und konkret loben; falsch oder unvollständig = einmal "
+                "zur Selbstkorrektur anstoßen oder die richtige Form vormachen und nachsprechen lassen. Dann weiter "
+                "im Gespräch. PFLICHT: Die letzte Zeile deiner Antwort lautet "
                 "\"META: UEBUNG <VOKABEL|GRAMMATIK> <RICHTIG|TEILWEISE|FALSCH>\", z. B. \"META: UEBUNG VOKABEL RICHTIG\"."
+            )
+        elif ratlos:
+            wohin = (f"den heutigen Anlass \"{anlass}\"" if anlass else
+                     "ein Thema aus einem ganz anderen Bereich (z. B. Essen, Schule, Wetter, Ferien)")
+            volatile += (
+                "\nTHEMA_WECHSELN: Das Kind weiß nicht, was es sagen soll. Beruhige es kurz. Stell keine Frage mehr "
+                f"zum bisherigen Thema, sondern biete {wohin} als leichte Wahlfrage an (Abschnitt 4)."
             )
         elif lehrplan_lenken and anlass:
             volatile += (

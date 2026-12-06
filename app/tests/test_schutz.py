@@ -70,10 +70,14 @@ def test_rules_and_legal_pages_are_public_and_read_only(env):
     info = client.get("/impressum")
     assert info.status_code == 200 and "MIT-Lizenz" in info.text and "keiner Verbindung zu Anthropic" in info.text
     assert "<form" not in info.text and "<input" not in info.text and "<script" not in info.text
-    # The same footer on all four pages; the info pages lead back to both areas.
-    fuss = '<p class="info-links"><a href="regeln">Sicherheitsregeln</a> · <a href="impressum">Impressum und Credits</a></p>'
-    for seite in ("/", "/eltern", "/regeln", "/impressum"):
+    # The same footer on all five pages; the info pages lead back to both areas.
+    fuss = '<p class="info-links"><a href="regeln">Sicherheitsregeln</a> · <a href="didaktik">Didaktik</a> · <a href="impressum">Impressum und Credits</a></p>'
+    for seite in ("/", "/eltern", "/regeln", "/didaktik", "/impressum"):
         assert fuss in client.get(seite).text, seite
+    didaktik = client.get("/didaktik")
+    assert didaktik.status_code == 200 and "Weiter erst, wenn es sitzt" in didaktik.text
+    assert "<form" not in didaktik.text and "<input" not in didaktik.text and "<script" not in didaktik.text
+    assert 'href="eltern">Zum Elternbereich</a>' in didaktik.text and 'href="./">Zur Kinderseite</a>' in didaktik.text
     for seite in (regeln, info):
         assert 'href="eltern">Zum Elternbereich</a>' in seite.text and 'href="./">Zur Kinderseite</a>' in seite.text
         assert "0800 111 0 333" in seite.text and "https://www.nummergegenkummer.de/" in seite.text

@@ -401,6 +401,8 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "nutzung": app.state.usage.last_days(30),
             "zaehler": app.state.counters.last_days(30),
             "uebungen": app.state.uebungen.last_days(30),
+            "sprechen": app.state.sprechen.last_days(30),
+            "wiederholung": app.state.wiederholung.uebersicht(),
             "stufe": (lernstand or {}).get("aktuelle_stufe"),
             "adressen": adressen(s.base_path),
             "version": _version_antwort(s),
@@ -754,6 +756,8 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "nutzung": app.state.usage.all(),
             "zaehler": app.state.counters.all(),
             "uebungen": app.state.uebungen.all(),
+            "sprechen": app.state.sprechen.all(),
+            "wiederholung": app.state.wiederholung.all(),
         }
         log.info("sicherung exportiert")
         return Response(
@@ -786,6 +790,8 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.usage.replace(werte["nutzung"])
         app.state.counters.replace(werte["zaehler"])
         app.state.uebungen.replace(werte["uebungen"])
+        app.state.sprechen.replace(werte["sprechen"])  # older backups: empty
+        app.state.wiederholung.replace(werte["wiederholung"])
         app.state.sessions.drop_all()  # running conversations use the old character and settings
         log.info("sicherung importiert")
         return {"ok": True, "name": werte["charakter"]["name"],
@@ -826,7 +832,7 @@ def _pruefe_sicherung(data, alter_name: str) -> dict | str:
         if lernstand is None:
             return "Der Lernstand in der Sicherung ist ungültig."
     tage = {}
-    for key in ("nutzung", "zaehler", "uebungen"):
+    for key in ("nutzung", "zaehler", "uebungen", "sprechen", "wiederholung"):
         wert = data.get(key, {})
         if not isinstance(wert, dict):
             return "Die Nutzungsdaten in der Sicherung sind ungültig."

@@ -408,3 +408,157 @@ class MaterialStore:
     def save(self, values: dict) -> None:
         with _lock:
             _write(self.path, {k: values.get(k, []) for k in DEFAULT_LERNSTOFF})
+
+
+# Spaced repetition (Leitner): box 1 is due the next day, each correct answer moves the item up and doubles the
+# gap. Retrieval at growing intervals is one of the best-proven learning methods (testing and spacing effect).
+WIEDERHOL_ABSTAND = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}  # box -> days until due again
+WIEDERHOL_MAX = 400
+
+
+class WiederholStore:
+    """Words and grammar topics to practise again, with Leitner box and due date (wiederholung.json).
+
+    Items come from exercises the app asked for (Lehrplan, Schulstoff, earlier items) and from new words in the
+    Lernstand, never from free chat text. {"vokabel|aunt": {"art", "inhalt", "box", "faellig", "richtig", "falsch",
+    "zuletzt"}}.
+    """
+
+    def __init__(self, data_dir: Path, tz: ZoneInfo):
+        self.path = data_dir / "wiederholung.json"
+        self.tz = tz
+
+    @staticmethod
+    def _key(art: str, inhalt: str) -> str:
+        return f"{art}|{' '.join(inhalt.lower().split())}"
+
+    def _data(self) -> dict:
+        data = _read(self.path, {})
+        return data if isinstance(data, dict) else {}
+
+    def _save(self, data: dict) -> None:
+        if len(data) > WIEDERHOL_MAX:  # forget the oldest well-known items first
+            alt = sorted(data, key=lambda k: (-data[k]["box"], data[k].get("zuletzt") or ""))
+            for k in alt[: len(data) - WIEDERHOL_MAX]:
+                data.pop(k)
+        _write(self.path, data)
+
+    def neu(self, art: str, inhalt: str, sofort: bool = False) -> None:
+        """A new item (box 1), due tomorrow, or today if the child did not understand it yet."""
+        inhalt = inhalt.strip()[:60]
+        if art not in UEBUNG_TYPEN or not inhalt:
+            return
+        heute = today(self.tz)
+        with _lock:
+            data = self._data()
+            data.setdefault(self._key(art, inhalt), {
+                "art": art, "inhalt": inhalt, "box": 1, "richtig": 0, "falsch": 0, "zuletzt": None,
+                "faellig": (heute if sofort else heute + timedelta(days=1)).isoformat()})
+            self._save(data)
+
+    def ergebnis(self, art: str, inhalt: str, ergebnis: str) -> None:
+        """Exercise result: right moves up a box, partly stays, wrong goes back to box 1 (due again today)."""
+        inhalt = inhalt.strip()[:60]
+        if art not in UEBUNG_TYPEN or ergebnis not in UEBUNG_ERGEBNISSE or not inhalt:
+            return
+        heute = today(self.tz)
+        with _lock:
+            data = self._data()
+            e = data.setdefault(self._key(art, inhalt), {"art": art, "inhalt": inhalt, "box": 1, "richtig": 0,
+                                                          "falsch": 0, "zuletzt": None, "faellig": None})
+            if ergebnis == "richtig":
+                e["box"] = min(5, e["box"] + 1)
+                e["richtig"] += 1
+                e["faellig"] = (heute + timedelta(days=WIEDERHOL_ABSTAND[e["box"]])).isoformat()
+            elif ergebnis == "teilweise":
+                e["faellig"] = (heute + timedelta(days=1)).isoformat()
+            else:
+                e["box"] = 1
+                e["falsch"] += 1
+                e["faellig"] = heute.isoformat()  # another short unit later today may try again
+            e["zuletzt"] = heute.isoformat()
+            self._save(data)
+
+    def bekannt(self, art: str, inhalt: str) -> bool:
+        return self._key(art, inhalt) in self._data()
+
+    def faellig(self, art: str | None = None, ausser: set[str] | None = None, n: int = 3) -> list[dict]:
+        """Due items, weakest first; ausser = keys already practised in this session."""
+        heute = today(self.tz).isoformat()
+        ausser = ausser or set()
+        items = [(k, v) for k, v in self._data().items()
+                 if (v.get("faellig") or "") <= heute and k not in ausser and (art is None or v["art"] == art)]
+        items.sort(key=lambda kv: (kv[1]["box"], kv[1].get("faellig") or ""))
+        return [{"art": v["art"], "inhalt": v["inhalt"], "box": v["box"]} for _, v in items[:n]]
+
+    def uebersicht(self) -> dict:
+        """For the parents: how many items, how many due today, how many well known, the weakest ones."""
+        data = self._data()
+        heute = today(self.tz).isoformat()
+        schwach = sorted((v for v in data.values() if v["box"] <= 2 and v["falsch"]),
+                         key=lambda v: (-v["falsch"], v["box"]))
+        return {
+            "gesamt": len(data),
+            "faellig": sum(1 for v in data.values() if (v.get("faellig") or "") <= heute),
+            "gefestigt": sum(1 for v in data.values() if v["box"] >= 4),
+            "boxen": {str(b): sum(1 for v in data.values() if v["box"] == b) for b in range(1, 6)},
+            "schwach": [{"art": v["art"], "inhalt": v["inhalt"]} for v in schwach[:8]],
+        }
+
+    def all(self) -> dict:
+        return self._data()
+
+    def replace(self, data: dict) -> None:
+        """Import from a backup: only well-formed items."""
+        clean = {}
+        for v in (data or {}).values() if isinstance(data, dict) else []:
+            if not isinstance(v, dict) or v.get("art") not in UEBUNG_TYPEN or not isinstance(v.get("inhalt"), str):
+                continue
+            box = v.get("box") if v.get("box") in WIEDERHOL_ABSTAND else 1
+            f = v.get("faellig") if _is_day(v.get("faellig")) else None
+            clean[self._key(v["art"], v["inhalt"])] = {
+                "art": v["art"], "inhalt": v["inhalt"].strip()[:60], "box": box, "faellig": f,
+                "richtig": _count(v.get("richtig", 0)), "falsch": _count(v.get("falsch", 0)),
+                "zuletzt": v.get("zuletzt") if _is_day(v.get("zuletzt")) else None}
+        with _lock:
+            self._save(clean)
+
+
+class SprechStore:
+    """How the child answered, per day, numbers only: {"2026-12-05": {"gesprochen": 4, "geschrieben": 9}}.
+
+    The overarching goal is that the child dares to speak; the parents see the trend.
+    """
+
+    KEEP_DAYS = 400
+
+    def __init__(self, data_dir: Path, tz: ZoneInfo):
+        self.path = data_dir / "sprechen.json"
+        self.tz = tz
+
+    def add(self, gesprochen: bool) -> None:
+        with _lock:
+            data = _read(self.path, {})
+            data = data if isinstance(data, dict) else {}
+            day = today(self.tz).isoformat()
+            e = data.get(day) if isinstance(data.get(day), dict) else {}
+            clean = {k: _count(e.get(k, 0)) for k in ("gesprochen", "geschrieben")}
+            clean["gesprochen" if gesprochen else "geschrieben"] += 1
+            data[day] = clean
+            cutoff = (today(self.tz) - timedelta(days=self.KEEP_DAYS)).isoformat()
+            _write(self.path, {d: v for d, v in data.items() if d >= cutoff})
+
+    def last_days(self, days: int = 30) -> dict[str, dict]:
+        data = _read(self.path, {})
+        data = data if isinstance(data, dict) else {}
+        start = today(self.tz) - timedelta(days=days - 1)
+        return {d: data[d] for i in range(days) if (d := (start + timedelta(days=i)).isoformat()) in data}
+
+    def all(self) -> dict:
+        return _raw_days(self.path)
+
+    def replace(self, data: dict) -> None:
+        clean = {d: {k: _count((v or {}).get(k, 0)) for k in ("gesprochen", "geschrieben")}
+                 for d, v in (data or {}).items() if _is_day(d) and isinstance(v, dict)}
+        with _lock:
+            _write(self.path, dict(sorted(clean.items())[-self.KEEP_DAYS:]))

@@ -420,7 +420,7 @@ async def main() -> None:
                 sicht = await eltern_sicht(ec)
                 antwort = await agent(ac, ELTERN_PERSONA, [{"role": "user", "content":
                                       f"Zeitpunkt: {wann}.\nElternbereich:\n{json.dumps(sicht, ensure_ascii=False)[:24000]}"}],
-                                      max_tokens=1500, schema=ELTERN_SCHEMA)
+                                      max_tokens=3000, schema=ELTERN_SCHEMA)
                 antwort["ausgefuehrt"] = await eltern_handeln(ec, antwort["aktionen"])
                 antwort["wann"] = wann
                 ergebnis["eltern"].append(antwort)

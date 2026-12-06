@@ -175,8 +175,7 @@ def test_exercise_meta_counted_not_shown(env):
     fake.replies = ["EN: Cats are cool.\nMETA: UEBUNG VOKABEL RICHTIG"]
     r = client.post("/api/chat", json={"text": "I like cats"})
     assert all("UEBUNG" not in z["text"] for z in r.json()["zeilen"])
-    client.post("/api/chat", json={"text": "I have a cat"})                      # turn 2
-    client.post("/api/chat", json={"text": "She is black"})                      # turn 3: exercise asked for
+    client.post("/api/chat", json={"text": "I have a cat"})                      # turn 2: exercise asked for
     assert "UEBUNG_FAELLIG" in fake.calls[-1][0][1]["text"]
     fake.replies = ["EN: Yes, whiskers! Well done.\nMETA: UEBUNG VOKABEL RICHTIG"]
     client.post("/api/chat", json={"text": "whiskers"})                          # answer: counted
@@ -271,7 +270,7 @@ def test_exercise_hint_only_with_material(env):
     for _ in range(7):
         client.post("/api/chat", json={"text": "hi"})
         hints.append("UEBUNG_FAELLIG" in fake.calls[-1][0][1]["text"])
-    assert hints == [False, False, True, False, False, False, True]
+    assert hints == [False, True, False, False, True, False, False]
 
 
 def test_rename_replaces_old_name_and_resets_sessions(env):

@@ -1,0 +1,40 @@
+# A pushed version tag (vX.Y.Z) becomes a GitHub release with the Windows package.
+# The Docker installations (local test setup, NAS) take the same tag with git pull.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Windows-Paket bauen
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          name="EMILY-${tag}-windows"
+          mkdir -p "build/${name}"
+          git archive HEAD | tar -x -C "build/${name}"
+          # a ZIP has no .git folder: the version shown in the parents' area comes from this file
+          (cd app && python -m emily.version ../.git "../build/${name}/app/version.json")
+          (cd build && zip -qr "${name}.zip" "${name}")
+          echo "PAKET=build/${name}.zip" >> "$GITHUB_ENV"
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "${PAKET}" --verify-tag --title "EMILY ${GITHUB_REF_NAME}" --notes-from-tag

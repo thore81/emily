@@ -75,7 +75,8 @@ class FakeSpeech:
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_KEY)
-    settings = replace(load_settings(), data_dir=tmp_path, min_seconds_between_messages=0.0, pin_hash=PIN_HASH)
+    settings = replace(load_settings(), data_dir=tmp_path, min_seconds_between_messages=0.0, pin_hash=PIN_HASH,
+                       version_file=tmp_path / "version.json")  # never the file of a local build
     fake = FakeLLM()
     app = create_app(settings, llm=fake, speech=FakeSpeech())
     with TestClient(app) as client:

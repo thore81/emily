@@ -3,7 +3,6 @@ FROM python:3.13.18-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
     HF_HUB_DISABLE_TELEMETRY=1 HOME=/tmp
 
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-deps -r requirements.txt && useradd --system --uid 10001 --home /srv emily && mkdir -p /models/whisper /models/piper && chown -R emily /models

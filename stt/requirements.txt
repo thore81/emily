@@ -1,5 +1,5 @@
 # STT runtime, fully pinned. Checked 2026-12-05 on PyPI (resolved in python:3.13.18-slim-bookworm).
-# av is pulled in by faster-whisper but not used: audio is decoded with ffmpeg (see brief, PyAV metadata_errors issue).
+# av (PyAV) decodes the browser recordings in server.py, with its own FFmpeg libraries (no ffmpeg program needed).
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0

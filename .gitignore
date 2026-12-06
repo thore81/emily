@@ -23,3 +23,6 @@ app/version.json
 # Ergebnisse des Verhaltenstests (enthalten Antworten von Emily)
 eval*.json
 sim*.json
+
+# local patterns for the secret scan (personal values, see CLAUDE.md)
+.geheim-muster

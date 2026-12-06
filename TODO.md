@@ -36,7 +36,11 @@ Bisher braucht EMILY einen Claude-API-Schlüssel von Anthropic.
 - Andere Anbieter ermöglichen, etwa OpenAI oder ein lokales Modell über Ollama.
 - Die Sicherheitsregeln, der Schutz-Vorfilter und die Verhaltensprüfung (`app/evals/verhalten.py`) müssen für jedes Modell gelten und geprüft werden, bevor es im Elternbereich wählbar ist.
 
-## Windows-Installation ohne Docker
+## Windows ohne Docker: weitere Schritte
 
-- EMILY soll unter Windows ohne Docker-Umgebung laufen, zum Beispiel mit einem Installationsprogramm oder einem Startskript.
-- Dazu gehören Sprachausgabe (Piper), Spracherkennung (faster-whisper) und HTTPS fürs Mikrofon im Heimnetz.
+Stufe 1 ist fertig (`windows/`: installieren, starten, beenden, Windows-Paket im Release).
+
+- Andere Geräte im Heimnetz: Caddy für Windows mit eigenem Zertifikat, Firewall-Regel, Anleitung zum Stammzertifikat.
+- Autostart bei der Anmeldung und ein Symbol im Startmenü.
+- Echtes Installationsprogramm mit mitgeliefertem Python und Deinstallation. Ohne Code-Signatur warnt Windows vor einem unbekannten Herausgeber.
+- Hinweis im Elternbereich, wenn eine neue Version auf GitHub bereitsteht.

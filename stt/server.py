@@ -1,18 +1,21 @@
 """Local speech recognition (faster-whisper). Internal only: no published port.
 
-Audio arrives as bytes, is decoded by ffmpeg in memory to 16 kHz mono PCM and passed as an array.
+Audio arrives as bytes, is decoded in memory to 16 kHz mono PCM with PyAV and passed as an array.
+PyAV brings its own FFmpeg libraries, so no ffmpeg program is needed (Docker and Windows alike). It is called
+directly, not through faster_whisper.decode_audio, which passes an argument newer PyAV versions reject.
 Nothing is written to disk; the bytes are dropped after recognition. Only timings are logged.
 """
 from __future__ import annotations
 
 import asyncio
+import io
 import logging
 import os
-import subprocess
 import sys
 import time
 from contextlib import asynccontextmanager
 
+import av
 import numpy as np
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -73,14 +76,24 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 
 
 def decode(data: bytes) -> np.ndarray:
-    proc = subprocess.run(
-        ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-         "-t", str(MAX_SECONDS + 1), "-ac", "1", "-ar", str(SR), "-f", "s16le", "pipe:1"],
-        input=data, capture_output=True, timeout=20, check=False,
-    )
-    if proc.returncode != 0:
+    """Browser recording (WebM/Opus, Ogg, MP4/AAC, WAV) -> 16 kHz mono float32, at most MAX_SECONDS + 1."""
+    teile, n = [], 0
+    with av.open(io.BytesIO(data), mode="r") as container:
+        stream = next((s for s in container.streams if s.type == "audio"), None)
+        if stream is None:
+            raise ValueError("decode")
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=SR)
+        for frame in container.decode(stream):
+            for f in resampler.resample(frame):
+                teile.append(f.to_ndarray().reshape(-1))
+                n += f.samples
+            if n > (MAX_SECONDS + 1) * SR:
+                break
+        else:
+            teile.extend(f.to_ndarray().reshape(-1) for f in resampler.resample(None))
+    if not teile:
         raise ValueError("decode")
-    return np.frombuffer(proc.stdout, np.int16).astype(np.float32) / 32768.0
+    return np.concatenate(teile).astype(np.float32) / 32768.0
 
 
 @app.get("/healthz")
@@ -95,7 +108,7 @@ async def transcribe(request: Request):
         return JSONResponse({"fehler": "groesse"}, status_code=413)
     t0 = time.perf_counter()
     try:
-        audio = decode(data)
+        audio = await asyncio.to_thread(decode, data)
     except Exception:
         return JSONResponse({"fehler": "format"}, status_code=415)
     finally:

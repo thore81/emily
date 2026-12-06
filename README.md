@@ -13,6 +13,7 @@ Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, überse
 * HTTPS über Caddy für andere Geräte im Heimnetz
 * Umzug auf ein NAS mit openmediavault und Sicherung als JSON-Datei im Elternbereich
 * Erreichbar unter `<Host>/emily/` ohne Portnummer, API-Schlüssel im Elternbereich
+* Drei Betriebsarten mit derselben Version: Docker unter Windows, Docker auf einem Linux-Server oder NAS, Windows ohne Docker
 
 ---
 
@@ -20,7 +21,7 @@ Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, überse
 
 1. [Was Emily kann](#was-emily-kann)
 2. [Aufbau](#aufbau)
-3. [Installation](#installation)
+3. [Installation](#installation): [welcher Weg?](#welcher-weg), Docker, [Windows ohne Docker](#windows-ohne-docker)
 4. [Zugriff von anderen Geräten (HTTPS)](#zugriff-von-anderen-geräten-https)
 5. [Elternbereich](#elternbereich)
 6. [Einstellungen in `.env`](#einstellungen-in-env)
@@ -106,6 +107,18 @@ Die wichtigsten Dateien:
 ---
 
 ## Installation
+
+### Welcher Weg?
+
+EMILY läuft auf drei Wegen. Funktion und Version sind überall gleich: Ein Tag `vX.Y.Z` ist für alle drei derselbe Code. Eine Sicherung aus dem Elternbereich lässt sich von jedem Weg auf jeden anderen übertragen.
+
+| Weg | Für wen | Andere Geräte im Heimnetz | Anleitung |
+|---|---|---|---|
+| Docker unter Windows (Docker Desktop) | Ausprobieren und Testen am eigenen PC | ja, über HTTPS | die folgenden Abschnitte, ab [Voraussetzungen](#voraussetzungen) |
+| Docker auf einem Linux-Server oder NAS | Dauerbetrieb im Heimnetz, z. B. NAS mit openmediavault | ja, über HTTPS | [Umzug auf den NAS](#umzug-auf-den-nas), gilt auch für eine Neuinstallation |
+| Windows ohne Docker | ein Windows-PC ohne Docker, nur Python wird gebraucht | noch nicht, nur am PC selbst | [Windows ohne Docker](#windows-ohne-docker) |
+
+Die folgenden Abschnitte beschreiben Docker. Auf einem Linux-Server oder NAS sind die Schritte dieselben; die Besonderheiten stehen in [Umzug auf den NAS](#umzug-auf-den-nas).
 
 ### Voraussetzungen
 
@@ -228,6 +241,37 @@ docker compose up -d --build
 ```
 
 Einstellungen, Lernstand, Modelle und Zertifikate bleiben dabei erhalten, denn sie liegen in den Volumes.
+
+---
+
+## Windows ohne Docker
+
+EMILY läuft auch direkt unter Windows 10 und 11, ohne Docker. Funktion und Version sind dieselben wie mit Docker: Ein Tag `vX.Y.Z` ist für Docker und Windows derselbe Code. Nur die Verpackung unterscheidet sich (Ordner `windows/`).
+
+* App, Spracherkennung und Sprachausgabe laufen als drei Hintergrundprozesse, wie die drei Container. Jeder hat eine eigene Python-Umgebung aus denselben Paketlisten wie die Images.
+* Die Einstellungen stehen in `%LOCALAPPDATA%\EMILY\.env`, im selben Format wie `.env` (Vorlage `.env.example`).
+* Daten, Modelle, Python-Umgebungen und Logs liegen ebenfalls in `%LOCALAPPDATA%\EMILY`. Eine neue Version überschreibt sie nicht.
+* EMILY ist unter `http://localhost:8080/emily/` erreichbar, nur auf diesem Rechner. Dort erlauben Browser das Mikrofon auch ohne HTTPS.
+
+### Installieren
+
+1. Das Windows-Paket `EMILY-vX.Y.Z-windows.zip` von der Release-Seite auf GitHub herunterladen und entpacken, oder das Repository klonen.
+2. `windows\EMILY-installieren.cmd` doppelklicken. Das Skript installiert bei Bedarf Python 3.13 über winget, richtet die Python-Umgebungen ein und lädt die Sprachmodelle (etwa 1 GB, einmalig). Weitere Programme braucht EMILY nicht.
+3. `windows\EMILY-starten.cmd` doppelklicken. Nach dem Start öffnet sich der Browser mit EMILY. Der erste Start dauert etwas länger, weil die Modelle geladen werden.
+4. Wie bei Docker: Elternbereich öffnen, PIN anlegen, API-Schlüssel eintragen.
+
+Beenden mit `windows\EMILY-beenden.cmd`. Die Protokolle stehen in `%LOCALAPPDATA%\EMILY\logs`.
+
+### Aktualisieren
+
+* Mit geklontem Repository: `git pull`, dann `windows\EMILY-installieren.cmd` (holt neue Pakete, Daten bleiben).
+* Mit ZIP-Paket: das neue Paket entpacken und darin `windows\EMILY-installieren.cmd` ausführen.
+
+### Unterschiede zu Docker
+
+* Kein Caddy und kein HTTPS: Andere Geräte im Heimnetz erreichen EMILY unter Windows ohne Docker noch nicht (siehe `TODO.md`).
+* Weniger Abschottung: Die Dienste laufen als normale Prozesse statt in Containern. Spracherkennung und Sprachausgabe hören nur auf `127.0.0.1`.
+* Umzug: Eine Sicherung aus dem Elternbereich lässt sich in jede Betriebsart übernehmen, zum Beispiel vom Windows-PC auf den NAS.
 
 ---
 
@@ -677,6 +721,8 @@ Lade regelmäßig eine Sicherung im Elternbereich herunter, siehe [Sichern](#sic
 ## Umzug auf den NAS
 
 Ziel ist ein NAS mit openmediavault (OMV), Docker und Docker Compose, zum Beispiel mit Intel N100 und 16 GB RAM. Auf dem NAS wird EMILY immer **komplett neu gebaut**, aus dem Repository. Es zieht nur eine Datei um: die **Sicherung** aus dem Elternbereich. Der Code bleibt gleich, nur `.env` wird angepasst.
+
+Für eine Neuinstallation auf einem Linux-Server oder NAS ohne bisherige Daten gelten dieselben Schritte. Dann entfallen Schritt 1 und das Einspielen der Sicherung in Schritt 6.
 
 | Was | Wie |
 |---|---|

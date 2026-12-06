@@ -34,6 +34,40 @@ function blaseKind(text) {
   nachUnten();
 }
 
+// English words in Emily's bubbles can be tapped: every word of an EN line, and «marked» words in a
+// DE line. A tap sends "Was heißt «word»?" as a normal message (see wortTippen).
+const EN_WORT = /[A-Za-z][A-Za-z'’-]*[A-Za-z]/g;  // at least two letters, inner ' and - allowed
+const MARKIERT = /«([^«»]{1,40})»/g;
+
+function wortKnopf(wort, anzeige) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "wort";
+  b.lang = "en-GB";
+  b.textContent = anzeige;
+  b.title = `Was heißt «${wort}»?`;
+  b.addEventListener("click", () => wortTippen(wort));
+  return b;
+}
+
+// Text with tappable parts: plain pieces as text nodes, matches as buttons (still no HTML).
+function fuelleZeile(p, text, muster, wortAus, anzeigeAus) {
+  let pos = 0;
+  for (const m of text.matchAll(muster)) {
+    if (m.index > pos) p.appendChild(document.createTextNode(text.slice(pos, m.index)));
+    const wort = wortAus(m).trim();
+    p.appendChild(wort ? wortKnopf(wort, anzeigeAus(m)) : document.createTextNode(m[0]));
+    pos = m.index + m[0].length;
+  }
+  if (pos < text.length) p.appendChild(document.createTextNode(text.slice(pos)));
+}
+
+// One-time hint that words can be tapped; gone for good after the first tap (stored in this browser).
+const TIPP_KEY = "emily-wort-tipp-gesehen";
+function tippGesehen() {
+  try { return localStorage.getItem(TIPP_KEY) === "1"; } catch (_) { return true; }
+}
+
 function blaseEmily(zeilen, tonId) {
   const div = document.createElement("div");
   div.className = "blase emily";
@@ -41,8 +75,16 @@ function blaseEmily(zeilen, tonId) {
     const p = document.createElement("p");
     p.className = z.lang === "de" ? "de" : "en";
     p.lang = z.lang === "de" ? "de" : "en-GB";
-    p.textContent = z.text;
+    const text = String(z.text || "");
+    if (z.lang === "de") fuelleZeile(p, text, MARKIERT, (m) => m[1], (m) => m[0]);
+    else fuelleZeile(p, text, EN_WORT, (m) => m[0].replace(/’/g, "'"), (m) => m[0]);
     div.appendChild(p);
+  }
+  if (!tippGesehen() && !document.querySelector(".wort-tipp") && div.querySelector("button.wort")) {
+    const t = document.createElement("p");
+    t.className = "wort-tipp";
+    t.textContent = "Tipp: Tippe auf ein englisches Wort, dann erklärt " + NAME + " es dir.";
+    div.appendChild(t);
   }
   if (tonId) {
     document.querySelectorAll(".nochmal").forEach((b) => b.remove());
@@ -262,30 +304,47 @@ async function starte() {
 
 // ---------- Texteingabe ----------
 
-form.addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  if (beschaeftigt) return;
-  const text = input.value.trim();
-  if (!text) return;
-  if (text.length > MAX) { hinweis.textContent = `Höchstens ${MAX} Zeichen.`; return; }
+// Sends a text message; true if Emily answered. Locked while Emily answers; the server keeps its rate limit.
+async function sendeText(text) {
   stoppeWiedergabe();
   setzeBeschaeftigt(true, `${NAME} denkt nach …`);
   try {
     const r = await post("api/chat", { text });
     if (r.ok) {
       zeigeAntwort(r.data);
-      input.value = "";
-      aktualisiereZaehler();
       setzeBeschaeftigt(false, "");
-    } else if (!pruefeEnde(r)) {
+      return true;
+    }
+    if (!pruefeEnde(r)) {
       setzeBeschaeftigt(false, r.data.fehler || "Das hat nicht geklappt.");
       if (r.status === 409) await starte();
     }
   } catch (_) {
     setzeBeschaeftigt(false, "Keine Verbindung.");
   }
+  return false;
+}
+
+form.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  if (beschaeftigt) return;
+  const text = input.value.trim();
+  if (!text) return;
+  if (text.length > MAX) { hinweis.textContent = `Höchstens ${MAX} Zeichen.`; return; }
+  if (await sendeText(text)) {
+    input.value = "";
+    aktualisiereZaehler();
+  }
   input.focus();
 });
+
+// A tapped word is asked like a typed question, so Emily explains it and it lands in the word list.
+async function wortTippen(wort) {
+  if (beschaeftigt || beendet) return;
+  try { localStorage.setItem(TIPP_KEY, "1"); } catch (_) { /* private mode: hint stays */ }
+  document.querySelectorAll(".wort-tipp").forEach((t) => t.remove());
+  await sendeText(`Was heißt «${wort}»?`);
+}
 
 input.addEventListener("input", aktualisiereZaehler);
 

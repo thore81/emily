@@ -27,7 +27,12 @@ x-tts-env: &tts-env
 services:
   app:
     <<: *hardening
-    build: ./app
+    build:
+      context: ./app
+      # The repository's .git folder, read-only, only to write the running version into the image
+      # (app/emily/version.py). Needs a git clone; a downloaded ZIP has no .git folder.
+      additional_contexts:
+        git: ./.git
     image: emily-app:latest
     env_file: .env          # only the app container gets the API key
     environment:

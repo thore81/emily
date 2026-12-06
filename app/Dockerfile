@@ -14,6 +14,8 @@ RUN pip install --no-deps -r requirements.txt \
 COPY emily ./emily
 COPY prompt ./prompt
 COPY static ./static
+# Version shown in the parents' area: commit, branch, tag and date from the .git build context.
+RUN --mount=type=bind,from=git,target=/git python -m emily.version /git /app/version.json
 
 USER emily
 EXPOSE 8000

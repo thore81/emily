@@ -28,6 +28,7 @@ from .blatt import baustein_blatt
 from .lehrplan import Katalog, pruefe_katalog, sitzungen_fuer, speichere_update
 from .lernstand import clean_file
 from .store import VORLAGEN, PinStore, today
+from .version import lade as lade_version
 
 log = logging.getLogger("emily.eltern")
 
@@ -400,6 +401,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "uebungen": app.state.uebungen.last_days(30),
             "stufe": (lernstand or {}).get("aktuelle_stufe"),
             "adressen": adressen(s.base_path),
+            "version": _version_antwort(s),
             "lernstand": lernstand,
             "einstellungen": {**{k: cfg[k] for k in ("tageslimit_min", "untertitel_standard", "ortsliste", "sperrliste", "wort_einzeln", "wortliste")},
                               "stt_modell": cfg.get("stt_modell") or s.stt_default},
@@ -827,6 +829,15 @@ def _pruefe_sicherung(data, alter_name: str) -> dict | str:
         tage[key] = wert
     return {"einstellungen": einst, "charakter": charakter, "lernstoff": _lernstoff_werte(geprueft["lernstoff"]),
             "lehrplan": lehrplan, "lernstand": lernstand, **tage}
+
+
+def _version_antwort(s: Settings) -> dict | None:
+    """The running version for the overview, with a link to the commit (https repositories only)."""
+    v = lade_version(s.version_file)
+    if v is None:
+        return None
+    url = f"{s.repo_url}/commit/{v['commit']}" if s.repo_url.startswith("https://") and v.get("commit") else None
+    return {k: v.get(k) for k in ("kurz", "zweig", "tag", "datum")} | {"url": url}
 
 
 async def _lies_json(request: Request):

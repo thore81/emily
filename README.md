@@ -37,6 +37,7 @@ Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, überse
 **Für das Kind**
 * **Sprechen:** Sprechtaste (oder Leertaste) gedrückt halten, sprechen, loslassen. Emily antwortet hörbar. Englische Zeilen spricht eine britische Stimme, deutsche Hilfen eine deutsche Stimme. Englische Wörter in einem deutschen Satz („«Chase» heißt jagen.“) spricht die englische Stimme.
 * **Wortliste:** Neue Wörter, die die Figur einführt oder erklärt, sammeln sich rechts neben dem Gespräch (auf dem Handy darunter). Im Elternbereich abschaltbar. Jede Sitzung beginnt mit einer leeren Liste. Mit „Übungsblatt speichern“ lädt das Kind eine Druckseite herunter: Wortliste, Zuordnen, „Wie heißt das auf Englisch?“, Buchstabensalat und Lösungen. Das Blatt entsteht im Browser; die Liste wird nirgends gespeichert.
+* **Wort antippen:** Englische Wörter in Emilys Sprechblasen (in deutschen Sätzen die «markierten») lassen sich antippen. Sie sehen aus wie normaler Text und leuchten beim Antippen kurz auf; unter der ersten Antwort steht einmalig ein Hinweis, der nach dem ersten Tipp in diesem Browser verschwindet. Ein Tipp schickt „Was heißt «wort»?“ als normale Nachricht: Emily erklärt das Wort, und es landet in der Wortliste und damit im Übungsblatt. Jeder Tipp ist eine Nachricht an Claude und zählt zur Tageszeit; solange Emily antwortet, ist Antippen gesperrt.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S7). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
@@ -347,6 +348,7 @@ Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der 
 | Ausnahme heute | Das Zeitlimit gilt heute nicht. Ab morgen gilt es automatisch wieder. |
 | Demo-Modus öffnen | Öffnet die Kinderseite zum Ausprobieren. Es gibt kein Zeitlimit, nichts wird gezählt oder gespeichert. Mit „Demo beenden“ geht es zurück. |
 | Letzte 30 Tage | Nur Zahlen pro Tag (Details darunter) |
+| Version | Der Stand, mit dem die laufende App gebaut wurde: Tag (falls vorhanden), Commit-Nummer mit Link zu GitHub, Zweig und Datum. Wird beim Bauen aus dem Ordner `.git` gelesen, deshalb EMILY per `git clone` holen, nicht als ZIP. Nach `git pull` erst neu bauen, dann stimmt die Anzeige. |
 
 Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
 

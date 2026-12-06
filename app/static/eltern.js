@@ -165,10 +165,24 @@ function uebung(u, art) {
   return `${x.richtig || 0} / ${x.teilweise || 0} / ${x.falsch || 0}`;
 }
 
+// "v0.2.0 · Commit 1411c4b (main, 06.12.2026)", the commit linked to the repository.
+function zeigeVersion(v) {
+  const p = $("version-text");
+  if (!v) { p.textContent = "Unbekannt (ohne Git-Verzeichnis gebaut)."; return; }
+  const teile = [v.zweig, v.datum ? new Date(v.datum + "T12:00:00").toLocaleDateString("de-DE") : null].filter(Boolean);
+  const vorne = (v.tag ? `${v.tag} · ` : "") + "Commit ";
+  const hinten = teile.length ? ` (${teile.join(", ")})` : "";
+  const nr = document.createElement(v.url ? "a" : "code");
+  nr.textContent = v.kurz;
+  if (v.url) { nr.href = v.url; nr.rel = "noopener"; }
+  p.replaceChildren(document.createTextNode(vorne), nr, document.createTextNode(hinten));
+}
+
 async function ladeUebersicht() {
   const r = await api("GET", "api/eltern/uebersicht");
   if (!r.ok) return;
   const d = r.data;
+  zeigeVersion(d.version);
   const limit = d.limit_heute === null ? "kein Limit (Ausnahme)" : `${d.limit_heute} Minuten`;
   $("heute-text").textContent = `Heute genutzt: ${d.minuten_heute} Minuten. Tageslimit: ${limit}.`;
   $("ausnahme").checked = d.ausnahme_heute;

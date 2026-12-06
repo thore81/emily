@@ -17,3 +17,5 @@ app/tests/.tmpdata/
 # Backups from the parents' area (contain the Lernstand)
 emily-sicherung-*.json
 lernstand-*.json
+# written at build time (app/emily/version.py)
+app/version.json

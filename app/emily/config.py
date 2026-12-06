@@ -50,6 +50,10 @@ class Settings:
         )
     )
     static_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent / "static")
+    # Written at build time from the .git folder (emily/version.py); missing in development.
+    version_file: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent / "version.json")
+    repo_url: str = field(default_factory=lambda: os.environ.get(
+        "EMILY_REPO_URL", "https://github.com/thore81/emily").strip().rstrip("/"))
     default_daily_minutes: int = field(default_factory=lambda: _int("EMILY_DAILY_MINUTES", 15, 1, 30))
     tz: ZoneInfo = ZoneInfo("Europe/Berlin")
     cookie_secure: bool = field(default_factory=lambda: os.environ.get("EMILY_COOKIE_SECURE", "0") == "1")

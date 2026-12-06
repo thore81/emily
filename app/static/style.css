@@ -78,3 +78,11 @@ body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size:
 /* Links to the safety rules and legal notes, small at the bottom of the child page */
 .info-links { margin: 0; text-align: center; font-size: 0.85rem; color: var(--leise); }
 .info-links a { color: var(--leise); }
+
+/* Tappable English words in Emily's bubbles: look like normal text; light background on hover and tap */
+.blase button.wort { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0;
+  cursor: pointer; border-radius: 0.2rem; -webkit-tap-highlight-color: transparent; }
+.blase button.wort:hover, .blase button.wort:focus-visible, .blase button.wort:active { background: rgba(255, 255, 255, 0.75); }
+.blase button.wort:active { background: rgba(255, 255, 255, 0.95); }
+.blase p.de button.wort { font-style: inherit; }
+.blase p.wort-tipp { margin-top: 0.5rem; font-size: 0.85rem; font-style: normal; color: var(--leise); }

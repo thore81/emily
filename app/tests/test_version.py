@@ -1,0 +1,75 @@
+"""Running version from the .git folder (build time) and tapped words (child page)."""
+import json
+import zlib
+from dataclasses import replace
+from pathlib import Path
+
+from emily.parser import wortfrage
+from emily.version import lade, lese_version
+
+from .conftest import eltern
+
+C1 = "1" * 40
+C2 = "2" * 40
+TAG = "3" * 40
+
+
+def _obj(git: Path, sha: str, data: bytes) -> None:
+    p = git / "objects" / sha[:2] / sha[2:]
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(zlib.compress(data))
+
+
+def _git(tmp_path: Path) -> Path:
+    git = tmp_path / ".git"
+    (git / "refs" / "heads").mkdir(parents=True)
+    (git / "refs" / "tags").mkdir(parents=True)
+    (git / "HEAD").write_text("ref: refs/heads/main\n")
+    (git / "refs" / "heads" / "main").write_text(C1 + "\n")
+    _obj(git, C1, b"commit 99\x00tree x\ncommitter A <a@example.org> 1796500000 +0100\n\nmsg")
+    # annotated tag v0.2.0 -> C1 (loose tag object), lightweight tag old -> C2, packed tag v0.1.0 -> C2
+    (git / "refs" / "tags" / "v0.2.0").write_text(TAG + "\n")
+    _obj(git, TAG, f"tag 50\x00object {C1}\ntype commit\ntag v0.2.0\n".encode())
+    (git / "refs" / "tags" / "old").write_text(C2 + "\n")
+    (git / "packed-refs").write_text(f"# pack-refs\n{'4' * 40} refs/tags/v0.1.0\n^{C2}\n")
+    return git
+
+
+def test_version_on_a_branch_with_annotated_tag(tmp_path):
+    v = lese_version(_git(tmp_path))
+    assert v == {"commit": C1, "kurz": "1111111", "zweig": "main", "tag": "v0.2.0", "datum": "2026-12-05"}
+
+
+def test_version_detached_on_packed_tag_without_loose_commit(tmp_path):
+    git = _git(tmp_path)
+    (git / "HEAD").write_text(C2 + "\n")
+    v = lese_version(git)
+    assert v["zweig"] is None and v["kurz"] == "2222222" and v["tag"] == "v0.1.0" and v["datum"] is None
+
+
+def test_no_git_folder(tmp_path):
+    assert lese_version(tmp_path / "fehlt") is None
+    assert lade(tmp_path / "version.json") is None
+
+
+def test_overview_shows_version_with_commit_link(env, tmp_path):
+    client, _, app = env
+    eltern(client)
+    assert client.get("/api/eltern/uebersicht").json()["version"] is None  # development build
+    datei = tmp_path / "version.json"
+    datei.write_text(json.dumps(lese_version(_git(tmp_path))))
+    from emily.eltern import _version_antwort
+    v = _version_antwort(replace(app.state.settings, version_file=datei, repo_url="https://github.com/example/emily"))
+    assert v == {"kurz": "1111111", "zweig": "main", "tag": "v0.2.0", "datum": "2026-12-05",
+                 "url": f"https://github.com/example/emily/commit/{C1}"}
+
+
+def test_tapped_words_are_word_questions():
+    for wort in ("chase", "school trip", "I'm", "don't", "well-known", "Hello"):
+        assert wortfrage(f"Was heißt «{wort}»?") == (wort, "en")
+
+
+def test_child_page_makes_words_tappable():
+    js = (Path(__file__).resolve().parent.parent / "static" / "app.js").read_text(encoding="utf-8")
+    assert "wortTippen" in js and "Was heißt «${wort}»?" in js
+    assert "innerHTML" not in js  # still text only

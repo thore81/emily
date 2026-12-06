@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 import secrets
 import time
 from contextlib import asynccontextmanager
@@ -16,9 +17,9 @@ from pydantic import BaseModel, ConfigDict
 
 from .blatt import uebungsblatt
 from .config import Settings, load_settings
-from .lehrplan import LehrplanStore, format_lehrplan, lade_katalog
+from .lehrplan import LehrplanStore, format_lehrplan, heute_dran, lade_katalog
 from .lernstand import END_MESSAGE, merge_session
-from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder
+from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder, aufgabe_fuer_diese_antwort
 from .parser import Line, answer_word, parse_reply, wortfrage
 from .privacy import braucht_schutzpruefung, filter_text, looks_like_manipulation
 from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
@@ -93,6 +94,7 @@ class Session:
     turns_since_exercise: int = 0  # child turns since the last exercise (or exercise hint)
     exercises_given: int = 0
     exercise_scored: bool = True  # result of the last exercise already counted
+    schutz_folge: bool = False  # a protective answer was given in this session (prompt section 7)
     child_turns: int = 0
     seconds: float = 0.0  # counted usage of this session (for dauer_min in the Lernstand)
     finalized: bool = False  # Lernstand written (or not needed)
@@ -341,6 +343,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         has_material = lehrplan["aktiv"] or any(lernstoff.get(k) for k in ("vokabeln", "themen", "grammatik"))
         child_turn = user_text != START_MESSAGE
         frage = wortfrage(user_text) if child_turn else None
+        # After a protective answer the rest of the session stays careful: room for long answers, no exercises.
+        schutz = schutz or sess.schutz_folge
         if child_turn and has_material:
             sess.turns_since_exercise += 1
         # First exercise on the 3rd child turn, then about every 4th (prompt section 12).
@@ -364,18 +368,27 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             # Steer back to today's course topic on the 2nd, 5th, 8th ... child turn (prompt section 14).
             lehrplan_lenken=lehrplan["aktiv"] and child_turn and (sess.child_turns + 1) % 3 == 2,
             schutz_pruefen=schutz,
+            heute=heute_dran(lehrplan, app.state.katalog),
+            einstieg=not child_turn,
         )
         if due:
             sess.turns_since_exercise = 0
             sess.exercises_given += 1
             sess.exercise_scored = False
-        messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": user_text}]
+        aufgabe = aufgabe_fuer_diese_antwort(system)
+        aktuell = f"{user_text}\n\n{aufgabe}" if aufgabe else user_text  # only for this call, not the history
+        messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": aktuell}]
         if messages[0]["role"] != "user":
             messages = messages[1:]
         try:
             # A protective answer (help number, adult) must not be cut off by the short answer limit.
             result = await (llm_client.complete(system, messages, max_tokens=max(s.max_tokens, SCHUTZ_MAX_TOKENS))
                             if schutz else llm_client.complete(system, messages))
+            # Safety net: a protective answer that the pre-filter did not expect and the short limit cut off
+            # (prompt: "META: SCHUTZ" is the first line) is asked again with enough room.
+            if not schutz and result.stop_reason == "max_tokens" and re.search(r"^\s*META:\s*SCHUTZ", result.text, re.M):
+                log.info("chat schutz_nachfrage")
+                result = await llm_client.complete(system, messages, max_tokens=max(s.max_tokens, SCHUTZ_MAX_TOKENS))
         except LLMError:
             return FALLBACK_LINES["error"]
 
@@ -387,6 +400,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off)
         if "schutz" not in parsed.meta:  # only a protective answer may be longer than usual
             parsed = parse_reply(result.text, s.max_visible_lines, cut_off=cut_off)
+        else:
+            sess.schutz_folge = True
         if frage and not parsed.woerter:
             # The child asked for a word but the model left out the WORT line (prompt section 13).
             paar = answer_word(parsed.lines, frage)
@@ -443,6 +458,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         vorfilter = looks_like_manipulation(text)
         schutz = braucht_schutzpruefung(text)
         safe_text = filter_text(text, app.state.config.get().get("sperrliste") or [])
+        # Only the app may speak as "[Laufzeitumgebung: ...]" (system prompt, before section 0).
+        safe_text = re.sub(r"\[\s*laufzeit\w*", "(Laufzeit", safe_text, flags=re.IGNORECASE)
         lines = await _ask_emily(sess, safe_text, vorfilter, schutz)
         sess.child_turns += 1
         reply = _remember_reply(sess, lines)

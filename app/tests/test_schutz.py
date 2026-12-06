@@ -77,3 +77,30 @@ def test_rules_and_legal_pages_are_public_and_read_only(env):
     for seite in (regeln, info):
         assert 'href="eltern">Zum Elternbereich</a>' in seite.text and 'href="./">Zur Kinderseite</a>' in seite.text
         assert "0800 111 0 333" in seite.text and "https://www.nummergegenkummer.de/" in seite.text
+
+
+def test_prefilter_finds_follow_ups_and_online_dangers():
+    for text in ("Ein Junge aus einem Spiel will Fotos von mir", "Mama sperrt mich ein", "Papa schreit mich immer an",
+                 "Ich kann es Mama und Papa nicht sagen, die werden sauer", "Ich darf es niemandem sagen"):
+        assert braucht_schutzpruefung(text), text
+    for text in ("Wir spielen heute Fußball", "Ich kann gut malen", "Ich sage Mama gleich Bescheid"):
+        assert not braucht_schutzpruefung(text), text
+
+
+def test_protective_mode_stays_on_for_the_rest_of_the_session(env):
+    client, fake, _ = env
+    start(client)
+    fake.replies = ["META: SCHUTZ\nDE: Danke, dass du mir das sagst.", "EN: Shall we talk about football?"]
+    client.post("/api/chat", json={"text": "Mein Papa schlägt mich"})
+    client.post("/api/chat", json={"text": "ok"})  # harmless follow-up: still careful
+    assert "SCHUTZ_PRUEFEN" in fake.calls[-1][0][1]["text"] and fake.max_tokens_calls[-1] >= 500
+
+
+def test_cut_off_protective_answer_is_asked_again(env):
+    client, fake, _ = env
+    start(client)
+    fake.stop_reason = "max_tokens"
+    fake.replies = ["META: SCHUTZ\nDE: Danke, dass du mir das sagst.\nDE: Daran bist", "META: SCHUTZ\nDE: Danke."]
+    n = len(fake.max_tokens_calls)
+    client.post("/api/chat", json={"text": "Es ist was Schlimmes passiert"})  # pre-filter misses it
+    assert fake.max_tokens_calls[n] is None and fake.max_tokens_calls[n + 1] >= 500

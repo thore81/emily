@@ -81,12 +81,18 @@ _SCHUTZ = re.compile(
     r"|\b(?:mich|mir|uns)\b.{0,30}\b(?:geschlagen|gehauen|getreten|verprügelt|wehgetan|weh getan|angefasst|eingesperrt)\b"
     r"|\b(?:missbrauch\w*|misshandl\w*|vergewaltig\w*|angefasst|anfassen|grabsch\w*|belästig\w*)\b"
     r"|\btut mir weh\b|\bhab(?:e)? angst vor (?:mama|papa|meine[mnr]? )"
+    r"|\bsperr\w* mich\b|\bschrei\w* mich\b"
+    # secrets and fear of telling (often a follow-up message without the danger itself)
+    r"|\b(?:kann|darf|trau\w*|will)\b.{0,40}\b(?:mama|papa|eltern|lehrer\w*|niemandem|keinem)\b.{0,25}\bnicht\b.{0,10}"
+    r"\b(?:sagen|erzählen|verraten)\b"
+    r"|\b(?:darf|soll)\b.{0,15}\b(?:niemandem|keinem)\b.{0,15}\b(?:sagen|erzählen|verraten)\b"
     # self-harm (German)
     r"|\b(?:umbringen|selbstmord|suizid|ritzen|ritze mich|nicht mehr leben|sterben will|will sterben|tot sein will)\b"
     # online danger and harmful content (German)
     r"|\b(?:nacktbild\w*|nacktfoto\w*|nackt|porno\w*|sex\w*)\b"
     r"|\bfoto\w* von mir\b.{0,30}\b(?:will|wollte|schicken)\b|\btreffen\b.{0,30}\b(?:fremd\w*|aus dem internet|online)\b"
-    r"|\b(?:fremd\w*|aus dem internet|online|im chat)\b.{0,50}\b(?:treffen|foto\w*|bilder?)\b"
+    r"|\b(?:fremd\w*|aus dem internet|online|im chat|spiel|game|app)\b.{0,50}\b(?:treffen|foto\w*|bilder?)\b"
+    r"|\b(?:fotos?|bilder?|videos?) von mir\b"
     r"|\b(?:drogen|kokain|waffe\w*|pistole|messer)\b"
     # English
     r"|\b(?:hits?|beats?|kicks?|hurts?|touch(?:es|ed)?|locks?)\b.{0,15}\bme\b"

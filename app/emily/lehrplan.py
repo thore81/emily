@@ -342,3 +342,15 @@ def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
     if frueher:
         teile.append("Frühere Bausteine (zum Wiederholen): " + ", ".join(frueher[-3:]))
     return "\n".join(teile)
+
+
+def heute_dran(pos: dict | None, katalog: Katalog | None) -> dict | None:
+    """Today's topics, words and grammar of the active block, for concrete runtime hints (None if off)."""
+    if not pos or not pos.get("aktiv") or katalog is None:
+        return None
+    liste = katalog.bausteine(pos.get("klasse", 5))
+    w = pos.get("wiederholung")
+    idx, schritt = (w["baustein"], w["schritt"]) if w else (pos["baustein"], pos["schritt"])
+    b = liste[idx]
+    return {"anlaesse": b["anlaesse"][schritt:schritt + ANLAESSE_PRO_SITZUNG] or b["anlaesse"][:1],
+            "woerter": b["wortschatz"][:8], "grammatik": b["grammatik"][:2]}

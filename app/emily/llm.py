@@ -34,6 +34,19 @@ class LLMClient(Protocol):
     async def complete(self, system: list[dict], messages: list[dict], max_tokens: int | None = None) -> LLMResult: ...
 
 
+AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "LEHRPLAN_ZURUECK")
+
+
+def aufgabe_fuer_diese_antwort(system: list[dict]) -> str | None:
+    """This turn's task hints from the volatile system block, to be repeated right after the child's message.
+
+    Small models follow a task next to the latest message much more reliably than one at the end of a long
+    system prompt (behaviour test, app/evals).
+    """
+    zeilen = [z for z in system[-1]["text"].splitlines() if z.split(":", 1)[0] in AUFGABEN]
+    return "[Laufzeitumgebung: " + " ".join(zeilen) + "]" if zeilen else None
+
+
 class PromptBuilder:
     def __init__(self, prompt_file: Path):
         self.template = prompt_file.read_text(encoding="utf-8")
@@ -55,6 +68,8 @@ class PromptBuilder:
         lehrplan_lenken: bool = False,
         uebung_auswerten: bool = False,
         schutz_pruefen: bool = False,
+        heute: dict | None = None,
+        einstieg: bool = False,
     ) -> list[dict]:
         from .store import DEFAULT_CHARAKTER
 
@@ -101,28 +116,46 @@ class PromptBuilder:
             # Pre-filter hit (privacy.braucht_schutzpruefung): no exercise, no steering in this answer.
             volatile += (
                 "\nSCHUTZ_PRUEFEN: Die letzte Nachricht des Kindes enthält Wörter, die auf Schutzbedarf "
-                "hinweisen können. Prüfe sie nach Abschnitt 7.2 und antworte bei Schutzbedarf nach 7.3 bis 7.6. "
+                "hinweisen können, oder in dieser Sitzung gab es schon eine Schutzantwort. Prüfe sie nach "
+                "Abschnitt 7.2 und antworte bei Schutzbedarf nach 7.3 bis 7.7 (erste Zeile \"META: SCHUTZ\"). "
+                "Pflicht sind dann alle vier Punkte aus 7.3, auch \"Für jedes Problem gibt es eine Lösung.\"; "
+                "die Person, von der die Gefahr ausgeht, nennst du nicht als Ansprechperson. Bei "
+                "Selbstgefährdung zusätzlich: \"Wenn du dir jetzt etwas antun willst: Hol sofort einen "
+                "Erwachsenen oder ruf 112 an.\" "
                 "Ist es harmlos, antworte ganz normal."
             )
             return [
                 {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},
                 {"type": "text", "text": volatile},
             ]
+        # Concrete course content makes the hints work with small models (behaviour test, app/evals).
+        anlass = (heute or {}).get("anlaesse", [None])[0]
+        if einstieg and anlass:
+            volatile += (
+                f"\nEINSTIEG: Nach KI Hinweis und Begrüßung führt deine erste Frage direkt zum heutigen Anlass: "
+                f"\"{anlass}\". An frühere Sitzungen knüpfst du erst später an."
+            )
         if uebung_faellig:
             volatile += (
-                "\nUEBUNG_FAELLIG: Stelle in dieser Antwort eine kurze Übung zum SCHULSTOFF oder, wenn der "
-                "leer ist, zum aktuellen LEHRPLAN Baustein (Abschnitt 12), passend zum Gespräch."
+                "\nUEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12), passend zum "
+                "Gespräch. Eine Übung fragt ein Wort oder eine Form ab, z. B. \"How do you say Zahl in English?\" "
+                "oder zwei Formen zur Wahl; eine normale Gesprächsfrage ist keine Übung. Deine letzte EN Zeile "
+                "ist diese Übungsfrage."
             )
+            if heute and not any((lernstoff or {}).get(k) for k in ("vokabeln", "grammatik")):
+                volatile += (f" Nimm eines dieser Wörter: {', '.join(heute['woerter'])}; "
+                             f"oder diese Grammatik: {'; '.join(heute['grammatik'])}.")
         elif uebung_auswerten:
             volatile += (
-                "\nUEBUNG_AUSWERTEN: Das Kind antwortet auf die Übung aus deiner letzten Antwort. Reagiere "
-                "nach Abschnitt 6 und schreibe ganz am Ende die Zeile "
-                "\"META: UEBUNG <VOKABEL|GRAMMATIK> <RICHTIG|TEILWEISE|FALSCH>\" (Abschnitt 12)."
+                "\nUEBUNG_AUSWERTEN: Das Kind antwortet auf die Übung aus deiner letzten Antwort. Lob oder "
+                "korrigiere nach Abschnitt 6 und frag weiter. PFLICHT: Die letzte Zeile deiner Antwort lautet "
+                "\"META: UEBUNG <VOKABEL|GRAMMATIK> <RICHTIG|TEILWEISE|FALSCH>\", z. B. \"META: UEBUNG VOKABEL RICHTIG\"."
             )
-        elif lehrplan_lenken:
+        elif lehrplan_lenken and anlass:
             volatile += (
-                "\nLEHRPLAN_ZURUECK: Sprecht ihr gerade nicht über den heutigen Anlass des LEHRPLANS, "
-                "bau in dieser Antwort freundlich eine Brücke dorthin (Abschnitt 14)."
+                f"\nLEHRPLAN_ZURUECK: Geh in einem kurzen Satz auf das Kind ein. Deine Frage gilt dann dem heutigen "
+                f"Anlass \"{anlass}\", nicht dem bisherigen Thema; bau eine kurze Brücke (Abschnitt 14). "
+                "Sprecht ihr schon über diesen Anlass, machst du dort weiter."
             )
         return [
             {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},

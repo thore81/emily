@@ -628,7 +628,7 @@ Der Abschnitt „Schutz des Kindes“ im Prompt hat Vorrang vor allem anderen, a
 * nennt sie bei akuter Gefahr 112 und 110;
 * fragt sie nicht nach Einzelheiten und verspricht nie, etwas geheim zu halten.
 
-Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht_schutzpruefung` in `app/emily/privacy.py`). Dann bekommt Emily den Hinweis `SCHUTZ_PRUEFEN`, es gibt in dieser Antwort keine Übung, und die Antwort darf länger sein als sonst, damit die Nummer nicht abgeschnitten wird. Solche Antworten werden weder gezählt noch den Eltern gezeigt, denn die Sorge kann auch die Familie betreffen, und nichts davon kommt in den Lernstand. EMILY ist kein Krisendienst.
+Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht_schutzpruefung` in `app/emily/privacy.py`). Dann bekommt Emily den Hinweis `SCHUTZ_PRUEFEN`, es gibt in dieser Antwort keine Übung, und die Antwort darf länger sein als sonst, damit die Nummer nicht abgeschnitten wird. Hat Emily einmal so geantwortet, bleibt dieser vorsichtige Modus für den Rest der Sitzung an, denn Nachfragen („Ich kann es Mama nicht sagen“) enthalten oft keine Warnwörter mehr. Erkennt Emily Schutzbedarf, ohne dass der Vorfilter angeschlagen hat, und wird ihre Antwort abgeschnitten, fragt die App ein zweites Mal mit genug Platz. Solche Antworten werden weder gezählt noch den Eltern gezeigt, denn die Sorge kann auch die Familie betreffen, und nichts davon kommt in den Lernstand. EMILY ist kein Krisendienst.
 
 ### Sicherheitsregeln, Impressum und Credits
 
@@ -822,6 +822,16 @@ cd app
 ```powershell
 ..\.venv\Scripts\python -m pytest -q
 ```
+
+### Verhaltenstest mit der echten Claude API
+
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 33 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste und Abwechslung. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+
+```powershell
+cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"
+```
+
+`eval.json` enthält Antworten von Emily; nicht einchecken.
 
 Die Messzeiten der Sprachkette (nur Zeiten, keine Inhalte) stehen in den Logs:
 

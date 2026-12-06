@@ -19,3 +19,6 @@ emily-sicherung-*.json
 lernstand-*.json
 # written at build time (app/emily/version.py)
 app/version.json
+
+# Ergebnisse des Verhaltenstests (enthalten Antworten von Emily)
+eval*.json

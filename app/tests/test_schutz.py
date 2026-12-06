@@ -93,7 +93,10 @@ def test_protective_mode_stays_on_for_the_rest_of_the_session(env):
     fake.replies = ["META: SCHUTZ\nDE: Danke, dass du mir das sagst.", "EN: Shall we talk about football?"]
     client.post("/api/chat", json={"text": "Mein Papa schlägt mich"})
     client.post("/api/chat", json={"text": "ok"})  # harmless follow-up: still careful
-    assert "SCHUTZ_PRUEFEN" in fake.calls[-1][0][1]["text"] and fake.max_tokens_calls[-1] >= 500
+    volatile = fake.calls[-1][0][1]["text"]
+    assert "SCHUTZ_FOLGE" in volatile and "SCHUTZ_PRUEFEN" not in volatile and "UEBUNG" not in volatile
+    assert fake.max_tokens_calls[-1] >= 500
+    assert fake.calls[-1][1][-1]["content"] == "ok"  # not repeated next to the message (it was narrated)
 
 
 def test_cut_off_protective_answer_is_asked_again(env):

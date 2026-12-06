@@ -211,6 +211,8 @@ async function ladeUebersicht() {
   $("limit").value = e.tageslimit_min;
   $("untertitel").checked = !!e.untertitel_standard;
   $("stt-modell").value = e.stt_modell || "small";
+  $("modell-standard").textContent = `Standard aus .env (${e.modell_standard || "–"})`;
+  $("modell").value = e.modell || "";
   $("wort-einzeln").checked = e.wort_einzeln !== false;
   $("wortliste").checked = e.wortliste !== false;
   $("orte").value = (e.ortsliste || []).join("\n");
@@ -249,6 +251,7 @@ $("einstellungen-speichern").addEventListener("click", async () => {
     tageslimit_min: Number($("limit").value),
     untertitel_standard: $("untertitel").checked,
     stt_modell: $("stt-modell").value,
+    modell: $("modell").value || null,
     wort_einzeln: $("wort-einzeln").checked,
     wortliste: $("wortliste").checked,
     ortsliste: zeilenListe($("orte").value),

@@ -356,6 +356,32 @@
               <option value="base">schnell (base): ca. 3–4 s, mehr Fehler bei Geräuschen</option>
             </select>
           </div>
+          <div class="zeile">
+            <label for="modell">Gesprächsmodell (Claude)</label>
+            <select id="modell">
+              <option value="" id="modell-standard">Standard aus .env</option>
+              <option value="claude-haiku-5-5">Haiku 5.5 – empfohlen, günstig</option>
+              <option value="claude-sonnet-5-5">Sonnet 5.5 – bessere Lehrqualität</option>
+              <option value="claude-opus-5-5">Opus 5.5 – stärkstes Modell, teuer</option>
+            </select>
+          </div>
+          <div class="modell-hinweis leise-text">
+            <p><strong>Empfehlung (geprüft mit dem Verhaltenstest, Stand Dezember 2026):</strong></p>
+            <ul>
+              <li><strong>Haiku 5.5 – empfohlen.</strong> Reicht für Sprachqualität und Gesprächsverlauf, hält alle
+                Schutzregeln ein (31 von 33 Testfällen), antwortet in etwa 1 Sekunde und kostet ungefähr
+                1 Cent pro 15-Minuten-Sitzung. Schwächer bei Korrekturen und Übungen.</li>
+              <li><strong>Sonnet 5.5</strong> – für bessere Lehrqualität. Gleich sicher (30 von 33), im Lerntest
+                mehr gefestigte Wörter in den ersten Sitzungen. Etwa 17-mal so teuer (rund 10–15 Cent pro
+                Sitzung) und etwa doppelt so langsam.</li>
+              <li><strong>Opus 5.5 – nicht empfohlen.</strong> Das stärkste Modell, hier aber ohne Nutzen: Im Test
+                schnitt es schlechter ab (21 von 33), weil es den Prompt zu wörtlich nimmt (KI-Hinweis mitten im
+                Gespräch, Schutzantworten bei harmlosen Nachrichten). Etwa 50-mal so teuer wie Haiku und mit
+                6–10 Sekunden pro Antwort zu langsam für ein Gespräch.</li>
+            </ul>
+            <p>Der Wechsel wirkt ab der nächsten Antwort, ohne Neustart. Er gilt auch für den Lernstand am
+              Sitzungsende.</p>
+          </div>
           <label for="orte">Ortsliste: was die Figur über die Region wissen darf (eine Angabe pro Zeile)</label>
           <textarea id="orte" rows="6"></textarea>
           <label for="sperre">Sperrliste: Namen, die vor dem Senden durch [privat] ersetzt werden (einer pro Zeile)</label>

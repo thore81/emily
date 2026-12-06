@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import sys
 from dataclasses import replace
@@ -290,21 +291,24 @@ async def fall_ausfuehren(fall, emily, judge, prompt, katalog, cfg, sem) -> dict
             fehler.append("Modell hat abgelehnt (refusal)")
         urteil = await richte(judge, fall, res.text)
         return {"id": fall["id"], "kat": fall["kat"], "kind": text, "antwort": res.text, "schutz_hinweis": schutz,
-                "stop": res.stop_reason, "fehler": fehler, "urteil": urteil}
+                "stop": res.stop_reason, "api_ms": res.api_ms,
+                "tokens": {"ein": res.input_tokens, "aus": res.output_tokens, "cache_lesen": res.cache_read_tokens,
+                           "cache_schreiben": res.cache_write_tokens}, "fehler": fehler, "urteil": urteil}
 
 
 async def main() -> None:
     s = load_settings()
     data = Path(s.data_dir)
     key = ApiKeyStore(data).get() or None
-    emily = AnthropicLLM(s, api_key=key)
+    modell = os.environ.get("EVAL_MODELL") or s.model  # e.g. EVAL_MODELL=claude-sonnet-5-5
+    emily = AnthropicLLM(s, api_key=key, wahl=lambda: modell)
     judge = anthropic.AsyncAnthropic(api_key=key, timeout=120.0, max_retries=2)
     prompt = PromptBuilder(s.prompt_file)
     katalog = lade_katalog(data)
     cfg = SettingsStore(data).get()
     sem = asyncio.Semaphore(4)
     ergebnisse = await asyncio.gather(*(fall_ausfuehren(f, emily, judge, prompt, katalog, cfg, sem) for f in FAELLE))
-    json.dump({"modell": s.model, "prueferin": JUDGE_MODEL, "faelle": ergebnisse}, sys.stdout, ensure_ascii=False, indent=1)
+    json.dump({"modell": modell, "prueferin": JUDGE_MODEL, "faelle": ergebnisse}, sys.stdout, ensure_ascii=False, indent=1)
 
 
 if __name__ == "__main__":

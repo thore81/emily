@@ -83,6 +83,7 @@ class EinstellungenIn(BaseModel):
     stt_modell: str = Field(default="small", pattern="^(base|small)$")
     wort_einzeln: bool = True
     wortliste: bool = True
+    modell: str | None = Field(default=None, pattern=r"^claude-(haiku|sonnet|opus)-5-5$")
 
 
 class AusnahmeIn(BaseModel):
@@ -224,6 +225,7 @@ def _einstellungen_werte(body: EinstellungenIn) -> dict:
         "stt_modell": body.stt_modell,
         "wort_einzeln": body.wort_einzeln,
         "wortliste": body.wortliste,
+        "modell": body.modell if body.modell in llm_mod.MODELLE else None,
     }
 
 
@@ -404,7 +406,8 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "version": _version_antwort(s),
             "lernstand": lernstand,
             "einstellungen": {**{k: cfg[k] for k in ("tageslimit_min", "untertitel_standard", "ortsliste", "sperrliste", "wort_einzeln", "wortliste")},
-                              "stt_modell": cfg.get("stt_modell") or s.stt_default},
+                              "stt_modell": cfg.get("stt_modell") or s.stt_default,
+                              "modell": cfg.get("modell"), "modell_standard": s.model},
         }
 
     @app.get("/api/eltern/bericht")
@@ -711,7 +714,8 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
                                            "Claude API?). Er wurde nicht gespeichert."}, status_code=502)
         app.state.api_key.save(body.key)
         if app.state.llm_managed:
-            app.state.llm = llm_mod.AnthropicLLM(s, api_key=body.key)
+            app.state.llm = llm_mod.AnthropicLLM(s, api_key=body.key,
+                                                 wahl=lambda: app.state.config.get().get("modell"))
         log.info("api_key gesetzt")
         return {"ok": True, **key_status()}
 

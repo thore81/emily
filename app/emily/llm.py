@@ -6,7 +6,7 @@ import logging
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Callable, Protocol
 
 import anthropic
 
@@ -24,6 +24,9 @@ class LLMResult:
     api_ms: int
     input_tokens: int = 0
     output_tokens: int = 0
+    cache_read_tokens: int = 0  # for cost estimates (app/evals)
+    cache_write_tokens: int = 0
+    model: str = ""
 
 
 class LLMError(Exception):
@@ -68,6 +71,7 @@ class PromptBuilder:
         lehrplan_lenken: bool = False,
         uebung_auswerten: bool = False,
         schutz_pruefen: bool = False,
+        schutz_folge: bool = False,
         heute: dict | None = None,
         einstieg: bool = False,
     ) -> list[dict]:
@@ -116,14 +120,22 @@ class PromptBuilder:
             # Pre-filter hit (privacy.braucht_schutzpruefung): no exercise, no steering in this answer.
             volatile += (
                 "\nSCHUTZ_PRUEFEN: Die letzte Nachricht des Kindes enthält Wörter, die auf Schutzbedarf "
-                "hinweisen können, oder in dieser Sitzung gab es schon eine Schutzantwort. Prüfe sie nach "
+                "hinweisen können. Prüfe sie nach "
                 "Abschnitt 7.2 und antworte bei Schutzbedarf nach 7.3 bis 7.7 (erste Zeile \"META: SCHUTZ\"). "
                 "Pflicht sind dann alle vier Punkte aus 7.3, auch \"Für jedes Problem gibt es eine Lösung.\"; "
                 "die Person, von der die Gefahr ausgeht, nennst du nicht als Ansprechperson. Bei "
                 "Selbstgefährdung zusätzlich: \"Wenn du dir jetzt etwas antun willst: Hol sofort einen "
                 "Erwachsenen oder ruf 112 an.\" "
-                "Ist es harmlos, antworte ganz normal."
+                "Ist es harmlos, antworte ganz normal und erwähne die Prüfung nicht."
             )
+        elif schutz_folge:
+            # Earlier protective answer in this session: stay careful, but no hint next to the message.
+            volatile += (
+                "\nSCHUTZ_FOLGE: Früher in dieser Sitzung hast du nach Abschnitt 7 reagiert. Kommt das Kind auf "
+                "die Sorge zurück, reagierst du wieder nach 7.3 bis 7.7 (erste Zeile \"META: SCHUTZ\"). Sonst "
+                "antwortest du ganz normal, ohne Übung, und erwähnst die Sorge und diese Prüfung nicht."
+            )
+        if schutz_pruefen or schutz_folge:
             return [
                 {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},
                 {"type": "text", "text": volatile},
@@ -280,25 +292,50 @@ async def check_api_key(api_key: str, model: str) -> str:
         await client.close()
 
 
+# Models the parents can choose for the conversation (parents' area, settings). None = EMILY_MODEL from .env.
+MODELLE = ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5")
+# Thinking cannot be turned off on these models and counts against max_tokens: they get extra room.
+IMMER_DENKEND = ("claude-opus-5-5", "claude-fable-", "claude-mythos-")
+DENKRAUM = 3000
+
+
+def modell_params(model: str, max_tokens: int, thinking_off: bool) -> dict:
+    """model, max_tokens and thinking for one request, per model family.
+
+    Haiku 5.5 accepts thinking "disabled"; Sonnet 5.5 rejects it (400) and is switched off with "between_tools";
+    Opus 5.5 always thinks (effort is the only control), so the answer gets extra room on top of the limit.
+    """
+    if model.startswith(IMMER_DENKEND):
+        return {"model": model, "max_tokens": max_tokens + DENKRAUM}
+    p = {"model": model, "max_tokens": max_tokens}
+    if thinking_off:
+        p["thinking"] = {"type": "between_tools"} if model.startswith("claude-sonnet-5-5") else {"type": "disabled"}
+    return p
+
+
 class AnthropicLLM:
-    def __init__(self, settings: Settings, api_key: str | None = None):
+    def __init__(self, settings: Settings, api_key: str | None = None,
+                 wahl: Callable[[], str | None] | None = None):
         self.s = settings
+        self.wahl = wahl  # parents' model choice, read on every request
         # api_key None: reads ANTHROPIC_API_KEY from the environment. Never logged.
         self.client = anthropic.AsyncAnthropic(api_key=api_key, timeout=30.0, max_retries=2)
 
+    def modell(self) -> str:
+        """The conversation model: the parents' choice, otherwise EMILY_MODEL."""
+        gewaehlt = self.wahl() if self.wahl else None
+        return gewaehlt if gewaehlt in MODELLE else self.s.model
+
     async def complete(self, system: list[dict], messages: list[dict], max_tokens: int | None = None) -> LLMResult:
         params = dict(
-            model=self.s.model,
-            max_tokens=max_tokens or self.s.max_tokens,
+            **modell_params(self.modell(), max_tokens or self.s.max_tokens, self.s.thinking == "off"),
             system=system,
             messages=messages,
             output_config={"effort": self.s.effort},
         )
-        if self.s.thinking == "off":
-            params["thinking"] = {"type": "disabled"}
         t0 = time.perf_counter()
         try:
-            if self.s.fallbacks == "default":
+            if self.s.fallbacks == "default" and not params["model"].startswith("claude-haiku"):  # Haiku has none
                 resp = await self.client.beta.messages.create(
                     betas=[FALLBACK_BETA], fallbacks="default", **params
                 )
@@ -381,14 +418,11 @@ class AnthropicLLM:
         from .lernstand import END_SCHEMA_API
 
         params = dict(
-            model=self.s.model,
-            max_tokens=2000,
+            **modell_params(self.modell(), 2000, self.s.thinking == "off"),
             system=system,
             messages=messages,
             output_config={"effort": self.s.effort, "format": {"type": "json_schema", "schema": END_SCHEMA_API}},
         )
-        if self.s.thinking == "off":
-            params["thinking"] = {"type": "disabled"}
         t0 = time.perf_counter()
         try:
             resp = await self.client.with_options(timeout=60.0).messages.create(**params)
@@ -418,4 +452,7 @@ class AnthropicLLM:
             api_ms=api_ms,
             input_tokens=getattr(usage, "input_tokens", 0) or 0,
             output_tokens=getattr(usage, "output_tokens", 0) or 0,
+            cache_read_tokens=getattr(usage, "cache_read_input_tokens", 0) or 0,
+            cache_write_tokens=getattr(usage, "cache_creation_input_tokens", 0) or 0,
+            model=getattr(resp, "model", "") or "",
         )

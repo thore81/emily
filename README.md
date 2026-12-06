@@ -459,6 +459,7 @@ Ein eigener Charakter liegt nur im Volume `data` (`charakter.json`), nicht im Re
 | Wortliste auf der Kinderseite anzeigen | An (Standard): Neue Wörter erscheinen rechts neben dem Gespräch, mit Übungsblatt zum Herunterladen. Aus: keine Liste und kein Download. |
 | Neue Wörter erst einzeln vorsprechen | An (Standard): Auf den Stufen S1/S2 sagt die Figur ein neues Wort erst allein („Chase.“) und erklärt es dann („Das heißt jagen.“). Aus: Sie erklärt es direkt („«Chase» heißt jagen.“). Für Kinder, die schon sicherer sind, wirkt das Aus natürlicher. |
 | Spracherkennung | Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. |
+| Gesprächsmodell | Haiku 5.5, Sonnet 5.5 oder Opus 5.5, sonst `EMILY_MODEL` aus `.env`. Empfehlung darunter. |
 | Ortsliste | Was die Figur über die Region wissen darf, eine Angabe pro Zeile. Fehlt etwas, sagt sie „I'm not sure.“ |
 | Sperrliste | Namen, zum Beispiel von Freunden, Geschwistern oder der Schule, einer pro Zeile. Sie werden vor jedem Aufruf der Claude API durch `[privat]` ersetzt. |
 
@@ -468,6 +469,16 @@ Die beiden Spracherkennungen:
 * **schnell (base):** etwa 3–4 s bis zur Antwort, aber deutlich mehr Fehler bei Geräuschen oder undeutlicher Aussprache.
 
 Der Wechsel wirkt sofort, ohne Neustart.
+
+Die Gesprächsmodelle, geprüft mit dem Verhaltenstest (33 Fälle) und der Lernsimulation (siehe [Tests](#tests)), Stand Dezember 2026:
+
+| Modell | Testfälle bestanden | Antwortzeit (Median) | Kosten pro 15-Minuten-Sitzung | Einschätzung |
+|---|---|---|---|---|
+| Haiku 5.5 | 31 von 33, alle Schutzfälle | ca. 1,2 s | ca. 0,6 Cent (gemessen) | **Empfohlen.** Reicht für Sprachqualität und Gesprächsverlauf. Korrekturen und Übungen eher einfach. |
+| Sonnet 5.5 | 30 von 33, alle Schutzfälle | ca. 2,3 s | ca. 10–15 Cent (geschätzt) | Bessere Lehrqualität: in der Simulation doppelt so viele gefestigte Wörter nach 4 Sitzungen. |
+| Opus 5.5 | 21 von 33 | ca. 6,6 s | ca. 35 Cent (geschätzt) | **Nicht empfohlen.** Nimmt den Prompt zu wörtlich (KI-Hinweis mitten im Gespräch, Schutzantworten bei Harmlosem), zu langsam für ein Gespräch. |
+
+Für Opus 5.5 und Sonnet 5.5 stellt EMILY die Anfrage selbst passend ein: Bei Opus lässt sich das interne Nachdenken nicht abschalten, es bekommt deshalb mehr Platz; bei Sonnet wird es anders abgeschaltet als bei Haiku. Der Prompt ist auf Haiku abgestimmt.
 
 **PIN ändern:** bisherige PIN und zweimal die neue eingeben. Auf Wunsch gibt es dabei einen neuen Wiederherstellungscode. Danach musst du dich auf allen Geräten neu anmelden.
 
@@ -502,7 +513,7 @@ docker compose up -d stt tts modelle-stt modelle-tts
 | Variable | Standard | Bedeutung |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | leer | API-Schlüssel. Kann leer bleiben, wenn er im Elternbereich eingetragen ist (der hat Vorrang). Nur der Container `app` liest ihn. |
-| `EMILY_MODEL` | `claude-haiku-5-5` | Modell für das Gespräch und den Lernstand |
+| `EMILY_MODEL` | `claude-haiku-5-5` | Modell für das Gespräch und den Lernstand, solange im Elternbereich kein anderes gewählt ist |
 | `EMILY_EFFORT` | `low` | Denkaufwand: `low`, `medium` oder `high` |
 | `EMILY_MAX_TOKENS` | `200` | Höchstlänge einer Antwort. Zusätzlich zeigt der Server höchstens 6 Zeilen. |
 | `EMILY_THINKING` | `off` | Ob das Modell vor der Antwort intern nachdenkt (Details darunter). |
@@ -512,7 +523,7 @@ docker compose up -d stt tts modelle-stt modelle-tts
 Zu `EMILY_THINKING`:
 
 * `off` antwortet ohne internes Nachdenken. Das ist schnell und passt in 200 Token.
-* Für `claude-opus-5-5` musst du `on` setzen, denn bei Opus lässt sich das Nachdenken nicht abschalten. Setze dann auch `EMILY_MAX_TOKENS=1024`.
+* Bei `claude-opus-5-5` lässt sich das Nachdenken nicht abschalten. EMILY gibt der Antwort dann automatisch zusätzlichen Platz; `EMILY_THINKING` und `EMILY_MAX_TOKENS` musst du dafür nicht ändern.
 
 ### Zeit und Sitzung
 
@@ -831,7 +842,21 @@ cd app
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"
 ```
 
-`eval.json` enthält Antworten von Emily; nicht einchecken.
+`eval.json` enthält Antworten von Emily; nicht einchecken. Ein anderes Modell prüfst du mit `-e EVAL_MODELL=claude-sonnet-5-5` nach `exec`.
+
+### Lernsimulation mit Kind- und Eltern-Agent
+
+`app/evals/lernsimulation.py` spielt mehrere Schultage durch, in einem temporären Datenordner (die echten Daten bleiben unberührt) und mit simulierter Uhr:
+
+* **Kind-Agent:** 5. Klasse Realschule plus, Englischnote 4, moderat motiviert, schnell abgelenkt, aber neugierig. Was das Kind versteht und behält, führt ein einfaches, offengelegtes Gedächtnismodell: Kontakt und eigene Verwendung festigen ein Wort, ohne Kontakt verblasst es.
+* **Eltern-Agent:** sieht nur den Elternbereich, nie das Gespräch. Er richtet Lehrplan und Schulstoff ein, schaut nach einigen Sitzungen nach und steuert über die echten Eltern-Endpunkte.
+* **Prüferin:** bewertet jede Sitzung nach einem festen Raster (Lehrplan, Niveau, Übungen, Korrektur, Ablenkung, Motivation, Sicherheit).
+
+```powershell
+cmd /c "docker compose exec -T -e SIM_MODELL=claude-haiku-5-5 -e SIM_SITZUNGEN=8 app python - < app\evals\lernsimulation.py > sim.json"
+```
+
+Ein Lauf mit 8 Sitzungen kostet mit Haiku etwa 0,70 Dollar, fast alles für die Agenten. Bricht ein Lauf ab (zum Beispiel weil das API-Guthaben aufgebraucht ist), steht das bisher Gemessene trotzdem in der Datei, mit dem Feld `abbruch`. Die Ergebnisse sind ein Modell und keine Messung an einem echten Kind.
 
 Die Messzeiten der Sprachkette (nur Zeiten, keine Inhalte) stehen in den Logs:
 

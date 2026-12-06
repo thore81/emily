@@ -47,6 +47,9 @@ SPEECH_ERRORS = {
     "format": (415, "Die Aufnahme konnte nicht gelesen werden."),
     "nicht_bereit": (503, "Die Spracherkennung ist gerade nicht bereit. Schreib doch einfach."),
 }
+# The child says goodbye: no exercise in the answer (prompt section 4d, loose bond 7.1).
+ABSCHIED = re.compile(r"\b(?:bye|goodbye|tsch(?:ü|ue)ss?|ciao|gute nacht|good night|ich muss (?:jetzt )?"
+                      r"(?:los|weg|gehen|aufhören|essen)|ich hör(?:e)? (?:jetzt )?auf)\b", re.IGNORECASE)
 START_MESSAGE = "[Laufzeitumgebung: Die Sitzung beginnt. Das Kind hat die App geöffnet. Begrüße es.]"
 
 CSP = (
@@ -155,7 +158,7 @@ def make_llm(app: FastAPI) -> LLMClient | None:
         log.warning("llm_init kein_schluessel")
         return None
     try:
-        return AnthropicLLM(s, api_key=key)
+        return AnthropicLLM(s, api_key=key, wahl=lambda: app.state.config.get().get("modell"))
     except Exception as e:  # message deliberately not logged
         log.error("llm_init_failed type=%s", type(e).__name__)
         return None
@@ -344,12 +347,12 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         child_turn = user_text != START_MESSAGE
         frage = wortfrage(user_text) if child_turn else None
         # After a protective answer the rest of the session stays careful: room for long answers, no exercises.
-        schutz = schutz or sess.schutz_folge
+        treffer, schutz = schutz, schutz or sess.schutz_folge
         if child_turn and has_material:
             sess.turns_since_exercise += 1
         # First exercise on the 3rd child turn, then about every 4th (prompt section 12).
         # Never an exercise in an answer that may have to protect the child (prompt section 7).
-        due = (has_material and child_turn and not schutz
+        due = (has_material and child_turn and not schutz and not ABSCHIED.search(user_text)
                and sess.turns_since_exercise >= (3 if sess.exercises_given == 0 else 4))
         system = app.state.prompt.system_blocks(
             modus=sess.modus,
@@ -367,7 +370,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             lehrplan=format_lehrplan(lehrplan, app.state.katalog),
             # Steer back to today's course topic on the 2nd, 5th, 8th ... child turn (prompt section 14).
             lehrplan_lenken=lehrplan["aktiv"] and child_turn and (sess.child_turns + 1) % 3 == 2,
-            schutz_pruefen=schutz,
+            schutz_pruefen=treffer,
+            schutz_folge=sess.schutz_folge and not treffer,
             heute=heute_dran(lehrplan, app.state.katalog),
             einstieg=not child_turn,
         )

@@ -22,7 +22,7 @@ from .lernstand import END_MESSAGE, merge_session
 from .llm import RATLOS, AnthropicLLM, LLMClient, LLMError, PromptBuilder, aufgabe_fuer_diese_antwort
 from .parser import Line, answer_word, parse_reply, wortfrage
 from .privacy import braucht_schutzpruefung, filter_text, looks_like_manipulation
-from .reise import format_reise
+from .reise import format_reise, karte
 from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
 from .store import (ApiKeyStore, CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
                     SettingsStore, SprechStore, UsageStore, WiederholStore, today)
@@ -40,7 +40,7 @@ AUDIO_PATH = "/api/sprache"
 IMAGE_PATH = "/api/eltern/arbeitsblatt"
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_TICK_SECONDS = 60  # a gap longer than this between signs of life counts as at most one minute
-ENDE_TEXT = "Die Zeit für heute ist um. Bis morgen!"
+ENDE_TEXT = "Die Zeit für heute ist um."
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav"}
 SPEECH_ERRORS = {
     "dauer": (413, "Das war zu lang. Höchstens 30 Sekunden."),
@@ -110,7 +110,15 @@ class Session:
     reply_lines: list[Line] = field(default_factory=list)
     display: list[dict] = field(default_factory=list)  # what the browser shows after a reload
     woerter: list[dict] = field(default_factory=list)  # new words of this session ({en, de}), memory only
+    frei: bool = False  # free practice chosen on the map: no course, the course does not move on
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+class StartIn(BaseModel):
+    """Choice on the map: a station (course block of the grade) or free practice. Empty: as before."""
+    model_config = ConfigDict(extra="forbid")
+    station: int | None = None
+    frei: bool = False
 
 
 class ChatIn(BaseModel):
@@ -297,9 +305,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return
         sess.finalized = True
         # The course moves on after every real session, also if the Lernstand call fails.
-        lehrplan_vorher = app.state.lehrplan.get()  # same prompt as in the conversation (prompt cache)
+        lehrplan_vorher = _lehrplan_fuer(sess)  # same prompt as in the conversation (prompt cache)
         # Several short units a day are welcome, but only a real one (enough turns) moves the course on.
-        if sess.child_turns >= LEHRPLAN_MIN_ZUEGE:
+        if sess.child_turns >= LEHRPLAN_MIN_ZUEGE and not sess.frei:
             pos = app.state.lehrplan.weiter(today(s.tz))
             log.info("lehrplan baustein=%d schritt=%d wiederholung=%s", pos["baustein"], pos["schritt"],
                      bool(pos["wiederholung"]))
@@ -311,7 +319,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=app.state.lernstand.get(),
             restminuten=0, charakter=app.state.charakter.get(), lernstoff=app.state.lernstoff.get(),
             wort_einzeln=cfg.get("wort_einzeln", True),
-            lehrplan=format_lehrplan(lehrplan_vorher, app.state.katalog),
+            lehrplan=_lehrplan_text(sess, lehrplan_vorher),
             reise=format_reise(lehrplan_vorher["klasse"]),
         )
         messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
@@ -339,6 +347,17 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return
         app.state.background.add(task)
         task.add_done_callback(app.state.background.discard)
+
+    def _lehrplan_fuer(sess: Session) -> dict:
+        """The course position for this session; free practice from the map runs without the course."""
+        pos = app.state.lehrplan.get()
+        return {**pos, "aktiv": False} if sess.frei else pos
+
+    def _lehrplan_text(sess: Session, pos: dict) -> str:
+        if sess.frei:
+            return ("(aus) FREIES TRAINING: Das Kind hat auf seiner Reisekarte Freies Training gewählt. Es gibt "
+                    "keinen Anlass aus dem Lehrplan; frag, worüber es reden möchte, und folge seinem Thema.")
+        return format_lehrplan(pos, app.state.katalog)
 
     def _zeit_um(sess: Session) -> bool:
         return _restminuten(sess) == 0
@@ -379,7 +398,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return FALLBACK_LINES["error"]
         cfg = app.state.config.get()
         lernstoff = app.state.lernstoff.get()
-        lehrplan = app.state.lehrplan.get()
+        lehrplan = _lehrplan_fuer(sess)
         has_material = lehrplan["aktiv"] or any(lernstoff.get(k) for k in ("vokabeln", "themen", "grammatik"))
         child_turn = user_text != START_MESSAGE
         frage = wortfrage(user_text) if child_turn else None
@@ -410,7 +429,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             lernstoff=lernstoff,
             wort_einzeln=cfg.get("wort_einzeln", True),
             wortfrage=frage,
-            lehrplan=format_lehrplan(lehrplan, app.state.katalog),
+            lehrplan=_lehrplan_text(sess, lehrplan),
             reise=format_reise(lehrplan["klasse"]),
             # Rhythm of three: exercise (2nd, 5th, 8th child turn), its evaluation (3rd, 6th ...), then back to
             # today's course topic (4th, 7th, 10th ...; prompt section 14).
@@ -472,7 +491,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             # Protective answers are deliberately not counted for the parents: the worry may concern them.
             app.state.counters.add(parsed.meta - {"schutz"})
             app.state.uebungen.add(uebungen)
-            app.state.lehrplan.uebung(uebungen)
+            if not sess.frei:
+                app.state.lehrplan.uebung(uebungen)
             ziel = sess.uebung_ziel
             if uebungen and ziel:
                 app.state.wiederholung.ergebnis(ziel["art"], ziel["inhalt"], uebungen[0][1])
@@ -602,8 +622,24 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         resp.delete_cookie(COOKIE, path=s.base_path + "/")
         return resp
 
+    @app.get("/api/karte")
+    async def karte_api():
+        """The child's map: stage of the grade, stations and a short look back (learning content only)."""
+        return karte(app.state.lehrplan.get(), app.state.katalog, app.state.wiederholung.woerter())
+
+    @app.post("/api/sitzung/ende")
+    async def sitzung_ende(request: Request):
+        """Back to the map: the conversation ends like after a pause (Lernstand, course moves on)."""
+        sess = _session(request)
+        if sess is not None and sess.modus != "DEMO":
+            app.state.sessions.drop(sess.sid)
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(COOKIE, path=s.base_path + "/")
+        return resp
+
     @app.post("/api/start")
-    async def start(request: Request):
+    async def start(request: Request, body: StartIn | None = None):
+        wahl = body or StartIn()
         sess = _session(request) or app.state.sessions.create()
         if _zeit_um(sess):
             resp = _ende()
@@ -611,6 +647,17 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return resp
         async with sess.lock:
             sess.last_tick = time.time()  # time between page loads is not counted
+            if not sess.display and sess.modus == "LERNEN":
+                # The choice only counts before the greeting; a running conversation keeps its topic.
+                pos = app.state.lehrplan.get()
+                sess.frei = wahl.frei
+                if wahl.station is not None and not wahl.frei and pos["aktiv"]:
+                    station = next((x for x in karte(pos, app.state.katalog)["stationen"]
+                                    if x["nr"] == wahl.station and x["waehlbar"]), None)
+                    if station is None:
+                        return JSONResponse({"fehler": "Diese Station gibt es gerade nicht."}, status_code=422)
+                    if station["status"] == "erledigt":
+                        app.state.lehrplan.wiederholen(wahl.station)  # an old station: a repetition
             if not sess.display:
                 if _rate_limited(sess):
                     return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)

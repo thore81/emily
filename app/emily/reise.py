@@ -85,3 +85,33 @@ def format_reise(klasse: int, reise: dict | None = None) -> str:
     teile.append("Heimat (Leiningerland und Umgebung):")
     teile += [f"- {h['thema']}: {h['text']}" for h in heimatwissen(klasse, reise)]
     return "\n".join(teile)
+
+
+def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> dict:
+    """What the child's map shows: the stage of the grade, its stations (course blocks) and a short look back.
+
+    Only learning content, never conversation content. Done stations can be played again (repetition), the
+    station the course is at starts as usual; later stations are only shown (no locks, no rewards).
+    """
+    klasse = pos.get("klasse", 5)
+    e = etappe(klasse, reise)
+    liste = katalog.bausteine(klasse) if pos.get("aktiv") else []
+    fortschritt = (pos.get("fortschritt") or {}).get(str(klasse), {})
+    w = pos.get("wiederholung")
+    aktiv = w["baustein"] if w else pos.get("baustein", 0)
+    stationen, zuletzt = [], None
+    for i, b in enumerate(liste):
+        f = fortschritt.get(b["titel"]) or {}
+        erledigt = i < pos.get("baustein", 0) or bool(f.get("abgeschlossen"))
+        status = "aktuell" if i == aktiv else ("erledigt" if erledigt else "kommt")
+        stationen.append({"nr": i, "titel": b["titel"], "status": status,
+                          "wiederholung": status == "aktuell" and bool(w),
+                          "waehlbar": status in ("aktuell", "erledigt")})
+        if f.get("zuletzt") and (zuletzt is None or f["zuletzt"] > zuletzt[0]):
+            zuletzt = (f["zuletzt"], b["titel"])
+    return {
+        "etappe": {"klasse": klasse, "ziel": e["ziel"], "titel": e["titel"], "reise": e["reise"]},
+        "lehrplan": bool(pos.get("aktiv")),
+        "stationen": stationen,
+        "rueckblick": {"zuletzt": zuletzt[1] if zuletzt else None, "woerter": woerter},
+    }

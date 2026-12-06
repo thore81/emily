@@ -1,5 +1,19 @@
 # Offene Ideen
 
+## Bekannte Fehler
+
+- Deutsche Wörter rutschen wieder in englische Zeilen und werden englisch ausgesprochen, z. B. `EN: Let's learn a new word: "to visit" means besuchen.` Früher war das gelöst (Sprachtrennung, Prompt-Abschnitt 5a). Ursache suchen (Prompt, Parser, Laufzeithinweis zur Übung) und mit einem Fall im Verhaltenstest absichern.
+
+## Mein Vokabelbuch
+
+Wörter, nach denen das Kind fragt (Tippen auf ein Wort, „Was heißt …?“), kommen auf eine eigene Liste.
+
+- Emily streut diese Wörter häufiger ein und fragt sie öfter ab als andere, bis sie sicher sitzen.
+- Sicher sitzt ein Wort nach 5 fehlerfreien Abfragen. Danach darf es von der Liste genommen werden.
+- Ein Wort darf jederzeit wieder auf die Liste gesetzt werden (vom Kind und von den Eltern).
+- Kind (Kinderseite, z. B. von der Reisekarte aus) und Eltern (Elternbereich) können die Liste einsehen.
+- Passt zum vorhandenen Wiederholspeicher (Lernkartei mit Boxen) und zur Wortliste der Sitzung; nur Lerninhalte, keine Gesprächsinhalte.
+
 ## Mehrere Kinderprofile
 
 Geschwister sollen EMILY getrennt nutzen können.

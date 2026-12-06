@@ -199,6 +199,8 @@ function zeigeEnde() {
   if (recorder && recorder.state === "recording") { recorder.onstop = null; recorder.stop(); recorder = null; }
   if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
   document.getElementById("gespraech").hidden = true;
+  document.getElementById("karte").hidden = true;
+  document.getElementById("zur-karte").hidden = true;
   document.getElementById("ende").hidden = false;
 }
 
@@ -279,10 +281,10 @@ async function uebungsblatt() {
 
 document.getElementById("woerter-download").addEventListener("click", uebungsblatt);
 
-async function starte() {
+async function starte(wahl) {
   setzeBeschaeftigt(true, `${NAME} kommt …`);
   try {
-    const r = await post("api/start", {});
+    const r = await post("api/start", wahl || {});
     if (r.ok) {
       const v = r.data.verlauf || [];
       zeigeWoerter(r.data.woerter);
@@ -503,8 +505,97 @@ function setzeName(name, geschlecht) {
   document.getElementById("ki-hinweis").textContent = `${NAME} ist eine KI, kein echter Mensch.`;
   document.querySelectorAll(".emily-bild").forEach((img) => { img.alt = `Gezeichnete Figur ${NAME}`; });
   input.placeholder = `Schreib ${NAME} …`;
-  document.getElementById("ende-name").textContent = NAME;
 }
+
+// ---------- Reisekarte ----------
+// The start page: the stage of the grade with its stations. The figure's name appears nowhere on the map
+// (there are several characters); it only shows learning content.
+
+const karte = document.getElementById("karte");
+const gespraech = document.getElementById("gespraech");
+const woerterBox = document.getElementById("woerter-box");
+const zurKarte = document.getElementById("zur-karte");
+let mitWortliste = true;
+
+function ansicht(aufKarte) {
+  karte.hidden = !aufKarte;
+  gespraech.hidden = aufKarte;
+  woerterBox.hidden = aufKarte || !mitWortliste;
+  zurKarte.hidden = aufKarte || document.body.classList.contains("demo");
+  untertitelKnopf.hidden = aufKarte;
+  document.getElementById("ki-hinweis").hidden = aufKarte;
+  document.getElementById("karte-hinweis").hidden = !aufKarte;
+  document.getElementById("name").textContent = aufKarte ? "Deine Reisekarte" : NAME;
+  document.title = aufKarte ? "Deine Reisekarte" : NAME;
+}
+
+function station(s) {
+  const li = document.createElement("li");
+  li.className = `station ${s.status}`;
+  const punkt = document.createElement("span");
+  punkt.className = "punkt";
+  punkt.textContent = s.status === "erledigt" ? "✓" : String(s.nr + 1);
+  punkt.setAttribute("aria-hidden", "true");
+  const ziel = document.createElement(s.waehlbar ? "button" : "div");
+  ziel.className = "ziel";
+  const titel = document.createElement("span");
+  titel.textContent = s.titel;
+  const zusatz = document.createElement("small");
+  zusatz.textContent = s.status === "aktuell" ? (s.wiederholung ? "Wiederholung, hier geht es los" : "Hier geht es weiter")
+    : s.status === "erledigt" ? "Noch einmal üben" : "Kommt noch";
+  ziel.append(titel, zusatz);
+  if (s.waehlbar) {
+    ziel.type = "button";
+    ziel.addEventListener("click", () => losgehen({ station: s.nr }));
+  }
+  li.append(punkt, ziel);
+  return li;
+}
+
+async function ladeKarte() {
+  ansicht(true);
+  let d;
+  try {
+    const r = await fetch("api/karte", { credentials: "same-origin" });
+    d = await r.json();
+  } catch (_) {
+    document.getElementById("rueckblick").textContent = "Keine Verbindung.";
+    return;
+  }
+  const e = d.etappe;
+  document.getElementById("etappe-nr").textContent = e.reise || e.klasse === 5 ? `Etappe ${e.klasse}` : `Klasse ${e.klasse}`;
+  document.getElementById("etappe-titel").textContent = e.titel;
+  document.getElementById("etappe-weg").textContent = e.reise ? `Leiningerland → ${e.ziel}` : (e.klasse === 5 ? "Hier beginnt deine Reise." : "");
+  const liste = document.getElementById("stationen");
+  liste.replaceChildren(...d.stationen.map(station));
+  document.getElementById("karte-aus").hidden = d.lehrplan;
+  const rb = d.rueckblick || {};
+  const teile = [];
+  if (rb.zuletzt) teile.push(`Zuletzt geübt: ${rb.zuletzt}.`);
+  if (rb.woerter) teile.push(`Wörter in deiner Sammlung: ${rb.woerter}.`);
+  document.getElementById("rueckblick").textContent = teile.join(" ");
+  const aktuell = liste.querySelector(".station.aktuell");
+  if (aktuell) aktuell.scrollIntoView({ block: "center" });
+}
+
+async function losgehen(wahl) {
+  ansicht(false);
+  verlauf.replaceChildren();
+  await starte(wahl);
+}
+
+document.getElementById("frei").addEventListener("click", () => losgehen({ frei: true }));
+
+zurKarte.addEventListener("click", async () => {
+  if (beschaeftigt) return;
+  stoppeWiedergabe();
+  try { await post("api/sitzung/ende", {}); } catch (_) { /* the session also ends after a pause */ }
+  woerter = [];
+  zeigeWoerter([]);
+  verlauf.replaceChildren();
+  hinweis.textContent = "";
+  await ladeKarte();
+});
 
 document.getElementById("demo-ende").addEventListener("click", async () => {
   await post("api/demo/ende", {});
@@ -520,17 +611,25 @@ async function init() {
   } catch (_) { /* defaults */ }
   setzeName(st.name, st.geschlecht);
   document.getElementById("demo-leiste").hidden = !st.demo;
+  document.body.classList.toggle("demo", Boolean(st.demo));
   const gemerkt = sessionStorage.getItem("untertitel");
   setzeUntertitel(gemerkt === null ? st.untertitel !== false : gemerkt === "1");
   if (st.wortliste === false) {
-    document.getElementById("woerter-box").hidden = true;
+    mitWortliste = false;
+    woerterBox.hidden = true;
     document.body.classList.add("ohne-wortliste");
   }
   zeigeWoerter(st.woerter);
   if (st.ende) { zeigeEnde(); return; }
   setInterval(puls, 30000);
   document.addEventListener("visibilitychange", puls);
-  await starte();
+  // A running conversation (reload) or a demo goes straight on; otherwise the map comes first.
+  if (st.demo || (st.verlauf && st.verlauf.length)) {
+    ansicht(false);
+    await starte();
+  } else {
+    await ladeKarte();
+  }
 }
 
 init();

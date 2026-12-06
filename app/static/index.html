@@ -17,8 +17,10 @@
       <div>
         <h1 id="name">Emily</h1>
         <p id="ki-hinweis" class="ki-hinweis">Emily ist eine KI, kein echter Mensch.</p>
+        <p id="karte-hinweis" class="ki-hinweis" hidden>Wähle, wo du heute weitermachen möchtest.</p>
       </div>
       <div class="kopf-knoepfe">
+        <button id="zur-karte" class="klein-knopf" type="button" hidden>Zur Karte</button>
         <button id="untertitel" class="klein-knopf" type="button" aria-pressed="true">Untertitel: an</button>
         <a class="klein-knopf" href="eltern">Eltern</a>
       </div>
@@ -27,8 +29,24 @@
     <div class="inhalt">
       <section id="ende" class="ende" hidden>
         <img class="emily-bild" src="static/emily.svg" alt="" width="160" height="160">
-        <h2>Bis morgen!</h2>
-        <p>Die Zeit für heute ist um. <span id="ende-name">Emily</span> freut sich auf morgen.</p>
+        <h2>Für heute ist Schluss</h2>
+        <p>Die Zeit für heute ist um.</p>
+      </section>
+
+      <!-- The map: stage of the grade with its stations. No points, no locks, no countdown. -->
+      <section id="karte" class="reisekarte" hidden aria-labelledby="etappe-titel">
+        <div class="etappe-kopf">
+          <p id="etappe-nr" class="etappe-nr"></p>
+          <h2 id="etappe-titel"></h2>
+          <p id="etappe-weg" class="etappe-weg"></p>
+        </div>
+        <ol id="stationen" class="stationen"></ol>
+        <p id="karte-aus" class="karte-aus" hidden>Der Lernweg ist gerade ausgeschaltet. Du kannst frei üben.</p>
+        <button id="frei" class="frei-knopf" type="button">
+          <strong>Freies Training</strong>
+          <span>Rede über das, was du möchtest. Gehört nicht zur Reise.</span>
+        </button>
+        <p id="rueckblick" class="rueckblick"></p>
       </section>
 
       <div id="gespraech" class="gespraech">

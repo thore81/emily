@@ -505,6 +505,10 @@ class WiederholStore:
             "schwach": [{"art": v["art"], "inhalt": v["inhalt"]} for v in schwach[:8]],
         }
 
+    def woerter(self) -> int:
+        """How many words the child has practised (for the look back on the map)."""
+        return sum(1 for v in self._data().values() if v["art"] == "vokabel")
+
     def all(self) -> dict:
         return self._data()
 

@@ -564,17 +564,26 @@ function ansicht(aufKarte) {
 function station(s) {
   const li = document.createElement("li");
   li.className = `station ${s.status}`;
+  if (s.check) li.classList.add("check");
   const punkt = document.createElement("span");
   punkt.className = "punkt";
-  punkt.textContent = s.status === "erledigt" ? "✓" : String(s.nr + 1);
+  punkt.textContent = s.status === "erledigt" ? "✓" : s.check ? "⚑" : String(s.nr + 1);
   punkt.setAttribute("aria-hidden", "true");
   const ziel = document.createElement(s.waehlbar ? "button" : "div");
   ziel.className = "ziel";
   const titel = document.createElement("span");
   titel.textContent = s.titel;
   const zusatz = document.createElement("small");
-  zusatz.textContent = s.status === "aktuell" ? (s.wiederholung ? "Wiederholung, hier geht es los" : "Hier geht es weiter")
-    : s.status === "erledigt" ? "Noch einmal üben" : "Kommt noch";
+  if (s.check) {
+    // The stage check: right answers in a row on the whole stage, as often as needed, then the journey goes on.
+    zusatz.textContent = s.status === "aktuell"
+      ? (s.bestanden ? "Geschafft! Nach dieser Einheit geht die Reise weiter."
+        : `${s.serie} von ${s.ziel} richtig hintereinander`)
+      : s.status === "erledigt" ? "Geschafft" : `Nach der letzten Station: ${s.ziel} richtig hintereinander`;
+  } else {
+    zusatz.textContent = s.status === "aktuell" ? (s.wiederholung ? "Wiederholung, hier geht es los" : "Hier geht es weiter")
+      : s.status === "erledigt" ? "Noch einmal üben" : "Kommt noch";
+  }
   ziel.append(titel, zusatz);
   if (s.waehlbar) {
     ziel.type = "button";
@@ -598,8 +607,17 @@ async function ladeKarte() {
   document.getElementById("etappe-nr").textContent = e.reise || e.klasse === 5 ? `Etappe ${e.klasse}` : `Klasse ${e.klasse}`;
   document.getElementById("etappe-titel").textContent = e.titel;
   document.getElementById("etappe-weg").textContent = e.reise ? `Leiningerland → ${e.ziel}` : (e.klasse === 5 ? "Hier beginnt deine Reise." : "");
+  const extra = document.getElementById("etappe-extra");
+  const extraText = [d.extratour ? "Extratour: Du spielst diese Etappe auf einer höheren Stufe." : "",
+    d.vorsprung ? "Du reist der Schule ein Jahr voraus." : ""].filter(Boolean).join(" ");
+  extra.textContent = extraText;
+  extra.hidden = !extraText;
+  const an = document.getElementById("angekommen");
+  an.hidden = !d.angekommen;
+  an.textContent = d.angekommen ? `Geschafft: ${d.angekommen.von}! Deine Reise geht weiter. Neues Ziel: ${d.angekommen.nach}.` : "";
   const liste = document.getElementById("stationen");
   liste.replaceChildren(...d.stationen.map(station));
+  zeigeFrueher(d.frueher || []);
   document.getElementById("karte-aus").hidden = d.lehrplan;
   const rb = d.rueckblick || {};
   const teile = [];
@@ -609,15 +627,34 @@ async function ladeKarte() {
   const aktuell = liste.querySelector(".station.aktuell");
   if (aktuell) aktuell.scrollIntoView({ block: "center" });
   ladeVokabelbuch();
-  zeigeKartenSatz(BEGRUESSUNG);
-  sprichKarte("begruessung", BEGRUESSUNG.length); // may stay silent until the first tap (autoplay rules)
+  zeigeKartenSatz(d.zeilen || []);
+  sprichKarte(d.satz, (d.zeilen || []).length); // may stay silent until the first tap (autoplay rules)
 }
 
-// Same text as KARTE_SAETZE["begruessung"] in reise.py (test_karte checks this).
-const BEGRUESSUNG = [
-  { lang: "en", text: "Hello! Where do you want to go today?" },
-  { lang: "de", text: "Sag zum Beispiel: weiter, Station zwei oder freies Training." },
-];
+// Earlier stages: folded away; each station can be played once more, the journey stays where it is.
+function zeigeFrueher(etappen) {
+  const box = document.getElementById("frueher-liste");
+  box.replaceChildren(...etappen.map((e) => {
+    const d = document.createElement("details");
+    const s = document.createElement("summary");
+    s.textContent = `Etappe ${e.klasse}: ${e.titel}`;
+    const ul = document.createElement("ul");
+    ul.className = "frueher-stationen";
+    for (const st of e.stationen) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "klein-knopf";
+      b.textContent = st.titel;
+      b.addEventListener("click", () => losgehen({ station: st.nr, etappe: e.klasse }));
+      li.appendChild(b);
+      ul.appendChild(li);
+    }
+    d.append(s, ul);
+    return d;
+  }));
+  document.getElementById("frueher").hidden = etappen.length === 0;
+}
 
 // "Mein Vokabelbuch": words the child asked about. Plain list, no points: "2 von 5" is learning progress.
 function vokabelEintrag(w, sicher, noetig) {

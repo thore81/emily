@@ -42,6 +42,11 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * **Deine Reisekarte:** Die Startseite zeigt die Etappe der Klasse (Klasse 5: Leiningerland, dann London, Schottland und Wales, Malta, USA und Kanada, Südafrika, Australien und Indien) mit ihren Stationen.
   * Erledigte Stationen lassen sich noch einmal üben, die aktuelle startet wie gewohnt, spätere sind nur zu sehen.
   * „Freies Training“ gehört nicht zur Reise: Der Lernweg rückt dabei nicht weiter.
+  * Eine Station mit mindestens 8 Übungen, alle richtig, ist vorzeitig fertig.
+  * Nach der letzten Station kommt der **Etappen-Check**: 8 richtige Antworten hintereinander zu Wörtern und Grammatik der ganzen Etappe. Jeder Fehler beginnt die Reihe neu; der Check lässt sich so oft machen wie nötig.
+  * Danach geht die Reise zur nächsten Etappe, höchstens ein Schuljahr vor der Schule. Die Eltern stellen dafür die Klasse in der Schule ein und können den Vorsprung abschalten.
+  * An der Grenze spielt das Kind die Etappe als **Extratour** auf höherer Stufe. Stellen die Eltern im neuen Schuljahr die Klasse hoch, geht die Reise weiter.
+  * Frühere Etappen stehen zugeklappt auf der Karte; jede Station lässt sich einzeln wiederholen.
   * Auf der Karte kann das Kind auch sprechen: Taste gedrückt halten und „weiter“, eine Nummer, den Namen einer Station oder „freies Training“ sagen. Dafür läuft nur die Spracherkennung, Claude wird nicht gefragt; die Karte antwortet mit festen Sätzen.
   * Der Name der Figur steht nirgends auf der Karte. Es gibt keine Punkte, Sterne oder Serien.
 * **Sprechen:** Sprechtaste (oder Leertaste) gedrückt halten, sprechen, loslassen. Emily antwortet hörbar. Englische Zeilen spricht eine britische Stimme, deutsche Hilfen eine deutsche Stimme. Englische Wörter in einem deutschen Satz („«Chase» heißt jagen.“) spricht die englische Stimme.

@@ -39,7 +39,9 @@
           <p id="etappe-nr" class="etappe-nr"></p>
           <h2 id="etappe-titel"></h2>
           <p id="etappe-weg" class="etappe-weg"></p>
+          <p id="etappe-extra" class="etappe-extra" hidden></p>
         </div>
+        <p id="angekommen" class="angekommen" hidden></p>
         <div class="karte-sprechen">
           <div id="karte-sagt" class="karte-sagt" aria-live="polite"></div>
           <button id="karte-taste" class="karte-taste" type="button">Gedrückt halten und sagen, wohin es geht</button>
@@ -51,6 +53,10 @@
           <strong>Freies Training</strong>
           <span>Rede über das, was du möchtest. Gehört nicht zur Reise.</span>
         </button>
+        <details id="frueher" class="frueher" hidden>
+          <summary>Frühere Etappen</summary>
+          <div id="frueher-liste"></div>
+        </details>
         <details id="vokabelbuch" class="vokabelbuch">
           <summary>Mein Vokabelbuch <span id="vb-zahl"></span></summary>
           <p id="vb-leer" class="vb-leise">Hier sammeln sich die Wörter, nach denen du fragst. Sie kommen öfter dran,

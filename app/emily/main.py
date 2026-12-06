@@ -128,6 +128,7 @@ class StartIn(BaseModel):
     """Choice on the map: a station (course block of the grade) or free practice. Empty: as before."""
     model_config = ConfigDict(extra="forbid")
     station: int | None = None
+    etappe: int | None = Field(default=None, ge=1, le=13)  # an earlier stage of the journey (repetition)
     frei: bool = False
 
 
@@ -387,6 +388,17 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         art = ("vokabel", "grammatik")[sess.exercises_given % 2]
         andere = "grammatik" if art == "vokabel" else "vokabel"
         ziel = None
+        if (heute or {}).get("check"):
+            # Stage check: recall across the whole stage (known items too), nothing else in between.
+            vorrat = {"vokabel": heute.get("woerter", []), "grammatik": heute.get("grammatik", [])}
+            for a in (art, andere):
+                kandidat = next((x for x in vorrat[a] if WiederholStore._key(a, x) not in sess.geuebt), None)
+                if kandidat:
+                    ziel = {"art": a, "inhalt": kandidat, "quelle": "check"}
+                    break
+            if ziel:
+                sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
+            return ziel
         if art == "vokabel" and sess.vokabelbuch_n < VOKABELBUCH_PRO_SITZUNG:
             v = app.state.vokabelbuch.dran({k.split("|", 1)[1] for k in sess.geuebt if k.startswith("vokabel|")})
             if v:
@@ -458,6 +470,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             einstieg=not child_turn,
             uebung_ziel=sess.uebung_ziel if (due or not sess.exercise_scored) else None,
             vokabelbuch=[] if sess.modus == "DEMO" else app.state.vokabelbuch.aktiv(),
+            extratour=bool(lehrplan["aktiv"] and lehrplan.get("extratour") and not lehrplan.get("wiederholung")),
         )
         if due:
             sess.turns_since_exercise = 0
@@ -513,7 +526,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             app.state.counters.add(parsed.meta - {"schutz"})
             app.state.uebungen.add(uebungen)
             if not sess.frei:
-                app.state.lehrplan.uebung(uebungen)
+                app.state.lehrplan.uebung(uebungen, today(s.tz))
             ziel = sess.uebung_ziel
             if uebungen and ziel:
                 app.state.wiederholung.ergebnis(ziel["art"], ziel["inhalt"], uebungen[0][1])
@@ -657,7 +670,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     @app.get("/api/karte")
     async def karte_api():
         """The child's map: stage of the grade, stations and a short look back (learning content only)."""
-        return karte(app.state.lehrplan.get(), app.state.katalog, app.state.wiederholung.woerter())
+        k = karte(app.state.lehrplan.get(), app.state.katalog, app.state.wiederholung.woerter())
+        satz = "angekommen" if k["angekommen"] else "begruessung"  # what the map says when it opens
+        return {**k, "satz": satz, "zeilen": [{"lang": lang, "text": t} for lang, t in KARTE_SAETZE[satz]]}
 
     @app.get("/api/vokabelbuch")
     async def vokabelbuch():
@@ -709,12 +724,21 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
                 pos = app.state.lehrplan.get()
                 sess.frei = wahl.frei
                 if wahl.station is not None and not wahl.frei and pos["aktiv"]:
-                    station = next((x for x in karte(pos, app.state.katalog)["stationen"]
-                                    if x["nr"] == wahl.station and x["waehlbar"]), None)
-                    if station is None:
-                        return JSONResponse({"fehler": "Diese Station gibt es gerade nicht."}, status_code=422)
-                    if station["status"] == "erledigt":
-                        app.state.lehrplan.wiederholen(wahl.station)  # an old station: a repetition
+                    k = karte(pos, app.state.katalog)
+                    if wahl.etappe is not None and wahl.etappe != pos["klasse"]:
+                        # a station of an earlier stage: one repetition, the journey stays where it is
+                        frueher = next((e for e in k["frueher"] if e["klasse"] == wahl.etappe), None)
+                        if frueher is None or not 0 <= wahl.station < len(frueher["stationen"]):
+                            return JSONResponse({"fehler": "Diese Station gibt es gerade nicht."}, status_code=422)
+                        app.state.lehrplan.wiederholen(wahl.station, klasse=wahl.etappe)
+                    else:
+                        station = next((x for x in k["stationen"] if x["nr"] == wahl.station and x["waehlbar"]), None)
+                        if station is None:
+                            return JSONResponse({"fehler": "Diese Station gibt es gerade nicht."}, status_code=422)
+                        if station["status"] == "erledigt":
+                            app.state.lehrplan.wiederholen(wahl.station)  # an old station: a repetition
+                if pos["aktiv"]:
+                    app.state.lehrplan.angekommen_gesehen()
             if not sess.display:
                 if _rate_limited(sess):
                     return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)

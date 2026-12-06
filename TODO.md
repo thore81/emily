@@ -10,14 +10,13 @@ Geschwister sollen EMILY getrennt nutzen können.
 - Die Daten im Volume werden je Profil in einen eigenen Unterordner gelegt. Bestehende Daten werden beim ersten Start als erstes Profil übernommen.
 - Die Figur (Charakter) bleibt gemeinsam; pro Profil wählbar wäre eine spätere Erweiterung.
 
-## Fortschrittsverlauf für das Kind
+## Reisekarte: noch offen
 
-Das Kind sieht, wie weit es schon gekommen ist, ohne Suchtmechanik.
+Karte, Etappen, Etappen-Check, Extratour, frühere Etappen, Vokabelbuch und Sprechen auf der Karte sind fertig (Zweig `dev-reisekarte`).
 
-- Der Lernweg wird auf der Kinderseite als Reise dargestellt: erledigte Bausteine, der aktuelle Baustein, die nächsten Bausteine.
-- Dazu kommen die Zahl der gelernten Wörter (Wortliste) und ein Rückblick („Letzte Woche hast du über deine Schule gesprochen“).
-- Es gibt keine Streaks, keine Punkte für bloße Nutzungszeit, keine Ranglisten und keinen Druck zur Rückkehr (Prompt-Abschnitt 7.1).
-- Die Anzeige zeigt nur Lerninhalte, keine Gesprächsinhalte. Schutzantworten erscheinen nie.
+- Kartenbild: eine gezeichnete Landkarte je Etappe statt der schlichten Stationenliste.
+- Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Etappen-Check, Vorsprung und Extratour prüfen.
+- Ergebnisse von Verhaltenstest und Modellvergleich in der README auf den neuen Stand bringen.
 
 ## Elternbereich verständlicher
 

@@ -115,8 +115,10 @@ class LehrplanIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     aktiv: bool
     schulform: str = Field(default="gymnasium", pattern=r"^[a-z_]{2,20}$")
-    klasse: int = Field(default=5, ge=1, le=13)
+    klasse: int = Field(default=5, ge=1, le=13)  # stage of the journey
     baustein: int = Field(ge=0, le=50)
+    schulklasse: int | None = Field(default=None, ge=1, le=13)  # grade at school (None: same as klasse)
+    vorsprung: bool | None = None  # journey may be one school year ahead
 
 
 class LehrplanSicherungIn(LehrplanIn):
@@ -124,6 +126,10 @@ class LehrplanSicherungIn(LehrplanIn):
     schritt: int = Field(default=0, ge=0, le=20)
     wiederholung: dict | None = None
     fortschritt: dict = Field(default_factory=dict)
+    check: dict | None = None  # journey: stage check, Extratour, arrival, stages passed (cleaned by the store)
+    extratour: bool = False
+    angekommen: int | None = Field(default=None, ge=1, le=13)
+    geschafft: dict = Field(default_factory=dict)
 
 
 class WiederholungIn(BaseModel):
@@ -543,7 +549,8 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         sf = kat.schulformen.get(body.schulform)
         if sf is None or body.klasse not in sf["klassen"] or body.baustein >= len(kat.bausteine(body.klasse)):
             return JSONResponse({"fehler": "Diese Auswahl gibt es nicht."}, status_code=422)
-        app.state.lehrplan.setze(body.aktiv, body.schulform, body.klasse, body.baustein)
+        app.state.lehrplan.setze(body.aktiv, body.schulform, body.klasse, body.baustein, body.schulklasse,
+                                 body.vorsprung)
         return {"ok": True, **_lehrplan_antwort()}
 
     @app.post("/api/eltern/lehrplan/wiederholung")

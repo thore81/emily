@@ -117,6 +117,18 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .frei-knopf:hover { background: var(--emily); }
 .karte-aus, .rueckblick { margin: 0; color: var(--leise); font-size: 1rem; }
 .karte-aus[hidden] { display: none; }
+/* Journey: Extratour and lead, arrival at a new stage, the stage check, earlier stages */
+.etappe-extra { margin: 0.35rem 0 0; color: var(--akzent); font-size: 0.95rem; font-weight: 600; }
+.etappe-extra[hidden], .angekommen[hidden], .frueher[hidden] { display: none; }
+.angekommen { margin: 0; padding: 0.75rem 1rem; border-radius: 1rem; background: #e6efe6; border: 2px solid #8fb08f; color: #2f5a2f; font-weight: 600; }
+.station.check .punkt { font-size: 1.05rem; }
+.station.check.kommt .ziel { border-color: var(--akzent); }
+.frueher { background: var(--karte); border: 1px solid var(--rand); border-radius: 1rem; padding: 0.6rem 1rem; }
+.frueher summary { cursor: pointer; font-weight: 600; }
+.frueher details { margin-top: 0.5rem; }
+.frueher details summary { font-weight: 400; }
+.frueher summary:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.frueher-stationen { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 /* Talking on the map: what the map says, the talk button and what was heard */
 .karte-sprechen { display: flex; flex-direction: column; gap: 0.5rem; }
 .karte-sagt { background: var(--emily); border: 1px solid var(--rand); border-radius: 1rem; border-bottom-left-radius: 0.25rem; padding: 0.6rem 1rem; }

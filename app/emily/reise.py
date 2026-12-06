@@ -87,32 +87,64 @@ def format_reise(klasse: int, reise: dict | None = None) -> str:
     return "\n".join(teile)
 
 
+CHECK_TITEL = "Etappen-Check"
+
+
 def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> dict:
-    """What the child's map shows: the stage of the grade, its stations (course blocks) and a short look back.
+    """What the child's map shows: the stage of the journey, its stations (course blocks and, after the last
+    one, the stage check), earlier stages and a short look back.
 
     Only learning content, never conversation content. Done stations can be played again (repetition), the
-    station the course is at starts as usual; later stations are only shown (no locks, no rewards).
+    station the course is at starts as usual; later stations are only shown (no locks, no rewards but the
+    journey itself: passing the stage check opens the next stage, at most one school year ahead).
     """
+    from .lehrplan import CHECK_SERIE  # lehrplan imports nothing from here; kept local all the same
+
     klasse = pos.get("klasse", 5)
     e = etappe(klasse, reise)
-    liste = katalog.bausteine(klasse) if pos.get("aktiv") else []
+    aktiv_lp = bool(pos.get("aktiv"))
+    liste = katalog.bausteine(klasse) if aktiv_lp else []
     fortschritt = (pos.get("fortschritt") or {}).get(str(klasse), {})
     w = pos.get("wiederholung")
-    aktiv = w["baustein"] if w else pos.get("baustein", 0)
+    w_hier = w if w and w.get("klasse", klasse) == klasse else None
+    check = pos.get("check")
+    im_check = check is not None and not w
+    aktiv = w_hier["baustein"] if w_hier else (None if check is not None else pos.get("baustein", 0))
     stationen, zuletzt = [], None
     for i, b in enumerate(liste):
         f = fortschritt.get(b["titel"]) or {}
-        erledigt = i < pos.get("baustein", 0) or bool(f.get("abgeschlossen"))
+        erledigt = i < pos.get("baustein", 0) or bool(f.get("abgeschlossen")) or check is not None
         status = "aktuell" if i == aktiv else ("erledigt" if erledigt else "kommt")
         stationen.append({"nr": i, "titel": b["titel"], "status": status,
-                          "wiederholung": status == "aktuell" and bool(w),
+                          "wiederholung": status == "aktuell" and bool(w_hier),
                           "waehlbar": status in ("aktuell", "erledigt")})
         if f.get("zuletzt") and (zuletzt is None or f["zuletzt"] > zuletzt[0]):
             zuletzt = (f["zuletzt"], b["titel"])
+    if liste and not pos.get("extratour"):
+        geschafft = str(klasse) in (pos.get("geschafft") or {})
+        stationen.append({"nr": len(liste), "titel": CHECK_TITEL, "check": True,
+                          "status": "aktuell" if im_check else ("erledigt" if geschafft else "kommt"),
+                          "wiederholung": False, "waehlbar": im_check,
+                          "serie": (check or {}).get("serie", 0), "ziel": CHECK_SERIE,
+                          "bestanden": bool((check or {}).get("bestanden"))})
+    # earlier stages of the school type: each station can be played once more
+    erlaubt = katalog.schulformen.get(pos.get("schulform"), {}).get("klassen", [])
+    frueher = []
+    if aktiv_lp:
+        for k in sorted((x for x in erlaubt if x < klasse), reverse=True):
+            ek = etappe(k, reise)
+            frueher.append({"klasse": k, "ziel": ek["ziel"], "titel": ek["titel"],
+                            "stationen": [{"nr": i, "titel": b["titel"]} for i, b in enumerate(katalog.bausteine(k))]})
+    an = pos.get("angekommen")
+    schulklasse = pos.get("schulklasse") or klasse
     return {
         "etappe": {"klasse": klasse, "ziel": e["ziel"], "titel": e["titel"], "reise": e["reise"]},
-        "lehrplan": bool(pos.get("aktiv")),
+        "lehrplan": aktiv_lp,
         "stationen": stationen,
+        "extratour": bool(pos.get("extratour")) and aktiv_lp,
+        "vorsprung": max(0, klasse - schulklasse) if aktiv_lp else 0,
+        "angekommen": {"von": etappe(an, reise)["ziel"], "nach": e["ziel"]} if an and aktiv_lp else None,
+        "frueher": frueher,
         "rueckblick": {"zuletzt": zuletzt[1] if zuletzt else None, "woerter": woerter},
     }
 
@@ -124,6 +156,8 @@ KARTE_SAETZE = {
     "begruessung": [("en", "Hello! Where do you want to go today?"),
                     ("de", "Sag zum Beispiel: weiter, Station zwei oder freies Training.")],
     "los": [("en", "Okay, let's go!")],
+    "angekommen": [("en", "Well done! A new part of your journey starts here."),
+                   ("de", "Du hast die letzte Etappe geschafft. Sag weiter, und es geht los.")],
     "frei": [("en", "Free practice. Okay, let's go!")],
     "kommt_noch": [("en", "That stop comes later."),
                    ("de", "Diese Station kommt noch. Sag weiter oder eine Station, die du schon kennst.")],

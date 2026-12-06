@@ -118,14 +118,13 @@ def test_spoken_choice_on_the_map():
     assert karte_wahl("Banane", k) == ("nicht_verstanden", None)
 
 
-def test_map_sentences_are_plain_and_nameless():
-    js = (STATIC / "app.js").read_text(encoding="utf-8")
+def test_map_sentences_are_plain_and_nameless(env):
+    client, fake, app = env
     for satz, zeilen in KARTE_SAETZE.items():
         for lang, text in zeilen:
             assert lang in ("en", "de") and "Emily" not in text and "vermisst" not in text
-    # the greeting on the page is the same text the server speaks
-    for _, text in KARTE_SAETZE["begruessung"]:
-        assert text in js
+    k = client.get("/api/karte").json()  # the map brings the sentence it says when it opens
+    assert k["satz"] == "begruessung" and k["zeilen"][0]["text"] == KARTE_SAETZE["begruessung"][0][1]
 
 
 def test_map_speech_api(env):

@@ -232,7 +232,7 @@ def test_parents_choose_and_repeat(env):
     r = client.post("/api/eltern/lehrplan", json={"aktiv": True, "schulform": "igs", "klasse": 9, "baustein": 2})
     assert r.status_code == 200 and r.json()["klasse"] == 9 and r.json()["baustein"] == 2
     r = client.post("/api/eltern/lehrplan/wiederholung", json={"baustein": 0})
-    assert r.status_code == 200 and r.json()["wiederholung"] == {"baustein": 0, "schritt": 0}
+    assert r.status_code == 200 and r.json()["wiederholung"] == {"klasse": 9, "baustein": 0, "schritt": 0}
     assert client.post("/api/eltern/lehrplan/wiederholung", json={"baustein": 2}).status_code == 422
     app.state.sessions.drop_all()
     start(client)
@@ -317,14 +317,14 @@ def test_backup_keeps_course_progress(env):
     app.state.lehrplan.weiter(HEUTE)
     app.state.lehrplan.wiederholen(1)
     data = client.get("/api/eltern/sicherung").json()
-    assert data["lehrplan"]["klasse"] == 6 and data["lehrplan"]["wiederholung"] == {"baustein": 1, "schritt": 0}
+    assert data["lehrplan"]["klasse"] == 6 and data["lehrplan"]["wiederholung"] == {"klasse": 6, "baustein": 1, "schritt": 0}
     app.state.lehrplan.setze(False, "gymnasium", 5, 0)
     r = client.post("/api/eltern/sicherung", content=json.dumps(data).encode(),
                     headers={"Content-Type": "application/json"})
     assert r.status_code == 200
     pos = app.state.lehrplan.get()
     assert (pos["schulform"], pos["klasse"], pos["baustein"]) == ("realschule", 6, 4)
-    assert pos["wiederholung"] == {"baustein": 1, "schritt": 0}
+    assert pos["wiederholung"] == {"klasse": 6, "baustein": 1, "schritt": 0}
     assert pos["fortschritt"]["6"][KAT.klassen[6][4]["titel"]]["sitzungen"] == 1
     del data["lehrplan"]  # older backups without a course
     assert client.post("/api/eltern/sicherung", content=json.dumps(data).encode(),

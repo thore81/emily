@@ -8,6 +8,11 @@ wording.
 Progress per grade and building block (Baustein, keyed by its title so that updates may reorder blocks):
 sessions, last date, date completed, number of repetitions and exercise results. The parents can play an old
 block again as a repetition; after it the course returns to the current block on its own.
+
+The journey (Reisekarte): "klasse" is the stage the child travels in, "schulklasse" the grade at school (set by
+the parents). After the last block of a stage comes the stage check: CHECK_SERIE right answers in a row on the
+whole stage, as often as needed. Passed, the journey goes on to the next stage, at most one school year ahead
+(the parents may switch the lead off); at that limit the stage is played again on a higher level (Extratour).
 """
 from __future__ import annotations
 
@@ -23,6 +28,8 @@ FORMAT = "emily-lehrplaene"
 EINGEBAUT = Path(__file__).resolve().parent / "lehrplaene.json"
 _DATUM = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ERGEBNISSE = ("richtig", "teilweise", "falsch")
+CHECK_SERIE = 8  # stage check: right answers in a row (100 %), any other result starts the row again
+VORZIEHEN_MIN = 8  # a block with at least this many exercises, all right, is done before its last starters
 
 
 # ---------------------------------------------------------------------------
@@ -191,11 +198,21 @@ def bereinige_fortschritt(roh) -> dict:
     return out
 
 
+def _check_sauber(c) -> dict | None:
+    if not isinstance(c, dict):
+        return None
+    return {"serie": min(_zahl(c.get("serie")), CHECK_SERIE), "fehler": _zahl(c.get("fehler")),
+            "sitzungen": _zahl(c.get("sitzungen")), "bestanden": _datum_oder_none(c.get("bestanden"))}
+
+
 class LehrplanStore:
-    """Position {"aktiv", "schulform", "klasse", "baustein", "schritt"}, an optional repetition
-    {"baustein", "schritt"} (same grade) and the progress per grade and block."""
+    """Position {"aktiv", "schulform", "klasse" (stage of the journey), "baustein", "schritt", "schulklasse",
+    "vorsprung"}, an optional repetition {"klasse", "baustein", "schritt"} (this or an earlier stage), the stage
+    check, Extratour, the stages passed and the progress per grade and block."""
 
     POSITION = {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 0, "schritt": 0}
+    REISE = {"schulklasse": None, "vorsprung": True, "check": None, "extratour": False, "angekommen": None,
+             "geschafft": {}}
 
     def __init__(self, data_dir: Path, katalog: Katalog):
         self.path = data_dir / "lehrplan.json"
@@ -222,40 +239,85 @@ class LehrplanStore:
             out["baustein"] = data["baustein"]
         if isinstance(data.get("schritt"), int) and 0 <= data["schritt"] < len(liste[out["baustein"]]["anlaesse"]):
             out["schritt"] = data["schritt"]
+        # journey: older files have none of this (school grade = stage, lead allowed)
+        sk = data.get("schulklasse")
+        out["schulklasse"] = sk if isinstance(sk, int) and not isinstance(sk, bool) and 1 <= sk <= 13 else out["klasse"]
+        out["vorsprung"] = data["vorsprung"] if isinstance(data.get("vorsprung"), bool) else True
+        out["check"] = _check_sauber(data.get("check"))
+        out["extratour"] = data.get("extratour") is True and out["check"] is None
+        an = data.get("angekommen")
+        out["angekommen"] = an if an in kat.klassen and an < out["klasse"] else None
+        g = data.get("geschafft")
+        out["geschafft"] = {k: v for k, v in g.items() if isinstance(k, str) and k.isdigit() and 1 <= int(k) <= 13
+                            and _datum_oder_none(v)} if isinstance(g, dict) else {}
         w = data.get("wiederholung")
         out["wiederholung"] = None
-        if (isinstance(w, dict) and isinstance(w.get("baustein"), int) and 0 <= w["baustein"] < len(liste)
-                and w["baustein"] != out["baustein"]):
-            s = w.get("schritt") if isinstance(w.get("schritt"), int) else 0
-            out["wiederholung"] = {"baustein": w["baustein"],
-                                   "schritt": s if 0 <= s < len(liste[w["baustein"]]["anlaesse"]) else 0}
+        if isinstance(w, dict) and isinstance(w.get("baustein"), int):
+            wk = w.get("klasse", out["klasse"])
+            if wk in kat.klassen and wk <= out["klasse"]:
+                wl = kat.bausteine(wk)
+                eigener = wk == out["klasse"] and w["baustein"] == out["baustein"] and out["check"] is None
+                if 0 <= w["baustein"] < len(wl) and not eigener:
+                    s = w.get("schritt") if isinstance(w.get("schritt"), int) else 0
+                    out["wiederholung"] = {"klasse": wk, "baustein": w["baustein"],
+                                           "schritt": s if 0 <= s < len(wl[w["baustein"]]["anlaesse"]) else 0}
         out["fortschritt"] = bereinige_fortschritt(data.get("fortschritt"))
         return out
 
     def save(self, values: dict) -> None:
         daten = {k: values.get(k, v) for k, v in self.POSITION.items()}
+        daten.update({k: values.get(k, v) for k, v in self.REISE.items()})
         daten["wiederholung"] = values.get("wiederholung")
         daten["fortschritt"] = bereinige_fortschritt(values.get("fortschritt"))
         with _lock:
             _write(self.path, daten)
 
-    def setze(self, aktiv: bool, schulform: str, klasse: int, baustein: int) -> dict:
-        """Parents' choice. A different block or grade starts at its first conversation starter
-        and ends a running repetition."""
+    def setze(self, aktiv: bool, schulform: str, klasse: int, baustein: int, schulklasse: int | None = None,
+              vorsprung: bool | None = None) -> dict:
+        """Parents' choice. A different block or stage starts at its first conversation starter and ends a
+        running repetition and stage check. Without a school grade it is the stage (as before the journey)."""
         pos = self.get()
         gleich = (schulform, klasse, baustein) == (pos["schulform"], pos["klasse"], pos["baustein"])
         pos.update(aktiv=aktiv, schulform=schulform, klasse=klasse, baustein=baustein)
+        if schulklasse is not None:
+            pos["schulklasse"] = schulklasse
+        elif not gleich:
+            pos["schulklasse"] = klasse
+        if vorsprung is not None:
+            pos["vorsprung"] = vorsprung
         if not gleich:
-            pos["schritt"] = 0
-            pos["wiederholung"] = None
+            pos.update(schritt=0, wiederholung=None, check=None, extratour=False, angekommen=None)
+        elif pos["extratour"] and str(pos["klasse"]) in pos["geschafft"] and self.darf_weiter(pos):
+            self._naechste_etappe(pos)  # e.g. a new school year: the stage already passed opens the next one
         self.save(pos)
         return self.get()
+
+    # ---- journey ----
+
+    def darf_weiter(self, pos: dict) -> bool:
+        """May the journey go on to the next stage? At most one school year ahead, none if switched off."""
+        naechste = pos["klasse"] + 1
+        grenze = pos["schulklasse"] + (1 if pos["vorsprung"] else 0)
+        return naechste in self.katalog.schulformen[pos["schulform"]]["klassen"] and naechste <= grenze
+
+    @staticmethod
+    def _naechste_etappe(pos: dict) -> None:
+        pos.update(angekommen=pos["klasse"], klasse=pos["klasse"] + 1, baustein=0, schritt=0, wiederholung=None,
+                   check=None, extratour=False)
+
+    def angekommen_gesehen(self) -> None:
+        """The map showed "you have arrived" once; a station was chosen."""
+        pos = self.get()
+        if pos["angekommen"] is not None:
+            pos["angekommen"] = None
+            self.save(pos)
 
     # ---- progress ----
 
     @staticmethod
-    def _eintrag(pos: dict, titel: str) -> dict:
-        return pos["fortschritt"].setdefault(str(pos["klasse"]), {}).setdefault(titel, _neuer_eintrag())
+    def _eintrag(pos: dict, titel: str, klasse: int | None = None) -> dict:
+        k = str(klasse or pos["klasse"])
+        return pos["fortschritt"].setdefault(k, {}).setdefault(titel, _neuer_eintrag())
 
     def aktiver_baustein(self, pos: dict | None = None) -> tuple[int, int, bool]:
         """(index, schritt, is_repetition) of the block the child practises now."""
@@ -264,14 +326,19 @@ class LehrplanStore:
             return pos["wiederholung"]["baustein"], pos["wiederholung"]["schritt"], True
         return pos["baustein"], pos["schritt"], False
 
-    def wiederholen(self, baustein: int | None) -> dict:
-        """Play an old block again (None ends the repetition). The current position stays."""
+    @staticmethod
+    def im_check(pos: dict) -> bool:
+        return pos.get("check") is not None and not pos.get("wiederholung")
+
+    def wiederholen(self, baustein: int | None, klasse: int | None = None) -> dict:
+        """Play an old block again, of this or an earlier stage (None ends the repetition). The position stays."""
         pos = self.get()
-        liste = self.katalog.bausteine(pos["klasse"])
+        k = klasse or pos["klasse"]
         if baustein is None:
             pos["wiederholung"] = None
-        elif 0 <= baustein < len(liste) and baustein != pos["baustein"]:
-            pos["wiederholung"] = {"baustein": baustein, "schritt": 0}
+        elif (k in self.katalog.klassen and k <= pos["klasse"] and 0 <= baustein < len(self.katalog.bausteine(k))
+              and (k != pos["klasse"] or baustein != pos["baustein"] or pos["check"] is not None)):
+            pos["wiederholung"] = {"klasse": k, "baustein": baustein, "schritt": 0}
         else:
             raise ValueError("Diesen Baustein kann man nicht wiederholen.")
         self.save(pos)
@@ -280,18 +347,33 @@ class LehrplanStore:
     def weiter(self, tag: date) -> dict:
         """After a finished session: count it for the block practised, then move on. A repetition ends after
         its conversation starters, then the course is back at the current block. A block is completed when
-        its last starters were done; after the last block of the grade it starts again from the beginning."""
+        its last starters were done, or earlier when all of at least VORZIEHEN_MIN exercises were right. After
+        the last block of a stage comes the stage check; in the Extratour the stage starts again."""
         pos = self.get()
         if not pos["aktiv"]:
             return pos
-        liste = self.katalog.bausteine(pos["klasse"])
+        if self.im_check(pos):
+            c = pos["check"]
+            c["sitzungen"] += 1
+            if c["bestanden"]:
+                pos["geschafft"][str(pos["klasse"])] = c["bestanden"]
+                if self.darf_weiter(pos):
+                    self._naechste_etappe(pos)
+                else:  # at the limit: the same stage on a higher level
+                    pos.update(check=None, extratour=True, baustein=0, schritt=0)
+            self.save(pos)
+            return self.get()
         idx, schritt, wdh = self.aktiver_baustein(pos)
+        k = pos["wiederholung"]["klasse"] if wdh else pos["klasse"]
+        liste = self.katalog.bausteine(k)
         b = liste[idx]
-        e = self._eintrag(pos, b["titel"])
+        e = self._eintrag(pos, b["titel"], k)
         e["sitzungen"] += 1
         e["zuletzt"] = tag.isoformat()
         schritt += ANLAESSE_PRO_SITZUNG
-        fertig = schritt >= len(b["anlaesse"])
+        n = sum(e["uebungen"].values())
+        vorziehen = n >= VORZIEHEN_MIN and e["uebungen"]["richtig"] == n  # 100 %: no need for the rest
+        fertig = schritt >= len(b["anlaesse"]) or vorziehen
         if wdh:
             if fertig:
                 e["wiederholt"] += 1
@@ -299,28 +381,49 @@ class LehrplanStore:
             else:
                 pos["wiederholung"]["schritt"] = schritt
         elif fertig and not e.get("festigung") and not e["abgeschlossen"] and (
-                sum(e["uebungen"].values()) < MIN_UEBUNGEN or quote(e["uebungen"]) < FESTIGUNG_QUOTE):
+                n < MIN_UEBUNGEN or quote(e["uebungen"]) < FESTIGUNG_QUOTE):
             e["festigung"] = tag.isoformat()  # one more session on the last starters, then it moves on
             pos["schritt"] = max(0, len(b["anlaesse"]) - ANLAESSE_PRO_SITZUNG)
         elif fertig:
             e["abgeschlossen"] = e["abgeschlossen"] or tag.isoformat()
-            pos["baustein"] = (idx + 1) % len(liste)
             pos["schritt"] = 0
+            if idx + 1 < len(liste):
+                pos["baustein"] = idx + 1
+            elif pos["extratour"]:
+                pos["baustein"] = 0
+            else:
+                pos["check"] = {"serie": 0, "fehler": 0, "sitzungen": 0, "bestanden": None}
         else:
             pos["schritt"] = schritt
         self.save(pos)
         return self.get()
 
-    def uebung(self, ergebnisse: list[tuple[str, str]]) -> None:
-        """Exercise results of the child count for the block practised right now."""
+    def uebung(self, ergebnisse: list[tuple[str, str]], tag: date | None = None) -> None:
+        """Exercise results of the child count for the block practised right now, or for the stage check:
+        a right answer adds to the row, anything else starts it again (it may be tried as often as needed)."""
         ergebnisse = [e for _, e in ergebnisse if e in ERGEBNISSE]
         if not ergebnisse:
             return
         pos = self.get()
         if not pos["aktiv"]:
             return
-        idx, _, _ = self.aktiver_baustein(pos)
-        e = self._eintrag(pos, self.katalog.bausteine(pos["klasse"])[idx]["titel"])
+        if self.im_check(pos):
+            c = pos["check"]
+            for x in ergebnisse:
+                if c["bestanden"]:
+                    break
+                if x == "richtig":
+                    c["serie"] += 1
+                else:
+                    c["serie"] = 0
+                    c["fehler"] += 1
+                if c["serie"] >= CHECK_SERIE:
+                    c["bestanden"] = (tag or date.today()).isoformat()  # the journey goes on after the session
+            self.save(pos)
+            return
+        idx, _, wdh = self.aktiver_baustein(pos)
+        k = pos["wiederholung"]["klasse"] if wdh else pos["klasse"]
+        e = self._eintrag(pos, self.katalog.bausteine(k)[idx]["titel"], k)
         for x in ergebnisse:
             e["uebungen"][x] += 1
         self.save(pos)
@@ -329,22 +432,57 @@ class LehrplanStore:
 # ---------------------------------------------------------------------------
 # Prompt text (section 14)
 
+def _check_inhalt(pos: dict, katalog: Katalog) -> dict:
+    """Stage check: topics, words and grammar from all blocks of the stage, a different part each session."""
+    liste = katalog.bausteine(pos.get("klasse", 5))
+    n = (pos.get("check") or {}).get("sitzungen", 0)
+    anlaesse = [b["anlaesse"][0] for b in liste]
+    woerter = [w for b in liste for w in b["wortschatz"][:4]]
+    grammatik = [g for b in liste for g in b["grammatik"][:1]]
+
+    def dreh(xs: list, k: int) -> list:
+        return xs[(n * k) % len(xs):] + xs[:(n * k) % len(xs)] if xs else xs
+    return {"anlaesse": dreh(anlaesse, 2)[:2], "woerter": dreh(woerter, 7)[:12], "grammatik": dreh(grammatik, 3)[:4],
+            "check": True}
+
+
 def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
     if not pos or not pos.get("aktiv") or katalog is None:
         return "(aus)"
     form = katalog.schulformen.get(pos.get("schulform")) or next(iter(katalog.schulformen.values()))
     liste = katalog.bausteine(pos.get("klasse", 5))
-    w = pos.get("wiederholung")
-    idx, schritt = (w["baustein"], w["schritt"]) if w else (pos["baustein"], pos["schritt"])
-    b = liste[idx]
-    heute = b["anlaesse"][schritt:schritt + ANLAESSE_PRO_SITZUNG]
     teile = [f"Schulform: {form['name']}, Klasse {pos.get('klasse', 5)}. {form['niveau']}".strip()]
-    if w:
+    w = pos.get("wiederholung")
+    if pos.get("check") is not None and not w:
+        c = _check_inhalt(pos, katalog)
+        teile += [
+            f"ETAPPEN-CHECK: Das Kind hat alle {len(liste)} Bausteine dieser Etappe geschafft. Heute fragen die "
+            "Übungen gemischt Wörter und Grammatik aus der ganzen Etappe ab, aus dem Gedächtnis, ohne die Lösung "
+            "vorher zu nennen. Es ist eine Station der Reise, keine Prüfung: kein Druck, keine Noten, kein Wort "
+            "von bestehen oder durchfallen.",
+            "Gesprächsthemen heute: " + " | ".join(c["anlaesse"]),
+            "Wortschatz der Etappe: " + ", ".join(c["woerter"]),
+            "Grammatik der Etappe: " + "; ".join(c["grammatik"]),
+        ]
+        return "\n".join(teile)
+    wliste = katalog.bausteine(w["klasse"]) if w else liste
+    idx, schritt = (w["baustein"], w["schritt"]) if w else (pos["baustein"], pos["schritt"])
+    b = wliste[idx]
+    heute = b["anlaesse"][schritt:schritt + ANLAESSE_PRO_SITZUNG]
+    if w and w["klasse"] != pos.get("klasse", 5):
+        teile.append(f"WIEDERHOLUNG aus einer früheren Etappe (Klasse {w['klasse']}), Baustein {idx + 1}: "
+                     f"{b['titel']}. Das Kind kennt ihn schon: frisch und spielerisch wiederholen, nicht neu "
+                     "einführen; die Sprache darf dem heutigen Stand entsprechen.")
+    elif w:
         teile.append(f"WIEDERHOLUNG von Baustein {idx + 1}: {b['titel']}. Das Kind kennt ihn schon: frisch und "
                      f"spielerisch wiederholen, nicht neu einführen. Danach geht es mit Baustein "
                      f"{pos['baustein'] + 1} ({liste[pos['baustein']]['titel']}) weiter.")
     else:
         teile.append(f"Baustein {idx + 1} von {len(liste)}: {b['titel']}")
+        if pos.get("extratour"):
+            teile.append("EXTRATOUR: Das Kind hat diese Etappe schon geschafft und spielt sie auf höherer Stufe: "
+                         "längere und freiere Sätze, weniger Hilfe und weniger Deutsch, schwierigere Varianten der "
+                         "Grammatik, Wörter mit verwandten Wörtern verbinden.")
     teile += [
         "Heute dran: " + " | ".join(heute),
         "Wortschatz: " + ", ".join(b["wortschatz"]),
@@ -354,7 +492,7 @@ def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
         teile.append("Redemittel: " + " / ".join(b["redemittel"]))
     if schritt > 0:
         teile.append("Schon besprochen: " + " | ".join(b["anlaesse"][:schritt]))
-    frueher = [x["titel"] for x in liste[:pos["baustein"]] if x is not b]
+    frueher = [x["titel"] for x in liste[:pos["baustein"]] if x is not b] if not w or w["klasse"] == pos.get("klasse", 5) else []
     if frueher:
         teile.append("Frühere Bausteine (zum Wiederholen): " + ", ".join(frueher[-3:]))
     return "\n".join(teile)
@@ -364,8 +502,10 @@ def heute_dran(pos: dict | None, katalog: Katalog | None) -> dict | None:
     """Today's topics, words and grammar of the active block, for concrete runtime hints (None if off)."""
     if not pos or not pos.get("aktiv") or katalog is None:
         return None
-    liste = katalog.bausteine(pos.get("klasse", 5))
     w = pos.get("wiederholung")
+    if pos.get("check") is not None and not w:
+        return _check_inhalt(pos, katalog)
+    liste = katalog.bausteine(w.get("klasse", pos.get("klasse", 5)) if w else pos.get("klasse", 5))
     idx, schritt = (w["baustein"], w["schritt"]) if w else (pos["baustein"], pos["schritt"])
     b = liste[idx]
     return {"anlaesse": b["anlaesse"][schritt:schritt + ANLAESSE_PRO_SITZUNG] or b["anlaesse"][:1],

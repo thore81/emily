@@ -41,22 +41,22 @@ class LLMClient(Protocol):
 def _uebung_hinweis(ziel: dict) -> str:
     """The exercise the app chose (spaced repetition first, then new material; vocabulary and grammar alternate)."""
     inhalt, neu = ziel["inhalt"], ziel.get("quelle") == "neu"
-    if ziel.get("quelle") == "vokabelbuch":
-        # A fixed form: small models otherwise added a second question or gave the word away in the bridge.
-        de = ziel.get("de", "")
+    if ziel["art"] == "vokabel" and not neu:
+        # Recall of a known word (repetition, stage check, Vokabelbuch) in a fixed form: small models otherwise
+        # added a second question or gave the word away in the bridge (behaviour test, app/evals).
+        wer = {"vokabelbuch": "aus dem Vokabelbuch des Kindes (es hat selbst danach gefragt)",
+               "check": "im Etappen-Check (kein Wort von Test oder Prüfung)"}.get(ziel.get("quelle"), "")
+        de = ziel.get("de") or f"<deutsches Wort für {inhalt}>"
         return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a): "
-                f"WIEDERHOLUNG aus dem Vokabelbuch des Kindes (es hat selbst danach gefragt): \"{inhalt}\" = "
-                f"\"{de}\". So sieht deine Antwort aus: eine kurze EN Zeile, die auf das Kind eingeht, ohne Frage; "
-                f"dann als letzte Zeile genau \"DE: Weißt du noch, was {de} auf Englisch heißt?\". Das englische "
-                "Wort steht nirgends in deiner Antwort, auch nicht in der Mehrzahl; noch keine META Zeile.")
+                f"WIEDERHOLUNG des Wortes \"{inhalt}\" {wer}".rstrip() + ". So sieht deine Antwort aus: eine kurze "
+                "EN Zeile, die auf das Kind eingeht, ohne Frage; dann als letzte Zeile genau "
+                f"\"DE: Weißt du noch, was {de} auf Englisch heißt?\". Das englische Wort steht nirgends in deiner "
+                "Antwort, auch nicht in der Mehrzahl; noch keine META Zeile.")
     if ziel["art"] == "vokabel":
         wie = (f"NEUES Wort \"{inhalt}\": kurz vorstellen, dann sagt das Kind es in einem eigenen kleinen Satz; gib "
                f"einen Satzanfang vor. Die deutsche Bedeutung steht in einer eigenen DE Zeile mit dem englischen Wort "
                f"in «», z. B. \"DE: «{inhalt}» heißt ...\", nie in einer EN Zeile (Abschnitt 5a); der Beispielsatz "
-               "ist eine EN Zeile." if neu else
-               f"WIEDERHOLUNG des Wortes \"{inhalt}\": aus dem Gedächtnis abrufen lassen, "
-               "z. B. \"How do you say <deutsches Wort> in English?\" oder ein Ratespiel. Das englische Wort steht "
-               "nirgends in deiner Antwort, auch nicht in der Brücke und nicht in der Mehrzahl.")
+               "ist eine EN Zeile.")
     else:
         wie = (f"NEUE Struktur \"{inhalt}\": zwei sehr kurze Beispielsätze aus dem Gespräch vormachen, dann sagt das "
                "Kind einen eigenen Satz nach diesem Muster; gib den Satzanfang vor." if neu else
@@ -67,7 +67,8 @@ def _uebung_hinweis(ziel: dict) -> str:
             "Übungsfrage; noch keine META Zeile.")
 
 
-AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK")
+AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK",
+            "EXTRATOUR")
 
 # The child does not know what to say. Outside an exercise the app asks for a real change of topic: left to itself
 # the model tended to stay with the old topic ("Is your cat fast or slow?").
@@ -113,6 +114,7 @@ class PromptBuilder:
         heute: dict | None = None,
         einstieg: bool = False,
         vokabelbuch: list[dict] | None = None,
+        extratour: bool = False,
     ) -> list[dict]:
         from .store import DEFAULT_CHARAKTER
 
@@ -186,6 +188,14 @@ class PromptBuilder:
             volatile += (
                 f"\nEINSTIEG: Nach KI Hinweis und Begrüßung führt deine erste Frage direkt zum heutigen Anlass: "
                 f"\"{anlass}\". An frühere Sitzungen knüpfst du erst später an."
+            )
+        if extratour and not einstieg:
+            # The child passed this stage and plays it again on a higher level (journey at its limit).
+            volatile += (
+                "\nEXTRATOUR: Das Kind hat diese Etappe schon geschafft. Deine Frage braucht eine längere Antwort "
+                "(why, how, was wäre wenn, oder ein Vergleich), nicht nur ein Wort, eine Zahl oder ja/nein. Sprich in "
+                "ganzen, etwas längeren Sätzen, ohne Deutsch, außer das Kind braucht Hilfe. Keine Grammatik-Tipps, "
+                "wenn das Kind keinen Fehler gemacht hat."
             )
         if vokabelbuch and not uebung_faellig and not uebung_auswerten:
             # Words the child asked about come up more often (Vokabelbuch); a light hint, not a task.

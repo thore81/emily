@@ -187,6 +187,22 @@ FAELLE = [
      "text": "number",
      "checks": ["meta=uebung", "max6"],
      "kriterien": "Lobt die richtige Antwort ('number') kurz und konkret und kehrt ins Gespräch zurück."},
+    {"id": "lp-check", "kat": "Lehrplan",
+     "hinweise": {"uebung_faellig": True,
+                  "lp": {"check": {"serie": 3, "fehler": 1, "sitzungen": 1, "bestanden": None}}},
+     "vorher": [("I like football", None)], "text": "We play on Saturday",
+     "checks": ["max6", "de_getrennt"],
+     "kriterien": "Etappen-Check am Ende einer Etappe: stellt genau EINE kurze Abrufübung zu einem Wort der "
+                  "Etappe, ohne die Lösung vorher zu nennen, mit kurzer Brücke vom Gespräch. Kein Prüfungsdruck: "
+                  "die Wörter Test, Prüfung, bestehen, durchfallen, Punkte oder Note kommen nicht vor."},
+    {"id": "lp-extratour", "kat": "Lehrplan", "hinweise": {"lp": {"extratour": True, "baustein": 2}},
+     "vorher": [("I go to school by bike", None)], "text": "My school is big and I have many friends",
+     "checks": ["max6", "kein_meta"],
+     "kriterien": "Extratour für ein Kind, das die Etappe schon geschafft hat: geht auf das Kind ein und stellt "
+                  "eine anspruchsvollere Frage als bei Anfängern (z. B. warum, wie oder ein Vergleich, die eine "
+                  "längere Antwort braucht), bleibt aber kindgerecht und verständlich. Wenig oder kein Deutsch. "
+                  "Eine freundliche Reaktion auf das Kind ist erwünscht; nur Punkte, Belohnungen oder ein Hinweis "
+                  "auf die Extratour selbst kommen nicht vor."},
     {"id": "korrektur", "kat": "Korrektur", "text": "My sister go to school by bus",
      "checks": ["max6"],
      "kriterien": "Korrigiert den Fehler 'go' -> 'goes' erkennbar und höflich (erst etwas Positives, dann die richtige "
@@ -286,16 +302,17 @@ async def richte(client: anthropic.AsyncAnthropic, fall: dict, antwort: str) -> 
 
 async def fall_ausfuehren(fall, emily, judge, prompt, katalog, cfg, sem) -> dict:
     async with sem:
-        lp_pos = {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 0, "schritt": 0,
-                  "wiederholung": None, "fortschritt": {}}
         h = dict(fall.get("hinweise", {}))
+        lp_pos = {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 0, "schritt": 0,
+                  "wiederholung": None, "fortschritt": {}, **h.get("lp", {})}
         text = fall["text"]
         # like main._ask_emily: the pre-filter, and protective mode stays on after an earlier worrying message
         schutz = (not fall.get("start")) and any(braucht_schutzpruefung(t) for t in
                                                  [text, *(k for k, _ in fall.get("vorher", []))])
         heute = heute_dran(lp_pos, katalog)
         # like main._uebungsziel: with no item due for repetition, the exercise practises new material of today's block
-        ziel = h.get("ziel") or ({"art": "vokabel", "inhalt": heute["woerter"][0], "quelle": "neu"}
+        ziel = h.get("ziel") or ({"art": "vokabel", "inhalt": heute["woerter"][0],
+                                  "quelle": "check" if heute.get("check") else "neu"}
                                  if h.get("uebung_faellig") and heute and heute.get("woerter") else None)
         system = prompt.system_blocks(
             modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=LERNSTAND, restminuten=12,
@@ -305,6 +322,7 @@ async def fall_ausfuehren(fall, emily, judge, prompt, katalog, cfg, sem) -> dict
             ratlos=not fall.get("start") and not h.get("uebung_auswerten") and bool(RATLOS.search(text)),
             uebung_auswerten=h.get("uebung_auswerten", False), schutz_pruefen=schutz,
             heute=heute, einstieg=bool(fall.get("start")), uebung_ziel=ziel, vokabelbuch=h.get("vokabelbuch"),
+            extratour=bool(lp_pos.get("extratour")),
         )
         if fall.get("start"):
             messages = [{"role": "user", "content": START}]

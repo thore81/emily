@@ -214,15 +214,26 @@
           <div class="lp-auswahl">
             <label for="lp-schulform">Schulform</label>
             <select id="lp-schulform"></select>
-            <label for="lp-klasse">Klassenstufe</label>
+            <label for="lp-schulklasse">Klasse in der Schule</label>
+            <select id="lp-schulklasse"></select>
+            <label for="lp-klasse">Etappe (Lernweg-Klasse)</label>
             <select id="lp-klasse"></select>
             <label for="lp-baustein">Baustein</label>
             <select id="lp-baustein"></select>
           </div>
           <div class="zeile">
+            <label><input id="lp-vorsprung" type="checkbox"> Ein Schuljahr Vorsprung erlauben</label>
+          </div>
+          <p class="leise-text">Nach der letzten Station einer Etappe kommt der Etappen-Check: 8 richtige Antworten
+            hintereinander zu Wörtern und Grammatik der ganzen Etappe. Jeder Fehler beginnt die Reihe neu; der Check
+            lässt sich so oft machen wie nötig. Danach geht die Reise zur nächsten Etappe, höchstens ein Schuljahr
+            vor der Schule. Ist der Vorsprung aus oder schon erreicht, spielt dein Kind die Etappe als Extratour auf
+            höherer Stufe. Eine Station mit mindestens 8 Übungen, alle richtig, ist vorzeitig fertig.</p>
+          <div class="zeile">
             <button id="lp-speichern" type="button">Übernehmen</button>
           </div>
           <p id="lp-stand" class="leise-text"></p>
+          <p id="lp-reise" class="leise-text"></p>
           <details>
             <summary id="lp-liste-titel">Alle Bausteine ansehen</summary>
             <ol id="lp-liste" class="lp-liste"></ol>

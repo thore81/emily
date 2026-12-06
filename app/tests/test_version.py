@@ -73,3 +73,33 @@ def test_child_page_makes_words_tappable():
     js = (Path(__file__).resolve().parent.parent / "static" / "app.js").read_text(encoding="utf-8")
     assert "wortTippen" in js and "Was heißt «${wort}»?" in js
     assert "innerHTML" not in js  # still text only
+
+
+def test_version_after_git_pull_with_packed_objects(tmp_path):
+    """After a git pull the commit and the annotated tag object usually arrive in a pack file (NAS)."""
+    import shutil
+    import subprocess
+
+    import pytest
+    if not shutil.which("git"):
+        pytest.skip("git not installed")
+
+    def git(cwd, *args):
+        return subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.org", *args], cwd=cwd,
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    quelle, ziel = tmp_path / "quelle", tmp_path / "ziel"
+    quelle.mkdir()
+    git(quelle, "init", "-q", "-b", "main")
+    for i in range(5):  # similar commits, so the pack also contains deltas
+        (quelle / "datei.txt").write_text("Zeile\n" * 200 + f"Änderung {i}\n", encoding="utf-8")
+        git(quelle, "add", "-A")
+        git(quelle, "commit", "-q", "-m", f"Stand {i}")
+    git(quelle, "tag", "-a", "v9.9.9", "-m", "Version")
+    ziel.mkdir()
+    git(ziel, "init", "-q", "-b", "main")
+    git(ziel, "-c", "fetch.unpackLimit=1", "pull", "-q", str(quelle), "main", "--tags")
+    assert not any((ziel / ".git" / "objects").glob("??/*")), "objects should only be in the pack"
+    v = lese_version(ziel / ".git")
+    assert v["commit"] == git(quelle, "rev-parse", "HEAD") and v["zweig"] == "main"
+    assert v["tag"] == "v9.9.9" and v["datum"] is not None

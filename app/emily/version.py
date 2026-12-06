@@ -46,12 +46,116 @@ def _refs(git: Path) -> dict[str, str]:
     return refs
 
 
-def _object(git: Path, sha: str) -> bytes | None:
-    """A loose object (decompressed), None if it is packed or missing."""
-    try:
-        return zlib.decompress((git / "objects" / sha[:2] / sha[2:]).read_bytes())
-    except (OSError, zlib.error):
+_PACK_TYPEN = {1: b"commit", 2: b"tree", 3: b"blob", 4: b"tag"}
+
+
+def _pack_offset(idx: bytes, sha: str) -> int | None:
+    """Offset of an object in a pack, from its version 2 index file (.idx)."""
+    if idx[:8] != b"\xfftOc\x00\x00\x00\x02":
         return None
+    roh = bytes.fromhex(sha)
+    fanout = [int.from_bytes(idx[8 + 4 * i:12 + 4 * i], "big") for i in range(256)]
+    n = fanout[255]
+    lo, hi = (fanout[roh[0] - 1] if roh[0] else 0), fanout[roh[0]]
+    namen = 8 + 1024
+    while lo < hi:  # binary search in the sorted object names
+        mitte = (lo + hi) // 2
+        name = idx[namen + 20 * mitte:namen + 20 * mitte + 20]
+        if name == roh:
+            pos = namen + 24 * n + 4 * mitte  # after the names and the CRC table
+            off = int.from_bytes(idx[pos:pos + 4], "big")
+            if off & 0x80000000:  # large offset table
+                gross = namen + 28 * n + 8 * (off & 0x7FFFFFFF)
+                off = int.from_bytes(idx[gross:gross + 8], "big")
+            return off
+        if name < roh:
+            lo = mitte + 1
+        else:
+            hi = mitte
+    return None
+
+
+def _delta(basis: bytes, delta: bytes) -> bytes:
+    """Apply a git delta to its base object."""
+    pos = 0
+    for _ in range(2):  # source and target size (varints), not needed
+        while delta[pos] & 0x80:
+            pos += 1
+        pos += 1
+    out = bytearray()
+    while pos < len(delta):
+        op = delta[pos]
+        pos += 1
+        if op & 0x80:  # copy from the base
+            off = size = 0
+            for i in range(4):
+                if op & (1 << i):
+                    off |= delta[pos] << (8 * i)
+                    pos += 1
+            for i in range(3):
+                if op & (1 << (4 + i)):
+                    size |= delta[pos] << (8 * i)
+                    pos += 1
+            out += basis[off:off + (size or 0x10000)]
+        elif op:  # insert new bytes
+            out += delta[pos:pos + op]
+            pos += op
+    return bytes(out)
+
+
+def _pack_objekt(git: Path, pack: bytes, off: int, tiefe: int = 0) -> tuple[bytes, bytes] | None:
+    """(type, content) of the object at offset off in a pack; deltas are resolved."""
+    if tiefe > 50:
+        return None
+    b = pack[off]
+    typ, pos = (b >> 4) & 7, off + 1
+    while b & 0x80:  # size varint, not needed: zlib knows where the data ends
+        b = pack[pos]
+        pos += 1
+    if typ == 6:  # delta against an object earlier in the same pack
+        b = pack[pos]
+        pos += 1
+        rueck = b & 0x7F
+        while b & 0x80:
+            b = pack[pos]
+            pos += 1
+            rueck = ((rueck + 1) << 7) | (b & 0x7F)
+        basis = _pack_objekt(git, pack, off - rueck, tiefe + 1)
+    elif typ == 7:  # delta against an object named by its sha
+        basis = _objekt_mit_typ(git, pack[pos:pos + 20].hex(), tiefe + 1)
+        pos += 20
+    elif typ in _PACK_TYPEN:
+        return _PACK_TYPEN[typ], zlib.decompressobj().decompress(pack[pos:])
+    else:
+        return None
+    if basis is None:
+        return None
+    return basis[0], _delta(basis[1], zlib.decompressobj().decompress(pack[pos:]))
+
+
+def _objekt_mit_typ(git: Path, sha: str, tiefe: int = 0) -> tuple[bytes, bytes] | None:
+    """(type, content) of an object, loose or in a pack file (after a git pull objects are usually packed)."""
+    try:
+        roh = zlib.decompress((git / "objects" / sha[:2] / sha[2:]).read_bytes())
+        kopf, _, inhalt = roh.partition(b"\x00")
+        return kopf.split(b" ")[0], inhalt
+    except (OSError, zlib.error):
+        pass
+    pack_dir = git / "objects" / "pack"
+    for idx_datei in sorted(pack_dir.glob("*.idx")) if pack_dir.is_dir() else []:
+        try:
+            off = _pack_offset(idx_datei.read_bytes(), sha)
+            if off is not None:
+                return _pack_objekt(git, idx_datei.with_suffix(".pack").read_bytes(), off, tiefe)
+        except (OSError, zlib.error, IndexError, ValueError):
+            return None
+    return None
+
+
+def _object(git: Path, sha: str) -> bytes | None:
+    """An object with its "type size" header, as a loose object stores it; None if missing."""
+    o = _objekt_mit_typ(git, sha)
+    return o[0] + b" " + str(len(o[1])).encode() + b"\x00" + o[1] if o else None
 
 
 def _tag_target(git: Path, sha: str) -> str:

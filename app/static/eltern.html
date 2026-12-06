@@ -133,7 +133,7 @@
           <div class="tabelle-rahmen">
             <table><thead><tr><th>Datum</th><th>Art</th><th>Inhalt</th><th>Ergebnis</th></tr></thead><tbody id="b-uebungen"></tbody></table>
           </div>
-          <p id="b-keine-uebungen" class="leise-text" hidden>Noch keine Übungen. Übungen gibt es, sobald Schulstoff hinterlegt ist.</p>
+          <p id="b-keine-uebungen" class="leise-text" hidden>Noch keine Übungen. Übungen gibt es mit dem Lehrplan oder eigenem Schulstoff.</p>
         </div>
         <div class="karte">
           <h2>Neue Wörter</h2>
@@ -158,6 +158,34 @@
 
       <!-- Schulstoff -->
       <section id="schulstoff" class="reiter-inhalt" hidden>
+        <div class="karte">
+          <h2>Lehrplan</h2>
+          <p class="leise-text">Die Figur arbeitet Themen und Grammatik der gewählten Klassenstufe (Englisch als erste
+            Fremdsprache) Stück für Stück ab: pro Sitzung ein bis zwei Gesprächsanlässe, danach geht es weiter.
+            Die Listen orientieren sich am Lehrplan Rheinland-Pfalz und der üblichen Reihenfolge im Schuljahr; sie sind
+            nicht der amtliche Wortlaut. Die Schulform bestimmt Tempo und Tiefe. Eigener Schulstoff (unten) hat bei
+            Übungen Vorrang.</p>
+          <div class="zeile">
+            <label><input id="lp-aktiv" type="checkbox"> Lehrplan verwenden</label>
+          </div>
+          <div class="lp-auswahl">
+            <label for="lp-schulform">Schulform</label>
+            <select id="lp-schulform"></select>
+            <label for="lp-klasse">Klassenstufe</label>
+            <select id="lp-klasse"></select>
+            <label for="lp-baustein">Baustein</label>
+            <select id="lp-baustein"></select>
+          </div>
+          <div class="zeile">
+            <button id="lp-speichern" type="button">Übernehmen</button>
+          </div>
+          <p id="lp-stand" class="leise-text"></p>
+          <details>
+            <summary id="lp-liste-titel">Alle Bausteine ansehen</summary>
+            <ol id="lp-liste" class="lp-liste"></ol>
+          </details>
+        </div>
+
         <div class="karte">
           <h2>Arbeitsblatt oder Vokabelseite einlesen</h2>
           <p class="leise-text">Foto oder Screenshot. Das Bild wird verkleinert, einmal an Claude geschickt und nicht gespeichert.

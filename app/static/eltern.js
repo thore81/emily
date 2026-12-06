@@ -397,7 +397,74 @@ function setzeZeilen(id, eintraege) {
   $(id).value = eintraege.join("\n");
 }
 
+// Built-in course: school type -> grade -> building block, plus an overview of the chosen grade.
+let lehrplan = null;
+
+function fuelleKlassen(schulform, klasse) {
+  const sel = $("lp-klasse");
+  sel.replaceChildren();
+  for (const k of lehrplan.schulformen[schulform].klassen) sel.append(new Option(`Klasse ${k}`, String(k)));
+  sel.value = String(lehrplan.schulformen[schulform].klassen.includes(klasse) ? klasse : lehrplan.schulformen[schulform].klassen[0]);
+}
+
+function fuelleBausteine(klasse, baustein) {
+  const sel = $("lp-baustein");
+  const liste = $("lp-liste");
+  sel.replaceChildren();
+  liste.replaceChildren();
+  lehrplan.klassen[klasse].forEach((b, i) => {
+    sel.append(new Option(`${i + 1}. ${b.titel}`, String(i)));
+    const li = document.createElement("li");
+    const t = document.createElement("strong");
+    t.textContent = b.titel;
+    const g = document.createElement("div");
+    g.className = "leise-text";
+    g.textContent = `Grammatik: ${b.grammatik.join("; ")} · Wörter: ${b.wortschatz.join(", ")} · etwa ${b.sitzungen} Sitzungen`;
+    li.append(t, g);
+    liste.append(li);
+  });
+  sel.value = String(baustein < lehrplan.klassen[klasse].length ? baustein : 0);
+  $("lp-liste-titel").textContent = `Alle Bausteine von Klasse ${klasse} ansehen`;
+}
+
+function zeigeLehrplan(d) {
+  $("lp-aktiv").checked = d.aktiv;
+  $("lp-schulform").value = d.schulform;
+  fuelleKlassen(d.schulform, d.klasse);
+  fuelleBausteine(d.klasse, d.baustein);
+  const b = d.klassen[d.klasse][d.baustein];
+  const heute = b.anlaesse.slice(d.schritt, d.schritt + 2).join(" · ");
+  $("lp-stand").textContent = d.aktiv
+    ? `Nächste Sitzung: ${d.schulformen[d.schulform].name}, Klasse ${d.klasse}, Baustein ${d.baustein + 1} von ${d.klassen[d.klasse].length}, „${b.titel}“: ${heute}`
+    : "Der Lehrplan ist aus. Die Figur wählt Themen aus ihrer allgemeinen Themenliste.";
+}
+
+async function ladeLehrplan() {
+  const r = await api("GET", "api/eltern/lehrplan");
+  if (!r.ok) return;
+  lehrplan = r.data;
+  const sel = $("lp-schulform");
+  sel.replaceChildren();
+  for (const [id, f] of Object.entries(lehrplan.schulformen)) sel.append(new Option(f.name, id));
+  zeigeLehrplan(lehrplan);
+}
+
+$("lp-schulform").addEventListener("change", () => {
+  fuelleKlassen($("lp-schulform").value, Number($("lp-klasse").value));
+  fuelleBausteine(Number($("lp-klasse").value), 0);
+});
+$("lp-klasse").addEventListener("change", () => fuelleBausteine(Number($("lp-klasse").value), 0));
+
+$("lp-speichern").addEventListener("click", async () => {
+  const body = { aktiv: $("lp-aktiv").checked, schulform: $("lp-schulform").value,
+                 klasse: Number($("lp-klasse").value), baustein: Number($("lp-baustein").value) };
+  const r = await api("POST", "api/eltern/lehrplan", body);
+  if (r.ok) { melde("Lehrplan gespeichert."); await ladeLehrplan(); }
+  else melde(fehlerText(r), true);
+});
+
 async function ladeSchulstoff() {
+  await ladeLehrplan();
   const r = await api("GET", "api/eltern/lernstoff");
   if (!r.ok) return;
   setzeZeilen("vokabeln", r.data.vokabeln.map((v) => (v.de ? `${v.en} = ${v.de}` : v.en)));

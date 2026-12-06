@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict
 
 from .blatt import uebungsblatt
 from .config import Settings, load_settings
+from .lehrplan import LehrplanStore
 from .lernstand import END_MESSAGE, merge_session
 from .llm import AnthropicLLM, LLMClient, LLMError, PromptBuilder
 from .parser import Line, answer_word, parse_reply, wortfrage
@@ -193,6 +194,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     app.state.uebungen = ExerciseStore(s.data_dir, s.tz)
     app.state.charakter = CharacterStore(s.data_dir)
     app.state.lernstoff = MaterialStore(s.data_dir)
+    app.state.lehrplan = LehrplanStore(s.data_dir)
     app.state.api_key = ApiKeyStore(s.data_dir)
     # Only a client created here may be replaced when the parents enter a new key (tests pass their own).
     app.state.llm_managed = llm is None
@@ -280,6 +282,10 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         if not _needs_lernstand(sess):
             return
         sess.finalized = True
+        # The course moves on after every real session, also if the Lernstand call fails.
+        lehrplan_vorher = app.state.lehrplan.get()  # same prompt as in the conversation (prompt cache)
+        pos = app.state.lehrplan.weiter()
+        log.info("lehrplan baustein=%d schritt=%d", pos["baustein"], pos["schritt"])
         llm_client = app.state.llm
         if llm_client is None or not hasattr(llm_client, "finish_session"):
             return
@@ -287,7 +293,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         system = app.state.prompt.system_blocks(
             modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=app.state.lernstand.get(),
             restminuten=0, charakter=app.state.charakter.get(), lernstoff=app.state.lernstoff.get(),
-            wort_einzeln=cfg.get("wort_einzeln", True),
+            wort_einzeln=cfg.get("wort_einzeln", True), lehrplan=lehrplan_vorher,
         )
         messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
         if messages[0]["role"] != "user":
@@ -326,7 +332,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return FALLBACK_LINES["error"]
         cfg = app.state.config.get()
         lernstoff = app.state.lernstoff.get()
-        has_material = any(lernstoff.get(k) for k in ("vokabeln", "themen", "grammatik"))
+        lehrplan = app.state.lehrplan.get()
+        has_material = lehrplan["aktiv"] or any(lernstoff.get(k) for k in ("vokabeln", "themen", "grammatik"))
         child_turn = user_text != START_MESSAGE
         frage = wortfrage(user_text) if child_turn else None
         if child_turn and has_material:
@@ -344,6 +351,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             lernstoff=lernstoff,
             wort_einzeln=cfg.get("wort_einzeln", True),
             wortfrage=frage,
+            lehrplan=lehrplan,
         )
         if due:
             sess.turns_since_exercise = 0

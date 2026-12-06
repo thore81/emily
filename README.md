@@ -376,9 +376,11 @@ Der Bericht wertet den Lernstand der letzten 30 Tage aus:
 
 ### Schulstoff
 
+**Lehrplan.** Eingebaut sind Lehrpläne für Englisch als erste Fremdsprache, in drei Ebenen wählbar: Schulform (Gymnasium, IGS, Realschule plus, Hauptschule), Klassenstufe (Gymnasium und IGS 5 bis 13, Realschule plus und Hauptschule 5 bis 10) und Baustein. Klasse 5 hat 14 Bausteine von „Hello! Das bin ich“ bis „Ausblick: Pläne und Reisen“, die höheren Klassen je 4 bis 9, in der Oberstufe nach Themen (z. B. American Dream, Globalisierung, Shakespeare). Jeder Baustein hat Gesprächsanlässe, Wortschatz, Grammatik und Redemittel. Die Listen orientieren sich am Lehrplan Rheinland-Pfalz (ein Lehrplan für alle Schulformen der Sekundarstufe I, mit Niveaus) und der üblichen Reihenfolge im Schuljahr, sind aber nicht der amtliche Wortlaut. Die Schulform bestimmt Tempo und Tiefe. Emily bekommt pro Sitzung die nächsten zwei Gesprächsanlässe; nach jeder Sitzung mit mindestens zwei Beiträgen des Kindes rückt die App weiter, nach dem letzten Baustein beginnt die Klassenstufe von vorn (die Klassenstufe selbst wechselst du). Im Reiter „Schulstoff“ schaltest du den Lehrplan ein oder aus und wählst Schulform, Klassenstufe und Baustein. Der Stand ist Teil der Sicherung.
+
 **Eintragen.** Trage Vokabeln (englisch / deutsch), Themen und Grammatik ein und speichere. Zur Grammatik gehören ein Thema und ein Hinweis, zum Beispiel „simple past – regelmäßige Verben mit -ed“.
 
-**Übungen.** Emily baut den Stoff ins Gespräch ein. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Ohne Schulstoff gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
+**Übungen.** Emily baut den Stoff ins Gespräch ein. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Ohne Schulstoff nimmt sie Wortschatz und Grammatik des aktuellen Lehrplan-Bausteins; ist auch der Lehrplan aus, gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
 
 **Arbeitsblatt einlesen.**
 

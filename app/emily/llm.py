@@ -51,7 +51,9 @@ class PromptBuilder:
         lernstoff: dict | None = None,
         wort_einzeln: bool = True,
         wortfrage: tuple[str, str] | None = None,
+        lehrplan: dict | None = None,
     ) -> list[dict]:
+        from .lehrplan import format_lehrplan
         from .store import DEFAULT_CHARAKTER
 
         ch = charakter or DEFAULT_CHARAKTER
@@ -65,6 +67,7 @@ class PromptBuilder:
             .replace("{ECHT_EN}", "a real boy" if junge else "a real girl")
             .replace("{ORTSLISTE}", orte)
             .replace("{SCHULSTOFF}", format_lernstoff(lernstoff))
+            .replace("{LEHRPLAN}", format_lehrplan(lehrplan))
         )
         lern = json.dumps(lernstand, ensure_ascii=False) if lernstand else "(leer: erste Sitzung)"
         stable += (

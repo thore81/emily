@@ -261,6 +261,7 @@ def test_parents_never_get_prompt_or_key(env):
 
 def test_exercise_hint_only_with_material(env):
     client, fake, app = env
+    app.state.lehrplan.save({"aktiv": False, "baustein": 0, "schritt": 0})  # course off: no material at all
     start(client)
     for _ in range(4):
         client.post("/api/chat", json={"text": "hi"})

@@ -62,3 +62,8 @@ th { font-weight: 600; color: var(--leise); }
 /* "Foto aufnehmen" only where there is a camera to point: phones and tablets (touch as main input). */
 .nur-touch { display: none; }
 @media (pointer: coarse) { .nur-touch { display: inline-block; } }
+
+.lp-liste { margin: 0.6rem 0 0 1.2rem; padding: 0; }
+.lp-liste li { margin-bottom: 0.6rem; }
+.lp-auswahl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 0.8rem; align-items: center; margin: 0.6rem 0; }
+.lp-auswahl select { width: 100%; max-width: 28rem; }

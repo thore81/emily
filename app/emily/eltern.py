@@ -16,13 +16,14 @@ from datetime import date
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .config import Settings
 from . import llm as llm_mod
 from .llm import LLMError
 from .pin import hash_pin, new_recovery_code, normalize_code, verify_pin
 from .privacy import filter_text
+from .lehrplan import KLASSEN, SCHULFORMEN, bausteine, sitzungen_fuer
 from .lernstand import clean_file
 from .store import VORLAGEN, PinStore, today
 
@@ -103,6 +104,23 @@ class LernstoffIn(BaseModel):
     vokabeln: list[Vokabel] = Field(max_length=80)
     themen: list[str] = Field(max_length=20)
     grammatik: list[Grammatik] = Field(max_length=10)
+
+
+class LehrplanIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    aktiv: bool
+    schulform: str = Field(default="gymnasium", pattern="^(" + "|".join(SCHULFORMEN) + ")$")
+    klasse: int = Field(default=5, ge=5, le=13)
+    baustein: int = Field(ge=0, le=50)
+    schritt: int = Field(default=0, ge=0, le=20)
+
+    @model_validator(mode="after")
+    def _passt(self):
+        if self.klasse not in SCHULFORMEN[self.schulform]["klassen"]:
+            raise ValueError("Diese Klassenstufe gibt es in dieser Schulform nicht.")
+        if self.baustein >= len(bausteine(self.klasse)):
+            raise ValueError("Diesen Baustein gibt es nicht.")
+        return self
 
 
 class VorlageIn(BaseModel):
@@ -389,6 +407,28 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.lernstoff.save(_lernstoff_werte(body))
         return {"ok": True}
 
+    # ---------- built-in course (Lehrplan by school type and grade) ----------
+
+    @app.get("/api/eltern/lehrplan")
+    async def lehrplan_get(request: Request):
+        if not authorised(request):
+            return denied()
+        return {**app.state.lehrplan.get(),
+                "schulformen": {k: {"name": v["name"], "klassen": v["klassen"]} for k, v in SCHULFORMEN.items()},
+                "klassen": {k: [{"titel": b["titel"], "anlaesse": b["anlaesse"], "wortschatz": b["wortschatz"],
+                                 "grammatik": b["grammatik"], "sitzungen": sitzungen_fuer(b)} for b in liste]
+                            for k, liste in KLASSEN.items()}}
+
+    @app.post("/api/eltern/lehrplan")
+    async def lehrplan_set(body: LehrplanIn, request: Request):
+        if not authorised(request):
+            return denied()
+        alt = app.state.lehrplan.get()
+        gleich = all(getattr(body, k) == alt[k] for k in ("schulform", "klasse", "baustein"))
+        app.state.lehrplan.save({"aktiv": body.aktiv, "schulform": body.schulform, "klasse": body.klasse,
+                                 "baustein": body.baustein, "schritt": alt["schritt"] if gleich else 0})
+        return {"ok": True, **app.state.lehrplan.get()}
+
     @app.post("/api/eltern/arbeitsblatt")
     async def arbeitsblatt(request: Request):
         """Worksheet photo/screenshot -> suggested material. The image is not stored anywhere."""
@@ -511,6 +551,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "einstellungen": einst,
             "charakter": app.state.charakter.get(),
             "lernstoff": app.state.lernstoff.get(),
+            "lehrplan": app.state.lehrplan.get(),
             "lernstand": app.state.lernstand.get(),
             "nutzung": app.state.usage.all(),
             "zaehler": app.state.counters.all(),
@@ -545,6 +586,8 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.config.save({**werte["einstellungen"], "ausnahme_datum": None})
         app.state.charakter.save(werte["charakter"])
         app.state.lernstoff.save(werte["lernstoff"])
+        if werte["lehrplan"] is not None:
+            app.state.lehrplan.save(werte["lehrplan"])
         if werte["lernstand"] is None:
             app.state.lernstand.delete()
         else:
@@ -577,6 +620,12 @@ def _pruefe_sicherung(data, alter_name: str) -> dict | str:
     charakter = _charakter_werte(geprueft["charakter"], alter_name)
     if isinstance(charakter, str):
         return charakter
+    lehrplan = None
+    if data.get("lehrplan") is not None:  # older backups have no course position
+        try:
+            lehrplan = LehrplanIn.model_validate(data["lehrplan"]).model_dump()
+        except ValidationError:
+            return "Der Bereich „Lehrplan“ in der Sicherung ist ungültig."
     lernstand = None
     if data.get("lernstand") is not None:
         try:
@@ -592,7 +641,7 @@ def _pruefe_sicherung(data, alter_name: str) -> dict | str:
             return "Die Nutzungsdaten in der Sicherung sind ungültig."
         tage[key] = wert
     return {"einstellungen": einst, "charakter": charakter, "lernstoff": _lernstoff_werte(geprueft["lernstoff"]),
-            "lernstand": lernstand, **tage}
+            "lehrplan": lehrplan, "lernstand": lernstand, **tage}
 
 
 def build_report(lernstand: dict | None, uebungen_tage: dict, heute: date, tage: int = 30) -> dict:

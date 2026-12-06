@@ -90,3 +90,66 @@ def test_child_page_has_the_map_without_the_figures_name():
     assert "Emily" not in karte_html
     # no attachment tricks on the end screen
     assert "freut sich" not in html and "Bis morgen" not in html
+
+
+# ---------- Talking on the map (Phase 2): fixed sentences, speech recognition only ----------
+
+from emily.reise import KARTE_SAETZE, karte_wahl  # noqa: E402
+
+
+def _k():
+    return karte(_pos(fortschritt={"5": {KAT.klassen[5][1]["titel"]: {"zuletzt": "2026-12-05"}}}), KAT)
+
+
+def test_spoken_choice_on_the_map():
+    k = _k()  # stations 1 and 2 done, 3 current, the rest to come
+    assert karte_wahl("Weiter!", k) == ("los", {"station": 2})
+    assert karte_wahl("next please", k) == ("los", {"station": 2})
+    assert karte_wahl("Station eins", k) == ("los", {"station": 0})
+    assert karte_wahl("number two", k) == ("los", {"station": 1})
+    assert karte_wahl("3", k) == ("los", {"station": 2})
+    assert karte_wahl("Freies Training", k) == ("frei", {"frei": True})
+    assert karte_wahl("free practice", k) == ("frei", {"frei": True})
+    assert karte_wahl("Station acht", k) == ("kommt_noch", None)  # later stations are not on offer
+    titel = KAT.klassen[5][3]["titel"]  # a station to come, named by its title
+    assert karte_wahl(titel, k) == ("kommt_noch", None)
+    assert karte_wahl(KAT.klassen[5][0]["titel"], k) == ("los", {"station": 0})
+    assert karte_wahl("Hello!", k) == ("nicht_verstanden", None)  # a greeting is no choice
+    assert karte_wahl("Banane", k) == ("nicht_verstanden", None)
+
+
+def test_map_sentences_are_plain_and_nameless():
+    js = (STATIC / "app.js").read_text(encoding="utf-8")
+    for satz, zeilen in KARTE_SAETZE.items():
+        for lang, text in zeilen:
+            assert lang in ("en", "de") and "Emily" not in text and "vermisst" not in text
+    # the greeting on the page is the same text the server speaks
+    for _, text in KARTE_SAETZE["begruessung"]:
+        assert text in js
+
+
+def test_map_speech_api(env):
+    client, fake, app = env
+    app.state.lehrplan.setze(True, "gymnasium", 5, 2)
+    app.state.speech.transcript = "weiter"
+    r = client.post("/api/karte/sprache", content=b"\x1a\x45audio", headers={"Content-Type": "audio/webm"})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["satz"] == "los" and d["wahl"] == {"station": 2} and d["gehoert"] == "weiter"
+    assert fake.calls == []  # no Claude on the map
+    app.state.speech.transcript = "Banane"
+    d = client.post("/api/karte/sprache", content=b"x" * 10, headers={"Content-Type": "audio/webm"}).json()
+    assert d["wahl"] is None and d["zeilen"][0]["lang"] == "en"
+    # the fixed sentences are spoken in the figure's voice and kept
+    assert client.get("/api/karte/ton/begruessung/0").status_code == 200
+    assert client.get("/api/karte/ton/begruessung/0").status_code == 200
+    assert app.state.speech.spoken == [("en", KARTE_SAETZE["begruessung"][0][1])]
+    assert client.get("/api/karte/ton/gibtsnicht/0").status_code == 404
+    assert client.get("/api/karte/ton/los/5").status_code == 404
+
+
+def test_map_speech_respects_the_daily_limit(env):
+    client, fake, app = env
+    app.state.usage.add(60 * 60)
+    r = client.post("/api/karte/sprache", content=b"x" * 10, headers={"Content-Type": "audio/webm"})
+    assert r.status_code == 403 and r.json()["ende"]

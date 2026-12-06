@@ -384,8 +384,57 @@ function punkte(ul, eintraege) {
   eintraege.forEach((e) => { const li = document.createElement("li"); li.textContent = e; ul.appendChild(li); });
 }
 
+// ---------- Vokabelbuch ----------
+
+function zeigeVokabelbuch(vb) {
+  const tbody = $("vb-tabelle");
+  tbody.replaceChildren();
+  const zeile = (w, sicher) => {
+    const tr = document.createElement("tr");
+    for (const t of [w.en, w.de, sicher ? "sitzt sicher" : `${w.folge} von ${vb.noetig} richtig`]) {
+      const td = document.createElement("td"); td.textContent = t; tr.appendChild(td);
+    }
+    const td = document.createElement("td");
+    if (sicher) {
+      const b = document.createElement("button");
+      b.className = "leise"; b.type = "button"; b.textContent = "wieder üben";
+      b.addEventListener("click", () => vokabelAktion("aufnehmen", w.en));
+      td.appendChild(b);
+    }
+    const x = document.createElement("button");
+    x.className = "leise"; x.type = "button"; x.textContent = "entfernen";
+    x.addEventListener("click", () => vokabelAktion("entfernen", w.en));
+    td.appendChild(x);
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  };
+  vb.ueben.forEach((w) => zeile(w, false));
+  vb.sicher.forEach((w) => zeile(w, true));
+  $("vb-leer").hidden = vb.ueben.length + vb.sicher.length > 0;
+}
+
+async function ladeVokabelbuch() {
+  const r = await api("GET", "api/eltern/vokabelbuch");
+  if (r.ok) zeigeVokabelbuch(r.data);
+}
+
+async function vokabelAktion(was, en, de) {
+  const r = await api("POST", `api/eltern/vokabelbuch/${was}`, de === undefined ? { en } : { en, de });
+  if (!r.ok) { melde(fehlerText(r), true); return false; }
+  zeigeVokabelbuch(r.data);
+  return true;
+}
+
+$("vb-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const en = $("vb-en").value.trim(), de = $("vb-de").value.trim();
+  if (!en || !de) { melde("Bitte das englische Wort und die deutsche Bedeutung eingeben.", true); return; }
+  if (await vokabelAktion("aufnehmen", en, de)) { $("vb-en").value = ""; $("vb-de").value = ""; melde("Wort aufgenommen."); }
+});
+
 async function ladeBericht() {
   await ladeLehrplan();
+  await ladeVokabelbuch();
   const r = await api("GET", "api/eltern/bericht");
   if (!r.ok) return;
   const d = r.data;

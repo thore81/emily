@@ -566,3 +566,148 @@ class SprechStore:
                  for d, v in (data or {}).items() if _is_day(d) and isinstance(v, dict)}
         with _lock:
             _write(self.path, dict(sorted(clean.items())[-self.KEEP_DAYS:]))
+
+
+VOKABELBUCH_SICHER = 5  # error-free checks until a word sits securely
+VOKABELBUCH_MAX = 150
+
+
+class VokabelbuchStore:
+    """"Mein Vokabelbuch": words the child asked about (vokabelbuch.json).
+
+    They are checked more often than other words, at most once a day each (spacing), until they sit securely:
+    VOKABELBUCH_SICHER right answers since the last wrong one ("teilweise" neither counts nor resets). A secure
+    word may be taken off the list; any word may be put back at any time. Only learning content, never
+    conversation content. {"aunt": {"en", "de", "seit", "folge", "richtig", "falsch", "sicher", "zuletzt",
+    "letztes"}}.
+    """
+
+    def __init__(self, data_dir: Path, tz: ZoneInfo):
+        self.path = data_dir / "vokabelbuch.json"
+        self.tz = tz
+
+    @staticmethod
+    def _key(en: str) -> str:
+        return " ".join(str(en).lower().split())
+
+    def _data(self) -> dict:
+        data = _read(self.path, {})
+        return data if isinstance(data, dict) else {}
+
+    def _save(self, data: dict) -> None:
+        if len(data) > VOKABELBUCH_MAX:  # secure words go first, then the oldest
+            alt = sorted(data, key=lambda k: (not data[k].get("sicher"), data[k].get("seit") or ""))
+            for k in alt[: len(data) - VOKABELBUCH_MAX]:
+                data.pop(k)
+        _write(self.path, data)
+
+    @staticmethod
+    def _sauber(text) -> str:
+        return " ".join(str(text or "").split())[:60]
+
+    def aufnehmen(self, en: str, de: str) -> bool:
+        """Put a word on the list (asked for, or put back). Asking again for a secure word puts it back too:
+        the child evidently is not sure any more."""
+        en, de = self._sauber(en), self._sauber(de)
+        if not en or not de:
+            return False
+        heute = today(self.tz).isoformat()
+        with _lock:
+            data = self._data()
+            e = data.get(self._key(en))
+            if e is None:
+                data[self._key(en)] = {"en": en, "de": de, "seit": heute, "folge": 0, "richtig": 0, "falsch": 0,
+                                       "sicher": False, "zuletzt": None, "letztes": None}
+            else:
+                e.update({"de": e.get("de") or de, "sicher": False, "folge": 0} if e.get("sicher") else
+                         {"de": e.get("de") or de})
+            self._save(data)
+        return True
+
+    def wieder(self, en: str) -> bool:
+        """Put a secure word back on the list of words to practise."""
+        with _lock:
+            data = self._data()
+            e = data.get(self._key(en))
+            if e is None:
+                return False
+            e.update(sicher=False, folge=0)
+            self._save(data)
+        return True
+
+    def entfernen(self, en: str, eltern: bool = False) -> bool:
+        """Take a word off. The child may only do so once it sits securely; the parents always may."""
+        with _lock:
+            data = self._data()
+            e = data.get(self._key(en))
+            if e is None or not (eltern or e.get("sicher")):
+                return False
+            data.pop(self._key(en))
+            self._save(data)
+        return True
+
+    def ergebnis(self, en: str, ergebnis: str) -> None:
+        """Result of a check of a word on the list (other words are ignored)."""
+        with _lock:
+            data = self._data()
+            e = data.get(self._key(en))
+            if e is None or ergebnis not in UEBUNG_ERGEBNISSE:
+                return
+            if ergebnis == "richtig":
+                e["richtig"] += 1
+                e["folge"] += 1
+                if e["folge"] >= VOKABELBUCH_SICHER:
+                    e["sicher"] = True
+            elif ergebnis == "falsch":
+                e["falsch"] += 1
+                e["folge"] = 0
+            e["zuletzt"] = today(self.tz).isoformat()
+            e["letztes"] = ergebnis
+            self._save(data)
+
+    def dran(self, ausser: set[str] | None = None) -> dict | None:
+        """The next word to check: not secure, not yet checked today (unless the last try was wrong: it may come
+        again later today), fewest right answers first. ausser = words already practised in this session."""
+        heute = today(self.tz).isoformat()
+        ausser = ausser or set()
+        offen = [v for k, v in self._data().items() if not v.get("sicher") and k not in ausser
+                 and (v.get("zuletzt") != heute or v.get("letztes") == "falsch")]
+        offen.sort(key=lambda v: (v.get("folge", 0), v.get("zuletzt") or "", v.get("seit") or ""))
+        return {"en": offen[0]["en"], "de": offen[0]["de"]} if offen else None
+
+    def aktiv(self, n: int = 6) -> list[dict]:
+        """Words still to practise, newest first (for weaving them into the conversation)."""
+        offen = [v for v in self._data().values() if not v.get("sicher")]
+        offen.sort(key=lambda v: v.get("seit") or "", reverse=True)
+        return [{"en": v["en"], "de": v["de"]} for v in offen[:n]]
+
+    def liste(self) -> dict:
+        """For the child and the parents: words to practise and words that sit securely."""
+        data = sorted(self._data().values(), key=lambda v: (v.get("seit") or "", v["en"].lower()), reverse=True)
+        eintrag = lambda v: {"en": v["en"], "de": v["de"], "seit": v.get("seit"), "folge": v.get("folge", 0),
+                             "richtig": v.get("richtig", 0), "falsch": v.get("falsch", 0)}
+        return {"ueben": [eintrag(v) for v in data if not v.get("sicher")],
+                "sicher": [eintrag(v) for v in data if v.get("sicher")],
+                "noetig": VOKABELBUCH_SICHER}
+
+    def all(self) -> dict:
+        return self._data()
+
+    def replace(self, data: dict) -> None:
+        """Import from a backup: only well-formed entries."""
+        clean = {}
+        for v in (data or {}).values() if isinstance(data, dict) else []:
+            if not isinstance(v, dict):
+                continue
+            en, de = self._sauber(v.get("en")), self._sauber(v.get("de"))
+            if not en or not de:
+                continue
+            folge = min(_count(v.get("folge", 0)), VOKABELBUCH_SICHER)
+            clean[self._key(en)] = {
+                "en": en, "de": de, "seit": v.get("seit") if _is_day(v.get("seit")) else None,
+                "folge": folge, "richtig": _count(v.get("richtig", 0)), "falsch": _count(v.get("falsch", 0)),
+                "sicher": bool(v.get("sicher")) or folge >= VOKABELBUCH_SICHER,
+                "zuletzt": v.get("zuletzt") if _is_day(v.get("zuletzt")) else None,
+                "letztes": v.get("letztes") if v.get("letztes") in UEBUNG_ERGEBNISSE else None}
+        with _lock:
+            self._save(clean)

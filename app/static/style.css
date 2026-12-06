@@ -117,3 +117,30 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .frei-knopf:hover { background: var(--emily); }
 .karte-aus, .rueckblick { margin: 0; color: var(--leise); font-size: 1rem; }
 .karte-aus[hidden] { display: none; }
+/* Talking on the map: what the map says, the talk button and what was heard */
+.karte-sprechen { display: flex; flex-direction: column; gap: 0.5rem; }
+.karte-sagt { background: var(--emily); border: 1px solid var(--rand); border-radius: 1rem; border-bottom-left-radius: 0.25rem; padding: 0.6rem 1rem; }
+.karte-sagt:empty { display: none; }
+.karte-sagt p { margin: 0; }
+.karte-sagt p.de { font-style: italic; color: #4a4a4a; font-size: 1rem; }
+.karte-taste { font: inherit; font-size: 1.1rem; font-weight: 600; min-height: 3.5rem; border: 0; border-radius: 1rem; background: var(--akzent); color: #fff; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; transition: background 0.15s, transform 0.15s; }
+.karte-taste.aktiv { background: #c0392b; transform: scale(0.98); }
+.karte-taste:disabled { opacity: 0.5; cursor: default; }
+.karte-taste:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.karte-status { margin: 0; min-height: 1.3em; text-align: center; color: var(--leise); font-size: 0.95rem; }
+/* "Mein Vokabelbuch" on the map: a quiet, foldable list */
+.vokabelbuch { background: var(--karte); border: 1px solid var(--rand); border-radius: 1rem; padding: 0.6rem 1rem; }
+.vokabelbuch summary { cursor: pointer; font-weight: 600; }
+.vokabelbuch summary:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.vokabelbuch h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; color: var(--leise); }
+.vokabelbuch [hidden] { display: none; }
+.vb-leise { margin: 0.5rem 0 0; color: var(--leise); font-size: 1rem; }
+.vb-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.vb-liste li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--rand); }
+.vb-en { font-weight: 600; }
+.vb-de { color: var(--leise); }
+.vb-liste small { margin-left: auto; color: var(--leise); font-size: 0.85rem; }
+.vb-liste .klein-knopf { font-size: 0.8rem; padding: 0.15rem 0.6rem; }
+.vb-liste .klein-knopf:first-of-type { margin-left: auto; }
+.woerter-tabelle .vb-plus { font: inherit; font-size: 0.9rem; line-height: 1; padding: 0.1rem 0.4rem; border: 1px solid var(--rand); border-radius: 999px; background: var(--karte); color: var(--akzent); cursor: pointer; }
+.woerter-tabelle .vb-plus:disabled { color: var(--leise); cursor: default; }

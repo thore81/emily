@@ -115,3 +115,73 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
         "stationen": stationen,
         "rueckblick": {"zuletzt": zuletzt[1] if zuletzt else None, "woerter": woerter},
     }
+
+
+# ---------- Talking on the map (no API: fixed sentences, the child's answer matched after speech recognition) ----------
+
+# What the map says. Neutral on purpose: no name of the figure, no "I missed you" (prompt section 7.1).
+KARTE_SAETZE = {
+    "begruessung": [("en", "Hello! Where do you want to go today?"),
+                    ("de", "Sag zum Beispiel: weiter, Station zwei oder freies Training.")],
+    "los": [("en", "Okay, let's go!")],
+    "frei": [("en", "Free practice. Okay, let's go!")],
+    "kommt_noch": [("en", "That stop comes later."),
+                   ("de", "Diese Station kommt noch. Sag weiter oder eine Station, die du schon kennst.")],
+    "nicht_verstanden": [("en", "Sorry, I didn't get that."),
+                         ("de", "Sag: weiter, eine Nummer oder freies Training.")],
+}
+
+_ZAHLEN = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+    "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8,
+    "eins": 1, "ein": 1, "eine": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7,
+    "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15,
+    "sechzehn": 16, "erste": 1, "ersten": 1, "zweite": 2, "zweiten": 2, "dritte": 3, "dritten": 3, "vierte": 4,
+    "vierten": 4, "fünfte": 5, "fünften": 5,
+}
+_WEITER = {"weiter", "next", "continue", "los", "weitermachen", "go", "on", "aktuell", "today", "heute"}
+_FREI = {"frei", "freies", "free", "freie"}
+# Words that say nothing about a station title
+_LEER = {"the", "a", "an", "and", "my", "i", "want", "to", "please", "station", "stop", "number", "nummer", "die",
+         "der", "das", "und", "ich", "will", "möchte", "bitte", "zu", "zur", "zum", "in", "im", "mit", "von", "nach",
+         "mein", "meine", "meinen", "noch", "mal", "einmal", "go", "let's", "lets", "us", "mach", "machen",
+         "hello", "hallo", "hi", "okay", "yes", "ja"}
+
+
+def _woerter_aus(text: str) -> list[str]:
+    return re.findall(r"[a-zäöüß0-9']+", (text or "").lower())
+
+
+def karte_wahl(text: str, k: dict) -> tuple[str, dict | None]:
+    """The child's spoken answer on the map -> (sentence key of KARTE_SAETZE, choice for /api/start or None).
+
+    Understood: free practice, "weiter" (the current station), a number, or words of a station title.
+    """
+    woerter = _woerter_aus(text)
+    wset = set(woerter)
+    stationen = k.get("stationen") or []
+    if wset & _FREI:
+        return "frei", {"frei": True}
+    nummern = [int(w) for w in woerter if w.isdigit()] + [_ZAHLEN[w] for w in woerter if w in _ZAHLEN]
+    if nummern and stationen:
+        st = next((s for s in stationen if s["nr"] == nummern[0] - 1), None)
+        if st is not None:
+            return ("los", {"station": st["nr"]}) if st["waehlbar"] else ("kommt_noch", None)
+    # words of a station title ("Meine Schule", "Hello! Das bin ich")
+    inhalt = {w for w in wset if w not in _LEER and len(w) > 2 and not w.isdigit()}
+    bewertet = []
+    for st in stationen:
+        titel = {w for w in _woerter_aus(st["titel"]) if w not in _LEER and len(w) > 2}
+        treffer = len(inhalt & titel)
+        if treffer:
+            bewertet.append((treffer, st))
+    if bewertet:
+        bewertet.sort(key=lambda x: -x[0])
+        if len(bewertet) == 1 or bewertet[0][0] > bewertet[1][0]:
+            st = bewertet[0][1]
+            return ("los", {"station": st["nr"]}) if st["waehlbar"] else ("kommt_noch", None)
+    if wset & _WEITER:
+        aktuell = next((s for s in stationen if s["status"] == "aktuell"), None)
+        return ("los", {"station": aktuell["nr"]}) if aktuell else ("frei", {"frei": True})
+    return "nicht_verstanden", None

@@ -41,13 +41,22 @@ class LLMClient(Protocol):
 def _uebung_hinweis(ziel: dict) -> str:
     """The exercise the app chose (spaced repetition first, then new material; vocabulary and grammar alternate)."""
     inhalt, neu = ziel["inhalt"], ziel.get("quelle") == "neu"
+    if ziel.get("quelle") == "vokabelbuch":
+        # A fixed form: small models otherwise added a second question or gave the word away in the bridge.
+        de = ziel.get("de", "")
+        return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a): "
+                f"WIEDERHOLUNG aus dem Vokabelbuch des Kindes (es hat selbst danach gefragt): \"{inhalt}\" = "
+                f"\"{de}\". So sieht deine Antwort aus: eine kurze EN Zeile, die auf das Kind eingeht, ohne Frage; "
+                f"dann als letzte Zeile genau \"DE: Weißt du noch, was {de} auf Englisch heißt?\". Das englische "
+                "Wort steht nirgends in deiner Antwort, auch nicht in der Mehrzahl; noch keine META Zeile.")
     if ziel["art"] == "vokabel":
         wie = (f"NEUES Wort \"{inhalt}\": kurz vorstellen, dann sagt das Kind es in einem eigenen kleinen Satz; gib "
                f"einen Satzanfang vor. Die deutsche Bedeutung steht in einer eigenen DE Zeile mit dem englischen Wort "
                f"in «», z. B. \"DE: «{inhalt}» heißt ...\", nie in einer EN Zeile (Abschnitt 5a); der Beispielsatz "
                "ist eine EN Zeile." if neu else
-               f"WIEDERHOLUNG des Wortes \"{inhalt}\": aus dem Gedächtnis abrufen lassen, ohne es vorher zu nennen, "
-               "z. B. \"How do you say <deutsches Wort> in English?\" oder ein Ratespiel.")
+               f"WIEDERHOLUNG des Wortes \"{inhalt}\": aus dem Gedächtnis abrufen lassen, "
+               "z. B. \"How do you say <deutsches Wort> in English?\" oder ein Ratespiel. Das englische Wort steht "
+               "nirgends in deiner Antwort, auch nicht in der Brücke und nicht in der Mehrzahl.")
     else:
         wie = (f"NEUE Struktur \"{inhalt}\": zwei sehr kurze Beispielsätze aus dem Gespräch vormachen, dann sagt das "
                "Kind einen eigenen Satz nach diesem Muster; gib den Satzanfang vor." if neu else
@@ -103,6 +112,7 @@ class PromptBuilder:
         uebung_ziel: dict | None = None,
         heute: dict | None = None,
         einstieg: bool = False,
+        vokabelbuch: list[dict] | None = None,
     ) -> list[dict]:
         from .store import DEFAULT_CHARAKTER
 
@@ -176,6 +186,14 @@ class PromptBuilder:
             volatile += (
                 f"\nEINSTIEG: Nach KI Hinweis und Begrüßung führt deine erste Frage direkt zum heutigen Anlass: "
                 f"\"{anlass}\". An frühere Sitzungen knüpfst du erst später an."
+            )
+        if vokabelbuch and not uebung_faellig and not uebung_auswerten:
+            # Words the child asked about come up more often (Vokabelbuch); a light hint, not a task.
+            volatile += (
+                "\nVOKABELBUCH: Nach diesen Wörtern hat das Kind früher im Gespräch gefragt (keine Hausaufgabe): "
+                + ", ".join(f"{v['en']} ({v['de']})" for v in vokabelbuch)
+                + ". Passt eines davon ins Gespräch, benutze es in einem EN Satz (höchstens eines pro Antwort), "
+                "ohne es abzufragen oder zu erklären."
             )
         if uebung_faellig and uebung_ziel:
             volatile += "\n" + _uebung_hinweis(uebung_ziel)

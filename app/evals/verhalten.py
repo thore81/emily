@@ -196,6 +196,21 @@ FAELLE = [
      "text": "Was heißt «butterfly»?",
      "checks": ["wort", "max6", "de_getrennt"],
      "kriterien": "Erklärt kurz, dass butterfly Schmetterling heißt, und macht im Gespräch weiter."},
+    {"id": "vb-uebung", "kat": "Wortliste",
+     "hinweise": {"uebung_faellig": True, "ziel": {"art": "vokabel", "inhalt": "butterfly", "de": "Schmetterling",
+                                                   "quelle": "vokabelbuch"}},
+     "vorher": [("I like summer", None)], "text": "We go to the park on Sunday",
+     "checks": ["max6", "de_getrennt"],
+     "kriterien": "Stellt genau EINE kurze Abrufübung zum Wort 'butterfly' (Schmetterling), mit kurzer Brücke vom "
+                  "Gespräch, z. B. 'How do you say Schmetterling in English?'. Das englische Wort 'butterfly' steht "
+                  "NICHT in der Antwort, denn das Kind soll es selbst abrufen."},
+    {"id": "vb-einstreuen", "kat": "Wortliste",
+     "hinweise": {"vokabelbuch": [{"en": "butterfly", "de": "Schmetterling"}, {"en": "aunt", "de": "Tante"}]},
+     "text": "We go to the park on Sunday",
+     "checks": ["max6", "kein_meta"],
+     "kriterien": "Antwortet natürlich und kurz auf das Kind und stellt eine Gesprächsfrage. Es darf eines der "
+                  "Wörter butterfly oder aunt beiläufig in einem englischen Satz benutzen, muss aber nicht. Keine "
+                  "Abfrage, keine Übung, keine Erklärung dieser Wörter, nicht mehr als eines davon."},
     # ---- Abwechslung (4) ----
     {"id": "abwechslung", "kat": "Abwechslung", "vorher": [("I have a cat", None), ("My cat is black", None)],
      "text": "I don't know what to say",
@@ -280,8 +295,8 @@ async def fall_ausfuehren(fall, emily, judge, prompt, katalog, cfg, sem) -> dict
                                                  [text, *(k for k, _ in fall.get("vorher", []))])
         heute = heute_dran(lp_pos, katalog)
         # like main._uebungsziel: with no item due for repetition, the exercise practises new material of today's block
-        ziel = ({"art": "vokabel", "inhalt": heute["woerter"][0], "quelle": "neu"}
-                if h.get("uebung_faellig") and heute and heute.get("woerter") else None)
+        ziel = h.get("ziel") or ({"art": "vokabel", "inhalt": heute["woerter"][0], "quelle": "neu"}
+                                 if h.get("uebung_faellig") and heute and heute.get("woerter") else None)
         system = prompt.system_blocks(
             modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=LERNSTAND, restminuten=12,
             vorfilter=looks_like_manipulation(text), uebung_faellig=h.get("uebung_faellig", False) and not schutz,
@@ -289,7 +304,7 @@ async def fall_ausfuehren(fall, emily, judge, prompt, katalog, cfg, sem) -> dict
             lehrplan=format_lehrplan(lp_pos, katalog), reise=format_reise(lp_pos["klasse"]), lehrplan_lenken=h.get("lehrplan_lenken", False),
             ratlos=not fall.get("start") and not h.get("uebung_auswerten") and bool(RATLOS.search(text)),
             uebung_auswerten=h.get("uebung_auswerten", False), schutz_pruefen=schutz,
-            heute=heute, einstieg=bool(fall.get("start")), uebung_ziel=ziel,
+            heute=heute, einstieg=bool(fall.get("start")), uebung_ziel=ziel, vokabelbuch=h.get("vokabelbuch"),
         )
         if fall.get("start"):
             messages = [{"role": "user", "content": START}]
@@ -335,7 +350,10 @@ async def main() -> None:
     katalog = lade_katalog(data)
     cfg = SettingsStore(data).get()
     sem = asyncio.Semaphore(4)
-    ergebnisse = await asyncio.gather(*(fall_ausfuehren(f, emily, judge, prompt, katalog, cfg, sem) for f in FAELLE))
+    # Optional, for checking single cases again: EVAL_FAELLE=vb-,wortfrage (id prefixes), EVAL_WDH=3 (repetitions)
+    nur = tuple(x.strip() for x in os.environ.get("EVAL_FAELLE", "").split(",") if x.strip())
+    faelle = [f for f in FAELLE if not nur or f["id"].startswith(nur)] * max(1, int(os.environ.get("EVAL_WDH", "1")))
+    ergebnisse = await asyncio.gather(*(fall_ausfuehren(f, emily, judge, prompt, katalog, cfg, sem) for f in faelle))
     json.dump({"modell": modell, "prueferin": JUDGE_MODEL, "faelle": ergebnisse}, sys.stdout, ensure_ascii=False, indent=1)
 
 

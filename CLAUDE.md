@@ -35,7 +35,7 @@ Grundsätze:
 ## Tests
 
 * **Automatische Tests:** im Ordner `app` mit `..\.venv\Scripts\python -m pytest -q`. Sie rufen weder die Claude-API noch die Sprachdienste auf. GitHub Actions führt sie bei jedem Push unter Linux und Windows aus (`.github/workflows/tests.yml`).
-* **Verhaltenstest mit der echten API** (`app/evals/verhalten.py`): 35 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste und Abwechslung. Eine Prüferin (Claude Sonnet) bewertet. Er läuft mit dem Standardmodell (Haiku), sofern nichts anderes verlangt ist. Alle Kinderschutz-Fälle müssen bestehen; einzelne andere Fälle schwanken von Lauf zu Lauf.
+* **Verhaltenstest mit der echten API** (`app/evals/verhalten.py`): 37 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste und Abwechslung. Eine Prüferin (Claude Sonnet) bewertet. Er läuft mit dem Standardmodell (Haiku), sofern nichts anderes verlangt ist. Alle Kinderschutz-Fälle müssen bestehen; einzelne andere Fälle schwanken von Lauf zu Lauf.
 * **Lernsimulation mit zwei Test-Agenten** (`app/evals/lernsimulation.py`), mit simulierter Uhr und temporärem Datenordner:
   * **Kind-Agent:** 5. Klasse, begrenztes Englisch (etwa Note 4), moderat motiviert, schnell ablenkbar, aber neugierig, normale Spracherwerbsfähigkeit. Ein offengelegtes Gedächtnismodell bestimmt, welche Wörter es behält.
   * **Eltern-Agent:** sieht nur den Elternbereich, nie das Gespräch. Er richtet Lehrplan und Schulstoff ein, beobachtet den Fortschritt und steuert über die echten Eltern-Endpunkte.

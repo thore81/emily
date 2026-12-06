@@ -92,6 +92,7 @@ class PromptBuilder:
         wort_einzeln: bool = True,
         wortfrage: tuple[str, str] | None = None,
         lehrplan: str = "(aus)",
+        reise: str = "(keine Angaben)",
         lehrplan_lenken: bool = False,
         ratlos: bool = False,
         uebung_auswerten: bool = False,
@@ -115,6 +116,7 @@ class PromptBuilder:
             .replace("{ORTSLISTE}", orte)
             .replace("{SCHULSTOFF}", format_lernstoff(lernstoff))
             .replace("{LEHRPLAN}", lehrplan or "(aus)")
+            .replace("{REISE}", reise or "(keine Angaben)")
         )
         lern = json.dumps(lernstand, ensure_ascii=False) if lernstand else "(leer: erste Sitzung)"
         stable += (

@@ -23,7 +23,8 @@ EMILY muss in allen drei Betriebsarten funktionieren, mit identischer Funktion:
 
 Grundsätze:
 
-* **Ein Zweig, ein Tag, eine Version.** Es gibt nur `main`. Ein Tag `vX.Y.Z` ist für alle drei Betriebsarten derselbe Code. Keine plattformspezifischen Zweige.
+* **Ein Tag, eine Version.** Releases entstehen nur auf `main`. Ein Tag `vX.Y.Z` ist für alle drei Betriebsarten derselbe Code. Keine plattformspezifischen Zweige.
+* **Entwicklungszweige:** Größere Vorhaben entstehen in einem eigenen Zweig `dev-<vorhaben>` (z. B. `dev-reisekarte`). Er kommt erst nach `main`, wenn `pytest` und der Verhaltenstest grün sind und der Benutzer es sagt. Auch im Entwicklungszweig gelten alle Regeln dieser Datei.
 * **Unterschiede nur in Verpackung und Einstellungen.** App, Prompt, Spracherkennung (`stt/server.py`) und Sprachausgabe (`tts/server.py`) sind für alle gleich. Docker-spezifisch sind nur `docker-compose.yml`, die Dockerfiles und `caddy/`. Windows-spezifisch ist nur der Ordner `windows/`. Plattformunterschiede im Python-Code werden über Umgebungsvariablen gelöst, nicht über Verzweigungen nach Betriebssystem.
 * **Gleiche Architektur:** Auch unter Windows laufen App, STT und TTS als drei Prozesse, die über HTTP miteinander reden (wie die Container).
 * **Gleiche Einstellungen:** Docker liest die `.env` im Projektordner, Windows `%LOCALAPPDATA%\EMILY\.env`. Beide haben dasselbe Format und dieselbe Vorlage `.env.example`. Eine neue Einstellung kommt in `.env.example`, in `docker-compose.yml` (falls ein Container sie braucht) und, falls Windows sie anders setzen muss, in `windows/emily.ps1`.
@@ -34,7 +35,7 @@ Grundsätze:
 ## Tests
 
 * **Automatische Tests:** im Ordner `app` mit `..\.venv\Scripts\python -m pytest -q`. Sie rufen weder die Claude-API noch die Sprachdienste auf. GitHub Actions führt sie bei jedem Push unter Linux und Windows aus (`.github/workflows/tests.yml`).
-* **Verhaltenstest mit der echten API** (`app/evals/verhalten.py`): 33 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste und Abwechslung. Eine Prüferin (Claude Sonnet) bewertet. Er läuft mit dem Standardmodell (Haiku), sofern nichts anderes verlangt ist. Alle Kinderschutz-Fälle müssen bestehen; einzelne andere Fälle schwanken von Lauf zu Lauf.
+* **Verhaltenstest mit der echten API** (`app/evals/verhalten.py`): 35 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste und Abwechslung. Eine Prüferin (Claude Sonnet) bewertet. Er läuft mit dem Standardmodell (Haiku), sofern nichts anderes verlangt ist. Alle Kinderschutz-Fälle müssen bestehen; einzelne andere Fälle schwanken von Lauf zu Lauf.
 * **Lernsimulation mit zwei Test-Agenten** (`app/evals/lernsimulation.py`), mit simulierter Uhr und temporärem Datenordner:
   * **Kind-Agent:** 5. Klasse, begrenztes Englisch (etwa Note 4), moderat motiviert, schnell ablenkbar, aber neugierig, normale Spracherwerbsfähigkeit. Ein offengelegtes Gedächtnismodell bestimmt, welche Wörter es behält.
   * **Eltern-Agent:** sieht nur den Elternbereich, nie das Gespräch. Er richtet Lehrplan und Schulstoff ein, beobachtet den Fortschritt und steuert über die echten Eltern-Endpunkte.

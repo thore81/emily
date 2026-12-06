@@ -1028,54 +1028,54 @@
   ],
   "8": [
    {
-    "titel": "Unterwegs in den USA",
+    "titel": "Unterwegs auf Malta",
     "anlaesse": [
-     "Ein Roadtrip durch die USA",
-     "Nationalparks",
-     "Unterschiedliche Regionen: Kalifornien, Texas, Florida",
+     "Eine Reise nach Malta planen",
+     "Inseln und Meer: Malta, Gozo und Comino",
+     "Valletta entdecken",
      "Was würdest du einpacken?"
     ],
     "wortschatz": [
-     "road trip",
-     "national park",
-     "desert",
+     "island",
      "coast",
-     "canyon",
-     "state",
-     "highway",
-     "motel",
+     "harbour",
+     "beach",
+     "capital",
+     "ferry",
+     "sunshine",
      "landscape",
-     "border"
+     "journey",
+     "pack"
     ],
     "grammatik": [
      "if-Sätze Typ II",
      "would"
     ],
     "redemittel": [
-     "If I went to ..., I would ...",
+     "If I went to Malta, I would ...",
      "I'd love to ...",
      "It would be ..."
     ]
    },
    {
-    "titel": "Jugendliche in den USA",
+    "titel": "Sprachreise nach Malta",
     "anlaesse": [
-     "High School: was ist anders?",
-     "Freizeit amerikanischer Jugendlicher",
-     "Prom und Homecoming",
-     "Ein Austauschjahr: ja oder nein?"
+     "Eine Sprachschule: wie läuft das?",
+     "Leben in einer Gastfamilie",
+     "Englisch als zweite Sprache",
+     "Eine Sprachreise: ja oder nein?"
     ],
     "wortschatz": [
-     "high school",
-     "grade",
-     "sophomore",
-     "locker",
-     "cheerleader",
-     "prom",
-     "exchange student",
+     "language school",
      "host family",
+     "exchange student",
+     "course",
+     "classmate",
      "homesick",
-     "culture"
+     "culture",
+     "bilingual",
+     "second language",
+     "abroad"
     ],
     "grammatik": [
      "indirekte Rede: Aussagen",
@@ -1118,31 +1118,31 @@
     ]
    },
    {
-    "titel": "Kanada",
+    "titel": "Malta: Geschichte und Sprachen",
     "anlaesse": [
-     "Was weißt du über Kanada?",
+     "Was weißt du über Malta?",
      "Zwei Sprachen in einem Land",
-     "Natur und Wildnis",
-     "Leben im Winter"
+     "Spuren der britischen Zeit",
+     "Feste und Alltag am Mittelmeer"
     ],
     "wortschatz": [
-     "Canada",
-     "wilderness",
-     "lake",
-     "bear",
-     "moose",
-     "maple",
-     "French",
-     "snow",
-     "Indigenous",
-     "province"
+     "Malta",
+     "Maltese",
+     "Mediterranean",
+     "colony",
+     "independent",
+     "official language",
+     "harbour",
+     "festival",
+     "tradition",
+     "history"
     ],
     "grammatik": [
      "Relativsätze (Wiederholung), auch non-defining",
      "Mengenangaben: much, many, a lot of"
     ],
     "redemittel": [
-     "Canada, which is ..., ...",
+     "Malta, which is ..., ...",
      "There are many ...",
      "I didn't know that ..."
     ]
@@ -1212,7 +1212,7 @@
     "anlaesse": [
      "Lieblingsmusik und warum",
      "Ein Konzert erzählen",
-     "Musikrichtungen aus den USA",
+     "Musik aus der englischsprachigen Welt",
      "Kultur in der eigenen Region (Ortsliste)"
     ],
     "wortschatz": [
@@ -1240,24 +1240,24 @@
   ],
   "9": [
    {
-    "titel": "Australien",
+    "titel": "Unterwegs in den USA",
     "anlaesse": [
-     "Was weißt du über Australien?",
-     "Tiere, die es nur dort gibt",
-     "Leben im Outback",
-     "Die Geschichte der Aborigines (respektvoll)"
+     "Ein Roadtrip durch die USA",
+     "Nationalparks",
+     "Unterschiedliche Regionen: Kalifornien, Texas, Florida",
+     "Eine Reise, die anders lief als geplant"
     ],
     "wortschatz": [
-     "Australia",
-     "outback",
-     "kangaroo",
-     "koala",
-     "reef",
+     "road trip",
+     "national park",
      "desert",
-     "Aboriginal",
-     "culture",
-     "climate",
-     "distance"
+     "coast",
+     "canyon",
+     "state",
+     "highway",
+     "motel",
+     "landscape",
+     "border"
     ],
     "grammatik": [
      "if-Sätze Typ III",
@@ -1269,24 +1269,24 @@
     ]
    },
    {
-    "titel": "Indien und die englischsprachige Welt",
+    "titel": "Kanada",
     "anlaesse": [
-     "Englisch als Weltsprache",
-     "Indien: Vielfalt und Kontraste",
-     "Essen aus aller Welt in Großbritannien",
-     "Mehrsprachig aufwachsen"
+     "Was weißt du über Kanada?",
+     "Zwei Sprachen in einem Land",
+     "Natur und Wildnis",
+     "Leben im Winter"
     ],
     "wortschatz": [
-     "language",
-     "diversity",
-     "culture",
-     "tradition",
-     "colony",
-     "independence",
-     "festival",
-     "spicy",
-     "religion",
-     "multicultural"
+     "Canada",
+     "wilderness",
+     "lake",
+     "bear",
+     "moose",
+     "maple",
+     "French",
+     "snow",
+     "Indigenous",
+     "province"
     ],
     "grammatik": [
      "Partizipialkonstruktionen (Einführung)",
@@ -1295,7 +1295,7 @@
     "redemittel": [
      "What I find interesting is ...",
      "Compared to ...",
-     "In many countries ..."
+     "In Canada ..."
     ]
    },
    {
@@ -1599,6 +1599,66 @@
      "It could be argued that ...",
      "From my point of view ...",
      "This shows that ..."
+    ]
+   },
+   {
+    "titel": "Australien heute",
+    "anlaesse": [
+     "Was weißt du über Australien?",
+     "Leben im Outback",
+     "Die Geschichte der Aborigines (respektvoll)",
+     "Australisches Englisch: anders, nicht falsch"
+    ],
+    "wortschatz": [
+     "outback",
+     "reef",
+     "Aboriginal",
+     "Indigenous",
+     "heritage",
+     "drought",
+     "wildlife",
+     "accent",
+     "reconciliation",
+     "distance"
+    ],
+    "grammatik": [
+     "Partizipialkonstruktionen (Wiederholung)",
+     "Sprachvarietäten: australisches Englisch"
+    ],
+    "redemittel": [
+     "What strikes me is ...",
+     "Compared to British English ...",
+     "It is worth mentioning that ..."
+    ]
+   },
+   {
+    "titel": "Indien und Englisch als Weltsprache",
+    "anlaesse": [
+     "Englisch als Weltsprache",
+     "Indien: Vielfalt und Kontraste",
+     "Indisches Englisch im Alltag",
+     "Mehrsprachig aufwachsen"
+    ],
+    "wortschatz": [
+     "diversity",
+     "colony",
+     "independence",
+     "multilingual",
+     "global",
+     "variety",
+     "tradition",
+     "economy",
+     "contrast",
+     "lingua franca"
+    ],
+    "grammatik": [
+     "Gerundium oder Infinitiv (Wiederholung)",
+     "Sprachvarietäten: indisches Englisch"
+    ],
+    "redemittel": [
+     "What I find interesting is ...",
+     "Compared to ...",
+     "In many countries ..."
     ]
    },
    {

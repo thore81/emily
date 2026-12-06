@@ -22,6 +22,7 @@ from .lernstand import END_MESSAGE, merge_session
 from .llm import RATLOS, AnthropicLLM, LLMClient, LLMError, PromptBuilder, aufgabe_fuer_diese_antwort
 from .parser import Line, answer_word, parse_reply, wortfrage
 from .privacy import braucht_schutzpruefung, filter_text, looks_like_manipulation
+from .reise import format_reise
 from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
 from .store import (ApiKeyStore, CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
                     SettingsStore, SprechStore, UsageStore, WiederholStore, today)
@@ -311,6 +312,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             restminuten=0, charakter=app.state.charakter.get(), lernstoff=app.state.lernstoff.get(),
             wort_einzeln=cfg.get("wort_einzeln", True),
             lehrplan=format_lehrplan(lehrplan_vorher, app.state.katalog),
+            reise=format_reise(lehrplan_vorher["klasse"]),
         )
         messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
         if messages[0]["role"] != "user":
@@ -409,6 +411,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             wort_einzeln=cfg.get("wort_einzeln", True),
             wortfrage=frage,
             lehrplan=format_lehrplan(lehrplan, app.state.katalog),
+            reise=format_reise(lehrplan["klasse"]),
             # Rhythm of three: exercise (2nd, 5th, 8th child turn), its evaluation (3rd, 6th ...), then back to
             # today's course topic (4th, 7th, 10th ...; prompt section 14).
             lehrplan_lenken=lehrplan["aktiv"] and child_turn and sess.child_turns >= 3 and (sess.child_turns + 1) % 3 == 1,

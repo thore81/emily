@@ -1,0 +1,87 @@
+"""The journey ("Deine Reisekarte"): one stage (Etappe) per grade and knowledge about home, the Leiningerland.
+
+The content lives in reise.json. Every journey starts at home; what the model may tell about the home region
+depends on the grade (younger children: fable creature, wine harvest, castles; older ones: gliding, climbing,
+the cities around and the Hambach Festival). Facts outside this file and the parents' place list are not
+claimed (prompt section 9).
+"""
+from __future__ import annotations
+
+import json
+import re
+from functools import lru_cache
+from pathlib import Path
+
+FORMAT = "emily-reise"
+DATEI = Path(__file__).resolve().parent / "reise.json"
+_DATUM = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _text(v, max_laenge: int) -> str | None:
+    return v.strip() if isinstance(v, str) and v.strip() and len(v) <= max_laenge else None
+
+
+def pruefe_reise(data) -> dict | str:
+    """Strict check of reise.json. Returns the cleaned data or an error text."""
+    if not isinstance(data, dict) or data.get("format") != FORMAT or data.get("version") != 1:
+        return "Das ist keine EMILY-Reisedatei."
+    if not isinstance(data.get("stand"), str) or not _DATUM.match(data["stand"]):
+        return "Das Stand-Datum fehlt."
+    roh = data.get("etappen")
+    if not isinstance(roh, dict) or not roh:
+        return "Die Etappen fehlen."
+    etappen: dict[int, dict] = {}
+    for k, e in roh.items():
+        if not (isinstance(k, str) and k.isdigit() and 1 <= int(k) <= 13 and isinstance(e, dict)):
+            return "Ungültige Etappe."
+        ziel, titel = _text(e.get("ziel"), 40), _text(e.get("titel"), 60)
+        wissen = e.get("wissen")
+        if not (ziel and titel and isinstance(e.get("reise"), bool) and isinstance(wissen, list) and len(wissen) <= 10):
+            return f"Etappe {k}: Ziel, Titel, Reise oder Wissen ungültig."
+        saetze = [_text(w, 400) for w in wissen]
+        if any(s is None for s in saetze):
+            return f"Etappe {k}: ungültiges Wissen."
+        etappen[int(k)] = {"ziel": ziel, "titel": titel, "reise": e["reise"], "wissen": saetze}
+    heimat = []
+    for h in data.get("heimat") or []:
+        if not isinstance(h, dict):
+            return "Ungültiges Heimatwissen."
+        thema, text, ab = _text(h.get("thema"), 60), _text(h.get("text"), 600), h.get("ab_klasse")
+        if not (thema and text and isinstance(ab, int) and 1 <= ab <= 13):
+            return "Ungültiges Heimatwissen."
+        heimat.append({"thema": thema, "text": text, "ab_klasse": ab})
+    if not heimat:
+        return "Das Heimatwissen fehlt."
+    return {"stand": data["stand"], "etappen": etappen, "heimat": heimat}
+
+
+@lru_cache(maxsize=1)
+def lade_reise(pfad: Path = DATEI) -> dict:
+    daten = pruefe_reise(json.loads(pfad.read_text(encoding="utf-8")))
+    if isinstance(daten, str):
+        raise RuntimeError(f"reise.json: {daten}")
+    return daten
+
+
+def etappe(klasse: int, reise: dict | None = None) -> dict:
+    """The stage of a grade; grades without their own stage get the nearest lower one (or the first)."""
+    etappen = (reise or lade_reise())["etappen"]
+    passend = [k for k in etappen if k <= klasse]
+    return {"klasse": klasse, **etappen[max(passend) if passend else min(etappen)]}
+
+
+def heimatwissen(klasse: int, reise: dict | None = None) -> list[dict]:
+    """Knowledge about the home region suitable for the grade (everything from lower grades included)."""
+    return [h for h in (reise or lade_reise())["heimat"] if h["ab_klasse"] <= klasse]
+
+
+def format_reise(klasse: int, reise: dict | None = None) -> str:
+    """Prompt text for section 9: the current stage and what may be told about home."""
+    e = etappe(klasse, reise)
+    teile = [f"Etappe {klasse}: {e['titel']}"]
+    if e["reise"]:
+        teile.append(f"Die Reise führt vom Leiningerland nach {e['ziel']}.")
+    teile += [f"- {w}" for w in e["wissen"]]
+    teile.append("Heimat (Leiningerland und Umgebung):")
+    teile += [f"- {h['thema']}: {h['text']}" for h in heimatwissen(klasse, reise)]
+    return "\n".join(teile)

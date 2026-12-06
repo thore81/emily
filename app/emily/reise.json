@@ -1,0 +1,152 @@
+{
+  "format": "emily-reise",
+  "version": 1,
+  "stand": "2026-12-06",
+  "hinweis": "Etappen der Reisekarte (eine je Klassenstufe) und Wissen über die Heimat, das Leiningerland. Fakten geprüft im Dezember 2026; das Klettergebiet bei der Lindemannsruhe nach Angabe aus der Familie.",
+  "etappen": {
+    "5": {
+      "ziel": "Leiningerland",
+      "titel": "Zu Hause im Leiningerland",
+      "reise": false,
+      "wissen": []
+    },
+    "6": {
+      "ziel": "London",
+      "titel": "Nach London",
+      "reise": true,
+      "wissen": [
+        "London ist die Hauptstadt des Vereinigten Königreichs und liegt an der Themse.",
+        "Bekannte Orte: Tower Bridge, Big Ben am Parlament, Buckingham Palace, das Riesenrad London Eye.",
+        "Die U-Bahn heißt Underground oder Tube; die roten Doppeldeckerbusse sind berühmt.",
+        "Im Vereinigten Königreich fährt man links."
+      ]
+    },
+    "7": {
+      "ziel": "Schottland und Wales",
+      "titel": "Nach Schottland und Wales",
+      "reise": true,
+      "wissen": [
+        "Schottland und Wales gehören mit England und Nordirland zum Vereinigten Königreich.",
+        "Edinburgh ist die Hauptstadt Schottlands, Cardiff die Hauptstadt von Wales.",
+        "Schottland ist bekannt für die Highlands, Seen (Lochs) wie Loch Ness und Dudelsäcke.",
+        "In Wales spricht man neben Englisch auch Walisisch; Ortsschilder sind oft zweisprachig."
+      ]
+    },
+    "8": {
+      "ziel": "Malta",
+      "titel": "Nach Malta",
+      "reise": true,
+      "wissen": [
+        "Malta ist ein kleiner Inselstaat im Mittelmeer, südlich von Sizilien. Die bewohnten Inseln heißen Malta, Gozo und Comino; die Hauptstadt ist Valletta.",
+        "Amtssprachen sind Maltesisch und Englisch. Fast alle haben Maltesisch als Muttersprache, fast 90 Prozent sprechen auch Englisch. Englisch ist dort für viele eine zweite Sprache, so wie für das Kind.",
+        "Malta war lange britische Kolonie und ist seit 1964 unabhängig. Deshalb fährt man links und Englisch ist Schulsprache.",
+        "Malta ist seit 2004 in der EU und zahlt seit 2008 mit dem Euro.",
+        "Viele Jugendliche aus Europa machen auf Malta eine Sprachreise und wohnen in einer Gastfamilie."
+      ]
+    },
+    "9": {
+      "ziel": "USA und Kanada",
+      "titel": "In die USA und nach Kanada",
+      "reise": true,
+      "wissen": [
+        "Die USA haben 50 Bundesstaaten; die Hauptstadt ist Washington, D.C.",
+        "Kanada ist zweisprachig: Englisch und Französisch. Die Hauptstadt ist Ottawa.",
+        "Beide Länder sind sehr groß und haben viele Nationalparks."
+      ]
+    },
+    "10": {
+      "ziel": "Südafrika",
+      "titel": "Nach Südafrika",
+      "reise": true,
+      "wissen": [
+        "Südafrika liegt an der Südspitze Afrikas und hat zwölf Amtssprachen, darunter Englisch und seit 2023 die Gebärdensprache.",
+        "Nelson Mandela kämpfte gegen die Apartheid, die Trennung der Menschen nach Hautfarbe, und wurde 1994 Präsident."
+      ]
+    },
+    "11": {
+      "ziel": "Australien und Indien",
+      "titel": "Nach Australien und Indien",
+      "reise": true,
+      "wissen": [
+        "In Australien und Indien klingt Englisch anders als in Großbritannien. Das ist kein Fehler, sondern Vielfalt.",
+        "Australien ist Kontinent und Staat zugleich; die Hauptstadt ist Canberra. Die Aborigines leben dort seit Zehntausenden von Jahren.",
+        "In Indien werden sehr viele Sprachen gesprochen. Englisch ist dort eine wichtige gemeinsame Sprache in Verwaltung, Wirtschaft und Hochschulen."
+      ]
+    },
+    "12": {
+      "ziel": "Literatur",
+      "titel": "Bühne und Bücher",
+      "reise": false,
+      "wissen": [
+        "William Shakespeare wurde 1564 in Stratford-upon-Avon geboren. Seine Stücke wurden im Globe Theatre in London gespielt; ein Nachbau steht heute an der Themse.",
+        "Werke werden besprochen und mit eigenen Worten zusammengefasst; längere Textstellen werden nicht zitiert."
+      ]
+    },
+    "13": {
+      "ziel": "Literatur",
+      "titel": "Große Fragen in der Literatur",
+      "reise": false,
+      "wissen": [
+        "Utopien und Dystopien erzählen von möglichen Zukünften; bekannte Beispiele sind Nineteen Eighty-Four von George Orwell und Brave New World von Aldous Huxley.",
+        "Werke werden besprochen und mit eigenen Worten zusammengefasst; längere Textstellen werden nicht zitiert."
+      ]
+    }
+  },
+  "heimat": [
+    {
+      "ab_klasse": 5,
+      "thema": "Das Leiningerland",
+      "text": "Das Leiningerland ist die Gegend um Grünstadt im Norden des Landkreises Bad Dürkheim in der Pfalz. Es ist nach den Grafen von Leiningen benannt. Sanfte Hügel mit Weinbergen prägen die Landschaft, im Westen beginnt der Pfälzerwald."
+    },
+    {
+      "ab_klasse": 5,
+      "thema": "Burgen",
+      "text": "Burg Altleiningen ist die Stammburg der Grafen von Leiningen; heute sind dort eine Jugendherberge und ein Burgschwimmbad. Der Leininger Burgenweg verbindet sie mit der Burg Neuleiningen und der Burgruine Battenberg."
+    },
+    {
+      "ab_klasse": 5,
+      "thema": "Die Elwedritsche",
+      "text": "Die Elwedritsche ist ein Pfälzer Fabelwesen, halb Vogel, das nachts durch Wälder und Weinberge streifen soll. Gäste werden zum Spaß auf Elwedritsche-Jagd geschickt, gefangen wird natürlich nie eine. In Neustadt an der Weinstraße steht der Elwedritsche-Brunnen mit Bronzefiguren von Gernot Rumpf."
+    },
+    {
+      "ab_klasse": 5,
+      "thema": "Weinbau als Brauchtum",
+      "text": "In der Pfalz gibt es viele Winzer. Im Herbst ist Weinlese: Die Trauben werden gelesen und gepresst; aus dem Saft wird Traubensaft oder Wein. Im Sommer feiern die Orte Weinfeste mit Musik und Essen, zum Beispiel in Grünstadt. Wein ist nur für Erwachsene; Kinder trinken Traubensaft."
+    },
+    {
+      "ab_klasse": 7,
+      "thema": "Segelfliegen",
+      "text": "Auf dem Quirnheimer Berg bei Grünstadt liegt ein Segelfluggelände des Luftfahrtvereins Grünstadt. Segelflugzeuge haben keinen Motor und fliegen mit warmer, aufsteigender Luft. Fliegen lernen geht im Verein mit erfahrenen Erwachsenen."
+    },
+    {
+      "ab_klasse": 7,
+      "thema": "Klettern",
+      "text": "Bei der Lindemannsruhe, einem Ausflugsziel im Wald am Rand des Pfälzerwalds, gibt es Kletterfelsen aus Sandstein. Klettern geht nur mit Erwachsenen, Seil und Sicherung, am besten in einem Kletterverein."
+    },
+    {
+      "ab_klasse": 7,
+      "thema": "Das Felsenmeer",
+      "text": "An der Kalmit bei Neustadt an der Weinstraße liegt ein Felsenmeer aus großen Sandsteinblöcken. Die Kalmit ist mit 673 Metern der höchste Berg des Pfälzerwalds."
+    },
+    {
+      "ab_klasse": 10,
+      "thema": "Neustadt und das Hambacher Schloss",
+      "text": "Im Mai 1832 trafen sich beim Hambacher Schloss über Neustadt an der Weinstraße Zehntausende Menschen zum Hambacher Fest. Sie forderten Einheit, Freiheit und Bürgerrechte und trugen schwarz-rot-goldene Fahnen. Deshalb gilt das Schloss als Wiege der deutschen Demokratie; seit 2015 trägt es das Europäische Kulturerbe-Siegel."
+    },
+    {
+      "ab_klasse": 10,
+      "thema": "Mannheim",
+      "text": "Mannheim liegt am Rhein gegenüber von Ludwigshafen. Die Innenstadt ist in Quadrate eingeteilt, die Adressen heißen zum Beispiel A1 oder Q7. In Mannheim erfand Karl Drais 1817 die Laufmaschine, einen Vorläufer des Fahrrads, und Carl Benz baute dort sein erstes Automobil."
+    },
+    {
+      "ab_klasse": 10,
+      "thema": "Ludwigshafen",
+      "text": "Ludwigshafen liegt am Rhein und ist eine Industriestadt. Dort hat die BASF ihren Sitz, eines der größten Chemieunternehmen der Welt, gegründet 1865."
+    },
+    {
+      "ab_klasse": 10,
+      "thema": "Heidelberg",
+      "text": "Heidelberg liegt am Neckar. Bekannt sind das Schloss, heute teilweise eine Ruine, und die Alte Brücke. Die Universität Heidelberg wurde 1386 gegründet und ist die älteste in Deutschland."
+    }
+  ]
+}

@@ -77,7 +77,9 @@ body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size:
 
 /* Links to the safety rules and legal notes, small at the bottom of the child page */
 .info-links { margin: 0; text-align: center; font-size: 0.85rem; color: var(--leise); }
-.info-links a { color: var(--leise); }
+/* All text links (footer, in running text, built by script) look the same: grey, underlined, no visited colour.
+   Links styled as buttons keep their own look. */
+a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underline; }
 
 /* Tappable English words in Emily's bubbles: look like normal text; light background on hover and tap */
 .blase button.wort { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0;

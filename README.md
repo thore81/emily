@@ -957,18 +957,20 @@ Alle Zahlen stammen aus Simulationen und Prüfungen durch ein Sprachmodell, nich
 
 | | EMILY | Lern-Apps mit Spielelementen (z. B. Duolingo) | KI-Sprechtrainer (z. B. Speak, Duolingo Max) | Vokabeltrainer zum Schulbuch (z. B. phase6) | Nachhilfe |
 |---|---|---|---|---|---|
-| Freies Sprechen | Kern der App | wenig, meist Klick- und Hörübungen | Kern der App | nein | ja |
+| Freies Sprechen | Kern der App | Sprechübungen als Teil der Lektionen | Kern der App | nein | ja |
 | Bezug zum Schulbuch und Lehrplan | Lehrplan nach Klassenstufe, Schulstoff von den Eltern | nein | nein | ja, passende Vokabelsammlungen | ja |
-| Grammatik | im Gespräch, als Muster | in Lektionen | teils | nein | ja |
-| Verteiltes Wiederholen | ja (Lernkartei) | ja | teils | ja (Kern der App) | je nach Lehrkraft |
-| Für Kinder gebaut | ja, mit festen Schutzregeln | allgemeine App | eher für Jugendliche und Erwachsene | ja | ja |
+| Grammatik | im Gespräch, als Muster | in Lektionen | je nach Angebot | nein | ja |
+| Verteiltes Wiederholen | ja (Lernkartei) | ja | je nach Angebot | ja (Kern der App) | je nach Lehrkraft |
+| Für Kinder gebaut | ja, mit festen Schutzregeln | für alle Altersgruppen | je nach Angebot | ja | ja |
 | Daten | im Heimnetz, Gesprächstext an die Claude-API | Konto beim Anbieter | Konto beim Anbieter | Konto beim Anbieter | – |
-| Steuerung durch Eltern | Elternbereich mit Lehrplan, Schulstoff, Zeitlimit, Lernstand | begrenzt | begrenzt | Elternansicht | Gespräch mit der Lehrkraft |
+| Steuerung durch Eltern | Elternbereich mit Lehrplan, Schulstoff, Zeitlimit, Lernstand | je nach Angebot | je nach Angebot | Elternansicht | Gespräch mit der Lehrkraft |
 | Motivation | Gespräch und Figur, bewusst ohne Punkte | Punkte, Serien, Ranglisten | Fortschrittsanzeigen | Fortschrittsanzeigen | persönlich |
 | Kosten pro Jahr | rund 10 bis 15 Euro API-Kosten | Grundversion kostenlos, Max laut Drittquellen etwa 170 Dollar | laut Drittquellen etwa 85 bis 165 Dollar | Grundfunktionen kostenlos, Abo etwa 30 bis 60 Euro | ein Vielfaches |
 | Einrichtung | aufwendig (Docker, API-Schlüssel) | sofort | sofort | sofort | Termin |
 
 Preise der Anbieter: Stand Dezember 2026, nach Angaben aus App-Stores und Vergleichsseiten, ohne Gewähr. Sie ändern sich oft und unterscheiden sich nach Land.
+
+Genannte Produktnamen sind Marken ihrer Inhaber. EMILY steht in keiner Verbindung zu diesen Anbietern. Der Vergleich beruht auf öffentlich zugänglichen Angaben, Stand Dezember 2026, und beschreibt Produktkategorien, keine vollständigen Funktionsumfänge.
 
 ### Fazit
 

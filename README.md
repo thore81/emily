@@ -904,7 +904,7 @@ cd app
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 40 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste und Abwechslung. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 44 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste, Abwechslung und Heimatfragen. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

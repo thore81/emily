@@ -20,6 +20,7 @@ Karte, Kartenbild Klasse 5, Etappen, Reiserückblick (ohne Leistungsdruck), Extr
   - Ob Emily den Ort der aktuellen Station im Gespräch aufgreifen soll (dann in den Prompt, mit Verhaltenstest).
 - Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Reiserückblick, Vorsprung und Extratour prüfen.
 - Ergebnisse von Verhaltenstest und Modellvergleich in der README auf den neuen Stand bringen.
+- Heimatfragen: Im Fall `heimat-burg` sagt Haiku oft „near my home“ oder fragt „Do you like castles?“ (1 von 3 bestanden). Die Figur Emily wohnt laut Beschreibung bei Grünstadt und bleibt so. Andere Wege prüfen, z. B. ein Laufzeithinweis bei Heimatthemen oder ein anderes Modell.
 
 ## Elternbereich verständlicher
 

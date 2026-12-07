@@ -2,7 +2,7 @@
   "format": "emily-reise",
   "version": 1,
   "stand": "2026-12-07",
-  "hinweis": "Etappen der Reisekarte (eine je Klassenstufe) und Wissen über die Heimat, das Leiningerland. Fakten geprüft im Dezember 2026; das Klettergebiet bei der Lindemannsruhe nach Angabe aus der Familie. Orte der Etappe 5 (Kartenbild) nach der deutschen Wikipedia geprüft im Dezember 2026; Lage auf dem Bild vereinfacht.",
+  "hinweis": "Etappen der Reisekarte (eine je Klassenstufe) und Wissen über die Heimat, das Leiningerland. Fakten geprüft im Dezember 2026; das Klettergebiet bei der Lindemannsruhe nach Angabe aus der Familie. Burgen und Industrie nach der deutschen Wikipedia ergänzt im Dezember 2026. Orte der Etappe 5 (Kartenbild) nach der deutschen Wikipedia geprüft im Dezember 2026; Lage auf dem Bild nach den Koordinaten der Orte, nur Neuleiningen und Battenberg etwas auseinandergezogen.",
   "etappen": {
     "5": {
       "ziel": "Leiningerland",
@@ -17,98 +17,98 @@
       "orte": [
         {
           "name": "Bockenheim",
-          "x": 287,
+          "x": 289,
           "y": 53,
           "schrift": "r",
           "text": "In Bockenheim spannt sich das Haus der Deutschen Weinstraße wie eine Brücke über die Straße."
         },
         {
           "name": "Grünstadt",
-          "x": 257,
-          "y": 167,
+          "x": 259,
+          "y": 182,
           "schrift": "l",
           "text": "Grünstadt war etwa 100 Jahre lang die Hauptstadt der Grafen von Leiningen-Westerburg. In ihrem Schloss, dem Oberhof, ist heute die Stadtbücherei."
         },
         {
           "name": "Neuleiningen",
-          "x": 190,
-          "y": 245,
+          "x": 206,
+          "y": 240,
           "schrift": "l",
           "text": "Burg Neuleiningen steht vorn auf dem Leininger Sporn. Sie wurde um 1240 gebaut, und vom Turm sieht man weit über die Rheinebene."
         },
         {
           "name": "Altleiningen",
-          "x": 61,
-          "y": 364,
+          "x": 77,
+          "y": 369,
           "schrift": "u",
           "text": "Burg Altleiningen steht auf einem Berg über dem Eckbach, heute ist dort eine Jugendherberge. Früher hieß der Eckbach Leinbach, davon haben die Leininger ihren Namen."
         },
         {
           "name": "Battenberg",
-          "x": 188,
-          "y": 295,
+          "x": 210,
+          "y": 280,
           "schrift": "l",
           "text": "Bei Battenberg gibt es die Blitzröhren: Röhren aus Eisenstein in einer ockerfarbenen Felswand. Sie sind ein Naturdenkmal."
         },
         {
           "name": "Kleinkarlbach",
-          "x": 236,
-          "y": 270,
+          "x": 258,
+          "y": 268,
           "schrift": "o",
           "text": "In Kleinkarlbach stehen noch sechs von früher sieben Mühlen."
         },
         {
           "name": "Kirchheim",
-          "x": 283,
-          "y": 270,
+          "x": 289,
+          "y": 263,
           "schrift": "u",
           "text": "In der Andreaskirche in Kirchheim steht einer der ältesten Altäre der Pfalz."
         },
         {
           "name": "Bissersheim",
-          "x": 327,
-          "y": 272,
+          "x": 321,
+          "y": 267,
           "schrift": "o",
           "text": "Im Wappen von Bissersheim steht die heilige Margaretha auf einem grünen Drachen."
         },
         {
           "name": "Obersülzen",
-          "x": 347,
-          "y": 170,
+          "x": 340,
+          "y": 182,
           "schrift": "o",
           "text": "In Obersülzen brüten an Hunderten von Nisthilfen so viele Mehlschwalben wie nirgends sonst in Deutschland."
         },
         {
           "name": "Dirmstein",
-          "x": 422,
-          "y": 185,
+          "x": 421,
+          "y": 180,
           "schrift": "o",
           "text": "Dirmstein wurde im Jahr 842 zum ersten Mal erwähnt. Im Sturmfederschen Schloss ist heute das Rathaus."
         },
         {
           "name": "Laumersheim",
-          "x": 398,
-          "y": 215,
+          "x": 388,
+          "y": 203,
           "schrift": "r",
           "text": "Laumersheim war im Mittelalter einige Jahrzehnte lang eine Stadt."
         },
         {
           "name": "Großkarlbach",
-          "x": 375,
-          "y": 267,
+          "x": 365,
+          "y": 260,
           "schrift": "r",
           "text": "In der Dorfmühle von Großkarlbach ist das Mühlenmuseum Leiningerland. Am Eckbach brüten dort Nachtigallen."
         },
         {
           "name": "Freinsheim",
-          "x": 341,
+          "x": 351,
           "y": 366,
           "schrift": "r",
           "text": "Freinsheim hat eine Stadtmauer aus dem Mittelalter. Ihr Eisentor wurde 1514 fertig."
         },
         {
           "name": "Herxheim am Berg",
-          "x": 281,
+          "x": 284,
           "y": 358,
           "schrift": "u",
           "text": "Der Schlossgarten von Herxheim am Berg heißt wegen seiner Aussicht „Balkon der Pfalz“."
@@ -116,8 +116,8 @@
       ],
       "rueckblick_ort": {
         "name": "Bad Dürkheim",
-        "x": 257,
-        "y": 520,
+        "x": 264,
+        "y": 521,
         "schrift": "r",
         "text": "In Bad Dürkheim steht das Riesenfass, ein riesiges Weinfass mit einem Restaurant darin. Jedes Jahr ist hier der Wurstmarkt, ein großes Weinfest."
       }
@@ -213,7 +213,7 @@
     {
       "ab_klasse": 5,
       "thema": "Burgen",
-      "text": "Burg Altleiningen ist die Stammburg der Grafen von Leiningen; heute sind dort eine Jugendherberge und ein Burgschwimmbad. Der Leininger Burgenweg verbindet sie mit der Burg Neuleiningen und der Burgruine Battenberg."
+      "text": "Burg Altleiningen ist die Stammburg der Grafen von Leiningen, gebaut etwa 1100 bis 1110; heute sind dort eine Jugendherberge und ein Freibad im Burggraben. Burg Neuleiningen wurde um 1240 gebaut, vom Turm sieht man über die Rheinebene. Mit der Burgruine Battenberg bewachte sie den Eingang ins Eckbachtal. Der Leininger Burgenweg verbindet die drei Burgen."
     },
     {
       "ab_klasse": 5,
@@ -224,6 +224,11 @@
       "ab_klasse": 5,
       "thema": "Weinbau als Brauchtum",
       "text": "In der Pfalz gibt es viele Winzer. Im Herbst ist Weinlese: Die Trauben werden gelesen und gepresst; aus dem Saft wird Traubensaft oder Wein. Im Sommer feiern die Orte Weinfeste mit Musik und Essen, zum Beispiel in Grünstadt. Wein ist nur für Erwachsene; Kinder trinken Traubensaft."
+    },
+    {
+      "ab_klasse": 5,
+      "thema": "Industrie in der Nähe",
+      "text": "Nicht weit vom Leiningerland liegt Ludwigshafen am Rhein. Dort hat die BASF ihr Stammwerk, gegründet 1865 als Badische Anilin- & Soda-Fabrik. Nach Umsatz ist sie der größte Chemiekonzern der Welt. Sie stellt zum Beispiel Farben, Dünger und Kunststoffe her."
     },
     {
       "ab_klasse": 7,

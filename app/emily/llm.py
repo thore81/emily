@@ -228,7 +228,7 @@ class PromptBuilder:
             )
         elif ratlos:
             wohin = (f"den heutigen Anlass \"{anlass}\"" if anlass else
-                     "ein Thema aus einem ganz anderen Bereich (z. B. Essen, Schule, Wetter, Ferien)")
+                     "ein Thema aus einem ganz anderen Bereich (z. B. Essen, Schule, Wetter, Ferien, Burgen im Leiningerland)")
             volatile += (
                 "\nTHEMA_WECHSELN: Das Kind weiß nicht, was es sagen soll. Beruhige es kurz. Stell keine Frage mehr "
                 f"zum bisherigen Thema, sondern biete {wohin} als leichte Wahlfrage an (Abschnitt 4)."

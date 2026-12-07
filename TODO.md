@@ -14,9 +14,26 @@ Geschwister sollen EMILY getrennt nutzen können.
 
 Karte, Etappen, Etappen-Check, Extratour, frühere Etappen, Vokabelbuch und Sprechen auf der Karte sind fertig (Zweig `dev-reisekarte`).
 
-- Kartenbild: eine gezeichnete Landkarte je Etappe statt der schlichten Stationenliste.
+- Kartenbild: eine gezeichnete Landkarte je Etappe statt der schlichten Stationenliste. Erst probeweise Klasse 5 (Leiningerland):
+  - Hauptorte wie Grünstadt, Dirmstein und Bad Dürkheim; ein Weg entlang von Eckbach oder Eisbach mit den Orten am Bach; der Haartrand mit Carlsberg, Altleiningen und Battenberg im Pfälzerwald.
+  - Jede Station bekommt einen Ort. Ort, Lage auf dem Bild und ein, zwei geprüfte Sätze Heimatwissen stehen in `reise.json`.
+  - Ein selbst gezeichnetes, vereinfachtes SVG (keine kopierte Landkarte), offline und in allen drei Betriebsarten gleich.
+  - Die Stationenliste bleibt darunter für Bildschirmleser und kleine Bildschirme.
+  - Ortsnamen und Bachverläufe vorher prüfen. Der Wohnort der Familie wird nicht hervorgehoben.
 - Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Etappen-Check, Vorsprung und Extratour prüfen.
 - Ergebnisse von Verhaltenstest und Modellvergleich in der README auf den neuen Stand bringen.
+
+## Ohne Leistungsdruck: Zähler und Reihen umbauen
+
+Die Regeln „8 richtig hintereinander“ (Etappen-Check) und „5 mal richtig“ (Vokabelbuch) bauen Druck auf. Das Kind sieht die Zähler, und ein Fehler setzt sichtbar auf null. Eine sichtbare Reihe ist im Grunde eine Serie, und Serien schließt CLAUDE.md aus. Die Bedingung vor dem Weiterreisen bleibt hoch (95 % statt 100 %), nur der Weg dorthin wird druckfrei.
+
+- Keine Zahlen für das Kind: Karte und Vokabelbuch zeigen keine Zähler („3 von 8“, „2 von 5 richtig“). Es gibt nur Zustände in Worten, etwa „übe ich noch“ und „sitzt“. Die genauen Zahlen sieht nur der Elternbereich.
+- Fehler setzen nichts zurück: Statt einer Reihe zählt jedes Wort und jede Grammatikstruktur einzeln. Was falsch war, kommt später einfach noch einmal. Verloren geht nichts.
+- Etappen-Check als Rückblick: Er heißt nicht „Check“, sondern „Reiserückblick“. Bestanden ist er, wenn mindestens 95 % der Inhalte der Etappe beim letzten Abfragen richtig waren (pro Inhalt statt in Folge). Er darf über beliebig viele Sitzungen gehen, ohne Ende und ohne „durchgefallen“.
+- Vokabelbuch-Wort „sitzt“: Es muss an verschiedenen Tagen richtig gewesen sein, z. B. an 3 Tagen, und die letzte Antwort war richtig. Ein Fehler bringt eine Wiederholung mehr, setzt aber nicht auf null. Das passt besser zum verteilten Wiederholen.
+- Emily zählt nie laut mit und sagt nie „noch 2, dann hast du es“. Nach einem Fehler gilt wie bisher „Mut vor Perfektion“.
+- Fortschritt zeigen, ohne zu bewerten: Die Karte füllt sich, Wörter wandern von „übe ich noch“ nach „sitzt“, ohne Prozent, Balken oder Countdown.
+- Danach Didaktik-Seite, Elternbereich-Text, Tests und Verhaltenstest (Fall `lp-check`) anpassen.
 
 ## Elternbereich verständlicher
 

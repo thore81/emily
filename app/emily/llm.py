@@ -43,27 +43,33 @@ def _uebung_hinweis(ziel: dict) -> str:
     inhalt, neu = ziel["inhalt"], ziel.get("quelle") == "neu"
     if ziel["art"] == "vokabel" and not neu:
         # Recall of a known word (repetition, stage check, Vokabelbuch) in a fixed form: small models otherwise
-        # added a second question or gave the word away in the bridge (behaviour test, app/evals).
+        # added a second question or gave the word away in the bridge (behaviour test, app/evals). The question
+        # comes out of the conversation; the German word is given by the inner voice, which does not steer.
         wer = {"vokabelbuch": "aus dem Vokabelbuch des Kindes (es hat selbst danach gefragt)",
                "check": "im Reiserückblick auf die Etappe (kein Wort von Test oder Prüfung, nie mitzählen)"}.get(ziel.get("quelle"), "")
         de = ziel.get("de") or f"<deutsches Wort für {inhalt}>"
         return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a): "
-                f"WIEDERHOLUNG des Wortes \"{inhalt}\" {wer}".rstrip() + ". So sieht deine Antwort aus: eine kurze "
-                "EN Zeile, die auf das Kind eingeht, ohne Frage; dann als letzte Zeile genau "
-                f"\"DE: Weißt du noch, was {de} auf Englisch heißt?\". Das englische Wort steht nirgends in deiner "
-                "Antwort, auch nicht in der Mehrzahl; noch keine META Zeile.")
+                f"WIEDERHOLUNG des Wortes \"{inhalt}\" {wer}".rstrip() + ". Das Gespräch läuft dabei flüssig "
+                "weiter. So sieht deine Antwort aus: eine kurze EN Zeile, die auf das Kind eingeht und mit einem "
+                "halben Satz zu dem Wort hinführt (ohne \"By the way\", ohne Frage); dann als letzte Zeile deine "
+                f"innere Stimme: \"DE: Hm, {de} … wie heißt das noch mal auf Englisch?\". Das ist die einzige "
+                "Frage, die EN Zeile fragt nichts. Das englische Wort steht nirgends in deiner Antwort, auch nicht in der "
+                "Brücke und nicht in der Mehrzahl; noch keine "
+                "META Zeile.")
     if ziel["art"] == "vokabel":
-        wie = (f"NEUES Wort \"{inhalt}\": kurz vorstellen, dann sagt das Kind es in einem eigenen kleinen Satz; gib "
-               f"einen Satzanfang vor. Die deutsche Bedeutung steht in einer eigenen DE Zeile mit dem englischen Wort "
-               f"in «», z. B. \"DE: «{inhalt}» heißt ...\", nie in einer EN Zeile (Abschnitt 5a); der Beispielsatz "
-               "ist eine EN Zeile.")
+        wie = (f"NEUES Wort \"{inhalt}\" (genau dieses, kein anderes): benutze es in einem EN Satz, der das "
+               f"Gespräch fortsetzt; deine innere "
+               f"Stimme erklärt die Bedeutung in einer eigenen DE Zeile mit dem englischen Wort in «», z. B. "
+               f"\"DE: «{inhalt}» heißt ...\", nie in einer EN Zeile (Abschnitt 5a). Dann sagt das Kind es in einem "
+               "eigenen kleinen Satz, der zum Gespräch passt; gib einen Satzanfang vor.")
     else:
         wie = (f"NEUE Struktur \"{inhalt}\": zwei sehr kurze Beispielsätze aus dem Gespräch vormachen, dann sagt das "
                "Kind einen eigenen Satz nach diesem Muster; gib den Satzanfang vor." if neu else
                f"WIEDERHOLUNG der Struktur \"{inhalt}\": eine Frage, deren Antwort genau diese Struktur braucht, "
                "oder zwei Formen zur Wahl.")
     return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a). " + wie
-            + " Bau sie mit einer kurzen Brücke ins laufende Gespräch ein. Deine letzte EN Zeile ist diese "
+            + " Bau sie ohne Themensprung ins laufende Gespräch ein (kein \"By the way\", kein \"Here's a word "
+            "for you\"; passt es nicht zum Thema, führt ein halber Satz dorthin). Deine letzte EN Zeile ist diese "
             "Übungsfrage; noch keine META Zeile.")
 
 
@@ -209,10 +215,11 @@ class PromptBuilder:
             volatile += "\n" + _uebung_hinweis(uebung_ziel)
         elif uebung_faellig:
             volatile += (
-                "\nUEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12), passend zum "
-                "Gespräch. Eine Übung fragt ein Wort oder eine Form ab, z. B. \"How do you say Zahl in English?\" "
-                "oder zwei Formen zur Wahl; eine normale Gesprächsfrage ist keine Übung. Deine letzte EN Zeile "
-                "ist diese Übungsfrage."
+                "\nUEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12), die ohne "
+                "Themensprung an das Gespräch anknüpft. Eine Übung fragt ein Wort oder eine Form ab, z. B. ein "
+                "halber Satz, der zum Wort hinführt, und deine innere Stimme als Frage (\"DE: Hm, Zahl … wie heißt "
+                "das noch mal auf Englisch?\"), oder zwei Formen zur Wahl; eine normale Gesprächsfrage ist "
+                "keine Übung. Deine letzte EN Zeile ist diese Übungsfrage."
             )
             if heute and not any((lernstoff or {}).get(k) for k in ("vokabeln", "grammatik")):
                 volatile += (f" Nimm eines dieser Wörter: {', '.join(heute['woerter'])}; "

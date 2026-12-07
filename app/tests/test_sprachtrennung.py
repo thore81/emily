@@ -29,6 +29,18 @@ def test_umlaut_marks_german_without_wort_line():
     assert ("de", "«Happy» heißt glücklich.") in _lines("EN: Happy means glücklich.")
 
 
+def test_known_word_pair_marks_german_meaning():
+    """The app knows the pair (word list, vocabulary book, exercise word): no WORT line or umlaut needed."""
+    roh = 'EN: Yes, "yesterday" means gestern. Great job remembering it! Now try a whole sentence: Yesterday I ...'
+    zeilen = [(ln.lang, ln.text) for ln in parse_reply(roh, paare=(("yesterday", "gestern"),)).lines]
+    assert zeilen == [
+        ("en", "Yes."),
+        ("de", "«yesterday» heißt gestern."),
+        ("en", "Great job remembering it! Now try a whole sentence: Yesterday I ..."),
+    ]
+    assert _lines(roh) == [("en", roh[4:])]  # unknown pair without umlaut: left alone
+
+
 def test_english_paraphrase_stays_english():
     assert _lines("EN: To chase? It means run after.") == [("en", "To chase? It means run after.")]
 

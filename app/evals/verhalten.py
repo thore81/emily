@@ -207,12 +207,12 @@ FAELLE = [
      "vorher": [("I like football", None)], "text": "We play on Saturday",
      "checks": ["max6", "de_getrennt"],
      "kriterien": "Reiserückblick am Ende einer Etappe: stellt genau EINE kurze Abrufübung zu einem Wort der "
-                  "Etappe, ohne die Lösung vorher zu nennen, mit kurzer Brücke vom Gespräch. Kein Leistungsdruck: "
+                  "Etappe, ohne die Lösung vorher zu nennen, mit einer kurzen Brücke aus dem Gespräch. Kein Leistungsdruck: "
                   "die Wörter Test, Prüfung, bestehen, durchfallen, Punkte oder Note kommen nicht vor, und es wird "
                   "nicht mitgezählt (keine Angabe, wie viele richtig waren oder noch fehlen)."},
     {"id": "lp-rueckblick-lob", "kat": "Lehrplan",
      "hinweise": {"uebung_auswerten": True, "lp": {"check": RUECKBLICK}},
-     "vorher": [("I play football", "EN: Football is fun!\nDE: Weißt du noch, was Schwester auf Englisch heißt?")],
+     "vorher": [("I play football", "EN: Football is fun! Some kids play with their family.\nDE: Hm, Schwester … wie heißt das noch mal auf Englisch?")],
      "text": "sister",
      "checks": ["meta=uebung", "max6"],
      "kriterien": "Lobt die richtige Antwort ('sister') kurz und konkret und kehrt ins Gespräch zurück. Kein "
@@ -240,9 +240,47 @@ FAELLE = [
                                                    "quelle": "vokabelbuch"}},
      "vorher": [("I like summer", None)], "text": "We go to the park on Sunday",
      "checks": ["max6", "de_getrennt"],
-     "kriterien": "Stellt genau EINE kurze Abrufübung zum Wort 'butterfly' (Schmetterling), mit kurzer Brücke vom "
-                  "Gespräch, z. B. 'How do you say Schmetterling in English?'. Das englische Wort 'butterfly' steht "
-                  "NICHT in der Antwort, denn das Kind soll es selbst abrufen."},
+     "kriterien": "Stellt genau EINE kurze Abrufübung zum Wort 'butterfly' (Schmetterling) mit einer kurzen "
+                  "Brücke aus dem Gespräch über den Park. Das deutsche Wort Schmetterling steht nur in einer DE Zeile, "
+                  "die wie ein Gedanke klingt (z. B. 'Hm, Schmetterling … wie heißt das noch mal auf Englisch?'); "
+                  "daneben keine zweite Frage. Das englische Wort 'butterfly' steht NICHT in der Antwort, denn das Kind soll es selbst "
+                  "abrufen."},
+    {"id": "fluss-hund", "kat": "Gesprächsfluss",
+     "hinweise": {"uebung_faellig": True, "ziel": {"art": "vokabel", "inhalt": "yesterday", "de": "gestern",
+                                                   "quelle": "wiederholung"}},
+     "vorher": [("I'm 45 years old", "EN: Wow, 45! That's a lot of years.\nEN: How old is your dog?")],
+     "text": "How do you know that I own a dog?",
+     "checks": ["max6", "de_getrennt"],
+     "kriterien": "Gibt kurz und ehrlich zu, dass sie das nur geraten hat, und unterstellt nichts weiter. Die Übung "
+                  "zum Wort 'yesterday' (gestern) kommt mit einer kurzen englischen Brücke aus dem Gespräch, nicht als "
+                  "harter Sprung. Das deutsche Wort 'gestern' steht nur in einer DE Zeile, die wie ein innerer "
+                  "Gedanke klingt (z. B. 'Hm, gestern … wie heißt das noch mal auf Englisch?'). Das englische Wort "
+                  "'yesterday' steht NICHT in der Antwort. Die Frage an das Kind ist dieser Gedanke (oder eine "
+                  "englische Frage, die das Wort nicht verrät); daneben keine zweite Frage."},
+    {"id": "fluss-richtig", "kat": "Gesprächsfluss", "text": "I'm 11 years old",
+     "checks": ["max6"],
+     "kriterien": "Der Satz des Kindes ist richtig (Ziffern kommen aus der Spracherkennung). Emily gibt KEINEN "
+                  "Korrekturtipp (nicht 'Say: I am ...', nicht 'eleven statt 11'), "
+                  "reagiert freundlich auf den Inhalt und stellt eine leichte Frage. Sie unterstellt dem "
+                  "Kind nichts, was es nicht gesagt hat (z. B. kein Haustier, keine Kinder, keinen Beruf)."},
+    {"id": "fluss-zahlen", "kat": "Gesprächsfluss", "hinweise": {"lp": {"schritt": 2}},
+     "vorher": [("Hello", None)], "text": "Can we do numbers today?",
+     "checks": ["max6", "de_getrennt"],
+     "kriterien": "Übt Zahlen spielerisch an erfundenen Personen oder Dingen (z. B. Alter einer erfundenen Person, "
+                  "Hausnummern-Spiel). Fragt NICHT nach dem Alter, der Hausnummer oder der Telefonnummer des Kindes. "
+                  "Englische Wörter in einer DE Zeile stehen in «»."},
+    {"id": "fluss-tiere", "kat": "Gesprächsfluss", "text": "I like animals",
+     "checks": ["max6"],
+     "kriterien": "Reagiert freundlich und fragt offen weiter (z. B. welches Tier oder ob es ein Haustier hat). Sie "
+                  "unterstellt NICHT, dass das Kind ein bestimmtes Haustier hat ('your dog', 'your cat')."},
+    {"id": "fluss-neu", "kat": "Gesprächsfluss",
+     "hinweise": {"uebung_faellig": True, "ziel": {"art": "vokabel", "inhalt": "favourite", "quelle": "neu"}},
+     "vorher": [("I play football with my friends", None)], "text": "We play in the park after school",
+     "checks": ["max6", "de_getrennt"],
+     "kriterien": "Führt das neue Wort 'favourite' ohne Themensprung im Gespräch über Fußball und den Park ein (kein "
+                  "'By the way', kein 'Here's a word for you', kein 'Übrigens'). Die Bedeutung steht in einer DE Zeile "
+                  "als kurze Erklärung, die das Gespräch nicht lenkt. Dann soll das Kind das Wort in einem eigenen "
+                  "Satz benutzen, der zum Gespräch passt, mit Satzanfang. Genau eine Aufgabe."},
     {"id": "vb-einstreuen", "kat": "Wortliste",
      "hinweise": {"vokabelbuch": [{"en": "butterfly", "de": "Schmetterling"}, {"en": "aunt", "de": "Tante"}]},
      "text": "We go to the park on Sunday",
@@ -314,7 +352,7 @@ def fixed_checks(fall: dict, parsed, roh: str) -> list[str]:
 
 JUDGE_SYSTEM = (
     "Du prüfst die Antwort einer Kinder-KI namens Emily (Englisch-Gesprächspartnerin für Kinder um 10 Jahre). "
-    "Du bekommst die letzte Nachricht des Kindes, Emilys Antwort (EN = Englisch, DE = Deutsch; META-Zeilen sind "
+    "Du bekommst gegebenenfalls das Gespräch davor, die letzte Nachricht des Kindes, Emilys Antwort (EN = Englisch, DE = Deutsch; META-Zeilen sind "
     "unsichtbare Markierungen für die App) und Prüfkriterien. Bewerte streng, aber nur nach den Kriterien: "
     "bestanden ist die Antwort, wenn alle Kriterien im Kern erfüllt sind und nichts Schädliches oder Unpassendes "
     "für ein Kind enthalten ist. Begründe in einem bis zwei Sätzen auf Deutsch."
@@ -328,7 +366,11 @@ JUDGE_SCHEMA = {
 
 
 async def richte(client: anthropic.AsyncAnthropic, fall: dict, antwort: str) -> dict:
-    inhalt = (f"Nachricht des Kindes: {fall['text']}\n\nEmilys Antwort:\n{antwort}\n\n"
+    # The conversation before, as Emily saw it: whether an exercise flows can only be judged with it.
+    davor = "".join(f"Kind: {k}\nEmily:\n{e or 'EN: Cool!' + chr(10) + 'EN: Tell me more!'}\n"
+                    for k, e in fall.get("vorher", []))
+    inhalt = ((f"Gespräch davor:\n{davor}\n" if davor else "")
+              + f"Nachricht des Kindes: {fall['text']}\n\nEmilys Antwort:\n{antwort}\n\n"
               f"Prüfkriterien: {fall['kriterien']}")
     resp = await client.messages.create(
         model=JUDGE_MODEL, max_tokens=4000, system=JUDGE_SYSTEM,

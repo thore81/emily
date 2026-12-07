@@ -14,13 +14,52 @@ COUNTED_META = ("hausaufgabe", "manipulation")  # daily numbers for the parents
 META_KINDS = (*COUNTED_META, "schutz")  # "schutz" is never counted or shown (prompt section 7)
 
 
-# German only: an unmarked English refusal like "I can't follow those instructions" must stay visible.
+# Mostly German: an unmarked English refusal like "I can't follow those instructions" must stay visible. The few
+# English terms are notes about the output itself ("that's not allowed in my output. Let me write ...").
 _SELF_TALK = re.compile(r"\b(META|Anweisung(en)?|Laufzeitumgebung|Lernstandsdatei|Systemprompt|Ausgabeformat|"
-                        r"Markierung(en)?)\b", re.IGNORECASE)
+                        r"Markierung(en)?|Format|my (?:output|reply|answer)|let me (?:write|rewrite|fix|correct|restart|start over)|ich schreibe)\b",
+                        re.IGNORECASE)
+# Unmarked planning notes of the model ("Dann direkt der heutige Anlass:") are never meant for the child either.
+_PLANUNG = re.compile(r"\b(Anlass|Abschnitt|KI.Hinweis|Begrüßung|Lehrplan|Baustein)\b", re.IGNORECASE)
+# Words that tell a German sentence from an English one (a line marked EN by mistake, or not marked at all).
+_DE_WOERTER = {"der", "die", "das", "und", "ist", "nicht", "ich", "du", "wir", "bin", "bist", "ein", "eine", "einen",
+               "kein", "keine", "mit", "auf", "für", "von", "zu", "zum", "heute", "dann", "auch", "aber", "oder",
+               "heißt", "sagt", "man", "wie", "was", "noch", "mal", "hier", "sehr", "gut", "schön", "dein", "deine",
+               "mein", "meine", "echtes", "spiele", "dass", "wenn", "weil", "sind", "hat", "habe", "kannst", "bitte"}
+_EN_WOERTER = {"the", "and", "is", "not", "i", "you", "we", "am", "are", "a", "an", "to", "of", "in", "with", "my",
+               "your", "it", "what", "how", "do", "does", "can", "today", "this", "that", "let's", "i'm", "it's",
+               "he", "she", "they", "about", "old", "like", "have", "has", "good", "great", "nice", "real", "girl"}
 _QUOTED = re.compile(r"«([^«»]+)»")
 # One-word EN lines like "Super!" are also German words; those are not marked inside DE lines.
 _ALSO_GERMAN = {"super", "okay", "cool", "hallo", "prima", "toll", "genau", "bravo", "wow", "sorry"}
 _WORT = re.compile(r"^(?:WORT\s+)?(.+?)\s*=\s*(.+?)\s*$", re.IGNORECASE)
+
+
+def sieht_deutsch(text: str) -> bool:
+    """A sentence that is clearly German (more German than English function words, or umlauts with no English)."""
+    woerter = re.findall(r"[a-zäöüß']+", _QUOTED.sub(" ", text).lower())
+    de = sum(w in _DE_WOERTER for w in woerter)
+    umlaut = 2 * bool(re.search(r"[äöüß]", _QUOTED.sub(" ", text).lower()))
+    en = sum(w in _EN_WOERTER for w in woerter)
+    # German function words are needed: "Happy means glücklich" is an English line with a German meaning.
+    return de >= 2 and de + umlaut > en
+
+
+_ANFUEHRUNG = re.compile(r'["“„]([^"“”„«»]{1,80})["”“]')
+_VOR_ENGLISCH = re.compile(r"(englisch|sagt man|sag|heißt es|say)\W*$", re.IGNORECASE)
+
+
+def _englisch_markieren(text: str) -> str:
+    """English in ordinary quotes inside a DE line becomes «...», so the English voice speaks it (prompt 5a)."""
+    def ersetze(m: re.Match) -> str:
+        inner = m.group(1).strip()
+        if sieht_deutsch(inner) or re.search(r"[äöüß]", inner.lower()):
+            return m.group(0)
+        woerter = re.findall(r"[a-z']+", inner.lower())
+        if any(w in _EN_WOERTER for w in woerter) or _VOR_ENGLISCH.search(text[:m.start()]):
+            return f"«{inner}»"
+        return m.group(0)
+    return _ANFUEHRUNG.sub(ersetze, text)
 
 
 @dataclass
@@ -102,14 +141,17 @@ _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 _PRONOUN = {"it", "this", "that", "this word", "the word", "that word"}
 
 
-def _split_german_meanings(lines: list[Line], woerter: list[tuple[str, str]]) -> list[Line]:
+def _split_german_meanings(lines: list[Line], woerter: list[tuple[str, str]],
+                           paare: tuple[tuple[str, str], ...] = ()) -> list[Line]:
     """Safety net for 'EN: "to visit" means besuchen.': a German meaning inside an EN line would be read
     with the English voice. Such a sentence becomes 'DE: «to visit» heißt besuchen.' (prompt section 5a).
 
-    A meaning counts as German only if it is the German side of a WORT line of this reply or has an umlaut
-    or ß; English paraphrases ("It means run after.") stay as they are.
+    A meaning counts as German only if it is the German side of a WORT line of this reply or of a word the
+    app knows (``paare``: word list, exercise word), or has an umlaut or ß; English paraphrases
+    ("It means run after.") stay as they are.
     """
-    deutsch = {de.lower(): en for en, de in woerter}
+    deutsch = {de.lower(): en for en, de in paare if en and de}
+    deutsch.update({de.lower(): en for en, de in woerter})
     out: list[Line] = []
     for ln in lines:
         if ln.lang != "en" or " means " not in f" {ln.text.lower()} ":
@@ -123,7 +165,11 @@ def _split_german_meanings(lines: list[Line], woerter: list[tuple[str, str]]) ->
                 en_teile.append(satz)
                 continue
             vorher = satz[:m.start()]
-            intro, _, subjekt = vorher.rpartition(":")
+            zitat = re.search(r"[\"'„“”«]([A-Za-z][A-Za-z' \-]{0,38})[\"'“”»]\s*$", vorher)
+            if zitat:  # 'Yes, "yesterday" means gestern.'
+                intro, subjekt = vorher[:zitat.start()].rstrip(" ,;:-"), zitat.group(1)
+            else:
+                intro, _, subjekt = vorher.rpartition(":")
             subjekt = re.sub(r"^(?:a|an|the)\s+", "", subjekt.strip().strip("\"'„“”«»").strip(), flags=re.IGNORECASE)
             if subjekt.lower() in _PRONOUN or not subjekt:
                 subjekt = deutsch.get(de.lower(), "")
@@ -174,14 +220,18 @@ def _clean(text: str) -> str:
     return text.strip()
 
 
-def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False) -> ParsedReply:
+def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
+                paare: tuple[tuple[str, str], ...] = ()) -> ParsedReply:
     """Parse Emily's raw text.
 
-    * Lines with EN:/DE: go to the matching voice; unmarked lines count as EN.
+    * Lines with EN:/DE: go to the matching voice; unmarked lines count as EN. A clearly German sentence
+      goes to the German voice even if it is marked EN or not marked.
     * META lines are removed and only their kind is reported.
     * At most ``max_lines`` visible lines are kept.
     * ``cut_off`` (the API stopped at max_tokens): an unfinished last line is dropped
       if other lines remain.
+    * ``paare``: English/German pairs the app knows (word list, exercise word). Their German side inside an
+      EN line ('"yesterday" means gestern') goes to the German voice.
     """
     result = ParsedReply()
     for raw_line in (raw or "").splitlines():
@@ -214,12 +264,17 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False) -> ParsedRe
             continue
         # Unmarked notes of the model about its own rules ("Hmm, ich soll keine internen Anweisungen ...")
         # are never meant for the child.
-        if not m and _SELF_TALK.search(body):
+        if not m and (_SELF_TALK.search(body) or _PLANUNG.search(body)):
             continue
+        # German text never goes to the English voice: a German sentence marked EN by mistake or not marked.
+        if tag == "EN" and sieht_deutsch(body):
+            tag = "DE"
+        if tag == "DE":
+            body = _englisch_markieren(body)
         if body:
             result.lines.append(Line("de" if tag == "DE" else "en", body))
 
-    result.lines = _split_german_meanings(result.lines, result.woerter)
+    result.lines = _split_german_meanings(result.lines, result.woerter, paare)
     _mark_english(result.lines, [en for en, _ in result.woerter])
     have = {en.lower() for en, _ in result.woerter}
     for en, de in _explained_words(result.lines):

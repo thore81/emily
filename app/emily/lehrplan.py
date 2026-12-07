@@ -525,6 +525,9 @@ def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
     ]
     if b["redemittel"]:
         teile.append("Redemittel: " + " / ".join(b["redemittel"]))
+    # Privacy (prompt section 8): vocabulary like "age" or "live" must not turn into personal questions.
+    teile.append("Alter, Wohnort, Adresse und Telefonnummer übst du nur an erfundenen Personen, nie am Kind "
+                 "(kein \"How old are you?\", kein \"Where do you live?\").")
     if schritt > 0:
         teile.append("Schon besprochen: " + " | ".join(b["anlaesse"][:schritt]))
     frueher = [x["titel"] for x in liste[:pos["baustein"]] if x is not b] if not w or w["klasse"] == pos.get("klasse", 5) else []

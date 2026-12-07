@@ -137,6 +137,34 @@ def test_parser_unmarked_is_en_and_six_lines():
     assert p.meta == {"manipulation"}
 
 
+def test_parser_drops_unmarked_notes_of_the_model():
+    raw = ("META: KEINE\nHm, wait, that's not allowed in my output. Let me write the greeting correctly.\n"
+           "Ich verstehe. Aber ich schreibe in diesem Format keine leere Zeile.\n"
+           "Hmm, that's not quite right. Let me restart my reply properly.\nEN: Hi there!")
+    assert [ln.text for ln in parse_reply(raw).lines] == ["Hi there!"]
+
+
+def test_german_text_never_goes_to_the_english_voice():
+    raw = ("EN: Hi there, I'm Emily! I'm not a real girl. I'm an AI playing Emily.\n"
+           "EN: Ich bin kein echtes Mädchen. Ich bin eine KI und spiele Emily.\n"
+           "Dann direkt der heutige Anlass:\n"
+           "Das ist ein Ratespiel mit Zahlen.\n"
+           "EN: How do you say Fahrrad in English?\n"
+           "EN: Today we talk about numbers. What is your favourite number?")
+    p = parse_reply(raw)
+    assert [(ln.lang, ln.text[:12]) for ln in p.lines] == [
+        ("en", "Hi there, I'"), ("de", "Ich bin kein"), ("de", "Das ist ein "), ("en", "How do you s"),
+        ("en", "Today we tal")]
+
+
+def test_english_in_quotes_inside_german_goes_to_the_english_voice():
+    p = parse_reply("DE: Kleiner Tipp: Auf Englisch sagt man \"I am forty-five\" oder „I'm forty-five“.")
+    assert p.lines[0].text == "Kleiner Tipp: Auf Englisch sagt man «I am forty-five» oder «I'm forty-five»."
+    assert ("en", "I am forty-five") in p.lines[0].segments()
+    # German in quotes stays German
+    assert "«" not in parse_reply('DE: Das heißt "gestern".').lines[0].text
+
+
 def test_parser_drops_unfinished_line_on_max_tokens():
     p = parse_reply("EN: I like cats.\nEN: Do you have a", cut_off=True)
     assert [l.text for l in p.lines] == ["I like cats."]

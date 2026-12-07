@@ -627,7 +627,7 @@ Nach einer Änderung an diesen Werten: `docker compose up -d app caddy`.
 |---|---|---|
 | `STT_MODEL` | `small` | Standardmodell, solange im Elternbereich keines gewählt ist |
 | `STT_MODELS` | `base,small` | Modelle, die im Elternbereich zur Wahl stehen. Alle werden geladen, zusammen etwa 700 MB Arbeitsspeicher. |
-| `STT_LANGUAGE` | leer | Leer heißt: Sprache automatisch erkennen, nur Englisch oder Deutsch. `en` erzwingt Englisch. |
+| `STT_LANGUAGE` | leer | Leer heißt: Sprache automatisch erkennen, nur Englisch oder Deutsch. Deutsch gilt nur, wenn die Erkennung sehr sicher ist (ab 90 %); Englisch mit deutschem Akzent wird sonst oft als Deutsch erkannt. `en` erzwingt Englisch. |
 | `STT_THREADS` | `4` | CPU-Threads für die Erkennung |
 
 Gemessen auf einem Intel i5-6500T mit 4 Kernen (vergleichbar mit einem N100):
@@ -904,7 +904,7 @@ cd app
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 44 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste, Abwechslung und Heimatfragen. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 49 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

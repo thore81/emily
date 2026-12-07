@@ -499,10 +499,16 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return FALLBACK_LINES["refusal"]
 
         cut_off = result.stop_reason == "max_tokens"
-        parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off)
+        # Known word pairs: a German meaning inside an EN line goes to the German voice (parser).
+        paare = tuple((w["en"], w["de"]) for w in sess.woerter)
+        paare += tuple((v["en"], v["de"]) for v in app.state.vokabelbuch.aktiv(20))
+        paare += tuple((v["en"], v["de"]) for v in lernstoff.get("vokabeln", []) if v.get("de"))
+        if sess.uebung_ziel and sess.uebung_ziel.get("de"):
+            paare += ((sess.uebung_ziel["inhalt"], sess.uebung_ziel["de"]),)
+        parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off, paare=paare)
         if "schutz" not in parsed.meta:  # only a protective answer may be longer than usual
-            parsed = parse_reply(result.text, s.max_visible_lines, cut_off=cut_off)
-        else:
+            parsed = parse_reply(result.text, s.max_visible_lines, cut_off=cut_off, paare=paare)
+        elif child_turn:  # a "META: SCHUTZ" in the greeting is a slip of the model: the child said nothing yet
             sess.schutz_folge = True
         if frage and not parsed.woerter:
             # The child asked for a word but the model left out the WORT line (prompt section 13).

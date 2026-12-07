@@ -123,6 +123,26 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .angekommen { margin: 0; padding: 0.75rem 1rem; border-radius: 1rem; background: #e6efe6; border: 2px solid #8fb08f; color: #2f5a2f; font-weight: 600; }
 .station.check .punkt { font-size: 1.05rem; }
 .station.check.kommt .ziel { border-color: var(--akzent); }
+/* The drawn map of a stage: calm colours, the current stop stands out, the route is plain. */
+.kartenbild { margin: 0; background: var(--karte); border: 1px solid var(--rand); border-radius: 1rem; overflow: hidden; }
+.kartenbild[hidden] { display: none; }
+.kartenbild svg { display: block; width: 100%; height: auto; }
+.kartenbild-ort { padding: 0.5rem 1rem; font-size: 1rem; }
+.kartenbild-ort:empty { display: none; }
+.kb-weg { fill: none; stroke: #a08a6a; stroke-width: 3; stroke-dasharray: 6 6; stroke-linejoin: round; }
+.kb-weg.gegangen { stroke: #7a5c34; stroke-dasharray: none; }
+.kb-punkt circle { fill: #fffdf6; stroke: #a08a6a; stroke-width: 2.5; }
+.kb-punkt.erledigt circle { fill: #e6efe6; stroke: #5f8f5f; }
+.kb-punkt.aktuell circle { fill: var(--akzent); stroke: #fff; stroke-width: 3; }
+.kb-punkt.check circle { stroke: var(--akzent); }
+.kb-punkt.waehlbar { cursor: pointer; }
+.kb-punkt.waehlbar:hover circle { stroke: var(--akzent); stroke-width: 3.5; }
+.kb-zeichen { font: 600 11px sans-serif; text-anchor: middle; fill: #5a5a5a; pointer-events: none; }
+.kb-punkt.erledigt .kb-zeichen { fill: #3f6b3f; }
+.kb-punkt.aktuell .kb-zeichen { fill: #fff; font-size: 13px; }
+.kb-name { font: 11px sans-serif; fill: #2f2f2f; paint-order: stroke; stroke: #fffdf6; stroke-width: 3px; stroke-linejoin: round; }
+.kb-punkt.kommt .kb-name { fill: #6b6b6b; }
+.kb-punkt.aktuell .kb-name { font-weight: 700; }
 .frueher { background: var(--karte); border: 1px solid var(--rand); border-radius: 1rem; padding: 0.6rem 1rem; }
 .frueher summary { cursor: pointer; font-weight: 600; }
 .frueher details { margin-top: 0.5rem; }

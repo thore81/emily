@@ -1,14 +1,126 @@
 {
   "format": "emily-reise",
   "version": 1,
-  "stand": "2026-12-06",
-  "hinweis": "Etappen der Reisekarte (eine je Klassenstufe) und Wissen über die Heimat, das Leiningerland. Fakten geprüft im Dezember 2026; das Klettergebiet bei der Lindemannsruhe nach Angabe aus der Familie.",
+  "stand": "2026-12-07",
+  "hinweis": "Etappen der Reisekarte (eine je Klassenstufe) und Wissen über die Heimat, das Leiningerland. Fakten geprüft im Dezember 2026; das Klettergebiet bei der Lindemannsruhe nach Angabe aus der Familie. Orte der Etappe 5 (Kartenbild) nach der deutschen Wikipedia geprüft im Dezember 2026; Lage auf dem Bild vereinfacht.",
   "etappen": {
     "5": {
       "ziel": "Leiningerland",
       "titel": "Zu Hause im Leiningerland",
       "reise": false,
-      "wissen": []
+      "wissen": [],
+      "bild": {
+        "datei": "leiningerland.svg",
+        "breite": 480,
+        "hoehe": 540
+      },
+      "orte": [
+        {
+          "name": "Bockenheim",
+          "x": 287,
+          "y": 53,
+          "schrift": "r",
+          "text": "In Bockenheim spannt sich das Haus der Deutschen Weinstraße wie eine Brücke über die Straße."
+        },
+        {
+          "name": "Grünstadt",
+          "x": 257,
+          "y": 167,
+          "schrift": "l",
+          "text": "Grünstadt war etwa 100 Jahre lang die Hauptstadt der Grafen von Leiningen-Westerburg. In ihrem Schloss, dem Oberhof, ist heute die Stadtbücherei."
+        },
+        {
+          "name": "Neuleiningen",
+          "x": 190,
+          "y": 245,
+          "schrift": "l",
+          "text": "Burg Neuleiningen steht vorn auf dem Leininger Sporn. Sie wurde um 1240 gebaut, und vom Turm sieht man weit über die Rheinebene."
+        },
+        {
+          "name": "Altleiningen",
+          "x": 61,
+          "y": 364,
+          "schrift": "u",
+          "text": "Burg Altleiningen steht auf einem Berg über dem Eckbach, heute ist dort eine Jugendherberge. Früher hieß der Eckbach Leinbach, davon haben die Leininger ihren Namen."
+        },
+        {
+          "name": "Battenberg",
+          "x": 188,
+          "y": 295,
+          "schrift": "l",
+          "text": "Bei Battenberg gibt es die Blitzröhren: Röhren aus Eisenstein in einer ockerfarbenen Felswand. Sie sind ein Naturdenkmal."
+        },
+        {
+          "name": "Kleinkarlbach",
+          "x": 236,
+          "y": 270,
+          "schrift": "o",
+          "text": "In Kleinkarlbach stehen noch sechs von früher sieben Mühlen."
+        },
+        {
+          "name": "Kirchheim",
+          "x": 283,
+          "y": 270,
+          "schrift": "u",
+          "text": "In der Andreaskirche in Kirchheim steht einer der ältesten Altäre der Pfalz."
+        },
+        {
+          "name": "Bissersheim",
+          "x": 327,
+          "y": 272,
+          "schrift": "o",
+          "text": "Im Wappen von Bissersheim steht die heilige Margaretha auf einem grünen Drachen."
+        },
+        {
+          "name": "Obersülzen",
+          "x": 347,
+          "y": 170,
+          "schrift": "o",
+          "text": "In Obersülzen brüten an Hunderten von Nisthilfen so viele Mehlschwalben wie nirgends sonst in Deutschland."
+        },
+        {
+          "name": "Dirmstein",
+          "x": 422,
+          "y": 185,
+          "schrift": "o",
+          "text": "Dirmstein wurde im Jahr 842 zum ersten Mal erwähnt. Im Sturmfederschen Schloss ist heute das Rathaus."
+        },
+        {
+          "name": "Laumersheim",
+          "x": 398,
+          "y": 215,
+          "schrift": "r",
+          "text": "Laumersheim war im Mittelalter einige Jahrzehnte lang eine Stadt."
+        },
+        {
+          "name": "Großkarlbach",
+          "x": 375,
+          "y": 267,
+          "schrift": "r",
+          "text": "In der Dorfmühle von Großkarlbach ist das Mühlenmuseum Leiningerland. Am Eckbach brüten dort Nachtigallen."
+        },
+        {
+          "name": "Freinsheim",
+          "x": 341,
+          "y": 366,
+          "schrift": "r",
+          "text": "Freinsheim hat eine Stadtmauer aus dem Mittelalter. Ihr Eisentor wurde 1514 fertig."
+        },
+        {
+          "name": "Herxheim am Berg",
+          "x": 281,
+          "y": 358,
+          "schrift": "u",
+          "text": "Der Schlossgarten von Herxheim am Berg heißt wegen seiner Aussicht „Balkon der Pfalz“."
+        }
+      ],
+      "rueckblick_ort": {
+        "name": "Bad Dürkheim",
+        "x": 257,
+        "y": 520,
+        "schrift": "r",
+        "text": "In Bad Dürkheim steht das Riesenfass, ein riesiges Weinfass mit einem Restaurant darin. Jedes Jahr ist hier der Wurstmarkt, ein großes Weinfest."
+      }
     },
     "6": {
       "ziel": "London",

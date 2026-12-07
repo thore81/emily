@@ -584,6 +584,7 @@ function station(s) {
     zusatz.textContent = s.status === "aktuell" ? (s.wiederholung ? "Wiederholung, hier geht es los" : "Hier geht es weiter")
       : s.status === "erledigt" ? "Noch einmal üben" : "Kommt noch";
   }
+  if (s.ort) zusatz.textContent = `${s.ort.name} · ${zusatz.textContent}`;
   ziel.append(titel, zusatz);
   if (s.waehlbar) {
     ziel.type = "button";
@@ -617,6 +618,7 @@ async function ladeKarte() {
   an.textContent = d.angekommen ? `Geschafft: ${d.angekommen.von}! Deine Reise geht weiter. Neues Ziel: ${d.angekommen.nach}.` : "";
   const liste = document.getElementById("stationen");
   liste.replaceChildren(...d.stationen.map(station));
+  zeigeKartenbild(d);
   zeigeFrueher(d.frueher || []);
   document.getElementById("karte-aus").hidden = d.lehrplan;
   const rb = d.rueckblick || {};
@@ -625,10 +627,53 @@ async function ladeKarte() {
   if (rb.woerter) teile.push(`Wörter in deiner Sammlung: ${rb.woerter}.`);
   document.getElementById("rueckblick").textContent = teile.join(" ");
   const aktuell = liste.querySelector(".station.aktuell");
-  if (aktuell) aktuell.scrollIntoView({ block: "center" });
+  // with a drawn map the current stop is on the map; otherwise bring it into view in the list
+  if (aktuell && !d.bild) aktuell.scrollIntoView({ block: "center" });
   ladeVokabelbuch();
   zeigeKartenSatz(d.zeilen || []);
   sprichKarte(d.satz, (d.zeilen || []).length); // may stay silent until the first tap (autoplay rules)
+}
+
+// The drawn map of the stage: a hand-drawn picture with one place per station, the route between them and
+// the same choices as the list (which stays for screen readers and small screens). No numbers but the stops.
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svgEl(name, attrs = {}) {
+  const el = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+function zeigeKartenbild(d) {
+  const fig = document.getElementById("kartenbild");
+  const svg = document.getElementById("kartenbild-svg");
+  const unterwegs = d.stationen.filter((s) => s.ort);
+  if (!d.bild || !unterwegs.length) { fig.hidden = true; svg.replaceChildren(); return; }
+  fig.hidden = false;
+  const { breite, hoehe, datei } = d.bild;
+  svg.setAttribute("viewBox", `0 0 ${breite} ${hoehe}`);
+  const teile = [svgEl("image", { href: `static/karten/${datei}`, x: 0, y: 0, width: breite, height: hoehe })];
+  const punkte = unterwegs.map((s) => `${s.ort.x},${s.ort.y}`);
+  teile.push(svgEl("polyline", { points: punkte.join(" "), class: "kb-weg" }));
+  const bis = unterwegs.findIndex((s) => s.status === "aktuell");
+  const geschafft = bis < 0 ? (unterwegs.every((s) => s.status === "erledigt") ? unterwegs.length : 0) : bis + 1;
+  if (geschafft > 1) teile.push(svgEl("polyline", { points: punkte.slice(0, geschafft).join(" "), class: "kb-weg gegangen" }));
+  const versatz = { r: [16, 4, "start"], l: [-16, 4, "end"], o: [0, -15, "middle"], u: [0, 23, "middle"] };
+  for (const s of unterwegs) {
+    const g = svgEl("g", { class: `kb-punkt ${s.status}${s.check ? " check" : ""}${s.waehlbar ? " waehlbar" : ""}` });
+    g.append(svgEl("circle", { cx: s.ort.x, cy: s.ort.y, r: s.status === "aktuell" ? 13 : 10 }));
+    const zeichen = svgEl("text", { x: s.ort.x, y: s.ort.y + 4, class: "kb-zeichen" });
+    zeichen.textContent = s.status === "erledigt" ? "✓" : s.check ? "⚑" : String(s.nr + 1);
+    const [dx, dy, anker] = versatz[s.ort.schrift] || versatz.r;
+    const name = svgEl("text", { x: s.ort.x + dx, y: s.ort.y + dy, "text-anchor": anker, class: "kb-name" });
+    name.textContent = s.ort.name;
+    g.append(zeichen, name);
+    if (s.waehlbar) g.addEventListener("click", () => losgehen({ station: s.nr }));
+    teile.push(g);
+  }
+  svg.replaceChildren(...teile);
+  const hier = unterwegs.find((s) => s.status === "aktuell");
+  document.getElementById("kartenbild-ort").textContent = hier
+    ? [`Du bist in ${hier.ort.name}.`, hier.ort.text].filter(Boolean).join(" ") : "";
 }
 
 // Earlier stages: folded away; each station can be played once more, the journey stays where it is.

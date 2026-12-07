@@ -15,6 +15,40 @@ from pathlib import Path
 FORMAT = "emily-reise"
 DATEI = Path(__file__).resolve().parent / "reise.json"
 _DATUM = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_BILD = re.compile(r"^[a-z0-9-]{1,40}\.svg$")
+_SCHRIFT = {"o", "u", "l", "r"}  # where the place name stands next to its dot: above, below, left, right
+
+
+def _ort(o, bild: dict) -> dict | None:
+    """A place on the stage's picture: name, position in picture units, side of the label, optional sentence."""
+    if not isinstance(o, dict):
+        return None
+    name, x, y = _text(o.get("name"), 40), o.get("x"), o.get("y")
+    text = _text(o.get("text"), 300) if "text" in o else ""
+    if not (name and text is not None and o.get("schrift", "r") in _SCHRIFT
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (x, y))
+            and 0 <= x <= bild["breite"] and 0 <= y <= bild["hoehe"]):
+        return None
+    return {"name": name, "x": x, "y": y, "schrift": o.get("schrift", "r"), "text": text}
+
+
+def _bild_und_orte(e: dict) -> dict | str:
+    """Optional picture of a stage with one place per station and one for the look back."""
+    if "bild" not in e:
+        return {}
+    b = e["bild"]
+    if not (isinstance(b, dict) and isinstance(b.get("datei"), str) and _BILD.match(b["datei"])
+            and all(isinstance(b.get(k), int) and 50 <= b[k] <= 2000 for k in ("breite", "hoehe"))):
+        return "Bild ungültig."
+    bild = {"datei": b["datei"], "breite": b["breite"], "hoehe": b["hoehe"]}
+    roh = e.get("orte")
+    if not isinstance(roh, list) or not 1 <= len(roh) <= 30:
+        return "Orte ungültig."
+    orte = [_ort(o, bild) for o in roh]
+    rb = _ort(e.get("rueckblick_ort"), bild)
+    if any(o is None for o in orte) or rb is None:
+        return "Orte ungültig."
+    return {"bild": bild, "orte": orte, "rueckblick_ort": rb}
 
 
 def _text(v, max_laenge: int) -> str | None:
@@ -41,7 +75,10 @@ def pruefe_reise(data) -> dict | str:
         saetze = [_text(w, 400) for w in wissen]
         if any(s is None for s in saetze):
             return f"Etappe {k}: ungültiges Wissen."
-        etappen[int(k)] = {"ziel": ziel, "titel": titel, "reise": e["reise"], "wissen": saetze}
+        karte_bild = _bild_und_orte(e)
+        if isinstance(karte_bild, str):
+            return f"Etappe {k}: {karte_bild}"
+        etappen[int(k)] = {"ziel": ziel, "titel": titel, "reise": e["reise"], "wissen": saetze, **karte_bild}
     heimat = []
     for h in data.get("heimat") or []:
         if not isinstance(h, dict):
@@ -97,7 +134,8 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
     Only learning content, never conversation content. Done stations can be played again (repetition), the
     station the course is at starts as usual; later stations are only shown (no locks, no rewards but the
     journey itself: the look back on the stage opens the next stage, at most one school year ahead). No numbers,
-    rows or percentages for the child (no pressure); the parents see them.
+    rows or percentages for the child (no pressure); the parents see them. A stage may have a drawn picture
+    with one place per station (reise.json); a station's place and its sentence are home knowledge only.
     """
     klasse = pos.get("klasse", 5)
     e = etappe(klasse, reise)
@@ -110,13 +148,15 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
     im_check = check is not None and not w
     aktiv = w_hier["baustein"] if w_hier else (None if check is not None else pos.get("baustein", 0))
     stationen, zuletzt = [], None
+    orte = e.get("orte") or []
     for i, b in enumerate(liste):
         f = fortschritt.get(b["titel"]) or {}
         erledigt = i < pos.get("baustein", 0) or bool(f.get("abgeschlossen")) or check is not None
         status = "aktuell" if i == aktiv else ("erledigt" if erledigt else "kommt")
         stationen.append({"nr": i, "titel": b["titel"], "status": status,
                           "wiederholung": status == "aktuell" and bool(w_hier),
-                          "waehlbar": status in ("aktuell", "erledigt")})
+                          "waehlbar": status in ("aktuell", "erledigt"),
+                          "ort": orte[i] if i < len(orte) else None})
         if f.get("zuletzt") and (zuletzt is None or f["zuletzt"] > zuletzt[0]):
             zuletzt = (f["zuletzt"], b["titel"])
     if liste and not pos.get("extratour"):
@@ -124,7 +164,8 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
         stationen.append({"nr": len(liste), "titel": CHECK_TITEL, "check": True,
                           "status": "aktuell" if im_check else ("erledigt" if geschafft else "kommt"),
                           "wiederholung": False, "waehlbar": im_check,
-                          "bestanden": bool((check or {}).get("bestanden"))})
+                          "bestanden": bool((check or {}).get("bestanden")),
+                          "ort": e.get("rueckblick_ort")})
     # earlier stages of the school type: each station can be played once more
     erlaubt = katalog.schulformen.get(pos.get("schulform"), {}).get("klassen", [])
     frueher = []
@@ -137,6 +178,8 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
     schulklasse = pos.get("schulklasse") or klasse
     return {
         "etappe": {"klasse": klasse, "ziel": e["ziel"], "titel": e["titel"], "reise": e["reise"]},
+        # the drawn map of the stage (only if every station has its place there); the list stays below it
+        "bild": e.get("bild") if liste and len(e.get("orte") or []) >= len(liste) else None,
         "lehrplan": aktiv_lp,
         "stationen": stationen,
         "extratour": bool(pos.get("extratour")) and aktiv_lp,

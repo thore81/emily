@@ -47,6 +47,11 @@
           <button id="karte-taste" class="karte-taste" type="button">Gedrückt halten und sagen, wohin es geht</button>
           <p id="karte-status" class="karte-status" role="status"></p>
         </div>
+        <!-- Drawn map of the stage (decoration for sighted children; the list below has the same choices) -->
+        <figure id="kartenbild" class="kartenbild" hidden>
+          <svg id="kartenbild-svg" aria-hidden="true" focusable="false"></svg>
+          <figcaption id="kartenbild-ort" class="kartenbild-ort"></figcaption>
+        </figure>
         <ol id="stationen" class="stationen"></ol>
         <p id="karte-aus" class="karte-aus" hidden>Der Lernweg ist gerade ausgeschaltet. Du kannst frei üben.</p>
         <button id="frei" class="frei-knopf" type="button">

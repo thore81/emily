@@ -12,14 +12,12 @@ Geschwister sollen EMILY getrennt nutzen können.
 
 ## Reisekarte: noch offen
 
-Karte, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etappen, Vokabelbuch und Sprechen auf der Karte sind fertig (Zweig `dev-reisekarte`).
+Karte, Kartenbild Klasse 5, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etappen, Vokabelbuch und Sprechen auf der Karte sind fertig (Zweig `dev-reisekarte`).
 
-- Kartenbild: eine gezeichnete Landkarte je Etappe statt der schlichten Stationenliste. Erst probeweise Klasse 5 (Leiningerland):
-  - Hauptorte wie Grünstadt, Dirmstein und Bad Dürkheim; ein Weg entlang von Eckbach oder Eisbach mit den Orten am Bach; der Haartrand mit Carlsberg, Altleiningen und Battenberg im Pfälzerwald.
-  - Jede Station bekommt einen Ort. Ort, Lage auf dem Bild und ein, zwei geprüfte Sätze Heimatwissen stehen in `reise.json`.
-  - Ein selbst gezeichnetes, vereinfachtes SVG (keine kopierte Landkarte), offline und in allen drei Betriebsarten gleich.
-  - Die Stationenliste bleibt darunter für Bildschirmleser und kleine Bildschirme.
-  - Ortsnamen und Bachverläufe vorher prüfen. Der Wohnort der Familie wird nicht hervorgehoben.
+- Kartenbild für Klasse 5 (Leiningerland) ist fertig. Offen:
+  - Das Bild `app/static/karten/leiningerland.svg` wird von Hand nachbearbeitet und später eingespielt. Lage der Orte auf dem Bild danach in `reise.json` angleichen.
+  - Kartenbilder für die anderen Etappen (London, Schottland und Wales, Malta, …), wenn Klasse 5 sich bewährt.
+  - Ob Emily den Ort der aktuellen Station im Gespräch aufgreifen soll (dann in den Prompt, mit Verhaltenstest).
 - Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Reiserückblick, Vorsprung und Extratour prüfen.
 - Ergebnisse von Verhaltenstest und Modellvergleich in der README auf den neuen Stand bringen.
 

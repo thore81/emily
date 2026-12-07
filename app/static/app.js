@@ -673,7 +673,12 @@ function zeigeKartenbild(d) {
   teile.push(svgEl("polyline", { points: punkte.join(" "), class: "kb-weg" }));
   const bis = unterwegs.findIndex((s) => s.status === "aktuell");
   const geschafft = bis < 0 ? (unterwegs.every((s) => s.status === "erledigt") ? unterwegs.length : 0) : bis + 1;
-  if (geschafft > 1) teile.push(svgEl("polyline", { points: punkte.slice(0, geschafft).join(" "), class: "kb-weg gegangen" }));
+  if (geschafft > 1) {
+    // the route walked so far: a red road with a black outline, drawn as two lines
+    const gegangen = punkte.slice(0, geschafft).join(" ");
+    teile.push(svgEl("polyline", { points: gegangen, class: "kb-weg gegangen-rand" }));
+    teile.push(svgEl("polyline", { points: gegangen, class: "kb-weg gegangen" }));
+  }
   const versatz = { r: [16, 4, "start"], l: [-16, 4, "end"], o: [0, -15, "middle"], u: [0, 23, "middle"] };
   for (const s of unterwegs) {
     const g = svgEl("g", { class: `kb-punkt ${s.status}${s.check ? " check" : ""}${s.waehlbar ? " waehlbar" : ""}` });

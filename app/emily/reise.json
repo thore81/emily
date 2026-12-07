@@ -2,7 +2,7 @@
   "format": "emily-reise",
   "version": 1,
   "stand": "2026-12-07",
-  "hinweis": "Etappen der Reisekarte (eine je Klassenstufe) und Wissen über die Heimat, das Leiningerland. Fakten geprüft im Dezember 2026; das Klettergebiet bei der Lindemannsruhe nach Angabe aus der Familie. Burgen und Industrie nach der deutschen Wikipedia ergänzt im Dezember 2026. Orte der Etappe 5 (Kartenbild) nach der deutschen Wikipedia geprüft im Dezember 2026; Lage auf dem Bild nach den Koordinaten der Orte, nur Neuleiningen und Battenberg etwas auseinandergezogen.",
+  "hinweis": "Etappen der Reisekarte (eine je Klassenstufe) und Wissen über die Heimat, das Leiningerland. Fakten geprüft im Dezember 2026; das Klettergebiet bei der Lindemannsruhe nach Angabe aus der Familie. Burgen und Industrie nach der deutschen Wikipedia ergänzt im Dezember 2026. Orte der Etappe 5 (Kartenbild) nach der deutschen Wikipedia geprüft im Dezember 2026; Lage auf dem Bild nach den Koordinaten der Orte, nur die nahen Orte am Eckbach etwas auseinandergezogen.",
   "etappen": {
     "5": {
       "ziel": "Leiningerland",
@@ -45,30 +45,30 @@
         },
         {
           "name": "Battenberg",
-          "x": 210,
-          "y": 280,
+          "x": 204,
+          "y": 282,
           "schrift": "l",
           "text": "Bei Battenberg gibt es die Blitzröhren: Röhren aus Eisenstein in einer ockerfarbenen Felswand. Sie sind ein Naturdenkmal."
         },
         {
           "name": "Kleinkarlbach",
-          "x": 258,
+          "x": 248,
           "y": 268,
-          "schrift": "o",
+          "schrift": "u",
           "text": "In Kleinkarlbach stehen noch sechs von früher sieben Mühlen."
         },
         {
           "name": "Kirchheim",
           "x": 289,
           "y": 263,
-          "schrift": "u",
+          "schrift": "o",
           "text": "In der Andreaskirche in Kirchheim steht einer der ältesten Altäre der Pfalz."
         },
         {
           "name": "Bissersheim",
-          "x": 321,
+          "x": 330,
           "y": 267,
-          "schrift": "o",
+          "schrift": "u",
           "text": "Im Wappen von Bissersheim steht die heilige Margaretha auf einem grünen Drachen."
         },
         {
@@ -94,7 +94,7 @@
         },
         {
           "name": "Großkarlbach",
-          "x": 365,
+          "x": 372,
           "y": 260,
           "schrift": "r",
           "text": "In der Dorfmühle von Großkarlbach ist das Mühlenmuseum Leiningerland. Am Eckbach brüten dort Nachtigallen."

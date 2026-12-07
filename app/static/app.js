@@ -14,6 +14,7 @@ const senden = document.getElementById("senden");
 const sprechtaste = document.getElementById("sprechtaste");
 const untertitelKnopf = document.getElementById("untertitel");
 let beschaeftigt = false;
+let kartenAnsicht = false; // the map is shown: the talk button there chooses where to go
 let NAME = "Emily";
 let beendet = false;
 let baldGezeigt = false;
@@ -199,6 +200,8 @@ function zeigeEnde() {
   if (recorder && recorder.state === "recording") { recorder.onstop = null; recorder.stop(); recorder = null; }
   if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
   document.getElementById("gespraech").hidden = true;
+  document.getElementById("karte").hidden = true;
+  document.getElementById("zur-karte").hidden = true;
   document.getElementById("ende").hidden = false;
 }
 
@@ -246,7 +249,28 @@ function zeigeWoerter(liste) {
     en.textContent = w.en;
     const de = document.createElement("td");
     de.textContent = w.de;
-    tr.append(en, de);
+    const plus = document.createElement("td");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "vb-plus";
+    b.textContent = "+";
+    b.title = "Ins Vokabelbuch";
+    b.setAttribute("aria-label", `${w.en} ins Vokabelbuch`);
+    b.addEventListener("click", async () => {
+      try {
+        const r = await post("api/vokabelbuch/aufnehmen", { en: w.en, de: w.de });
+        if (r.ok) { b.textContent = "✓"; b.disabled = true; b.title = "Steht im Vokabelbuch"; }
+      } catch (_) { /* no connection: nothing happens */ }
+    });
+    const hoeren = document.createElement("button");
+    hoeren.type = "button";
+    hoeren.className = "vb-plus";
+    hoeren.textContent = "🔊";
+    hoeren.title = "Anhören";
+    hoeren.setAttribute("aria-label", `${w.en} anhören`);
+    hoeren.addEventListener("click", () => hoereWort(w.en));
+    plus.append(hoeren, b);
+    tr.append(en, de, plus);
     tbody.appendChild(tr);
   }
   const leer = woerter.length === 0;
@@ -279,10 +303,10 @@ async function uebungsblatt() {
 
 document.getElementById("woerter-download").addEventListener("click", uebungsblatt);
 
-async function starte() {
+async function starte(wahl) {
   setzeBeschaeftigt(true, `${NAME} kommt …`);
   try {
-    const r = await post("api/start", {});
+    const r = await post("api/start", wahl || {});
     if (r.ok) {
       const v = r.data.verlauf || [];
       zeigeWoerter(r.data.woerter);
@@ -351,6 +375,20 @@ input.addEventListener("input", aktualisiereZaehler);
 // ---------- Spracheingabe (gedrückt halten) ----------
 
 const messung = { start: 0 };
+const karteTaste = document.getElementById("karte-taste");
+const TASTEN_TEXT = new Map([[sprechtaste, sprechtaste.textContent], [karteTaste, karteTaste.textContent]]);
+let aktiveTaste = sprechtaste;
+
+// Status line under the button in use (the map never shows the figure's name).
+function status(text) {
+  if (aktiveTaste.classList.contains("vb-mikro")) {  // a word of the Vokabelbuch: its own line
+    const zeile = aktiveTaste.closest("li").querySelector(".vb-status");
+    if (zeile) zeile.textContent = text;
+    return;
+  }
+  document.getElementById(aktiveTaste === karteTaste ? "karte-status" : "hinweis").textContent = text;
+}
+
 let stream = null;
 let recorder = null;
 let teile = [];
@@ -382,7 +420,9 @@ function gibMikrofonFrei() {
 async function aufnahmeStarten() {
   if (beschaeftigt || recorder || beendet) return;
   if (!navigator.mediaDevices || !window.MediaRecorder) {
-    hinweis.textContent = `Dieses Gerät kann hier nicht aufnehmen. Schreib ${NAME} doch.`;
+    status(aktiveTaste === karteTaste ? "Dieses Gerät kann hier nicht aufnehmen. Tippe auf eine Station."
+      : aktiveTaste === sprechtaste ? `Dieses Gerät kann hier nicht aufnehmen. Schreib ${NAME} doch.`
+      : "Dieses Gerät kann hier nicht aufnehmen.");
     return;
   }
   stoppeWiedergabe();
@@ -391,12 +431,12 @@ async function aufnahmeStarten() {
   try {
     s = await mikrofon();
   } catch (_) {
-    hinweis.textContent = "Das Mikrofon ist nicht erlaubt. Frag deine Eltern.";
+    status("Das Mikrofon ist nicht erlaubt. Frag deine Eltern.");
     return;
   }
   if (!hatteMikro && !tasteGedrueckt) {
     // First use: the permission prompt interrupted the press.
-    hinweis.textContent = "Das Mikrofon ist bereit. Halte die Taste gedrückt und sprich.";
+    status("Das Mikrofon ist bereit. Halte die Taste gedrückt und sprich.");
     gibMikrofonFrei();
     return;
   }
@@ -407,9 +447,10 @@ async function aufnahmeStarten() {
   recorder.onstop = sendeAufnahme;
   recorder.start();
   aufnahmeStart = performance.now();
-  sprechtaste.classList.add("aktiv");
-  sprechtaste.textContent = "Ich höre zu … loslassen zum Senden";
-  hinweis.textContent = `${NAME} hört zu …`;
+  aktiveTaste.classList.add("aktiv");
+  const wortTaste = aktiveTaste.classList.contains("vb-mikro");
+  aktiveTaste.textContent = wortTaste ? "Ich höre zu …" : "Ich höre zu … loslassen zum Senden";
+  status(wortTaste ? "Sag das Wort und lass dann los." : aktiveTaste === karteTaste ? "Ich höre zu …" : `${NAME} hört zu …`);
   maxTimer = setTimeout(aufnahmeBeenden, MAX_SEKUNDEN * 1000 - 300);
 }
 
@@ -422,15 +463,17 @@ async function sendeAufnahme() {
   const typ = (recorder && recorder.mimeType) || "audio/webm";
   const dauer = performance.now() - aufnahmeStart;
   recorder = null;
-  sprechtaste.classList.remove("aktiv");
-  sprechtaste.textContent = "Gedrückt halten zum Sprechen";
+  aktiveTaste.classList.remove("aktiv");
+  aktiveTaste.textContent = TASTEN_TEXT.get(aktiveTaste) || aktiveTaste.dataset.text;
   gibMikrofonFrei();
   const blob = new Blob(teile, { type: typ });
   teile = [];
   if (dauer < 400 || blob.size === 0) {
-    hinweis.textContent = "Halte die Taste beim Sprechen gedrückt.";
+    status("Halte die Taste beim Sprechen gedrückt.");
     return;
   }
+  if (aktiveTaste === karteTaste) { await sendeKarte(blob, typ); return; }
+  if (aktiveTaste.classList.contains("vb-mikro")) { await sendeVokabel(aktiveTaste, blob, typ); return; }
   messung.start = performance.now();
   setzeBeschaeftigt(true, `${NAME} denkt nach …`);
   try {
@@ -458,8 +501,10 @@ async function sendeAufnahme() {
 
 let tasteGedrueckt = false;
 
-function druecken(ev) {
+function druecken(ev, taste) {
   if (ev) ev.preventDefault();
+  if (recorder) return;
+  aktiveTaste = taste || (kartenAnsicht ? karteTaste : sprechtaste);
   tasteGedrueckt = true;
   aufnahmeStarten();
 }
@@ -469,18 +514,21 @@ function loslassen() {
   aufnahmeBeenden();
 }
 
-sprechtaste.addEventListener("pointerdown", (ev) => {
-  sprechtaste.setPointerCapture(ev.pointerId);
-  druecken(ev);
-});
-sprechtaste.addEventListener("pointerup", loslassen);
-sprechtaste.addEventListener("pointercancel", loslassen);
-sprechtaste.addEventListener("contextmenu", (ev) => ev.preventDefault());
+for (const taste of [sprechtaste, karteTaste]) {
+  taste.addEventListener("pointerdown", (ev) => {
+    taste.setPointerCapture(ev.pointerId);
+    druecken(ev);
+  });
+  taste.addEventListener("pointerup", loslassen);
+  taste.addEventListener("pointercancel", loslassen);
+  taste.addEventListener("contextmenu", (ev) => ev.preventDefault());
+}
 
 // Space bar = talk button, except while typing in the text field.
 document.addEventListener("keydown", (ev) => {
   if (ev.code !== "Space" || ev.repeat || document.activeElement === input) return;
-  if (document.activeElement && document.activeElement.tagName === "BUTTON" && document.activeElement !== sprechtaste) return;
+  const fokus = document.activeElement;
+  if (fokus && (fokus.tagName === "BUTTON" || fokus.tagName === "SUMMARY") && fokus !== sprechtaste && fokus !== karteTaste) return;
   druecken(ev);
 });
 document.addEventListener("keyup", (ev) => {
@@ -503,8 +551,348 @@ function setzeName(name, geschlecht) {
   document.getElementById("ki-hinweis").textContent = `${NAME} ist eine KI, kein echter Mensch.`;
   document.querySelectorAll(".emily-bild").forEach((img) => { img.alt = `Gezeichnete Figur ${NAME}`; });
   input.placeholder = `Schreib ${NAME} …`;
-  document.getElementById("ende-name").textContent = NAME;
 }
+
+// ---------- Reisekarte ----------
+// The start page: the stage of the grade with its stations. The figure's name appears nowhere on the map
+// (there are several characters); it only shows learning content.
+
+const karte = document.getElementById("karte");
+const gespraech = document.getElementById("gespraech");
+const woerterBox = document.getElementById("woerter-box");
+const zurKarte = document.getElementById("zur-karte");
+let mitWortliste = true;
+
+function ansicht(aufKarte) {
+  kartenAnsicht = aufKarte;
+  karte.hidden = !aufKarte;
+  gespraech.hidden = aufKarte;
+  woerterBox.hidden = aufKarte || !mitWortliste;
+  zurKarte.hidden = aufKarte || document.body.classList.contains("demo");
+  untertitelKnopf.hidden = aufKarte;
+  document.getElementById("ki-hinweis").hidden = aufKarte;
+  document.getElementById("karte-hinweis").hidden = !aufKarte;
+  document.getElementById("name").textContent = aufKarte ? "Deine Reisekarte" : NAME;
+  document.title = aufKarte ? "Deine Reisekarte" : NAME;
+}
+
+function station(s) {
+  const li = document.createElement("li");
+  li.className = `station ${s.status}`;
+  if (s.check) li.classList.add("check");
+  const punkt = document.createElement("span");
+  punkt.className = "punkt";
+  punkt.textContent = s.status === "erledigt" ? "✓" : s.check ? "⚑" : String(s.nr + 1);
+  punkt.setAttribute("aria-hidden", "true");
+  const ziel = document.createElement(s.waehlbar ? "button" : "div");
+  ziel.className = "ziel";
+  const titel = document.createElement("span");
+  titel.textContent = s.titel;
+  const zusatz = document.createElement("small");
+  if (s.check) {
+    // The look back on the whole stage: no numbers or rows for the child (no pressure).
+    zusatz.textContent = s.status === "aktuell"
+      ? (s.bestanden ? "Geschafft! Nach dieser Einheit geht die Reise weiter."
+        : "Wir schauen zurück auf die ganze Etappe. Was noch nicht klappt, kommt einfach wieder.")
+      : s.status === "erledigt" ? "Geschafft" : "Nach der letzten Station schauen wir zurück";
+  } else {
+    // A repetition is only marked: the journey stays at the current station (it stays clickable).
+    zusatz.textContent = s.wiederholung ? "Wiederholung, hier geht es los"
+      : s.status === "aktuell" ? "Hier geht es weiter"
+      : s.status === "erledigt" ? "Noch einmal üben" : "Kommt noch";
+  }
+  if (s.ort) zusatz.textContent = `${s.ort.name} · ${zusatz.textContent}`;
+  ziel.append(titel, zusatz);
+  if (s.waehlbar) {
+    ziel.type = "button";
+    ziel.addEventListener("click", () => losgehen({ station: s.nr }));
+  }
+  li.append(punkt, ziel);
+  return li;
+}
+
+async function ladeKarte() {
+  ansicht(true);
+  let d;
+  try {
+    const r = await fetch("api/karte", { credentials: "same-origin" });
+    d = await r.json();
+  } catch (_) {
+    document.getElementById("rueckblick").textContent = "Keine Verbindung.";
+    return;
+  }
+  const e = d.etappe;
+  document.getElementById("etappe-nr").textContent = e.reise || e.klasse === 5 ? `Etappe ${e.klasse}` : `Klasse ${e.klasse}`;
+  document.getElementById("etappe-titel").textContent = e.titel;
+  document.getElementById("etappe-weg").textContent = e.reise ? `Leiningerland → ${e.ziel}` : (e.klasse === 5 ? "Hier beginnt deine Reise." : "");
+  const extra = document.getElementById("etappe-extra");
+  const extraText = [d.extratour ? "Extratour: Du spielst diese Etappe auf einer höheren Stufe." : "",
+    d.vorsprung ? "Du reist der Schule ein Jahr voraus." : ""].filter(Boolean).join(" ");
+  extra.textContent = extraText;
+  extra.hidden = !extraText;
+  const an = document.getElementById("angekommen");
+  an.hidden = !d.angekommen;
+  an.textContent = d.angekommen ? `Geschafft: ${d.angekommen.von}! Deine Reise geht weiter. Neues Ziel: ${d.angekommen.nach}.` : "";
+  const liste = document.getElementById("stationen");
+  liste.replaceChildren(...d.stationen.map(station));
+  zeigeKartenbild(d);
+  zeigeFrueher(d.frueher || []);
+  document.getElementById("karte-aus").hidden = d.lehrplan;
+  const rb = d.rueckblick || {};
+  const teile = [];
+  if (rb.zuletzt) teile.push(`Zuletzt geübt: ${rb.zuletzt}.`);
+  if (rb.woerter) teile.push(`Wörter in deiner Sammlung: ${rb.woerter}.`);
+  document.getElementById("rueckblick").textContent = teile.join(" ");
+  const aktuell = liste.querySelector(".station.aktuell");
+  // with a drawn map the current stop is on the map; otherwise bring it into view in the list
+  if (aktuell && !d.bild) aktuell.scrollIntoView({ block: "center" });
+  ladeVokabelbuch();
+  zeigeKartenSatz(d.zeilen || []);
+  sprichKarte(d.satz, (d.zeilen || []).length); // may stay silent until the first tap (autoplay rules)
+}
+
+// The drawn map of the stage: a hand-drawn picture with one place per station, the route between them and
+// the same choices as the list (which stays for screen readers and small screens). No numbers but the stops.
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svgEl(name, attrs = {}) {
+  const el = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+function zeigeKartenbild(d) {
+  const fig = document.getElementById("kartenbild");
+  const svg = document.getElementById("kartenbild-svg");
+  const unterwegs = d.stationen.filter((s) => s.ort);
+  if (!d.bild || !unterwegs.length) { fig.hidden = true; svg.replaceChildren(); return; }
+  fig.hidden = false;
+  const { breite, hoehe, datei } = d.bild;
+  svg.setAttribute("viewBox", `0 0 ${breite} ${hoehe}`);
+  const teile = [svgEl("image", { href: `static/karten/${datei}`, x: 0, y: 0, width: breite, height: hoehe })];
+  const punkte = unterwegs.map((s) => `${s.ort.x},${s.ort.y}`);
+  teile.push(svgEl("polyline", { points: punkte.join(" "), class: "kb-weg" }));
+  const bis = unterwegs.findIndex((s) => s.status === "aktuell");
+  const geschafft = bis < 0 ? (unterwegs.every((s) => s.status === "erledigt") ? unterwegs.length : 0) : bis + 1;
+  if (geschafft > 1) teile.push(svgEl("polyline", { points: punkte.slice(0, geschafft).join(" "), class: "kb-weg gegangen" }));
+  const versatz = { r: [16, 4, "start"], l: [-16, 4, "end"], o: [0, -15, "middle"], u: [0, 23, "middle"] };
+  for (const s of unterwegs) {
+    const g = svgEl("g", { class: `kb-punkt ${s.status}${s.check ? " check" : ""}${s.waehlbar ? " waehlbar" : ""}` });
+    g.append(svgEl("circle", { cx: s.ort.x, cy: s.ort.y, r: s.status === "aktuell" ? 13 : 10 }));
+    const zeichen = svgEl("text", { x: s.ort.x, y: s.ort.y + 4, class: "kb-zeichen" });
+    zeichen.textContent = s.status === "erledigt" ? "✓" : s.check ? "⚑" : String(s.nr + 1);
+    const [dx, dy, anker] = versatz[s.ort.schrift] || versatz.r;
+    const name = svgEl("text", { x: s.ort.x + dx, y: s.ort.y + dy, "text-anchor": anker, class: "kb-name" });
+    name.textContent = s.ort.name;
+    g.append(zeichen, name);
+    if (s.waehlbar) g.addEventListener("click", () => losgehen({ station: s.nr }));
+    teile.push(g);
+  }
+  svg.replaceChildren(...teile);
+  const hier = unterwegs.find((s) => s.status === "aktuell");
+  document.getElementById("kartenbild-ort").textContent = hier
+    ? [`Du bist in ${hier.ort.name}.`, hier.ort.text].filter(Boolean).join(" ") : "";
+}
+
+// Earlier stages: folded away; each station can be played once more, the journey stays where it is.
+function zeigeFrueher(etappen) {
+  const box = document.getElementById("frueher-liste");
+  box.replaceChildren(...etappen.map((e) => {
+    const d = document.createElement("details");
+    const s = document.createElement("summary");
+    s.textContent = `Etappe ${e.klasse}: ${e.titel}`;
+    const ul = document.createElement("ul");
+    ul.className = "frueher-stationen";
+    for (const st of e.stationen) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "klein-knopf";
+      b.textContent = st.titel;
+      b.addEventListener("click", () => losgehen({ station: st.nr, etappe: e.klasse }));
+      li.appendChild(b);
+      ul.appendChild(li);
+    }
+    d.append(s, ul);
+    return d;
+  }));
+  document.getElementById("frueher").hidden = etappen.length === 0;
+}
+
+// Listen to one word and say it: the English voice speaks it, the speech recognition checks it (no Claude).
+// A friendly fixed sentence comes back; no points, and the word's progress does not change.
+function wortUeben(en) {
+  const hoeren = document.createElement("button");
+  hoeren.type = "button"; hoeren.className = "klein-knopf vb-hoeren"; hoeren.textContent = "🔊";
+  hoeren.title = "Anhören"; hoeren.setAttribute("aria-label", `${en} anhören`);
+  hoeren.addEventListener("click", () => hoereWort(en));
+  const mikro = document.createElement("button");
+  mikro.type = "button"; mikro.className = "klein-knopf vb-mikro"; mikro.textContent = "🎤 nachsprechen";
+  mikro.dataset.text = mikro.textContent; mikro.dataset.wort = en;
+  mikro.title = "Gedrückt halten und das Wort sagen";
+  mikro.addEventListener("pointerdown", (ev) => { mikro.setPointerCapture(ev.pointerId); druecken(ev, mikro); });
+  mikro.addEventListener("pointerup", loslassen);
+  mikro.addEventListener("pointercancel", loslassen);
+  mikro.addEventListener("contextmenu", (ev) => ev.preventDefault());
+  const zeile = document.createElement("small");
+  zeile.className = "vb-status"; zeile.setAttribute("role", "status");
+  return [hoeren, mikro, zeile];
+}
+
+async function hoereWort(en) {
+  stoppeWiedergabe();
+  const meine = wiedergabe;
+  let url;
+  try {
+    const r = await fetch(`api/vokabel/ton?en=${encodeURIComponent(en)}`, { credentials: "same-origin" });
+    if (!r.ok) return;
+    url = URL.createObjectURL(await r.blob());
+  } catch (_) { return; }
+  if (meine === wiedergabe) { try { await spiele(url); } catch (_) { /* nothing to hear */ } }
+  URL.revokeObjectURL(url);
+}
+
+async function sendeVokabel(taste, blob, typ) {
+  status("Einen Moment …");
+  taste.disabled = true;
+  let r, data = {};
+  try {
+    r = await fetch(`api/vokabel/sprechen?en=${encodeURIComponent(taste.dataset.wort)}`, {
+      method: "POST", headers: { "Content-Type": typ.split(";")[0] }, credentials: "same-origin", body: blob,
+    });
+    try { data = await r.json(); } catch (_) { /* ignore */ }
+  } catch (_) {
+    taste.disabled = false;
+    status("Keine Verbindung.");
+    return;
+  }
+  taste.disabled = false;
+  if (!r.ok) {
+    if (data.ende) { zeigeEnde(); return; }
+    status(data.fehler || "Das hat nicht geklappt.");
+    return;
+  }
+  status(data.gut ? data.satz : `${data.satz} (Ich habe „${data.gehoert}“ gehört.)`);
+}
+
+// "Mein Vokabelbuch": words the child asked about. Plain list: no points, no counts (no pressure).
+function vokabelEintrag(w, sicher) {
+  const li = document.createElement("li");
+  const en = document.createElement("span");
+  en.className = "vb-en"; en.lang = "en-GB"; en.textContent = w.en;
+  const de = document.createElement("span");
+  de.className = "vb-de"; de.textContent = w.de;
+  li.append(en, de, ...wortUeben(w.en));
+  if (sicher) {
+    for (const [text, was] of [["wieder üben", "aufnehmen"], ["von der Liste nehmen", "entfernen"]]) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "klein-knopf"; b.textContent = text;
+      b.addEventListener("click", async () => {
+        try {
+          const r = await post(`api/vokabelbuch/${was}`, { en: w.en });
+          if (r.ok) zeigeVokabelbuch(r.data);
+        } catch (_) { /* no connection */ }
+      });
+      li.appendChild(b);
+    }
+  }
+  return li;
+}
+
+function zeigeVokabelbuch(vb) {
+  const n = vb.ueben.length + vb.sicher.length;
+  document.getElementById("vb-zahl").textContent = n ? `(${n})` : "";
+  document.getElementById("vb-leer").hidden = n > 0;
+  document.getElementById("vb-ueben-titel").hidden = !vb.ueben.length;
+  document.getElementById("vb-sicher-titel").hidden = !vb.sicher.length;
+  document.getElementById("vb-ueben").replaceChildren(...vb.ueben.map((w) => vokabelEintrag(w, false)));
+  document.getElementById("vb-sicher").replaceChildren(...vb.sicher.map((w) => vokabelEintrag(w, true)));
+}
+
+async function ladeVokabelbuch() {
+  try {
+    const r = await fetch("api/vokabelbuch", { credentials: "same-origin" });
+    if (r.ok) zeigeVokabelbuch(await r.json());
+  } catch (_) { /* the map works without it */ }
+}
+
+// ---------- Sprechen auf der Karte ----------
+// Fixed sentences and speech recognition only, no Claude: the child says "weiter", a number, a station or
+// "freies Training". Audio cannot start before the first tap on some devices; the text is always shown.
+
+function zeigeKartenSatz(zeilen) {
+  const box = document.getElementById("karte-sagt");
+  box.replaceChildren(...zeilen.map((z) => {
+    const p = document.createElement("p");
+    p.className = z.lang;
+    p.lang = z.lang === "en" ? "en-GB" : "de";
+    p.textContent = z.text;
+    return p;
+  }));
+}
+
+async function sprichKarte(satz, anzahl) {
+  stoppeWiedergabe();
+  const meine = wiedergabe;
+  for (let n = 0; n < anzahl; n += 1) {
+    let url;
+    try {
+      const r = await fetch(`api/karte/ton/${satz}/${n}`, { credentials: "same-origin" });
+      if (!r.ok) return;
+      url = URL.createObjectURL(await r.blob());
+    } catch (_) { return; }
+    if (meine !== wiedergabe) { URL.revokeObjectURL(url); return; }
+    try { await spiele(url); } catch (_) { URL.revokeObjectURL(url); return; }
+    URL.revokeObjectURL(url);
+    if (meine !== wiedergabe) return;
+  }
+}
+
+async function sendeKarte(blob, typ) {
+  status("Einen Moment …");
+  karteTaste.disabled = true;
+  let r, data = {};
+  try {
+    r = await fetch("api/karte/sprache", {
+      method: "POST", headers: { "Content-Type": typ.split(";")[0] }, credentials: "same-origin", body: blob,
+    });
+    try { data = await r.json(); } catch (_) { /* ignore */ }
+  } catch (_) {
+    karteTaste.disabled = false;
+    status("Keine Verbindung.");
+    return;
+  }
+  karteTaste.disabled = false;
+  if (!r.ok) {
+    if (data.ende) { zeigeEnde(); return; }
+    status(data.fehler || "Das hat nicht geklappt.");
+    return;
+  }
+  status(data.gehoert ? `Gehört: „${data.gehoert}“` : "");
+  zeigeKartenSatz(data.zeilen || []);
+  await sprichKarte(data.satz, (data.zeilen || []).length);
+  if (data.wahl && kartenAnsicht) await losgehen(data.wahl);
+}
+
+async function losgehen(wahl) {
+  stoppeWiedergabe();
+  document.getElementById("karte-status").textContent = "";
+  ansicht(false);
+  verlauf.replaceChildren();
+  await starte(wahl);
+}
+
+document.getElementById("frei").addEventListener("click", () => losgehen({ frei: true }));
+
+zurKarte.addEventListener("click", async () => {
+  if (beschaeftigt) return;
+  stoppeWiedergabe();
+  try { await post("api/sitzung/ende", {}); } catch (_) { /* the session also ends after a pause */ }
+  woerter = [];
+  zeigeWoerter([]);
+  verlauf.replaceChildren();
+  hinweis.textContent = "";
+  await ladeKarte();
+});
 
 document.getElementById("demo-ende").addEventListener("click", async () => {
   await post("api/demo/ende", {});
@@ -520,17 +908,25 @@ async function init() {
   } catch (_) { /* defaults */ }
   setzeName(st.name, st.geschlecht);
   document.getElementById("demo-leiste").hidden = !st.demo;
+  document.body.classList.toggle("demo", Boolean(st.demo));
   const gemerkt = sessionStorage.getItem("untertitel");
   setzeUntertitel(gemerkt === null ? st.untertitel !== false : gemerkt === "1");
   if (st.wortliste === false) {
-    document.getElementById("woerter-box").hidden = true;
+    mitWortliste = false;
+    woerterBox.hidden = true;
     document.body.classList.add("ohne-wortliste");
   }
   zeigeWoerter(st.woerter);
   if (st.ende) { zeigeEnde(); return; }
   setInterval(puls, 30000);
   document.addEventListener("visibilitychange", puls);
-  await starte();
+  // A running conversation (reload) or a demo goes straight on; otherwise the map comes first.
+  if (st.demo || (st.verlauf && st.verlauf.length)) {
+    ansicht(false);
+    await starte();
+  } else {
+    await ladeKarte();
+  }
 }
 
 init();

@@ -41,22 +41,40 @@ class LLMClient(Protocol):
 def _uebung_hinweis(ziel: dict) -> str:
     """The exercise the app chose (spaced repetition first, then new material; vocabulary and grammar alternate)."""
     inhalt, neu = ziel["inhalt"], ziel.get("quelle") == "neu"
+    if ziel["art"] == "vokabel" and not neu:
+        # Recall of a known word (repetition, stage check, Vokabelbuch) in a fixed form: small models otherwise
+        # added a second question or gave the word away in the bridge (behaviour test, app/evals). The question
+        # comes out of the conversation; the German word is given by the inner voice, which does not steer.
+        wer = {"vokabelbuch": "aus dem Vokabelbuch des Kindes (es hat selbst danach gefragt)",
+               "check": "im Reiserückblick auf die Etappe (kein Wort von Test oder Prüfung, nie mitzählen)"}.get(ziel.get("quelle"), "")
+        de = ziel.get("de") or f"<deutsches Wort für {inhalt}>"
+        return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a): "
+                f"WIEDERHOLUNG des Wortes \"{inhalt}\" {wer}".rstrip() + ". Das Gespräch läuft dabei flüssig "
+                "weiter. So sieht deine Antwort aus: eine kurze EN Zeile, die auf das Kind eingeht und mit einem "
+                "halben Satz zu dem Wort hinführt (ohne \"By the way\", ohne Frage); dann als letzte Zeile deine "
+                f"innere Stimme: \"DE: Hm, {de} … wie heißt das noch mal auf Englisch?\". Das ist die einzige "
+                "Frage, die EN Zeile fragt nichts. Das englische Wort steht nirgends in deiner Antwort, auch nicht in der "
+                "Brücke und nicht in der Mehrzahl; noch keine "
+                "META Zeile.")
     if ziel["art"] == "vokabel":
-        wie = (f"NEUES Wort \"{inhalt}\": kurz vorstellen (Bedeutung, ein Beispielsatz), dann sagt das Kind es in "
-               "einem eigenen kleinen Satz; gib einen Satzanfang vor." if neu else
-               f"WIEDERHOLUNG des Wortes \"{inhalt}\": aus dem Gedächtnis abrufen lassen, ohne es vorher zu nennen, "
-               "z. B. \"How do you say <deutsches Wort> in English?\" oder ein Ratespiel.")
+        wie = (f"NEUES Wort \"{inhalt}\" (genau dieses, kein anderes): benutze es in einem EN Satz, der das "
+               f"Gespräch fortsetzt; deine innere "
+               f"Stimme erklärt die Bedeutung in einer eigenen DE Zeile mit dem englischen Wort in «», z. B. "
+               f"\"DE: «{inhalt}» heißt ...\", nie in einer EN Zeile (Abschnitt 5a). Dann sagt das Kind es in einem "
+               "eigenen kleinen Satz, der zum Gespräch passt; gib einen Satzanfang vor.")
     else:
         wie = (f"NEUE Struktur \"{inhalt}\": zwei sehr kurze Beispielsätze aus dem Gespräch vormachen, dann sagt das "
                "Kind einen eigenen Satz nach diesem Muster; gib den Satzanfang vor." if neu else
                f"WIEDERHOLUNG der Struktur \"{inhalt}\": eine Frage, deren Antwort genau diese Struktur braucht, "
                "oder zwei Formen zur Wahl.")
     return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a). " + wie
-            + " Bau sie mit einer kurzen Brücke ins laufende Gespräch ein. Deine letzte EN Zeile ist diese "
+            + " Bau sie ohne Themensprung ins laufende Gespräch ein (kein \"By the way\", kein \"Here's a word "
+            "for you\"; passt es nicht zum Thema, führt ein halber Satz dorthin). Deine letzte EN Zeile ist diese "
             "Übungsfrage; noch keine META Zeile.")
 
 
-AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK")
+AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK",
+            "EXTRATOUR")
 
 # The child does not know what to say. Outside an exercise the app asks for a real change of topic: left to itself
 # the model tended to stay with the old topic ("Is your cat fast or slow?").
@@ -92,6 +110,7 @@ class PromptBuilder:
         wort_einzeln: bool = True,
         wortfrage: tuple[str, str] | None = None,
         lehrplan: str = "(aus)",
+        reise: str = "(keine Angaben)",
         lehrplan_lenken: bool = False,
         ratlos: bool = False,
         uebung_auswerten: bool = False,
@@ -100,6 +119,8 @@ class PromptBuilder:
         uebung_ziel: dict | None = None,
         heute: dict | None = None,
         einstieg: bool = False,
+        vokabelbuch: list[dict] | None = None,
+        extratour: bool = False,
     ) -> list[dict]:
         from .store import DEFAULT_CHARAKTER
 
@@ -115,6 +136,7 @@ class PromptBuilder:
             .replace("{ORTSLISTE}", orte)
             .replace("{SCHULSTOFF}", format_lernstoff(lernstoff))
             .replace("{LEHRPLAN}", lehrplan or "(aus)")
+            .replace("{REISE}", reise or "(keine Angaben)")
         )
         lern = json.dumps(lernstand, ensure_ascii=False) if lernstand else "(leer: erste Sitzung)"
         stable += (
@@ -173,14 +195,31 @@ class PromptBuilder:
                 f"\nEINSTIEG: Nach KI Hinweis und Begrüßung führt deine erste Frage direkt zum heutigen Anlass: "
                 f"\"{anlass}\". An frühere Sitzungen knüpfst du erst später an."
             )
+        if extratour and not einstieg:
+            # The child passed this stage and plays it again on a higher level (journey at its limit).
+            volatile += (
+                "\nEXTRATOUR: Das Kind hat diese Etappe schon geschafft. Deine Frage braucht eine längere Antwort "
+                "(why, how, was wäre wenn, oder ein Vergleich), nicht nur ein Wort, eine Zahl oder ja/nein. Sprich in "
+                "ganzen, etwas längeren Sätzen, ohne Deutsch, außer das Kind braucht Hilfe. Keine Grammatik-Tipps, "
+                "wenn das Kind keinen Fehler gemacht hat."
+            )
+        if vokabelbuch and not uebung_faellig and not uebung_auswerten:
+            # Words the child asked about come up more often (Vokabelbuch); a light hint, not a task.
+            volatile += (
+                "\nVOKABELBUCH: Nach diesen Wörtern hat das Kind früher im Gespräch gefragt (keine Hausaufgabe): "
+                + ", ".join(f"{v['en']} ({v['de']})" for v in vokabelbuch)
+                + ". Passt eines davon ins Gespräch, benutze es in einem EN Satz (höchstens eines pro Antwort), "
+                "ohne es abzufragen oder zu erklären."
+            )
         if uebung_faellig and uebung_ziel:
             volatile += "\n" + _uebung_hinweis(uebung_ziel)
         elif uebung_faellig:
             volatile += (
-                "\nUEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12), passend zum "
-                "Gespräch. Eine Übung fragt ein Wort oder eine Form ab, z. B. \"How do you say Zahl in English?\" "
-                "oder zwei Formen zur Wahl; eine normale Gesprächsfrage ist keine Übung. Deine letzte EN Zeile "
-                "ist diese Übungsfrage."
+                "\nUEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12), die ohne "
+                "Themensprung an das Gespräch anknüpft. Eine Übung fragt ein Wort oder eine Form ab, z. B. ein "
+                "halber Satz, der zum Wort hinführt, und deine innere Stimme als Frage (\"DE: Hm, Zahl … wie heißt "
+                "das noch mal auf Englisch?\"), oder zwei Formen zur Wahl; eine normale Gesprächsfrage ist "
+                "keine Übung. Deine letzte EN Zeile ist diese Übungsfrage."
             )
             if heute and not any((lernstoff or {}).get(k) for k in ("vokabeln", "grammatik")):
                 volatile += (f" Nimm eines dieser Wörter: {', '.join(heute['woerter'])}; "
@@ -196,7 +235,7 @@ class PromptBuilder:
             )
         elif ratlos:
             wohin = (f"den heutigen Anlass \"{anlass}\"" if anlass else
-                     "ein Thema aus einem ganz anderen Bereich (z. B. Essen, Schule, Wetter, Ferien)")
+                     "ein Thema aus einem ganz anderen Bereich (z. B. Essen, Schule, Wetter, Ferien, Burgen im Leiningerland)")
             volatile += (
                 "\nTHEMA_WECHSELN: Das Kind weiß nicht, was es sagen soll. Beruhige es kurz. Stell keine Frage mehr "
                 f"zum bisherigen Thema, sondern biete {wohin} als leichte Wahlfrage an (Abschnitt 4)."

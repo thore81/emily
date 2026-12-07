@@ -384,8 +384,57 @@ function punkte(ul, eintraege) {
   eintraege.forEach((e) => { const li = document.createElement("li"); li.textContent = e; ul.appendChild(li); });
 }
 
+// ---------- Vokabelbuch ----------
+
+function zeigeVokabelbuch(vb) {
+  const tbody = $("vb-tabelle");
+  tbody.replaceChildren();
+  const zeile = (w, sicher) => {
+    const tr = document.createElement("tr");
+    for (const t of [w.en, w.de, sicher ? "sitzt" : `an ${w.tage} von ${vb.noetig} Tagen richtig`]) {
+      const td = document.createElement("td"); td.textContent = t; tr.appendChild(td);
+    }
+    const td = document.createElement("td");
+    if (sicher) {
+      const b = document.createElement("button");
+      b.className = "leise"; b.type = "button"; b.textContent = "wieder üben";
+      b.addEventListener("click", () => vokabelAktion("aufnehmen", w.en));
+      td.appendChild(b);
+    }
+    const x = document.createElement("button");
+    x.className = "leise"; x.type = "button"; x.textContent = "entfernen";
+    x.addEventListener("click", () => vokabelAktion("entfernen", w.en));
+    td.appendChild(x);
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  };
+  vb.ueben.forEach((w) => zeile(w, false));
+  vb.sicher.forEach((w) => zeile(w, true));
+  $("vb-leer").hidden = vb.ueben.length + vb.sicher.length > 0;
+}
+
+async function ladeVokabelbuch() {
+  const r = await api("GET", "api/eltern/vokabelbuch");
+  if (r.ok) zeigeVokabelbuch(r.data);
+}
+
+async function vokabelAktion(was, en, de) {
+  const r = await api("POST", `api/eltern/vokabelbuch/${was}`, de === undefined ? { en } : { en, de });
+  if (!r.ok) { melde(fehlerText(r), true); return false; }
+  zeigeVokabelbuch(r.data);
+  return true;
+}
+
+$("vb-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const en = $("vb-en").value.trim(), de = $("vb-de").value.trim();
+  if (!en || !de) { melde("Bitte das englische Wort und die deutsche Bedeutung eingeben.", true); return; }
+  if (await vokabelAktion("aufnehmen", en, de)) { $("vb-en").value = ""; $("vb-de").value = ""; melde("Wort aufgenommen."); }
+});
+
 async function ladeBericht() {
   await ladeLehrplan();
+  await ladeVokabelbuch();
   const r = await api("GET", "api/eltern/bericht");
   if (!r.ok) return;
   const d = r.data;
@@ -469,6 +518,25 @@ function fuelleKlassen(schulform, klasse) {
   sel.value = String(ks.includes(klasse) ? klasse : ks[0]);
 }
 
+// Look back at the end of a stage: the numbers are for the parents only, the child sees none.
+function rueckblickText(c) {
+  const inh = c.inhalte || [];
+  const richtig = inh.filter((i) => i.stand === "richtig").length;
+  const gefragt = inh.filter((i) => i.stand !== null).length;
+  const offen = inh.filter((i) => i.stand !== null && i.stand !== "richtig").map((i) => i.inhalt);
+  return c.bestanden ? "Geschafft, nach dieser Sitzung geht die Reise weiter."
+    : `${richtig} von ${inh.length} Inhalten richtig, ${inh.length - gefragt} noch nicht gefragt`
+      + (offen.length ? `; kommt noch einmal: ${offen.slice(0, 6).join(", ")}.` : ".");
+}
+
+function fuelleSchulklassen(schulform, schulklasse) {
+  const sel = $("lp-schulklasse");
+  sel.replaceChildren();
+  const ks = lehrplan.schulformen[schulform].klassen;
+  for (const k of ks) sel.append(new Option(`Klasse ${k}`, String(k)));
+  sel.value = String(ks.includes(schulklasse) ? schulklasse : ks[0]);
+}
+
 function fuelleBausteine(klasse, baustein) {
   const sel = $("lp-baustein");
   const liste = $("lp-liste");
@@ -495,7 +563,7 @@ function bausteinZustand(i) {
   const b = d.klassen[d.klasse][i];
   const e = ((d.fortschritt || {})[String(d.klasse)] || {})[b.titel] || null;
   let zustand = "offen";
-  if (d.wiederholung && d.wiederholung.baustein === i) zustand = "wiederholung";
+  if (d.wiederholung && d.wiederholung.klasse === d.klasse && d.wiederholung.baustein === i) zustand = "wiederholung";
   else if (i === d.baustein) zustand = "aktuell";
   else if (e && e.abgeschlossen) zustand = "fertig";
   return { b, e, zustand };
@@ -517,7 +585,7 @@ function zeigeRoadmap() {
   $("rm-fuellung").style.width = `${Math.round((fertig / liste.length) * 100)}%`;
   const w = d.wiederholung;
   $("rm-wdh").hidden = !w;
-  if (w) $("rm-wdh").textContent = `Wiederholung läuft: „${liste[w.baustein].titel}“. Danach geht es mit „${liste[d.baustein].titel}“ weiter.`;
+  if (w) $("rm-wdh").textContent = `Wiederholung läuft: „${d.klassen[w.klasse][w.baustein].titel}“${w.klasse !== d.klasse ? ` (Etappe ${w.klasse})` : ""}. Danach geht es mit „${liste[d.baustein].titel}“ weiter.`;
   const ol = $("rm-liste");
   ol.replaceChildren();
   liste.forEach((_, i) => {
@@ -691,15 +759,23 @@ function zeigeLehrplanDaten(d) {
   $("lp-aktiv").checked = d.aktiv;
   $("lp-schulform").value = d.schulform;
   fuelleKlassen(d.schulform, d.klasse);
+  fuelleSchulklassen(d.schulform, d.schulklasse);
   fuelleBausteine(d.klasse, d.baustein);
+  $("lp-vorsprung").checked = d.vorsprung !== false;
   const liste = d.klassen[d.klasse];
   const w = d.wiederholung;
-  const b = liste[w ? w.baustein : d.baustein];
+  const b = w ? d.klassen[w.klasse][w.baustein] : liste[d.baustein];
   const s0 = w ? w.schritt : d.schritt;
   const heute = b.anlaesse.slice(s0, s0 + 2).join(" · ");
-  $("lp-stand").textContent = d.aktiv
-    ? `Nächste Sitzung: ${d.schulformen[d.schulform].name}, Klasse ${d.klasse}, ${w ? "Wiederholung von " : ""}Baustein ${(w ? w.baustein : d.baustein) + 1} von ${liste.length}, „${b.titel}“: ${heute}`
-    : "Der Lehrplan ist aus. Die Figur wählt Themen aus ihrer allgemeinen Themenliste.";
+  $("lp-stand").textContent = !d.aktiv ? "Der Lehrplan ist aus. Die Figur wählt Themen aus ihrer allgemeinen Themenliste."
+    : d.check && !w ? `Nächste Sitzung: Reiserückblick auf Etappe ${d.klasse}. ${rueckblickText(d.check)}`
+    : `Nächste Sitzung: ${d.schulformen[d.schulform].name}, Klasse ${d.klasse}, ${w ? `Wiederholung${w.klasse !== d.klasse ? ` aus Etappe ${w.klasse}` : ""} von ` : ""}Baustein ${(w ? w.baustein : d.baustein) + 1}, „${b.titel}“: ${heute}`;
+  const reise = [];
+  if (d.aktiv && d.klasse > d.schulklasse) reise.push(`Die Reise ist ${d.klasse - d.schulklasse} Schuljahr vor der Schule.`);
+  if (d.aktiv && d.extratour) reise.push("Etappe geschafft: Extratour auf höherer Stufe.");
+  const geschafft = Object.entries(d.geschafft || {}).map(([k, t]) => `Klasse ${k} am ${datumLang(t)}`);
+  if (geschafft.length) reise.push(`Reiserückblick geschafft: ${geschafft.join(", ")}.`);
+  $("lp-reise").textContent = reise.join(" ");
   zeigeUpdateBereich();
   zeigeRoadmap();
   zeigeBerichtLehrplan();
@@ -717,13 +793,15 @@ async function ladeLehrplan() {
 
 $("lp-schulform").addEventListener("change", () => {
   fuelleKlassen($("lp-schulform").value, Number($("lp-klasse").value));
+  fuelleSchulklassen($("lp-schulform").value, Number($("lp-schulklasse").value));
   fuelleBausteine(Number($("lp-klasse").value), 0);
 });
 $("lp-klasse").addEventListener("change", () => fuelleBausteine(Number($("lp-klasse").value), 0));
 
 $("lp-speichern").addEventListener("click", async () => {
   const body = { aktiv: $("lp-aktiv").checked, schulform: $("lp-schulform").value,
-                 klasse: Number($("lp-klasse").value), baustein: Number($("lp-baustein").value) };
+                 klasse: Number($("lp-klasse").value), baustein: Number($("lp-baustein").value),
+                 schulklasse: Number($("lp-schulklasse").value), vorsprung: $("lp-vorsprung").checked };
   const r = await api("POST", "api/eltern/lehrplan", body);
   if (r.ok) { melde("Lehrplan gespeichert."); rmGewaehlt = null; zeigeLehrplanDaten(r.data); }
   else melde(fehlerText(r), true);

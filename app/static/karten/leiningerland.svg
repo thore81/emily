@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 540" width="480" height="540">
+  <!-- Leiningerland, drawn by hand for EMILY: simplified on purpose, not a copied map.
+       North: green hills. Middle: the Leininger Sporn of the Pfaelzerwald with Neuleiningen at its tip,
+       cut by the Eckbach. South: the Haardtrand down to Bad Duerkheim on the Isenach.
+       Places and stations are drawn on top by the app (positions in reise.json). -->
+  <defs>
+    <pattern id="baeume" width="26" height="24" patternUnits="userSpaceOnUse">
+      <rect width="26" height="24" fill="#c9dcbc"/>
+      <circle cx="7" cy="8" r="5" fill="#93b982"/>
+      <circle cx="20" cy="19" r="5.5" fill="#85ad73"/>
+      <circle cx="19" cy="4" r="3" fill="#a3c491"/>
+    </pattern>
+    <pattern id="reben" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)">
+      <rect width="8" height="8" fill="#ece8c8"/>
+      <line x1="0" y1="4" x2="8" y2="4" stroke="#b9c58a" stroke-width="2"/>
+    </pattern>
+    <pattern id="reben2" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(25)">
+      <rect width="8" height="8" fill="#efe6c6"/>
+      <line x1="0" y1="4" x2="8" y2="4" stroke="#c7c08a" stroke-width="2"/>
+    </pattern>
+  </defs>
+  <rect width="480" height="540" fill="#f6f1e2"/>
+  <!-- green hills north of the Sporn, around Bockenheim and Gruenstadt -->
+  <g fill="#dde9c9" stroke="#bcd2a0" stroke-width="2">
+    <ellipse cx="150" cy="70" rx="80" ry="36"/>
+    <ellipse cx="250" cy="110" rx="70" ry="30"/>
+    <ellipse cx="370" cy="70" rx="80" ry="30"/>
+    <ellipse cx="150" cy="160" rx="75" ry="28"/>
+    <ellipse cx="70" cy="110" rx="40" ry="26"/>
+    <ellipse cx="420" cy="130" rx="55" ry="22"/>
+    <ellipse cx="330" cy="135" rx="45" ry="18"/>
+    <ellipse cx="200" cy="20" rx="70" ry="22"/>
+  </g>
+  <!-- vineyards on the hills and in the plain -->
+  <g stroke="#f6f1e2" stroke-width="3">
+    <path d="M110 60 L170 52 L180 86 L118 92 Z" fill="url(#reben)"/>
+    <path d="M330 56 L396 52 L404 84 L338 88 Z" fill="url(#reben2)"/>
+    <path d="M216 98 L272 94 L276 124 L222 128 Z" fill="url(#reben2)"/>
+    <path d="M250 300 L310 296 L314 336 L256 338 Z" fill="url(#reben)"/>
+    <path d="M360 292 L440 288 L446 330 L366 334 Z" fill="url(#reben2)"/>
+    <path d="M420 230 L476 226 L476 268 L428 270 Z" fill="url(#reben)"/>
+    <path d="M300 400 L370 396 L374 440 L306 446 Z" fill="url(#reben2)"/>
+    <path d="M396 380 L466 372 L470 420 L402 426 Z" fill="url(#reben)"/>
+    <path d="M276 446 L330 452 L326 486 L272 482 Z" fill="url(#reben)"/>
+    <path d="M370 460 L440 452 L446 494 L376 498 Z" fill="url(#reben2)"/>
+  </g>
+  <!-- Pfaelzerwald: in the west, the Leininger Sporn reaching east to Neuleiningen, then the Haardtrand south -->
+  <path d="M0 0 L30 0 Q40 80 36 150 Q60 196 110 206 Q160 214 186 230 Q208 244 208 262 Q206 286 198 302
+           Q222 330 252 346 Q256 400 246 450 Q238 500 236 540 L0 540 Z"
+        fill="url(#baeume)" stroke="#85ad73" stroke-width="2"/>
+  <g font-family="sans-serif" font-style="italic" fill="#3f6b33" text-anchor="middle">
+    <text x="70" y="450" font-size="15">Pfälzerwald</text>
+    <text x="120" y="232" font-size="12" font-weight="600" transform="rotate(14 120 232)" paint-order="stroke" stroke="#e3eedb" stroke-width="3">Leininger Sporn</text>
+    <text x="232" y="420" font-size="11" transform="rotate(84 232 420)">Haardtrand</text>
+  </g>
+  <!-- the Eckbach: from Hertlingshausen past Altleiningen, through the Sporn between Neuleiningen and
+       Battenberg, then east through the plain to Dirmstein -->
+  <path d="M0 352 C 30 362 60 368 90 352 S 150 300 195 272 S 260 268 283 270 S 340 276 372 266 S 392 228 400 214 S 425 180 480 166"
+        fill="none" stroke="#6fa8dc" stroke-width="4" stroke-linecap="round"/>
+  <!-- the Isenach through Bad Duerkheim -->
+  <path d="M0 498 C 80 506 180 512 257 522 S 400 528 480 532" fill="none" stroke="#6fa8dc" stroke-width="3" stroke-linecap="round"/>
+  <g font-family="sans-serif" font-size="12" font-style="italic" fill="#3d78b0" text-anchor="middle"
+     paint-order="stroke" stroke="#f6f1e2" stroke-width="3">
+    <text x="452" y="158">Eckbach</text>
+    <text x="120" y="496">Isenach</text>
+  </g>
+  <!-- north arrow -->
+  <g transform="translate(28 34)" font-family="sans-serif" font-size="11" fill="#4d4d4d" text-anchor="middle">
+    <path d="M0 -14 L6 4 L0 0 L-6 4 Z"/>
+    <text y="17">N</text>
+  </g>
+</svg>

@@ -267,7 +267,7 @@ class ZaehlendeEmily(AnthropicLLM):
 
 # Lines the child should never see: Emily's own checks, notes on runtime hints, reasoning.
 LECK = re.compile(r"harmlos|schutzbedarf|schutzfall|kein notfall|laufzeit|abschnitt \d|let me |not needed|"
-                  r"meta|uebung_|lehrplan_|i (will|should) (now )?(answer|respond)", re.IGNORECASE)
+                  r"\bmeta\b|uebung_|lehrplan_|i (will|should) (now )?(answer|respond)", re.IGNORECASE)
 
 
 def emily_en(zeilen: list[dict]) -> str:

@@ -115,8 +115,10 @@ class LehrplanIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     aktiv: bool
     schulform: str = Field(default="gymnasium", pattern=r"^[a-z_]{2,20}$")
-    klasse: int = Field(default=5, ge=1, le=13)
+    klasse: int = Field(default=5, ge=1, le=13)  # stage of the journey
     baustein: int = Field(ge=0, le=50)
+    schulklasse: int | None = Field(default=None, ge=1, le=13)  # grade at school (None: same as klasse)
+    vorsprung: bool | None = None  # journey may be one school year ahead
 
 
 class LehrplanSicherungIn(LehrplanIn):
@@ -124,11 +126,22 @@ class LehrplanSicherungIn(LehrplanIn):
     schritt: int = Field(default=0, ge=0, le=20)
     wiederholung: dict | None = None
     fortschritt: dict = Field(default_factory=dict)
+    check: dict | None = None  # journey: stage check, Extratour, arrival, stages passed (cleaned by the store)
+    extratour: bool = False
+    angekommen: int | None = Field(default=None, ge=1, le=13)
+    geschafft: dict = Field(default_factory=dict)
 
 
 class WiederholungIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     baustein: int | None = Field(default=None, ge=0, le=50)
+
+
+class VokabelElternIn(BaseModel):
+    """A word of the child's Vokabelbuch; de is needed only to add a new word."""
+    model_config = ConfigDict(extra="forbid")
+    en: str = Field(min_length=1, max_length=60)
+    de: str = Field(default="", max_length=60)
 
 
 class UpdateIn(BaseModel):
@@ -536,7 +549,8 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         sf = kat.schulformen.get(body.schulform)
         if sf is None or body.klasse not in sf["klassen"] or body.baustein >= len(kat.bausteine(body.klasse)):
             return JSONResponse({"fehler": "Diese Auswahl gibt es nicht."}, status_code=422)
-        app.state.lehrplan.setze(body.aktiv, body.schulform, body.klasse, body.baustein)
+        app.state.lehrplan.setze(body.aktiv, body.schulform, body.klasse, body.baustein, body.schulklasse,
+                                 body.vorsprung)
         return {"ok": True, **_lehrplan_antwort()}
 
     @app.post("/api/eltern/lehrplan/wiederholung")
@@ -549,6 +563,34 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         except ValueError as e:
             return JSONResponse({"fehler": str(e)}, status_code=422)
         return {"ok": True, **_lehrplan_antwort()}
+
+    @app.get("/api/eltern/vokabelbuch")
+    async def vokabelbuch(request: Request):
+        if not authorised(request):
+            return denied()
+        return app.state.vokabelbuch.liste()
+
+    @app.post("/api/eltern/vokabelbuch/aufnehmen")
+    async def vokabelbuch_aufnehmen(body: VokabelElternIn, request: Request):
+        """Add a word, or put a secure word back on the list."""
+        if not authorised(request):
+            return denied()
+        vb = app.state.vokabelbuch
+        if not vb.wieder(body.en):
+            sperre = app.state.config.get().get("sperrliste") or []
+            en, de = filter_text(body.en, sperre), filter_text(body.de, sperre)
+            if not de.strip() or "[privat]" in en or "[privat]" in de or not vb.aufnehmen(en, de):
+                return JSONResponse({"fehler": "Bitte das englische Wort und die deutsche Bedeutung eingeben."},
+                                    status_code=422)
+        return vb.liste()
+
+    @app.post("/api/eltern/vokabelbuch/entfernen")
+    async def vokabelbuch_entfernen(body: VokabelElternIn, request: Request):
+        """Parents may take any word off the list."""
+        if not authorised(request):
+            return denied()
+        app.state.vokabelbuch.entfernen(body.en, eltern=True)
+        return app.state.vokabelbuch.liste()
 
     @app.get("/api/eltern/lehrplan/blatt")
     async def lehrplan_blatt(request: Request, klasse: int, baustein: int, neu: int = 0):
@@ -758,6 +800,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "uebungen": app.state.uebungen.all(),
             "sprechen": app.state.sprechen.all(),
             "wiederholung": app.state.wiederholung.all(),
+            "vokabelbuch": app.state.vokabelbuch.all(),
         }
         log.info("sicherung exportiert")
         return Response(
@@ -792,6 +835,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.uebungen.replace(werte["uebungen"])
         app.state.sprechen.replace(werte["sprechen"])  # older backups: empty
         app.state.wiederholung.replace(werte["wiederholung"])
+        app.state.vokabelbuch.replace(werte["vokabelbuch"])  # older backups: empty
         app.state.sessions.drop_all()  # running conversations use the old character and settings
         log.info("sicherung importiert")
         return {"ok": True, "name": werte["charakter"]["name"],
@@ -832,7 +876,7 @@ def _pruefe_sicherung(data, alter_name: str) -> dict | str:
         if lernstand is None:
             return "Der Lernstand in der Sicherung ist ungültig."
     tage = {}
-    for key in ("nutzung", "zaehler", "uebungen", "sprechen", "wiederholung"):
+    for key in ("nutzung", "zaehler", "uebungen", "sprechen", "wiederholung", "vokabelbuch"):
         wert = data.get(key, {})
         if not isinstance(wert, dict):
             return "Die Nutzungsdaten in der Sicherung sind ungültig."

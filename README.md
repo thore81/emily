@@ -39,9 +39,27 @@ Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, überse
 Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum Sprechen, Weiterrücken nach Können) und welche Forschung dahintersteht, steht auf der Seite „Didaktik“ (`/emily/didaktik`, unten auf jeder Seite verlinkt). Empfehlung für den Alltag: lieber zwei bis drei kurze Einheiten von etwa fünf Minuten am Tag als eine lange.
 
 **Für das Kind**
+* **Deine Reisekarte:** Die Startseite zeigt die Etappe der Klasse (Klasse 5: Leiningerland, dann London, Schottland und Wales, Malta, USA und Kanada, Südafrika, Australien und Indien) mit ihren Stationen.
+  * Klasse 5 hat eine gezeichnete Karte des Leiningerlands: Jede Station ist ein Ort, von Bockenheim über Grünstadt zu den Burgen am Leininger Sporn, dann den Eckbach entlang und über Freinsheim bis Bad Dürkheim. Zur aktuellen Station steht ein kurzer Satz über den Ort. Die Stationenliste bleibt darunter.
+  * Erledigte Stationen lassen sich noch einmal üben, die aktuelle startet wie gewohnt, spätere sind nur zu sehen.
+  * „Freies Training“ gehört nicht zur Reise: Der Lernweg rückt dabei nicht weiter.
+  * Eine Station mit mindestens 8 Übungen, alle richtig, ist vorzeitig fertig.
+  * Nach der letzten Station kommt der **Reiserückblick**: 20 Wörter und Grammatikthemen aus der ganzen Etappe. Es zählt jeweils die letzte Antwort; ein Fehler setzt nichts zurück, der Inhalt kommt einfach wieder. Bei mindestens 95 % richtig ist die Etappe geschafft.
+  * Ohne Leistungsdruck: Das Kind sieht keine Zahlen, Reihen oder Prozente, und Emily zählt nie mit. Die Zahlen stehen im Elternbereich.
+  * Danach geht die Reise zur nächsten Etappe, höchstens ein Schuljahr vor der Schule. Die Eltern stellen dafür die Klasse in der Schule ein und können den Vorsprung abschalten.
+  * An der Grenze spielt das Kind die Etappe als **Extratour** auf höherer Stufe. Stellen die Eltern im neuen Schuljahr die Klasse hoch, geht die Reise weiter.
+  * Frühere Etappen stehen zugeklappt auf der Karte; jede Station lässt sich einzeln wiederholen.
+  * Auf der Karte kann das Kind auch sprechen: Taste gedrückt halten und „weiter“, eine Nummer, den Namen einer Station oder „freies Training“ sagen. Dafür läuft nur die Spracherkennung, Claude wird nicht gefragt; die Karte antwortet mit festen Sätzen.
+  * Der Name der Figur steht nirgends auf der Karte. Es gibt keine Punkte, Sterne oder Serien.
 * **Sprechen:** Sprechtaste (oder Leertaste) gedrückt halten, sprechen, loslassen. Emily antwortet hörbar. Englische Zeilen spricht eine britische Stimme, deutsche Hilfen eine deutsche Stimme. Englische Wörter in einem deutschen Satz („«Chase» heißt jagen.“) spricht die englische Stimme.
 * **Wortliste:** Neue Wörter, die die Figur einführt oder erklärt, sammeln sich rechts neben dem Gespräch (auf dem Handy darunter). Im Elternbereich abschaltbar. Jede Sitzung beginnt mit einer leeren Liste. Mit „Übungsblatt speichern“ lädt das Kind eine Druckseite herunter: Wortliste, Zuordnen, „Wie heißt das auf Englisch?“, Buchstabensalat und Lösungen. Das Blatt entsteht im Browser; die Liste wird nirgends gespeichert.
 * **Wort antippen:** Englische Wörter in Emilys Sprechblasen (in deutschen Sätzen die «markierten») lassen sich antippen. Sie sehen aus wie normaler Text und leuchten beim Antippen kurz auf; unter der ersten Antwort steht einmalig ein Hinweis, der nach dem ersten Tipp in diesem Browser verschwindet. Ein Tipp schickt „Was heißt «wort»?“ als normale Nachricht: Emily erklärt das Wort, und es landet in der Wortliste und damit im Übungsblatt. Jeder Tipp ist eine Nachricht an Claude und zählt zur Tageszeit; solange Emily antwortet, ist Antippen gesperrt.
+* **Mein Vokabelbuch:** Jedes Wort, nach dem das Kind fragt, kommt zusätzlich in sein Vokabelbuch. Mit „+“ in der Wortliste kann es auch andere Wörter aufnehmen.
+  * Die Wörter kommen öfter dran als andere: bei Wortübungen zuerst, höchstens drei pro Einheit und jedes Wort höchstens einmal am Tag. Emily benutzt sie auch ab und zu im Gespräch.
+  * Ein Wort sitzt, wenn es an drei verschiedenen Tagen richtig war und auch beim letzten Mal. Ein Fehler setzt nichts zurück. Dann darf das Kind es von der Liste nehmen oder wieder üben.
+  * Das Kind sieht das Vokabelbuch auf der Reisekarte, die Eltern im Bericht. Es wird lokal gespeichert und ist Teil der Sicherung.
+  * **Anhören und nachsprechen:** Mit 🔊 spricht die englische Stimme ein Wort vor, beliebig oft (auch in der Wortliste neben dem Gespräch). Mit 🎤 hält das Kind die Taste gedrückt und sagt das Wort. Nur die lokale Spracherkennung hört zu, Claude wird nicht gefragt. Es kommt ein fester Satz zurück („Klingt gut!“ oder „Hör noch einmal hin …“), ohne Punkte; der Stand des Wortes ändert sich nicht.
+  * Die Spracherkennung prüft, ob das Wort erkannt wurde, nicht wie sauber es klingt. Sie bekommt das Wort als Hinweis: Fast richtig geht durch („dock“ für „dog“), ein anderes Wort nicht („Tuesday“ für „Thursday“).
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S7). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
@@ -422,6 +440,7 @@ Der Bericht wertet den Lernstand der letzten 30 Tage aus:
 * **Stufe:** die aktuelle Stufe und jeder Stufenwechsel mit Begründung.
 * **Übungen:** Erfolgsquote für Vokabeln und für Grammatik; jede Übung mit Inhalt und Ergebnis.
 * **Neue Wörter:** ob das Kind sie verstanden hat (ja / teilweise / nein), wie oft sie vorkamen und wann zuletzt. Dazu die Wörter, die zum Wiederholen vorgemerkt sind.
+* **Vokabelbuch:** die Wörter, nach denen das Kind gefragt hat, mit Stand („an 2 von 3 Tagen richtig“ oder „sitzt“). Hier lassen sich Wörter hinzufügen, wieder zum Üben setzen und entfernen.
 * **Hier braucht das Kind Hilfe:** sprachliche Bereiche (zum Beispiel „simple past“) und wiederkehrende Fehler.
 * **Sitzungen:** Dauer, Themen, Verständnis, Antwortlänge, Anteil Deutsch, Selbstkorrektur.
 
@@ -519,6 +538,8 @@ Die beiden Spracherkennungen:
 
 Der Wechsel wirkt sofort, ohne Neustart.
 
+Beide bekommen Emilys letzten englischen Satz und die gerade geübten Wörter als Hinweis mit. So erkennen sie Englisch mit deutschem Akzent besser („Yesterday I played football“ statt „Yes, the Diploid football“). Der Hinweis bleibt wie die Aufnahme im lokalen Netz.
+
 Die Gesprächsmodelle, geprüft mit dem Verhaltenstest (33 Fälle) und der Lernsimulation (siehe [Tests](#tests)), Stand Dezember 2026:
 
 | Modell | Testfälle bestanden | Antwortzeit (Median) | Kosten pro 15-Minuten-Sitzung | Einschätzung |
@@ -610,7 +631,7 @@ Nach einer Änderung an diesen Werten: `docker compose up -d app caddy`.
 |---|---|---|
 | `STT_MODEL` | `small` | Standardmodell, solange im Elternbereich keines gewählt ist |
 | `STT_MODELS` | `base,small` | Modelle, die im Elternbereich zur Wahl stehen. Alle werden geladen, zusammen etwa 700 MB Arbeitsspeicher. |
-| `STT_LANGUAGE` | leer | Leer heißt: Sprache automatisch erkennen, nur Englisch oder Deutsch. `en` erzwingt Englisch. |
+| `STT_LANGUAGE` | leer | Leer heißt: Sprache automatisch erkennen, nur Englisch oder Deutsch. Deutsch gilt nur, wenn die Erkennung sehr sicher ist (ab 90 %); Englisch mit deutschem Akzent wird sonst oft als Deutsch erkannt. `en` erzwingt Englisch. |
 | `STT_THREADS` | `4` | CPU-Threads für die Erkennung |
 
 Gemessen auf einem Intel i5-6500T mit 4 Kernen (vergleichbar mit einem N100):
@@ -887,7 +908,7 @@ cd app
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 33 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste und Abwechslung. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 50 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

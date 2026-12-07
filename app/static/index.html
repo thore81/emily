@@ -17,8 +17,10 @@
       <div>
         <h1 id="name">Emily</h1>
         <p id="ki-hinweis" class="ki-hinweis">Emily ist eine KI, kein echter Mensch.</p>
+        <p id="karte-hinweis" class="ki-hinweis" hidden>Wähle, wo du heute weitermachen möchtest.</p>
       </div>
       <div class="kopf-knoepfe">
+        <button id="zur-karte" class="klein-knopf" type="button" hidden>Zur Karte</button>
         <button id="untertitel" class="klein-knopf" type="button" aria-pressed="true">Untertitel: an</button>
         <a class="klein-knopf" href="eltern">Eltern</a>
       </div>
@@ -27,8 +29,49 @@
     <div class="inhalt">
       <section id="ende" class="ende" hidden>
         <img class="emily-bild" src="static/emily.svg" alt="" width="160" height="160">
-        <h2>Bis morgen!</h2>
-        <p>Die Zeit für heute ist um. <span id="ende-name">Emily</span> freut sich auf morgen.</p>
+        <h2>Für heute ist Schluss</h2>
+        <p>Die Zeit für heute ist um.</p>
+      </section>
+
+      <!-- The map: stage of the grade with its stations. No points, no locks, no countdown. -->
+      <section id="karte" class="reisekarte" hidden aria-labelledby="etappe-titel">
+        <div class="etappe-kopf">
+          <p id="etappe-nr" class="etappe-nr"></p>
+          <h2 id="etappe-titel"></h2>
+          <p id="etappe-weg" class="etappe-weg"></p>
+          <p id="etappe-extra" class="etappe-extra" hidden></p>
+        </div>
+        <p id="angekommen" class="angekommen" hidden></p>
+        <div class="karte-sprechen">
+          <div id="karte-sagt" class="karte-sagt" aria-live="polite"></div>
+          <button id="karte-taste" class="karte-taste" type="button">Gedrückt halten und sagen, wohin es geht</button>
+          <p id="karte-status" class="karte-status" role="status"></p>
+        </div>
+        <!-- Drawn map of the stage (decoration for sighted children; the list below has the same choices) -->
+        <figure id="kartenbild" class="kartenbild" hidden>
+          <svg id="kartenbild-svg" aria-hidden="true" focusable="false"></svg>
+          <figcaption id="kartenbild-ort" class="kartenbild-ort"></figcaption>
+        </figure>
+        <ol id="stationen" class="stationen"></ol>
+        <p id="karte-aus" class="karte-aus" hidden>Der Lernweg ist gerade ausgeschaltet. Du kannst frei üben.</p>
+        <button id="frei" class="frei-knopf" type="button">
+          <strong>Freies Training</strong>
+          <span>Rede über das, was du möchtest. Gehört nicht zur Reise.</span>
+        </button>
+        <details id="frueher" class="frueher" hidden>
+          <summary>Frühere Etappen</summary>
+          <div id="frueher-liste"></div>
+        </details>
+        <details id="vokabelbuch" class="vokabelbuch">
+          <summary>Mein Vokabelbuch <span id="vb-zahl"></span></summary>
+          <p id="vb-leer" class="vb-leise">Hier sammeln sich die Wörter, nach denen du fragst. Sie kommen ab und zu
+            wieder, an verschiedenen Tagen, bis sie sitzen.</p>
+          <h3 id="vb-ueben-titel" hidden>Übe ich noch</h3>
+          <ul id="vb-ueben" class="vb-liste"></ul>
+          <h3 id="vb-sicher-titel" hidden>Sitzt</h3>
+          <ul id="vb-sicher" class="vb-liste"></ul>
+        </details>
+        <p id="rueckblick" class="rueckblick"></p>
       </section>
 
       <div id="gespraech" class="gespraech">
@@ -51,7 +94,7 @@
         <h2 id="woerter-titel">Meine neuen Wörter</h2>
         <p id="woerter-leer" class="woerter-leer">Neue Wörter aus dem Gespräch erscheinen hier.</p>
         <table id="woerter-tabelle" class="woerter-tabelle" hidden>
-          <thead><tr><th lang="en">English</th><th>Deutsch</th></tr></thead>
+          <thead><tr><th lang="en">English</th><th>Deutsch</th><th><span class="unsichtbar">Vokabelbuch</span></th></tr></thead>
           <tbody id="woerter-liste"></tbody>
         </table>
         <button id="woerter-download" class="klein-knopf" type="button" hidden>Übungsblatt speichern</button>

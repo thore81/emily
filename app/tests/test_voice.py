@@ -25,6 +25,18 @@ def test_voice_turn_and_speech(env):
     assert not any("META" in t or "MANIPULATION" in t for _, t in spoken)  # META never read aloud
 
 
+def test_speech_recognition_gets_emilys_last_english_line(env):
+    """Context for Whisper (accented English): Emily's last English sentence, never her German lines."""
+    client, fake, app = env
+    start(client)
+    fake.replies = ["EN: Nice! What did you do yesterday?\nDE: Hm, das ist eine schwere Frage."]
+    say(client)
+    say(client)
+    kontext = app.state.speech.kontext
+    assert kontext.startswith("Nice! What did you do yesterday?")
+    assert "schwere" not in kontext
+
+
 def test_old_reply_cannot_be_spoken(env):
     client, fake, _ = env
     first = start(client).json()["ton"]

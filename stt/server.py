@@ -14,11 +14,13 @@ import os
 import sys
 import time
 from contextlib import asynccontextmanager
+from urllib.parse import unquote
 
 import av
 import numpy as np
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from faster_whisper.vad import VadOptions
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("stt")
@@ -32,6 +34,7 @@ LANGUAGE = os.environ.get("STT_LANGUAGE", "") or None  # empty = auto-detect (mu
 THREADS = int(os.environ.get("STT_THREADS", "4"))
 MODEL_DIR = os.environ.get("STT_MODEL_DIR", "/models/whisper")
 MAX_BYTES = 2 * 1024 * 1024
+KONTEXT_MAX = 300  # characters of conversation context (header x-kontext)
 MAX_SECONDS = 30.0
 SR = 16000
 
@@ -53,16 +56,33 @@ def model(name: str = MODEL):
     return _models[name]
 
 
-ALLOWED = {"en", "de"}
+VAD = {"threshold": 0.35}  # quiet children's voices: default 0.5 cuts too much
+# The child practises English with a German accent; Whisper then often guesses German and
+# transcribes (or even translates) the English sentence into German. German only counts
+# when Whisper is quite sure (real German: 0.95+, English with a strong accent: 0.7-0.85).
+DE_SICHER = 0.9
 
 
-def run(audio: np.ndarray, language: str | None, name: str) -> tuple[str, str]:
-    segments, info = model(name).transcribe(
+def sprache(audio: np.ndarray, name: str) -> tuple[str, float, float]:
+    """Detect en or de once, biased towards English. Returns (language, p_en, p_de)."""
+    if not model(name).model.is_multilingual:
+        return "en", 1.0, 0.0  # e.g. small.en
+    _lang, _p, alle = model(name).detect_language(audio, vad_filter=True, vad_parameters=VadOptions(**VAD))
+    p = dict(alle)
+    p_en, p_de = p.get("en", 0.0), p.get("de", 0.0)
+    return ("de" if p_de >= DE_SICHER else "en"), p_en, p_de
+
+
+def run(audio: np.ndarray, language: str, name: str, kontext: str = "") -> str:
+    # The context (Emily's last English line, words being practised) helps with accented English.
+    # Only for English: an English prompt pushes German speech towards an English translation.
+    segments, _info = model(name).transcribe(
         audio, language=language, beam_size=1, vad_filter=True, condition_on_previous_text=False,
-        vad_parameters={"threshold": 0.35},  # quiet children's voices: default 0.5 cuts too much
+        initial_prompt=(kontext or None) if language == "en" else None,
+        vad_parameters=VAD,
         without_timestamps=True, max_new_tokens=120,  # 300 characters are far below 120 tokens
     )
-    return " ".join(s.text.strip() for s in segments).strip(), info.language
+    return " ".join(s.text.strip() for s in segments).strip()
 
 
 @asynccontextmanager
@@ -120,12 +140,20 @@ async def transcribe(request: Request):
         return {"text": "", "sprache": None, "sekunden": round(seconds, 2)}
     name = request.headers.get("x-modell", "")
     name = name if name in MODELS else MODEL
-    text, lang = await asyncio.to_thread(run, audio, LANGUAGE, name)
-    if LANGUAGE is None and lang not in ALLOWED:
-        # only English or German are expected; anything else is a misdetection
-        text, lang = await asyncio.to_thread(run, audio, "en", name)
+    p_en = p_de = None
+    vorgabe = request.headers.get("x-sprache", "")
+    if vorgabe in ("en", "de"):  # the app knows the language (one English word of the Vokabelbuch)
+        lang = vorgabe
+    elif LANGUAGE is None:
+        lang, p_en, p_de = await asyncio.to_thread(sprache, audio, name)
+    else:
+        lang = LANGUAGE
+    kontext = unquote(request.headers.get("x-kontext", ""))[:KONTEXT_MAX]
+    text = await asyncio.to_thread(run, audio, lang, name, kontext)
     del audio
-    log.info("stt ms=%d audio_s=%.1f lang=%s model=%s", (time.perf_counter() - t0) * 1000, seconds, lang, name)
+    log.info("stt ms=%d audio_s=%.1f lang=%s p_en=%s p_de=%s kontext=%d model=%s",
+             (time.perf_counter() - t0) * 1000, seconds, lang, p_en and round(p_en, 2), p_de and round(p_de, 2),
+             len(kontext), name)
     return {"text": text, "sprache": lang, "sekunden": round(seconds, 2)}
 
 

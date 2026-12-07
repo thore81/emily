@@ -13,8 +13,9 @@ from dataclasses import dataclass, field, replace
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+from . import aussprache
 from .blatt import uebungsblatt
 from .config import Settings, load_settings
 from .lehrplan import LehrplanStore, format_lehrplan, heute_dran, lade_katalog
@@ -22,9 +23,10 @@ from .lernstand import END_MESSAGE, merge_session
 from .llm import RATLOS, AnthropicLLM, LLMClient, LLMError, PromptBuilder, aufgabe_fuer_diese_antwort
 from .parser import Line, answer_word, parse_reply, wortfrage
 from .privacy import braucht_schutzpruefung, filter_text, looks_like_manipulation
+from .reise import KARTE_SAETZE, format_reise, karte, karte_wahl
 from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
 from .store import (ApiKeyStore, CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
-                    SettingsStore, SprechStore, UsageStore, WiederholStore, today)
+                    SettingsStore, SprechStore, UsageStore, VokabelbuchStore, WiederholStore, today)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("emily")
@@ -34,12 +36,15 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpx2").setLevel(logging.WARNING)
 
 COOKIE = "emily_sid"
+VOKABELBUCH_PRO_SITZUNG = 3  # at most this many checks of Vokabelbuch words per session
 MAX_BODY_BYTES = 4096
 AUDIO_PATH = "/api/sprache"
+KARTE_AUDIO_PATH = "/api/karte/sprache"  # speaking on the map: recognition only
+VOKABEL_AUDIO_PATH = "/api/vokabel/sprechen"  # saying one word of the Vokabelbuch: recognition only
 IMAGE_PATH = "/api/eltern/arbeitsblatt"
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_TICK_SECONDS = 60  # a gap longer than this between signs of life counts as at most one minute
-ENDE_TEXT = "Die Zeit für heute ist um. Bis morgen!"
+ENDE_TEXT = "Die Zeit für heute ist um."
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav"}
 SPEECH_ERRORS = {
     "dauer": (413, "Das war zu lang. Höchstens 30 Sekunden."),
@@ -109,7 +114,24 @@ class Session:
     reply_lines: list[Line] = field(default_factory=list)
     display: list[dict] = field(default_factory=list)  # what the browser shows after a reload
     woerter: list[dict] = field(default_factory=list)  # new words of this session ({en, de}), memory only
+    frei: bool = False  # free practice chosen on the map: no course, the course does not move on
+    vokabelbuch_n: int = 0  # exercises with words from the child's Vokabelbuch in this session
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+class VokabelIn(BaseModel):
+    """A word of the Vokabelbuch (child page: taken from the session's word list)."""
+    model_config = ConfigDict(extra="forbid")
+    en: str = Field(min_length=1, max_length=60)
+    de: str = Field(default="", max_length=60)
+
+
+class StartIn(BaseModel):
+    """Choice on the map: a station (course block of the grade) or free practice. Empty: as before."""
+    model_config = ConfigDict(extra="forbid")
+    station: int | None = None
+    etappe: int | None = Field(default=None, ge=1, le=13)  # an earlier stage of the journey (repetition)
+    frei: bool = False
 
 
 class ChatIn(BaseModel):
@@ -203,6 +225,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     app.state.usage = UsageStore(s.data_dir, s.tz)
     app.state.uebungen = ExerciseStore(s.data_dir, s.tz)
     app.state.wiederholung = WiederholStore(s.data_dir, s.tz)
+    app.state.vokabelbuch = VokabelbuchStore(s.data_dir, s.tz)
+    app.state.karte_lock = asyncio.Lock()  # speech on the map: one recognition at a time
+    app.state.karte_toene = {}  # (sentence, line, voice) -> WAV; the sentences are fixed
     app.state.sprechen = SprechStore(s.data_dir, s.tz)
     app.state.charakter = CharacterStore(s.data_dir)
     app.state.lernstoff = MaterialStore(s.data_dir)
@@ -216,10 +241,10 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     async def guard(request: Request, call_next):
         if request.method in ("POST", "PUT", "PATCH", "DELETE"):
             ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
-            # Only the voice endpoint accepts audio, only the parents' worksheet endpoint accepts
+            # Only the voice endpoints (conversation, map) accept audio, only the parents' worksheet endpoint accepts
             # images. Everything else is JSON.
             path = request.url.path
-            is_audio, is_image = path == AUDIO_PATH, path == IMAGE_PATH
+            is_audio, is_image = path in (AUDIO_PATH, KARTE_AUDIO_PATH, VOKABEL_AUDIO_PATH), path == IMAGE_PATH
             allowed = AUDIO_TYPES if is_audio else IMAGE_TYPES if is_image else {"application/json"}
             if ctype not in allowed:
                 return JSONResponse({"fehler": "Nicht erlaubt."}, status_code=415)
@@ -296,9 +321,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return
         sess.finalized = True
         # The course moves on after every real session, also if the Lernstand call fails.
-        lehrplan_vorher = app.state.lehrplan.get()  # same prompt as in the conversation (prompt cache)
+        lehrplan_vorher = _lehrplan_fuer(sess)  # same prompt as in the conversation (prompt cache)
         # Several short units a day are welcome, but only a real one (enough turns) moves the course on.
-        if sess.child_turns >= LEHRPLAN_MIN_ZUEGE:
+        if sess.child_turns >= LEHRPLAN_MIN_ZUEGE and not sess.frei:
             pos = app.state.lehrplan.weiter(today(s.tz))
             log.info("lehrplan baustein=%d schritt=%d wiederholung=%s", pos["baustein"], pos["schritt"],
                      bool(pos["wiederholung"]))
@@ -310,7 +335,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=app.state.lernstand.get(),
             restminuten=0, charakter=app.state.charakter.get(), lernstoff=app.state.lernstoff.get(),
             wort_einzeln=cfg.get("wort_einzeln", True),
-            lehrplan=format_lehrplan(lehrplan_vorher, app.state.katalog),
+            lehrplan=_lehrplan_text(sess, lehrplan_vorher),
+            reise=format_reise(lehrplan_vorher["klasse"]),
         )
         messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
         if messages[0]["role"] != "user":
@@ -338,6 +364,17 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         app.state.background.add(task)
         task.add_done_callback(app.state.background.discard)
 
+    def _lehrplan_fuer(sess: Session) -> dict:
+        """The course position for this session; free practice from the map runs without the course."""
+        pos = app.state.lehrplan.get()
+        return {**pos, "aktiv": False} if sess.frei else pos
+
+    def _lehrplan_text(sess: Session, pos: dict) -> str:
+        if sess.frei:
+            return ("(aus) FREIES TRAINING: Das Kind hat auf seiner Reisekarte Freies Training gewählt. Es gibt "
+                    "keinen Anlass aus dem Lehrplan; frag, worüber es reden möchte, und folge seinem Thema.")
+        return format_lehrplan(pos, app.state.katalog)
+
     def _zeit_um(sess: Session) -> bool:
         return _restminuten(sess) == 0
 
@@ -353,7 +390,23 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         art = ("vokabel", "grammatik")[sess.exercises_given % 2]
         andere = "grammatik" if art == "vokabel" else "vokabel"
         ziel = None
-        for a in (art, andere):
+        if (heute or {}).get("check"):
+            # Look back at the end of a stage: its open items from memory (known ones too), nothing else between.
+            vorrat = {"vokabel": heute.get("woerter", []), "grammatik": heute.get("grammatik", [])}
+            for a in (art, andere):
+                kandidat = next((x for x in vorrat[a] if WiederholStore._key(a, x) not in sess.geuebt), None)
+                if kandidat:
+                    ziel = {"art": a, "inhalt": kandidat, "quelle": "check"}
+                    break
+            if ziel:
+                sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
+            return ziel
+        if art == "vokabel" and sess.vokabelbuch_n < VOKABELBUCH_PRO_SITZUNG:
+            v = app.state.vokabelbuch.dran({k.split("|", 1)[1] for k in sess.geuebt if k.startswith("vokabel|")})
+            if v:
+                ziel = {"art": "vokabel", "inhalt": v["en"], "de": v["de"], "quelle": "vokabelbuch"}
+                sess.vokabelbuch_n += 1
+        for a in (art, andere) if ziel is None else ():
             f = store.faellig(a, ausser=sess.geuebt, n=1)
             if f:
                 ziel = {"art": a, "inhalt": f[0]["inhalt"], "quelle": "wiederholung"}
@@ -377,7 +430,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return FALLBACK_LINES["error"]
         cfg = app.state.config.get()
         lernstoff = app.state.lernstoff.get()
-        lehrplan = app.state.lehrplan.get()
+        lehrplan = _lehrplan_fuer(sess)
         has_material = lehrplan["aktiv"] or any(lernstoff.get(k) for k in ("vokabeln", "themen", "grammatik"))
         child_turn = user_text != START_MESSAGE
         frage = wortfrage(user_text) if child_turn else None
@@ -408,7 +461,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             lernstoff=lernstoff,
             wort_einzeln=cfg.get("wort_einzeln", True),
             wortfrage=frage,
-            lehrplan=format_lehrplan(lehrplan, app.state.katalog),
+            lehrplan=_lehrplan_text(sess, lehrplan),
+            reise=format_reise(lehrplan["klasse"]),
             # Rhythm of three: exercise (2nd, 5th, 8th child turn), its evaluation (3rd, 6th ...), then back to
             # today's course topic (4th, 7th, 10th ...; prompt section 14).
             lehrplan_lenken=lehrplan["aktiv"] and child_turn and sess.child_turns >= 3 and (sess.child_turns + 1) % 3 == 1,
@@ -417,6 +471,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             heute=heute,
             einstieg=not child_turn,
             uebung_ziel=sess.uebung_ziel if (due or not sess.exercise_scored) else None,
+            vokabelbuch=[] if sess.modus == "DEMO" else app.state.vokabelbuch.aktiv(),
+            extratour=bool(lehrplan["aktiv"] and lehrplan.get("extratour") and not lehrplan.get("wiederholung")),
         )
         if due:
             sess.turns_since_exercise = 0
@@ -445,16 +501,24 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return FALLBACK_LINES["refusal"]
 
         cut_off = result.stop_reason == "max_tokens"
-        parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off)
+        # Known word pairs: a German meaning inside an EN line goes to the German voice (parser).
+        paare = tuple((w["en"], w["de"]) for w in sess.woerter)
+        paare += tuple((v["en"], v["de"]) for v in app.state.vokabelbuch.aktiv(20))
+        paare += tuple((v["en"], v["de"]) for v in lernstoff.get("vokabeln", []) if v.get("de"))
+        if sess.uebung_ziel and sess.uebung_ziel.get("de"):
+            paare += ((sess.uebung_ziel["inhalt"], sess.uebung_ziel["de"]),)
+        parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off, paare=paare)
         if "schutz" not in parsed.meta:  # only a protective answer may be longer than usual
-            parsed = parse_reply(result.text, s.max_visible_lines, cut_off=cut_off)
-        else:
+            parsed = parse_reply(result.text, s.max_visible_lines, cut_off=cut_off, paare=paare)
+        elif child_turn:  # a "META: SCHUTZ" in the greeting is a slip of the model: the child said nothing yet
             sess.schutz_folge = True
         if frage and not parsed.woerter:
             # The child asked for a word but the model left out the WORT line (prompt section 13).
             paar = answer_word(parsed.lines, frage)
             if paar:
                 parsed.woerter.append(paar)
+        if frage and parsed.woerter and sess.modus != "DEMO" and "schutz" not in parsed.meta:
+            _ins_vokabelbuch(frage, parsed.woerter)
         log.info(
             "chat api_ms=%d stop=%s in_tok=%d out_tok=%d lines=%d meta=%d uebung=%d woerter=%d",
             result.api_ms, result.stop_reason, result.input_tokens, result.output_tokens,
@@ -469,10 +533,13 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             # Protective answers are deliberately not counted for the parents: the worry may concern them.
             app.state.counters.add(parsed.meta - {"schutz"})
             app.state.uebungen.add(uebungen)
-            app.state.lehrplan.uebung(uebungen)
+            if not sess.frei:
+                app.state.lehrplan.uebung(uebungen, today(s.tz), sess.uebung_ziel)
             ziel = sess.uebung_ziel
             if uebungen and ziel:
                 app.state.wiederholung.ergebnis(ziel["art"], ziel["inhalt"], uebungen[0][1])
+                if ziel["art"] == "vokabel":
+                    app.state.vokabelbuch.ergebnis(ziel["inhalt"], uebungen[0][1])
                 if uebungen[0][1] == "falsch":  # may come again later in this session (spacing within a unit)
                     sess.geuebt.discard(WiederholStore._key(ziel["art"], ziel["inhalt"]))
         _add_words(sess, parsed.woerter)
@@ -483,8 +550,33 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         sess.history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": assistant_text}]
         return parsed.lines
 
+    def _ins_vokabelbuch(frage: tuple[str, str], woerter: list[tuple[str, str]]) -> None:
+        """A word the child asked about goes into its Vokabelbuch: the WORT pair that matches the question."""
+        wort = frage[0].lower()
+        paar = next((p for p in woerter if wort in (p[0].lower(), p[1].lower())), woerter[0])
+        sperre = app.state.config.get().get("sperrliste") or []
+        en, de = filter_text(paar[0], sperre), filter_text(paar[1], sperre)
+        if "[privat]" not in en and "[privat]" not in de:
+            app.state.vokabelbuch.aufnehmen(en, de)
+
     def _wortliste_an() -> bool:
         return bool(app.state.config.get().get("wortliste", True))
+
+    def _stt_kontext(sess: Session) -> str:
+        """Context for the speech recognition: Emily's last English line and the words being practised.
+        Only for this local service, never logged."""
+        satz = next((ln.text for ln in reversed(sess.reply_lines) if ln.lang == "en"), "")
+        woerter: list[str] = []
+        if sess.uebung_ziel and sess.uebung_ziel.get("art") == "vokabel":
+            woerter.append(sess.uebung_ziel["inhalt"])
+        woerter += [w["en"] for w in sess.woerter[-5:]]
+        if sess.modus != "DEMO":
+            woerter += [v["en"] for v in app.state.vokabelbuch.aktiv(5)]
+        woerter = list(dict.fromkeys(w for w in woerter if w and len(w) <= 40))[:8]
+        teile = [satz] if satz else []
+        if woerter:
+            teile.append("Words: " + ", ".join(woerter) + ".")
+        return " ".join(teile)
 
     def _woerter(sess: Session | None) -> list[dict]:
         """Word list for the browser; empty if the parents switched it off."""
@@ -599,8 +691,120 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         resp.delete_cookie(COOKIE, path=s.base_path + "/")
         return resp
 
+    @app.get("/api/karte")
+    async def karte_api():
+        """The child's map: stage of the grade, stations and a short look back (learning content only)."""
+        # "Wörter in deiner Sammlung" = the child's Vokabelbuch, the same words it sees there
+        buch = app.state.vokabelbuch.liste()
+        k = karte(app.state.lehrplan.get(), app.state.katalog, len(buch["ueben"]) + len(buch["sicher"]))
+        satz = "angekommen" if k["angekommen"] else "begruessung"  # what the map says when it opens
+        return {**k, "satz": satz, "zeilen": [{"lang": lang, "text": t} for lang, t in KARTE_SAETZE[satz]]}
+
+    @app.get("/api/vokabelbuch")
+    async def vokabelbuch():
+        """The child's Vokabelbuch: words to practise and words that sit securely (learning content only)."""
+        return app.state.vokabelbuch.liste()
+
+    @app.post("/api/vokabelbuch/aufnehmen")
+    async def vokabelbuch_aufnehmen(body: VokabelIn, request: Request):
+        """Put a word back on the list: a word of the Vokabelbuch or of this session's word list."""
+        vb: VokabelbuchStore = app.state.vokabelbuch
+        sess = _session(request)
+        if vb.wieder(body.en):
+            return vb.liste()
+        paar = next((w for w in (sess.woerter if sess else []) if w["en"].lower() == body.en.strip().lower()), None)
+        if paar is None or sess.modus == "DEMO":
+            return JSONResponse({"fehler": "Dieses Wort kenne ich nicht."}, status_code=404)
+        vb.aufnehmen(paar["en"], paar["de"])
+        return vb.liste()
+
+    def _bekanntes_wort(request: Request, en: str) -> str | None:
+        """Only words the child has (Vokabelbuch or this session's word list) can be heard and said: the
+        speech output never reads arbitrary text."""
+        en = (en or "").strip().lower()
+        buch = app.state.vokabelbuch.liste()
+        sess = _session(request)
+        for w in buch["ueben"] + buch["sicher"] + (sess.woerter if sess else []):
+            if w["en"].lower() == en:
+                return w["en"]
+        return None
+
+    @app.get("/api/vokabel/ton")
+    async def vokabel_ton(en: str, request: Request):
+        """One English word, spoken in the figure's English voice (to listen to as often as the child likes)."""
+        wort = _bekanntes_wort(request, en)
+        if wort is None:
+            return JSONResponse({"fehler": "Dieses Wort kenne ich nicht."}, status_code=404)
+        stimme = "m" if app.state.charakter.get().get("geschlecht") == "junge" else "w"
+        key = ("vokabel", wort.lower(), stimme)
+        wav = app.state.karte_toene.get(key)
+        if wav is None:
+            try:
+                wav = await app.state.speech.speak("en", wort, stimme=stimme)
+            except SpeechError:
+                return JSONResponse({"fehler": "Die Sprachausgabe ist gerade nicht bereit."}, status_code=503)
+            if len(app.state.karte_toene) > 400:  # words come and go; the map sentences are simply made again
+                app.state.karte_toene.clear()
+            app.state.karte_toene[key] = wav
+        return Response(wav, media_type="audio/wav")
+
+    @app.post(VOKABEL_AUDIO_PATH)
+    async def vokabel_sprechen(en: str, request: Request):
+        """The child says one word of its Vokabelbuch. Only speech recognition (English), no Claude, no
+        points: a fixed friendly sentence. Nothing is stored and the word's progress does not change."""
+        gelesen = await _lies_audio(request)
+        if isinstance(gelesen, JSONResponse):
+            return gelesen
+        audio, ctype = gelesen
+        wort = _bekanntes_wort(request, en)
+        if wort is None:
+            return JSONResponse({"fehler": "Dieses Wort kenne ich nicht."}, status_code=404)
+        if _restminuten() == 0:
+            return JSONResponse({"ende": True, "fehler": ENDE_TEXT}, status_code=403)
+        if app.state.karte_lock.locked():
+            return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
+        async with app.state.karte_lock:
+            try:
+                # The word as a hint: without it Whisper misses even well-said short words ("dog" -> "OK");
+                # with it a near miss passes ("dock"), a different word does not ("Tuesday" for "Thursday").
+                tr = await app.state.speech.transcribe(audio, ctype, app.state.config.get().get("stt_modell"),
+                                                       kontext=f"Say the word: {wort}.", sprache="en")
+            except SpeechError as e:
+                code, msg = SPEECH_ERRORS.get(e.kind, SPEECH_ERRORS["nicht_bereit"])
+                return JSONResponse({"fehler": msg}, status_code=code)
+            finally:
+                del audio
+        if tr.sekunden > s.max_audio_seconds:
+            return JSONResponse({"fehler": SPEECH_ERRORS["dauer"][1]}, status_code=413)
+        text = tr.text.strip()[:s.max_input_chars]
+        if not text:
+            return JSONResponse({"fehler": aussprache.NICHTS}, status_code=422)
+        gut = aussprache.klingt_wie(text, wort)
+        log.info("vokabel_sprechen stt_ms=%d gut=%s", tr.ms, gut)  # never the words themselves
+        sperre = app.state.config.get().get("sperrliste") or []
+        return {"gehoert": filter_text(text, sperre), "gut": gut,
+                "satz": aussprache.GUT if gut else aussprache.NOCHMAL}
+
+    @app.post("/api/vokabelbuch/entfernen")
+    async def vokabelbuch_entfernen(body: VokabelIn):
+        """The child may take a word off once it sits securely."""
+        if not app.state.vokabelbuch.entfernen(body.en):
+            return JSONResponse({"fehler": "Dieses Wort übst du noch."}, status_code=409)
+        return app.state.vokabelbuch.liste()
+
+    @app.post("/api/sitzung/ende")
+    async def sitzung_ende(request: Request):
+        """Back to the map: the conversation ends like after a pause (Lernstand, course moves on)."""
+        sess = _session(request)
+        if sess is not None and sess.modus != "DEMO":
+            app.state.sessions.drop(sess.sid)
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(COOKIE, path=s.base_path + "/")
+        return resp
+
     @app.post("/api/start")
-    async def start(request: Request):
+    async def start(request: Request, body: StartIn | None = None):
+        wahl = body or StartIn()
         sess = _session(request) or app.state.sessions.create()
         if _zeit_um(sess):
             resp = _ende()
@@ -608,6 +812,28 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             return resp
         async with sess.lock:
             sess.last_tick = time.time()  # time between page loads is not counted
+            if not sess.display and sess.modus == "LERNEN":
+                # The choice only counts before the greeting; a running conversation keeps its topic.
+                pos = app.state.lehrplan.get()
+                sess.frei = wahl.frei
+                if wahl.station is not None and not wahl.frei and pos["aktiv"]:
+                    k = karte(pos, app.state.katalog)
+                    if wahl.etappe is not None and wahl.etappe != pos["klasse"]:
+                        # a station of an earlier stage: one repetition, the journey stays where it is
+                        frueher = next((e for e in k["frueher"] if e["klasse"] == wahl.etappe), None)
+                        if frueher is None or not 0 <= wahl.station < len(frueher["stationen"]):
+                            return JSONResponse({"fehler": "Diese Station gibt es gerade nicht."}, status_code=422)
+                        app.state.lehrplan.wiederholen(wahl.station, klasse=wahl.etappe)
+                    else:
+                        station = next((x for x in k["stationen"] if x["nr"] == wahl.station and x["waehlbar"]), None)
+                        if station is None:
+                            return JSONResponse({"fehler": "Diese Station gibt es gerade nicht."}, status_code=422)
+                        if station["status"] == "erledigt":
+                            app.state.lehrplan.wiederholen(wahl.station)  # an old station: a repetition
+                        elif pos["wiederholung"]:
+                            app.state.lehrplan.wiederholen(None)  # back to the journey: the repetition ends
+                if pos["aktiv"]:
+                    app.state.lehrplan.angekommen_gesehen()
             if not sess.display:
                 if _rate_limited(sess):
                     return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
@@ -646,21 +872,74 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             safe_text, reply = await _turn(sess, text)
         return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "woerter": _woerter(sess)}
 
-    @app.post(AUDIO_PATH)
-    async def sprache(request: Request):
-        sess = _session(request)
-        if sess is None:
-            return JSONResponse({"fehler": "Bitte die Seite neu laden."}, status_code=409)
-        # Read with a hard cap, independent of the declared length.
+    async def _lies_audio(request: Request) -> tuple[bytes, str] | JSONResponse:
+        """The recording with its type. Read with a hard cap, independent of the declared length."""
         chunks, size = [], 0
         async for chunk in request.stream():
             size += len(chunk)
             if size > s.max_audio_bytes:
                 return JSONResponse({"fehler": SPEECH_ERRORS["groesse"][1]}, status_code=413)
             chunks.append(chunk)
-        audio = b"".join(chunks)
-        del chunks
-        ctype = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        return b"".join(chunks), request.headers.get("content-type", "").split(";")[0].strip().lower()
+
+    @app.post(KARTE_AUDIO_PATH)
+    async def karte_sprache(request: Request):
+        """The child says on the map where to go. Only speech recognition, no Claude: the answer is matched
+        against "weiter", a number, a station title or free practice; the reply is a fixed sentence."""
+        gelesen = await _lies_audio(request)
+        if isinstance(gelesen, JSONResponse):
+            return gelesen
+        audio, ctype = gelesen
+        if _restminuten() == 0:
+            return JSONResponse({"ende": True, "fehler": ENDE_TEXT}, status_code=403)
+        if app.state.karte_lock.locked():
+            return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
+        async with app.state.karte_lock:
+            try:
+                tr = await app.state.speech.transcribe(audio, ctype, app.state.config.get().get("stt_modell"))
+            except SpeechError as e:
+                code, msg = SPEECH_ERRORS.get(e.kind, SPEECH_ERRORS["nicht_bereit"])
+                return JSONResponse({"fehler": msg}, status_code=code)
+            finally:
+                del audio  # audio is gone after recognition
+        if tr.sekunden > s.max_audio_seconds:
+            return JSONResponse({"fehler": SPEECH_ERRORS["dauer"][1]}, status_code=413)
+        text = tr.text.strip()[:s.max_input_chars]
+        if not text:
+            return JSONResponse({"fehler": "Ich habe nichts gehört. Halte die Taste beim Sprechen gedrückt."},
+                                status_code=422)
+        satz, wahl = karte_wahl(text, karte(app.state.lehrplan.get(), app.state.katalog))
+        log.info("karte_sprache stt_ms=%d satz=%s", tr.ms, satz)  # never the words themselves
+        sperre = app.state.config.get().get("sperrliste") or []
+        return {"gehoert": filter_text(text, sperre), "satz": satz, "wahl": wahl,
+                "zeilen": [{"lang": lang, "text": t} for lang, t in KARTE_SAETZE[satz]]}
+
+    @app.get("/api/karte/ton/{satz}/{n}")
+    async def karte_ton(satz: str, n: int):
+        """Speech for line n of a fixed map sentence, in the figure's voice. Made once, then kept in memory."""
+        zeilen = KARTE_SAETZE.get(satz)
+        if zeilen is None or not 0 <= n < len(zeilen):
+            return JSONResponse({"fehler": "Nicht gefunden."}, status_code=404)
+        stimme = "m" if app.state.charakter.get().get("geschlecht") == "junge" else "w"
+        key = (satz, n, stimme)
+        wav = app.state.karte_toene.get(key)
+        if wav is None:
+            try:
+                wav = await app.state.speech.speak(*zeilen[n], stimme=stimme)
+            except SpeechError:
+                return JSONResponse({"fehler": "Die Sprachausgabe ist gerade nicht bereit."}, status_code=503)
+            app.state.karte_toene[key] = wav
+        return Response(wav, media_type="audio/wav")
+
+    @app.post(AUDIO_PATH)
+    async def sprache(request: Request):
+        sess = _session(request)
+        if sess is None:
+            return JSONResponse({"fehler": "Bitte die Seite neu laden."}, status_code=409)
+        gelesen = await _lies_audio(request)
+        if isinstance(gelesen, JSONResponse):
+            return gelesen
+        audio, ctype = gelesen
         async with sess.lock:
             _tick(sess)
             if _zeit_um(sess):
@@ -668,7 +947,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             if _rate_limited(sess):
                 return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
             try:
-                tr = await app.state.speech.transcribe(audio, ctype, app.state.config.get().get("stt_modell"))
+                tr = await app.state.speech.transcribe(audio, ctype, app.state.config.get().get("stt_modell"),
+                                                       kontext=_stt_kontext(sess))
             except SpeechError as e:
                 code, msg = SPEECH_ERRORS.get(e.kind, SPEECH_ERRORS["nicht_bereit"])
                 return JSONResponse({"fehler": msg}, status_code=code)

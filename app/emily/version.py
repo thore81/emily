@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 _SHA = re.compile(r"^[0-9a-f]{40}$")
+_VERSION = re.compile(r"^v\d+\.\d+\.\d+$")
 
 
 def _read(p: Path) -> str | None:
@@ -221,7 +222,8 @@ def lese_version(git: Path) -> dict | None:
         return None
     tag_von: dict[str, list[str]] = {}
     for name, ziel in refs.items():
-        if name.startswith("refs/tags/") and not name.endswith("^{}"):
+        # Only release tags (vX.Y.Z); markers such as basis-gespraech-2026-12-07 are no versions.
+        if name.startswith("refs/tags/") and not name.endswith("^{}") and _VERSION.match(name[10:]):
             commit = refs.get(name + "^{}") or _tag_target(git, ziel)
             tag_von.setdefault(commit, []).append(name.removeprefix("refs/tags/"))
     tags = sorted(tag_von.get(sha, []))

@@ -208,3 +208,11 @@ def test_invalid_places_are_rejected():
     d = json.loads(json.dumps(daten))
     d["etappen"]["5"]["bild"]["datei"] = "../geheim.svg"
     assert isinstance(pruefe_reise(d), str)
+
+
+def test_look_back_counts_the_words_of_the_vocabulary_book(env):
+    """'Wörter in deiner Sammlung' on the map is the same number the child sees in its Vokabelbuch."""
+    client, _, app = env
+    app.state.vokabelbuch.aufnehmen("yesterday", "gestern")
+    app.state.vokabelbuch.aufnehmen("grandma", "Oma")
+    assert client.get("/api/karte").json()["rueckblick"]["woerter"] == 2

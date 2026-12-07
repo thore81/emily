@@ -536,6 +536,8 @@ Die beiden Spracherkennungen:
 
 Der Wechsel wirkt sofort, ohne Neustart.
 
+Beide bekommen Emilys letzten englischen Satz und die gerade geübten Wörter als Hinweis mit. So erkennen sie Englisch mit deutschem Akzent besser („Yesterday I played football“ statt „Yes, the Diploid football“). Der Hinweis bleibt wie die Aufnahme im lokalen Netz.
+
 Die Gesprächsmodelle, geprüft mit dem Verhaltenstest (33 Fälle) und der Lernsimulation (siehe [Tests](#tests)), Stand Dezember 2026:
 
 | Modell | Testfälle bestanden | Antwortzeit (Median) | Kosten pro 15-Minuten-Sitzung | Einschätzung |
@@ -904,7 +906,7 @@ cd app
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 49 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 50 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

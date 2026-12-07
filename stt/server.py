@@ -14,12 +14,13 @@ import os
 import sys
 import time
 from contextlib import asynccontextmanager
+from urllib.parse import unquote
 
 import av
 import numpy as np
 from fastapi import FastAPI, Request
-from faster_whisper.vad import VadOptions
 from fastapi.responses import JSONResponse
+from faster_whisper.vad import VadOptions
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("stt")
@@ -33,6 +34,7 @@ LANGUAGE = os.environ.get("STT_LANGUAGE", "") or None  # empty = auto-detect (mu
 THREADS = int(os.environ.get("STT_THREADS", "4"))
 MODEL_DIR = os.environ.get("STT_MODEL_DIR", "/models/whisper")
 MAX_BYTES = 2 * 1024 * 1024
+KONTEXT_MAX = 300  # characters of conversation context (header x-kontext)
 MAX_SECONDS = 30.0
 SR = 16000
 
@@ -71,9 +73,12 @@ def sprache(audio: np.ndarray, name: str) -> tuple[str, float, float]:
     return ("de" if p_de >= DE_SICHER else "en"), p_en, p_de
 
 
-def run(audio: np.ndarray, language: str, name: str) -> str:
+def run(audio: np.ndarray, language: str, name: str, kontext: str = "") -> str:
+    # The context (Emily's last English line, words being practised) helps with accented English.
+    # Only for English: an English prompt pushes German speech towards an English translation.
     segments, _info = model(name).transcribe(
         audio, language=language, beam_size=1, vad_filter=True, condition_on_previous_text=False,
+        initial_prompt=(kontext or None) if language == "en" else None,
         vad_parameters=VAD,
         without_timestamps=True, max_new_tokens=120,  # 300 characters are far below 120 tokens
     )
@@ -140,10 +145,12 @@ async def transcribe(request: Request):
         lang, p_en, p_de = await asyncio.to_thread(sprache, audio, name)
     else:
         lang = LANGUAGE
-    text = await asyncio.to_thread(run, audio, lang, name)
+    kontext = unquote(request.headers.get("x-kontext", ""))[:KONTEXT_MAX]
+    text = await asyncio.to_thread(run, audio, lang, name, kontext)
     del audio
-    log.info("stt ms=%d audio_s=%.1f lang=%s p_en=%s p_de=%s model=%s", (time.perf_counter() - t0) * 1000,
-             seconds, lang, p_en and round(p_en, 2), p_de and round(p_de, 2), name)
+    log.info("stt ms=%d audio_s=%.1f lang=%s p_en=%s p_de=%s kontext=%d model=%s",
+             (time.perf_counter() - t0) * 1000, seconds, lang, p_en and round(p_en, 2), p_de and round(p_de, 2),
+             len(kontext), name)
     return {"text": text, "sprache": lang, "sekunden": round(seconds, 2)}
 
 

@@ -59,7 +59,8 @@ class FakeSpeech:
         self.heard: list[bytes] = []
         self.spoken: list[tuple[str, str]] = []
 
-    async def transcribe(self, audio, content_type, modell=None):
+    async def transcribe(self, audio, content_type, modell=None, kontext=""):
+        self.kontext = kontext
         self.heard.append(audio)
         self.modell = modell
         if self.error:

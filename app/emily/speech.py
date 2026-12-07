@@ -9,9 +9,13 @@ import time
 from dataclasses import dataclass
 from typing import Protocol
 
+from urllib.parse import quote
+
 import httpx2
 
 log = logging.getLogger("emily.speech")
+
+STT_KONTEXT_MAX = 300  # characters; Whisper's prompt is short (at most 224 tokens)
 
 
 @dataclass
@@ -31,7 +35,8 @@ class SpeechError(Exception):
 
 
 class SpeechClient(Protocol):
-    async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None) -> Transcript: ...
+    async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None,
+                         kontext: str = "") -> Transcript: ...
     async def speak(self, lang: str, text: str, stimme: str = "w") -> bytes: ...
 
 
@@ -72,11 +77,16 @@ class HttpSpeech:
         self.tts_url = tts_url.rstrip("/")
         self.client = httpx2.AsyncClient(timeout=httpx2.Timeout(30.0, connect=3.0))
 
-    async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None) -> Transcript:
+    async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None,
+                         kontext: str = "") -> Transcript:
+        """kontext: Emily's last English sentence and the words being practised; helps Whisper with
+        children's accented English. Stays inside the local network like the audio."""
         t0 = time.perf_counter()
         headers = {"content-type": content_type}
         if modell:
             headers["x-modell"] = modell
+        if kontext:
+            headers["x-kontext"] = quote(kontext[:STT_KONTEXT_MAX])
         try:
             r = await self.client.post(f"{self.stt_url}/transcribe", content=audio, headers=headers)
         except Exception as e:

@@ -34,6 +34,16 @@ Wünsche des Eltern-Agents aus der Lernsimulation (er bewertete „Fortschritt e
 - „Was ich zu Hause tun kann“: drei Wörter oder eine Struktur zum Abfragen.
 - Erklärung von Baustein, Schritt und Wiederholung und Hinweis, wenn der Lehrplan der Schul-Unit vorauseilt.
 
+## Bessere Spracherkennung
+
+Die Texterkennung ist bei Kinderstimmen mit deutschem Akzent manchmal schlecht.
+
+- Erledigt: Whisper bekommt Emilys letzten englischen Satz und die geübten Wörter als `initial_prompt` (nur bei Englisch). Im Test mit Akzent-Stimme deutlich besser, ohne längere Dauer. An echten Aufnahmen beobachten.
+- Noch offen: `beam_size` 5 statt 1 prüfen und die Dauer auf dem jetzigen Rechner messen (heute 5–8 s pro Satz mit `small`).
+- Mit dem Jetson: Whisper `large-v3-turbo` auf der GPU testen. Daneben NVIDIA Parakeet oder Canary (müssen Englisch und Deutsch können). Mit echten Aufnahmen vergleichen, `p_en`/`p_de` stehen im STT-Protokoll.
+- Jetson-Technik: faster-whisper braucht dort ein selbst gebautes CTranslate2 mit CUDA. Alternativ whisper.cpp mit CUDA. Hängt vom Jetson-Modell und der JetPack-Version ab.
+- Drei Betriebsarten: ein eigenes Dockerfile für die Spracherkennung mit GPU, die Modellwahl über `STT_MODEL`, gleiche HTTP-Schnittstelle. Windows und der normale Docker-Betrieb bleiben bei `small` auf der CPU.
+
 ## Andere Sprachmodelle
 
 Bisher braucht EMILY einen Claude-API-Schlüssel von Anthropic.

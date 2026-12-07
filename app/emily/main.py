@@ -560,6 +560,22 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     def _wortliste_an() -> bool:
         return bool(app.state.config.get().get("wortliste", True))
 
+    def _stt_kontext(sess: Session) -> str:
+        """Context for the speech recognition: Emily's last English line and the words being practised.
+        Only for this local service, never logged."""
+        satz = next((ln.text for ln in reversed(sess.reply_lines) if ln.lang == "en"), "")
+        woerter: list[str] = []
+        if sess.uebung_ziel and sess.uebung_ziel.get("art") == "vokabel":
+            woerter.append(sess.uebung_ziel["inhalt"])
+        woerter += [w["en"] for w in sess.woerter[-5:]]
+        if sess.modus != "DEMO":
+            woerter += [v["en"] for v in app.state.vokabelbuch.aktiv(5)]
+        woerter = list(dict.fromkeys(w for w in woerter if w and len(w) <= 40))[:8]
+        teile = [satz] if satz else []
+        if woerter:
+            teile.append("Words: " + ", ".join(woerter) + ".")
+        return " ".join(teile)
+
     def _woerter(sess: Session | None) -> list[dict]:
         """Word list for the browser; empty if the parents switched it off."""
         return sess.woerter if sess is not None and _wortliste_an() else []
@@ -676,7 +692,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     @app.get("/api/karte")
     async def karte_api():
         """The child's map: stage of the grade, stations and a short look back (learning content only)."""
-        k = karte(app.state.lehrplan.get(), app.state.katalog, app.state.wiederholung.woerter())
+        # "Wörter in deiner Sammlung" = the child's Vokabelbuch, the same words it sees there
+        buch = app.state.vokabelbuch.liste()
+        k = karte(app.state.lehrplan.get(), app.state.katalog, len(buch["ueben"]) + len(buch["sicher"]))
         satz = "angekommen" if k["angekommen"] else "begruessung"  # what the map says when it opens
         return {**k, "satz": satz, "zeilen": [{"lang": lang, "text": t} for lang, t in KARTE_SAETZE[satz]]}
 
@@ -858,7 +876,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             if _rate_limited(sess):
                 return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
             try:
-                tr = await app.state.speech.transcribe(audio, ctype, app.state.config.get().get("stt_modell"))
+                tr = await app.state.speech.transcribe(audio, ctype, app.state.config.get().get("stt_modell"),
+                                                       kontext=_stt_kontext(sess))
             except SpeechError as e:
                 code, msg = SPEECH_ERRORS.get(e.kind, SPEECH_ERRORS["nicht_bereit"])
                 return JSONResponse({"fehler": msg}, status_code=code)

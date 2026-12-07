@@ -43,7 +43,8 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Erledigte Stationen lassen sich noch einmal üben, die aktuelle startet wie gewohnt, spätere sind nur zu sehen.
   * „Freies Training“ gehört nicht zur Reise: Der Lernweg rückt dabei nicht weiter.
   * Eine Station mit mindestens 8 Übungen, alle richtig, ist vorzeitig fertig.
-  * Nach der letzten Station kommt der **Etappen-Check**: 8 richtige Antworten hintereinander zu Wörtern und Grammatik der ganzen Etappe. Jeder Fehler beginnt die Reihe neu; der Check lässt sich so oft machen wie nötig.
+  * Nach der letzten Station kommt der **Reiserückblick**: 20 Wörter und Grammatikthemen aus der ganzen Etappe. Es zählt jeweils die letzte Antwort; ein Fehler setzt nichts zurück, der Inhalt kommt einfach wieder. Bei mindestens 95 % richtig ist die Etappe geschafft.
+  * Ohne Leistungsdruck: Das Kind sieht keine Zahlen, Reihen oder Prozente, und Emily zählt nie mit. Die Zahlen stehen im Elternbereich.
   * Danach geht die Reise zur nächsten Etappe, höchstens ein Schuljahr vor der Schule. Die Eltern stellen dafür die Klasse in der Schule ein und können den Vorsprung abschalten.
   * An der Grenze spielt das Kind die Etappe als **Extratour** auf höherer Stufe. Stellen die Eltern im neuen Schuljahr die Klasse hoch, geht die Reise weiter.
   * Frühere Etappen stehen zugeklappt auf der Karte; jede Station lässt sich einzeln wiederholen.
@@ -54,7 +55,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * **Wort antippen:** Englische Wörter in Emilys Sprechblasen (in deutschen Sätzen die «markierten») lassen sich antippen. Sie sehen aus wie normaler Text und leuchten beim Antippen kurz auf; unter der ersten Antwort steht einmalig ein Hinweis, der nach dem ersten Tipp in diesem Browser verschwindet. Ein Tipp schickt „Was heißt «wort»?“ als normale Nachricht: Emily erklärt das Wort, und es landet in der Wortliste und damit im Übungsblatt. Jeder Tipp ist eine Nachricht an Claude und zählt zur Tageszeit; solange Emily antwortet, ist Antippen gesperrt.
 * **Mein Vokabelbuch:** Jedes Wort, nach dem das Kind fragt, kommt zusätzlich in sein Vokabelbuch. Mit „+“ in der Wortliste kann es auch andere Wörter aufnehmen.
   * Die Wörter kommen öfter dran als andere: bei Wortübungen zuerst, höchstens drei pro Einheit und jedes Wort höchstens einmal am Tag. Emily benutzt sie auch ab und zu im Gespräch.
-  * Nach fünf richtigen Antworten ohne Fehler dazwischen sitzt ein Wort sicher. Dann darf das Kind es von der Liste nehmen oder wieder üben.
+  * Ein Wort sitzt, wenn es an drei verschiedenen Tagen richtig war und auch beim letzten Mal. Ein Fehler setzt nichts zurück. Dann darf das Kind es von der Liste nehmen oder wieder üben.
   * Das Kind sieht das Vokabelbuch auf der Reisekarte, die Eltern im Bericht. Es wird lokal gespeichert und ist Teil der Sicherung.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
@@ -436,7 +437,7 @@ Der Bericht wertet den Lernstand der letzten 30 Tage aus:
 * **Stufe:** die aktuelle Stufe und jeder Stufenwechsel mit Begründung.
 * **Übungen:** Erfolgsquote für Vokabeln und für Grammatik; jede Übung mit Inhalt und Ergebnis.
 * **Neue Wörter:** ob das Kind sie verstanden hat (ja / teilweise / nein), wie oft sie vorkamen und wann zuletzt. Dazu die Wörter, die zum Wiederholen vorgemerkt sind.
-* **Vokabelbuch:** die Wörter, nach denen das Kind gefragt hat, mit Stand („2 von 5 richtig“ oder „sitzt sicher“). Hier lassen sich Wörter hinzufügen, wieder zum Üben setzen und entfernen.
+* **Vokabelbuch:** die Wörter, nach denen das Kind gefragt hat, mit Stand („an 2 von 3 Tagen richtig“ oder „sitzt“). Hier lassen sich Wörter hinzufügen, wieder zum Üben setzen und entfernen.
 * **Hier braucht das Kind Hilfe:** sprachliche Bereiche (zum Beispiel „simple past“) und wiederkehrende Fehler.
 * **Sitzungen:** Dauer, Themen, Verständnis, Antwortlänge, Anteil Deutsch, Selbstkorrektur.
 
@@ -902,7 +903,7 @@ cd app
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 37 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste und Abwechslung. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 40 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste und Abwechslung. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

@@ -1,9 +1,10 @@
-"""The journey: stage check (8 right in a row, as often as needed), next stage at most one school year ahead,
-Extratour at the limit, blocks done early at 100 %, earlier stages played again."""
+"""The journey: look back on the stage (each item on its own, 95 % right at the last try, mistakes reset nothing),
+next stage at most one school year ahead, Extratour at the limit, blocks done early at 100 %, earlier stages."""
 import json
 from datetime import date
 
-from emily.lehrplan import CHECK_SERIE, EINGEBAUT, Katalog, LehrplanStore, format_lehrplan, heute_dran, pruefe_katalog
+from emily.lehrplan import (EINGEBAUT, Katalog, LehrplanStore, format_lehrplan, heute_dran, pruefe_katalog,
+                            rueckblick_stand)
 from emily.reise import karte
 
 from .conftest import eltern, start
@@ -24,8 +25,16 @@ def _am_ende(store: LehrplanStore, klasse: int = 5, schulklasse: int = 5, vorspr
     store.uebung([R, R, R])
 
 
+def _antworte(store: LehrplanStore, ergebnis: str, n: int | None = None) -> None:
+    """Answer the open items of the look back (n of them, or all), each with the same result."""
+    offen = sorted((i for i in store.get()["check"]["inhalte"] if i["stand"] != "richtig"),
+                   key=lambda i: i["stand"] is not None)  # never asked first, as on the map
+    for i in offen[:n]:
+        store.uebung([(i["art"], ergebnis)], HEUTE, {"art": i["art"], "inhalt": i["inhalt"]})
+
+
 def _check_bestehen(store: LehrplanStore) -> None:
-    store.uebung([R] * CHECK_SERIE, HEUTE)
+    _antworte(store, "richtig")
     store.weiter(HEUTE)
 
 
@@ -33,26 +42,36 @@ def test_after_the_last_block_comes_the_stage_check(tmp_path):
     store = LehrplanStore(tmp_path, KAT)
     _am_ende(store)
     pos = store.weiter(HEUTE)
-    assert pos["check"] == {"serie": 0, "fehler": 0, "sitzungen": 0, "bestanden": None}
+    c = pos["check"]
+    assert rueckblick_stand(c) == {"gesamt": 20, "richtig": 0, "gefragt": 0} and not c["bestanden"]
+    assert {i["art"] for i in c["inhalte"]} == {"vokabel", "grammatik"}
     k = karte(pos, KAT)
     check = k["stationen"][-1]
-    assert check["check"] and check["status"] == "aktuell" and check["waehlbar"]
+    assert check["check"] and check["status"] == "aktuell" and check["waehlbar"] and check["titel"] == "Reiserückblick"
+    assert "serie" not in check and "ziel" not in check  # no numbers for the child
     assert all(s["status"] == "erledigt" for s in k["stationen"][:-1])
-    assert "ETAPPEN-CHECK" in format_lehrplan(pos, KAT) and heute_dran(pos, KAT)["check"]
+    text = format_lehrplan(pos, KAT)
+    assert "REISERÜCKBLICK" in text and "zähle nie mit" in text and heute_dran(pos, KAT)["check"]
 
 
-def test_check_needs_a_full_row_and_may_be_tried_again_and_again(tmp_path):
+def test_look_back_counts_each_item_and_mistakes_reset_nothing(tmp_path):
     store = LehrplanStore(tmp_path, KAT)
     _am_ende(store)
     store.weiter(HEUTE)
-    store.uebung([R] * (CHECK_SERIE - 1) + [F], HEUTE)  # 7 right, then one wrong: the row starts again
-    pos = store.get()
-    assert pos["check"]["serie"] == 0 and pos["check"]["fehler"] == 1 and not pos["check"]["bestanden"]
-    store.weiter(HEUTE)  # another session, still at the check
+    _antworte(store, "richtig", 17)
+    _antworte(store, "falsch", 2)
+    _antworte(store, "teilweise", 1)  # partly right is not right
+    c = store.get()["check"]
+    assert rueckblick_stand(c) == {"gesamt": 20, "richtig": 17, "gefragt": 20} and not c["bestanden"]
+    offen = heute_dran(store.get(), KAT)
+    assert len(offen["woerter"]) + len(offen["grammatik"]) == 3  # only what is still open comes again
+    store.weiter(HEUTE)  # another session, still looking back
     assert store.get()["klasse"] == 5
-    store.uebung([("grammatik", "teilweise")], HEUTE)  # partly right is not 100 %
-    assert store.get()["check"]["serie"] == 0
-    _check_bestehen(store)
+    store.uebung([R], HEUTE)  # a result without an item of the look back counts for nothing
+    assert rueckblick_stand(store.get()["check"])["richtig"] == 17
+    _antworte(store, "richtig", 2)  # 19 of 20: 95 %
+    assert store.get()["check"]["bestanden"]
+    store.weiter(HEUTE)
     pos = store.get()
     assert pos["klasse"] == 6 and pos["baustein"] == 0 and pos["check"] is None  # one year ahead: allowed
     assert pos["angekommen"] == 5 and pos["geschafft"] == {"5": HEUTE.isoformat()}
@@ -130,9 +149,10 @@ def test_stage_check_exercises_recall_the_whole_stage(env):
         client.post("/api/chat", json={"text": t})
     hinweis = fake.calls[-1][0][1]["text"]
     assert "UEBUNG_FAELLIG" in hinweis and "WIEDERHOLUNG" in hinweis and "NEUES Wort" not in hinweis
+    assert "nie mitzählen" in hinweis
     fake.replies = ["EN: Yes, well done!\nMETA: UEBUNG VOKABEL RICHTIG"]
     client.post("/api/chat", json={"text": "cat"})
-    assert store.get()["check"]["serie"] == 1
+    assert rueckblick_stand(store.get()["check"])["richtig"] == 1
 
 
 def test_arrival_is_shown_once_and_the_parents_see_the_journey(env):

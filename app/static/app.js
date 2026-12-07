@@ -575,11 +575,11 @@ function station(s) {
   titel.textContent = s.titel;
   const zusatz = document.createElement("small");
   if (s.check) {
-    // The stage check: right answers in a row on the whole stage, as often as needed, then the journey goes on.
+    // The look back on the whole stage: no numbers or rows for the child (no pressure).
     zusatz.textContent = s.status === "aktuell"
       ? (s.bestanden ? "Geschafft! Nach dieser Einheit geht die Reise weiter."
-        : `${s.serie} von ${s.ziel} richtig hintereinander`)
-      : s.status === "erledigt" ? "Geschafft" : `Nach der letzten Station: ${s.ziel} richtig hintereinander`;
+        : "Wir schauen zurück auf die ganze Etappe. Was noch nicht klappt, kommt einfach wieder.")
+      : s.status === "erledigt" ? "Geschafft" : "Nach der letzten Station schauen wir zurück";
   } else {
     zusatz.textContent = s.status === "aktuell" ? (s.wiederholung ? "Wiederholung, hier geht es los" : "Hier geht es weiter")
       : s.status === "erledigt" ? "Noch einmal üben" : "Kommt noch";
@@ -656,8 +656,8 @@ function zeigeFrueher(etappen) {
   document.getElementById("frueher").hidden = etappen.length === 0;
 }
 
-// "Mein Vokabelbuch": words the child asked about. Plain list, no points: "2 von 5" is learning progress.
-function vokabelEintrag(w, sicher, noetig) {
+// "Mein Vokabelbuch": words the child asked about. Plain list: no points, no counts (no pressure).
+function vokabelEintrag(w, sicher) {
   const li = document.createElement("li");
   const en = document.createElement("span");
   en.className = "vb-en"; en.lang = "en-GB"; en.textContent = w.en;
@@ -676,10 +676,6 @@ function vokabelEintrag(w, sicher, noetig) {
       });
       li.appendChild(b);
     }
-  } else {
-    const stand = document.createElement("small");
-    stand.textContent = `${w.folge} von ${noetig} richtig`;
-    li.appendChild(stand);
   }
   return li;
 }
@@ -690,8 +686,8 @@ function zeigeVokabelbuch(vb) {
   document.getElementById("vb-leer").hidden = n > 0;
   document.getElementById("vb-ueben-titel").hidden = !vb.ueben.length;
   document.getElementById("vb-sicher-titel").hidden = !vb.sicher.length;
-  document.getElementById("vb-ueben").replaceChildren(...vb.ueben.map((w) => vokabelEintrag(w, false, vb.noetig)));
-  document.getElementById("vb-sicher").replaceChildren(...vb.sicher.map((w) => vokabelEintrag(w, true, vb.noetig)));
+  document.getElementById("vb-ueben").replaceChildren(...vb.ueben.map((w) => vokabelEintrag(w, false)));
+  document.getElementById("vb-sicher").replaceChildren(...vb.sicher.map((w) => vokabelEintrag(w, true)));
 }
 
 async function ladeVokabelbuch() {

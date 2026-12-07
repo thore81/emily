@@ -389,7 +389,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         andere = "grammatik" if art == "vokabel" else "vokabel"
         ziel = None
         if (heute or {}).get("check"):
-            # Stage check: recall across the whole stage (known items too), nothing else in between.
+            # Look back at the end of a stage: its open items from memory (known ones too), nothing else between.
             vorrat = {"vokabel": heute.get("woerter", []), "grammatik": heute.get("grammatik", [])}
             for a in (art, andere):
                 kandidat = next((x for x in vorrat[a] if WiederholStore._key(a, x) not in sess.geuebt), None)
@@ -526,7 +526,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             app.state.counters.add(parsed.meta - {"schutz"})
             app.state.uebungen.add(uebungen)
             if not sess.frei:
-                app.state.lehrplan.uebung(uebungen, today(s.tz))
+                app.state.lehrplan.uebung(uebungen, today(s.tz), sess.uebung_ziel)
             ziel = sess.uebung_ziel
             if uebungen and ziel:
                 app.state.wiederholung.ergebnis(ziel["art"], ziel["inhalt"], uebungen[0][1])

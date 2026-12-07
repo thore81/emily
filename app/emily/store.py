@@ -568,18 +568,28 @@ class SprechStore:
             _write(self.path, dict(sorted(clean.items())[-self.KEEP_DAYS:]))
 
 
-VOKABELBUCH_SICHER = 5  # error-free checks until a word sits securely
+VOKABELBUCH_TAGE = 3  # a word sits securely when it was right on this many different days (and the last time)
 VOKABELBUCH_MAX = 150
+
+
+def _alt(e: dict) -> dict:
+    """Entries from before the days rule counted right answers in a row ("folge"); checks were at most once a
+    day, so they become days."""
+    if "tage" not in e:
+        e["tage"] = min(_count(e.pop("folge", 0)), VOKABELBUCH_TAGE)
+        e["richtig_am"] = e.get("zuletzt") if e.get("letztes") == "richtig" else None
+    e["tage"] = _count(e.get("tage", 0))
+    return e
 
 
 class VokabelbuchStore:
     """"Mein Vokabelbuch": words the child asked about (vokabelbuch.json).
 
     They are checked more often than other words, at most once a day each (spacing), until they sit securely:
-    VOKABELBUCH_SICHER right answers since the last wrong one ("teilweise" neither counts nor resets). A secure
-    word may be taken off the list; any word may be put back at any time. Only learning content, never
-    conversation content. {"aunt": {"en", "de", "seit", "folge", "richtig", "falsch", "sicher", "zuletzt",
-    "letztes"}}.
+    right on VOKABELBUCH_TAGE different days and right the last time. A wrong answer resets nothing (no pressure):
+    the word only comes again. A secure word may be taken off the list; any word may be put back at any time.
+    Only learning content, never conversation content. {"aunt": {"en", "de", "seit", "tage", "richtig_am",
+    "richtig", "falsch", "sicher", "zuletzt", "letztes"}}.
     """
 
     def __init__(self, data_dir: Path, tz: ZoneInfo):
@@ -616,10 +626,10 @@ class VokabelbuchStore:
             data = self._data()
             e = data.get(self._key(en))
             if e is None:
-                data[self._key(en)] = {"en": en, "de": de, "seit": heute, "folge": 0, "richtig": 0, "falsch": 0,
-                                       "sicher": False, "zuletzt": None, "letztes": None}
+                data[self._key(en)] = {"en": en, "de": de, "seit": heute, "tage": 0, "richtig_am": None,
+                                       "richtig": 0, "falsch": 0, "sicher": False, "zuletzt": None, "letztes": None}
             else:
-                e.update({"de": e.get("de") or de, "sicher": False, "folge": 0} if e.get("sicher") else
+                e.update({"de": e.get("de") or de, "sicher": False, "tage": 0} if e.get("sicher") else
                          {"de": e.get("de") or de})
             self._save(data)
         return True
@@ -631,7 +641,7 @@ class VokabelbuchStore:
             e = data.get(self._key(en))
             if e is None:
                 return False
-            e.update(sicher=False, folge=0)
+            e.update(sicher=False, tage=0)
             self._save(data)
         return True
 
@@ -653,15 +663,18 @@ class VokabelbuchStore:
             e = data.get(self._key(en))
             if e is None or ergebnis not in UEBUNG_ERGEBNISSE:
                 return
+            heute = today(self.tz).isoformat()
+            _alt(e)
             if ergebnis == "richtig":
                 e["richtig"] += 1
-                e["folge"] += 1
-                if e["folge"] >= VOKABELBUCH_SICHER:
+                if e.get("richtig_am") != heute:  # one day counts once
+                    e["tage"] += 1
+                    e["richtig_am"] = heute
+                if e["tage"] >= VOKABELBUCH_TAGE:
                     e["sicher"] = True
             elif ergebnis == "falsch":
-                e["falsch"] += 1
-                e["folge"] = 0
-            e["zuletzt"] = today(self.tz).isoformat()
+                e["falsch"] += 1  # nothing is reset: the word simply comes again
+            e["zuletzt"] = heute
             e["letztes"] = ergebnis
             self._save(data)
 
@@ -672,7 +685,7 @@ class VokabelbuchStore:
         ausser = ausser or set()
         offen = [v for k, v in self._data().items() if not v.get("sicher") and k not in ausser
                  and (v.get("zuletzt") != heute or v.get("letztes") == "falsch")]
-        offen.sort(key=lambda v: (v.get("folge", 0), v.get("zuletzt") or "", v.get("seit") or ""))
+        offen.sort(key=lambda v: (_alt(v)["tage"], v.get("zuletzt") or "", v.get("seit") or ""))
         return {"en": offen[0]["en"], "de": offen[0]["de"]} if offen else None
 
     def aktiv(self, n: int = 6) -> list[dict]:
@@ -684,11 +697,11 @@ class VokabelbuchStore:
     def liste(self) -> dict:
         """For the child and the parents: words to practise and words that sit securely."""
         data = sorted(self._data().values(), key=lambda v: (v.get("seit") or "", v["en"].lower()), reverse=True)
-        eintrag = lambda v: {"en": v["en"], "de": v["de"], "seit": v.get("seit"), "folge": v.get("folge", 0),
+        eintrag = lambda v: {"en": v["en"], "de": v["de"], "seit": v.get("seit"), "tage": _alt(v)["tage"],
                              "richtig": v.get("richtig", 0), "falsch": v.get("falsch", 0)}
         return {"ueben": [eintrag(v) for v in data if not v.get("sicher")],
                 "sicher": [eintrag(v) for v in data if v.get("sicher")],
-                "noetig": VOKABELBUCH_SICHER}
+                "noetig": VOKABELBUCH_TAGE}
 
     def all(self) -> dict:
         return self._data()
@@ -702,11 +715,12 @@ class VokabelbuchStore:
             en, de = self._sauber(v.get("en")), self._sauber(v.get("de"))
             if not en or not de:
                 continue
-            folge = min(_count(v.get("folge", 0)), VOKABELBUCH_SICHER)
+            tage = min(_alt(dict(v))["tage"], VOKABELBUCH_TAGE)
             clean[self._key(en)] = {
                 "en": en, "de": de, "seit": v.get("seit") if _is_day(v.get("seit")) else None,
-                "folge": folge, "richtig": _count(v.get("richtig", 0)), "falsch": _count(v.get("falsch", 0)),
-                "sicher": bool(v.get("sicher")) or folge >= VOKABELBUCH_SICHER,
+                "tage": tage, "richtig_am": v.get("richtig_am") if _is_day(v.get("richtig_am")) else None,
+                "richtig": _count(v.get("richtig", 0)), "falsch": _count(v.get("falsch", 0)),
+                "sicher": bool(v.get("sicher")) or tage >= VOKABELBUCH_TAGE,
                 "zuletzt": v.get("zuletzt") if _is_day(v.get("zuletzt")) else None,
                 "letztes": v.get("letztes") if v.get("letztes") in UEBUNG_ERGEBNISSE else None}
         with _lock:

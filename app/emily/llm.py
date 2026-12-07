@@ -45,7 +45,7 @@ def _uebung_hinweis(ziel: dict) -> str:
         # Recall of a known word (repetition, stage check, Vokabelbuch) in a fixed form: small models otherwise
         # added a second question or gave the word away in the bridge (behaviour test, app/evals).
         wer = {"vokabelbuch": "aus dem Vokabelbuch des Kindes (es hat selbst danach gefragt)",
-               "check": "im Etappen-Check (kein Wort von Test oder Prüfung)"}.get(ziel.get("quelle"), "")
+               "check": "im Reiserückblick auf die Etappe (kein Wort von Test oder Prüfung, nie mitzählen)"}.get(ziel.get("quelle"), "")
         de = ziel.get("de") or f"<deutsches Wort für {inhalt}>"
         return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a): "
                 f"WIEDERHOLUNG des Wortes \"{inhalt}\" {wer}".rstrip() + ". So sieht deine Antwort aus: eine kurze "

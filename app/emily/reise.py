@@ -87,19 +87,18 @@ def format_reise(klasse: int, reise: dict | None = None) -> str:
     return "\n".join(teile)
 
 
-CHECK_TITEL = "Etappen-Check"
+CHECK_TITEL = "Reiserückblick"
 
 
 def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> dict:
     """What the child's map shows: the stage of the journey, its stations (course blocks and, after the last
-    one, the stage check), earlier stages and a short look back.
+    one, the look back on the whole stage), earlier stages and a short look back on the last session.
 
     Only learning content, never conversation content. Done stations can be played again (repetition), the
     station the course is at starts as usual; later stations are only shown (no locks, no rewards but the
-    journey itself: passing the stage check opens the next stage, at most one school year ahead).
+    journey itself: the look back on the stage opens the next stage, at most one school year ahead). No numbers,
+    rows or percentages for the child (no pressure); the parents see them.
     """
-    from .lehrplan import CHECK_SERIE  # lehrplan imports nothing from here; kept local all the same
-
     klasse = pos.get("klasse", 5)
     e = etappe(klasse, reise)
     aktiv_lp = bool(pos.get("aktiv"))
@@ -125,7 +124,6 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
         stationen.append({"nr": len(liste), "titel": CHECK_TITEL, "check": True,
                           "status": "aktuell" if im_check else ("erledigt" if geschafft else "kommt"),
                           "wiederholung": False, "waehlbar": im_check,
-                          "serie": (check or {}).get("serie", 0), "ziel": CHECK_SERIE,
                           "bestanden": bool((check or {}).get("bestanden"))})
     # earlier stages of the school type: each station can be played once more
     erlaubt = katalog.schulformen.get(pos.get("schulform"), {}).get("klassen", [])

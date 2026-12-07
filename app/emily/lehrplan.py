@@ -10,9 +10,12 @@ sessions, last date, date completed, number of repetitions and exercise results.
 block again as a repetition; after it the course returns to the current block on its own.
 
 The journey (Reisekarte): "klasse" is the stage the child travels in, "schulklasse" the grade at school (set by
-the parents). After the last block of a stage comes the stage check: CHECK_SERIE right answers in a row on the
-whole stage, as often as needed. Passed, the journey goes on to the next stage, at most one school year ahead
-(the parents may switch the lead off); at that limit the stage is played again on a higher level (Extratour).
+the parents). After the last block of a stage comes the look back (Reiserückblick, internally "check"): a fixed
+set of words and grammar from the whole stage, each asked from memory. Each item counts on its own and only its
+last result counts: a mistake resets nothing, the item simply comes again, as often as needed. When at least
+RUECKBLICK_QUOTE of the items were right the last time, the journey goes on to the next stage, at most one
+school year ahead (the parents may switch the lead off); at that limit the stage is played again on a higher
+level (Extratour). The child never sees numbers or rows; the parents do.
 """
 from __future__ import annotations
 
@@ -28,7 +31,9 @@ FORMAT = "emily-lehrplaene"
 EINGEBAUT = Path(__file__).resolve().parent / "lehrplaene.json"
 _DATUM = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ERGEBNISSE = ("richtig", "teilweise", "falsch")
-CHECK_SERIE = 8  # stage check: right answers in a row (100 %), any other result starts the row again
+RUECKBLICK_WOERTER = 14  # look back at the end of a stage: words from all its blocks ...
+RUECKBLICK_GRAMMATIK = 6  # ... and grammar topics
+RUECKBLICK_QUOTE = 0.95  # share of items right at their last try; with 20 items one may still be open
 VORZIEHEN_MIN = 8  # a block with at least this many exercises, all right, is done before its last starters
 
 
@@ -198,11 +203,42 @@ def bereinige_fortschritt(roh) -> dict:
     return out
 
 
-def _check_sauber(c) -> dict | None:
+def rueckblick_inhalte(katalog: "Katalog", klasse: int) -> list[dict]:
+    """The items of the look back: words taken in turn from every block, grammar spread over the stage."""
+    liste = katalog.bausteine(klasse)
+    woerter, j = [], 0
+    while len(woerter) < RUECKBLICK_WOERTER and any(j < len(b["wortschatz"]) for b in liste):
+        for b in liste:
+            if j < len(b["wortschatz"]) and b["wortschatz"][j] not in woerter and len(woerter) < RUECKBLICK_WOERTER:
+                woerter.append(b["wortschatz"][j])
+        j += 1
+    alle = list(dict.fromkeys(g for b in liste for g in b["grammatik"][:1]))
+    n = min(RUECKBLICK_GRAMMATIK, len(alle))
+    grammatik = [alle[round(i * (len(alle) - 1) / max(n - 1, 1))] for i in range(n)] if n else []
+    return ([{"art": "vokabel", "inhalt": w, "stand": None} for w in woerter]
+            + [{"art": "grammatik", "inhalt": g, "stand": None} for g in dict.fromkeys(grammatik)])
+
+
+def rueckblick_stand(c: dict) -> dict:
+    """Counts for the parents: items in all, right at their last try, asked at least once."""
+    inh = c.get("inhalte") or []
+    return {"gesamt": len(inh), "richtig": sum(i["stand"] == "richtig" for i in inh),
+            "gefragt": sum(i["stand"] is not None for i in inh)}
+
+
+def _check_sauber(c, katalog: "Katalog", klasse: int) -> dict | None:
     if not isinstance(c, dict):
         return None
-    return {"serie": min(_zahl(c.get("serie")), CHECK_SERIE), "fehler": _zahl(c.get("fehler")),
-            "sitzungen": _zahl(c.get("sitzungen")), "bestanden": _datum_oder_none(c.get("bestanden"))}
+    inhalte = rueckblick_inhalte(katalog, klasse)
+    alt = {(i.get("art"), i.get("inhalt")): i.get("stand") for i in c.get("inhalte") or [] if isinstance(i, dict)}
+    for i in inhalte:  # older files (a row of right answers) start the look back afresh
+        i["stand"] = alt.get((i["art"], i["inhalt"])) if alt.get((i["art"], i["inhalt"])) in ERGEBNISSE else None
+    return {"inhalte": inhalte, "sitzungen": _zahl(c.get("sitzungen")),
+            "bestanden": _datum_oder_none(c.get("bestanden"))}
+
+
+def _neuer_check(katalog: "Katalog", klasse: int) -> dict:
+    return {"inhalte": rueckblick_inhalte(katalog, klasse), "sitzungen": 0, "bestanden": None}
 
 
 class LehrplanStore:
@@ -243,7 +279,7 @@ class LehrplanStore:
         sk = data.get("schulklasse")
         out["schulklasse"] = sk if isinstance(sk, int) and not isinstance(sk, bool) and 1 <= sk <= 13 else out["klasse"]
         out["vorsprung"] = data["vorsprung"] if isinstance(data.get("vorsprung"), bool) else True
-        out["check"] = _check_sauber(data.get("check"))
+        out["check"] = _check_sauber(data.get("check"), kat, out["klasse"])
         out["extratour"] = data.get("extratour") is True and out["check"] is None
         an = data.get("angekommen")
         out["angekommen"] = an if an in kat.klassen and an < out["klasse"] else None
@@ -392,15 +428,15 @@ class LehrplanStore:
             elif pos["extratour"]:
                 pos["baustein"] = 0
             else:
-                pos["check"] = {"serie": 0, "fehler": 0, "sitzungen": 0, "bestanden": None}
+                pos["check"] = _neuer_check(self.katalog, pos["klasse"])
         else:
             pos["schritt"] = schritt
         self.save(pos)
         return self.get()
 
-    def uebung(self, ergebnisse: list[tuple[str, str]], tag: date | None = None) -> None:
-        """Exercise results of the child count for the block practised right now, or for the stage check:
-        a right answer adds to the row, anything else starts it again (it may be tried as often as needed)."""
+    def uebung(self, ergebnisse: list[tuple[str, str]], tag: date | None = None, ziel: dict | None = None) -> None:
+        """Exercise results of the child count for the block practised right now, or for the look back at the
+        end of a stage: there the item asked (ziel) keeps its last result; nothing else is reset."""
         ergebnisse = [e for _, e in ergebnisse if e in ERGEBNISSE]
         if not ergebnisse:
             return
@@ -409,16 +445,14 @@ class LehrplanStore:
             return
         if self.im_check(pos):
             c = pos["check"]
-            for x in ergebnisse:
-                if c["bestanden"]:
-                    break
-                if x == "richtig":
-                    c["serie"] += 1
-                else:
-                    c["serie"] = 0
-                    c["fehler"] += 1
-                if c["serie"] >= CHECK_SERIE:
-                    c["bestanden"] = (tag or date.today()).isoformat()  # the journey goes on after the session
+            item = next((i for i in c["inhalte"] if ziel and (i["art"], i["inhalt"]) == (ziel.get("art"),
+                                                                                        ziel.get("inhalt"))), None)
+            if item is None or c["bestanden"]:
+                return
+            item["stand"] = ergebnisse[0]
+            st = rueckblick_stand(c)
+            if st["gesamt"] and st["richtig"] >= st["gesamt"] * RUECKBLICK_QUOTE - 1e-9:
+                c["bestanden"] = (tag or date.today()).isoformat()  # the journey goes on after the session
             self.save(pos)
             return
         idx, _, wdh = self.aktiver_baustein(pos)
@@ -433,17 +467,17 @@ class LehrplanStore:
 # Prompt text (section 14)
 
 def _check_inhalt(pos: dict, katalog: Katalog) -> dict:
-    """Stage check: topics, words and grammar from all blocks of the stage, a different part each session."""
+    """Look back: topics from all blocks of the stage (a different pair each session) and the items still open,
+    those never asked first."""
     liste = katalog.bausteine(pos.get("klasse", 5))
-    n = (pos.get("check") or {}).get("sitzungen", 0)
+    c = pos.get("check") or {}
+    n = c.get("sitzungen", 0)
     anlaesse = [b["anlaesse"][0] for b in liste]
-    woerter = [w for b in liste for w in b["wortschatz"][:4]]
-    grammatik = [g for b in liste for g in b["grammatik"][:1]]
-
-    def dreh(xs: list, k: int) -> list:
-        return xs[(n * k) % len(xs):] + xs[:(n * k) % len(xs)] if xs else xs
-    return {"anlaesse": dreh(anlaesse, 2)[:2], "woerter": dreh(woerter, 7)[:12], "grammatik": dreh(grammatik, 3)[:4],
-            "check": True}
+    start = (n * 2) % len(anlaesse) if anlaesse else 0
+    offen = sorted((i for i in c.get("inhalte") or [] if i["stand"] != "richtig"), key=lambda i: i["stand"] is not None)
+    return {"anlaesse": (anlaesse[start:] + anlaesse[:start])[:2],
+            "woerter": [i["inhalt"] for i in offen if i["art"] == "vokabel"],
+            "grammatik": [i["inhalt"] for i in offen if i["art"] == "grammatik"], "check": True}
 
 
 def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
@@ -456,13 +490,14 @@ def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
     if pos.get("check") is not None and not w:
         c = _check_inhalt(pos, katalog)
         teile += [
-            f"ETAPPEN-CHECK: Das Kind hat alle {len(liste)} Bausteine dieser Etappe geschafft. Heute fragen die "
-            "Übungen gemischt Wörter und Grammatik aus der ganzen Etappe ab, aus dem Gedächtnis, ohne die Lösung "
-            "vorher zu nennen. Es ist eine Station der Reise, keine Prüfung: kein Druck, keine Noten, kein Wort "
-            "von bestehen oder durchfallen.",
+            f"REISERÜCKBLICK: Das Kind hat alle {len(liste)} Bausteine dieser Etappe geschafft und schaut mit dir "
+            "auf die ganze Etappe zurück. Die Übungen fragen gemischt Wörter und Grammatik der Etappe ab, aus dem "
+            "Gedächtnis, ohne die Lösung vorher zu nennen. Kein Druck: keine Prüfung, keine Noten, kein Wort von "
+            "bestehen, durchfallen oder Punkten, und zähle nie mit (nicht „noch zwei“, nicht „drei richtig“). "
+            "Was noch nicht klappt, kommt einfach später noch einmal.",
             "Gesprächsthemen heute: " + " | ".join(c["anlaesse"]),
-            "Wortschatz der Etappe: " + ", ".join(c["woerter"]),
-            "Grammatik der Etappe: " + "; ".join(c["grammatik"]),
+            "Wortschatz der Etappe: " + ", ".join(c["woerter"][:12]),
+            "Grammatik der Etappe: " + "; ".join(c["grammatik"][:4]),
         ]
         return "\n".join(teile)
     wliste = katalog.bausteine(w["klasse"]) if w else liste

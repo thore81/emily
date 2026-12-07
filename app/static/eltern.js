@@ -391,7 +391,7 @@ function zeigeVokabelbuch(vb) {
   tbody.replaceChildren();
   const zeile = (w, sicher) => {
     const tr = document.createElement("tr");
-    for (const t of [w.en, w.de, sicher ? "sitzt sicher" : `${w.folge} von ${vb.noetig} richtig`]) {
+    for (const t of [w.en, w.de, sicher ? "sitzt" : `an ${w.tage} von ${vb.noetig} Tagen richtig`]) {
       const td = document.createElement("td"); td.textContent = t; tr.appendChild(td);
     }
     const td = document.createElement("td");
@@ -516,6 +516,17 @@ function fuelleKlassen(schulform, klasse) {
   const ks = lehrplan.schulformen[schulform].klassen;
   for (const k of ks) sel.append(new Option(`Klasse ${k}`, String(k)));
   sel.value = String(ks.includes(klasse) ? klasse : ks[0]);
+}
+
+// Look back at the end of a stage: the numbers are for the parents only, the child sees none.
+function rueckblickText(c) {
+  const inh = c.inhalte || [];
+  const richtig = inh.filter((i) => i.stand === "richtig").length;
+  const gefragt = inh.filter((i) => i.stand !== null).length;
+  const offen = inh.filter((i) => i.stand !== null && i.stand !== "richtig").map((i) => i.inhalt);
+  return c.bestanden ? "Geschafft, nach dieser Sitzung geht die Reise weiter."
+    : `${richtig} von ${inh.length} Inhalten richtig, ${inh.length - gefragt} noch nicht gefragt`
+      + (offen.length ? `; kommt noch einmal: ${offen.slice(0, 6).join(", ")}.` : ".");
 }
 
 function fuelleSchulklassen(schulform, schulklasse) {
@@ -757,13 +768,13 @@ function zeigeLehrplanDaten(d) {
   const s0 = w ? w.schritt : d.schritt;
   const heute = b.anlaesse.slice(s0, s0 + 2).join(" · ");
   $("lp-stand").textContent = !d.aktiv ? "Der Lehrplan ist aus. Die Figur wählt Themen aus ihrer allgemeinen Themenliste."
-    : d.check && !w ? `Nächste Sitzung: Etappen-Check für Klasse ${d.klasse} (${d.check.serie} von 8 richtig hintereinander${d.check.bestanden ? ", geschafft" : ""}).`
+    : d.check && !w ? `Nächste Sitzung: Reiserückblick auf Etappe ${d.klasse}. ${rueckblickText(d.check)}`
     : `Nächste Sitzung: ${d.schulformen[d.schulform].name}, Klasse ${d.klasse}, ${w ? `Wiederholung${w.klasse !== d.klasse ? ` aus Etappe ${w.klasse}` : ""} von ` : ""}Baustein ${(w ? w.baustein : d.baustein) + 1}, „${b.titel}“: ${heute}`;
   const reise = [];
   if (d.aktiv && d.klasse > d.schulklasse) reise.push(`Die Reise ist ${d.klasse - d.schulklasse} Schuljahr vor der Schule.`);
   if (d.aktiv && d.extratour) reise.push("Etappe geschafft: Extratour auf höherer Stufe.");
   const geschafft = Object.entries(d.geschafft || {}).map(([k, t]) => `Klasse ${k} am ${datumLang(t)}`);
-  if (geschafft.length) reise.push(`Etappen-Check geschafft: ${geschafft.join(", ")}.`);
+  if (geschafft.length) reise.push(`Reiserückblick geschafft: ${geschafft.join(", ")}.`);
   $("lp-reise").textContent = reise.join(" ");
   zeigeUpdateBereich();
   zeigeRoadmap();

@@ -1,7 +1,7 @@
-"""Mein Vokabelbuch: words the child asked about come up more often until they sit securely (5 right in a row)."""
+"""Mein Vokabelbuch: words the child asked about come up more often until they sit (right on 3 different days)."""
 from zoneinfo import ZoneInfo
 
-from emily.store import VOKABELBUCH_SICHER, VokabelbuchStore
+from emily.store import VOKABELBUCH_TAGE, VokabelbuchStore
 
 from .conftest import eltern, start
 
@@ -9,36 +9,44 @@ TZ = ZoneInfo("Europe/Berlin")
 
 
 def _gestern(vb: VokabelbuchStore, en: str) -> None:
-    """Pretend the last check was yesterday (one check a day)."""
+    """Pretend the last check was on an earlier day (one check a day, one day counts once)."""
     data = vb.all()
     data[en]["zuletzt"] = "2000-01-01"
+    if data[en].get("richtig_am"):
+        data[en]["richtig_am"] = "2000-01-01"
     vb.replace(data)
 
 
-def test_five_right_in_a_row_make_a_word_secure(tmp_path):
+def test_right_on_three_days_makes_a_word_sit_and_mistakes_reset_nothing(tmp_path):
     vb = VokabelbuchStore(tmp_path, TZ)
     assert vb.aufnehmen("butterfly", "Schmetterling")
-    for i in range(VOKABELBUCH_SICHER):
+    for i in range(VOKABELBUCH_TAGE):
         assert vb.dran() == {"en": "butterfly", "de": "Schmetterling"}
         vb.ergebnis("butterfly", "richtig")
         assert vb.dran() is None  # once a day only
-        if i == 2:  # a wrong answer starts again; "teilweise" neither counts nor resets
+        if i == 1:  # a wrong or half right answer resets nothing: the word only comes again
             _gestern(vb, "butterfly")
+            vb.ergebnis("butterfly", "falsch")
             vb.ergebnis("butterfly", "teilweise")
-            assert vb.liste()["ueben"][0]["folge"] == 3
+            assert vb.liste()["ueben"][0]["tage"] == 2
         _gestern(vb, "butterfly")
     liste = vb.liste()
     assert liste["ueben"] == [] and liste["sicher"][0]["en"] == "butterfly"
     assert vb.dran() is None  # secure words are not checked any more
 
 
-def test_a_wrong_answer_resets_and_may_come_again_today(tmp_path):
+def test_a_wrong_answer_may_come_again_today_but_a_day_counts_once(tmp_path):
     vb = VokabelbuchStore(tmp_path, TZ)
     vb.aufnehmen("aunt", "Tante")
     vb.ergebnis("aunt", "richtig")
     _gestern(vb, "aunt")
     vb.ergebnis("aunt", "falsch")
-    assert vb.liste()["ueben"][0]["folge"] == 0
+    assert vb.liste()["ueben"][0]["tage"] == 1
+    assert vb.dran()["en"] == "aunt"
+    vb.ergebnis("aunt", "richtig")
+    vb.ergebnis("aunt", "richtig")
+    assert vb.liste()["ueben"][0]["tage"] == 2  # today counts once
+    vb.ergebnis("aunt", "falsch")
     assert vb.dran()["en"] == "aunt"
     assert vb.dran(ausser={"aunt"}) is None  # but not twice in a row in the same session
 
@@ -48,10 +56,10 @@ def test_child_removes_only_secure_words_and_may_put_them_back(tmp_path):
     vb.aufnehmen("aunt", "Tante")
     assert not vb.entfernen("aunt")  # still practising
     data = vb.all()
-    data["aunt"]["folge"] = VOKABELBUCH_SICHER
+    data["aunt"]["tage"] = VOKABELBUCH_TAGE
     vb.replace(data)  # import makes it secure
     assert vb.liste()["sicher"]
-    assert vb.wieder("aunt") and vb.liste()["ueben"][0]["folge"] == 0
+    assert vb.wieder("aunt") and vb.liste()["ueben"][0]["tage"] == 0
     assert vb.entfernen("aunt", eltern=True) and vb.liste()["ueben"] == []
 
 
@@ -79,7 +87,7 @@ def test_word_question_fills_the_vokabelbuch_and_comes_back_as_exercise(env):
     assert "Vokabelbuch des Kindes" in hinweis and "butterfly" in hinweis
     fake.replies = ["EN: Yes, butterfly! Well done.\nMETA: UEBUNG VOKABEL RICHTIG"]
     client.post("/api/chat", json={"text": "butterfly"})
-    assert app.state.vokabelbuch.liste()["ueben"][0]["folge"] == 1
+    assert app.state.vokabelbuch.liste()["ueben"][0]["tage"] == 1
 
 
 def test_words_are_woven_in_as_a_light_hint(env):
@@ -126,3 +134,13 @@ def test_parent_endpoints_and_backup(env):
     assert client.post("/api/eltern/vokabelbuch/entfernen", json={"en": "aunt"}).json()["ueben"] == []
     assert client.post("/api/eltern/sicherung", json=sicherung).status_code == 200
     assert client.get("/api/eltern/vokabelbuch").json()["ueben"][0]["en"] == "aunt"
+
+
+def test_older_entries_turn_their_row_into_days(tmp_path):
+    vb = VokabelbuchStore(tmp_path, TZ)
+    (tmp_path / "vokabelbuch.json").write_text(
+        '{"aunt": {"en": "aunt", "de": "Tante", "seit": "2026-12-01", "folge": 2, "richtig": 2, "falsch": 0, '
+        '"sicher": false, "zuletzt": "2026-12-05", "letztes": "richtig"}}', encoding="utf-8")
+    assert vb.liste()["ueben"][0]["tage"] == 2
+    vb.ergebnis("aunt", "richtig")
+    assert vb.liste()["sicher"][0]["en"] == "aunt"

@@ -1,0 +1,46 @@
+"""Listen to one word of the Vokabelbuch and say it: speech output and recognition only, no Claude, no points."""
+from emily.aussprache import GUT, NOCHMAL, klingt_wie
+
+WEBM = {"content-type": "audio/webm"}
+
+
+def test_recognised_word_counts_small_slips_too():
+    assert klingt_wie("Yesterday.", "yesterday")
+    assert klingt_wie("I said grandma", "grandma")
+    assert klingt_wie("color", "colour")
+    assert klingt_wie("visit", "to visit")
+    assert not klingt_wie("Yes, the day.", "yesterday")
+    assert not klingt_wie("dog", "cat")
+    assert not klingt_wie("", "cat")
+
+
+def test_listen_only_to_words_of_the_vokabelbuch(env):
+    client, fake, app = env
+    app.state.vokabelbuch.aufnehmen("yesterday", "gestern")
+    r = client.get("/api/vokabel/ton", params={"en": "Yesterday"})
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/wav"
+    assert app.state.speech.spoken[-1] == ("en", "yesterday")
+    assert client.get("/api/vokabel/ton", params={"en": "Say something rude"}).status_code == 404
+    assert len(app.state.speech.spoken) == 1
+
+
+def test_say_a_word_gets_a_friendly_fixed_sentence(env):
+    client, fake, app = env
+    app.state.vokabelbuch.aufnehmen("yesterday", "gestern")
+    vorher = app.state.vokabelbuch.liste()
+    app.state.speech.transcript = "Yesterday."
+    r = client.post("/api/vokabel/sprechen", params={"en": "yesterday"}, content=b"x", headers=WEBM)
+    assert r.status_code == 200 and r.json()["gut"] and r.json()["satz"] == GUT
+    assert app.state.speech.sprache == "en"  # one English word: no language detection
+    assert app.state.speech.kontext == "Say the word: yesterday."
+    app.state.speech.transcript = "Yes, the day."
+    d = client.post("/api/vokabel/sprechen", params={"en": "yesterday"}, content=b"x", headers=WEBM).json()
+    assert not d["gut"] and d["satz"] == NOCHMAL and d["gehoert"] == "Yes, the day."
+    assert app.state.vokabelbuch.liste() == vorher  # no points, the word's progress does not change
+    assert not fake.calls  # Claude is not asked
+
+
+def test_say_an_unknown_word_is_refused(env):
+    client, _, app = env
+    r = client.post("/api/vokabel/sprechen", params={"en": "dog"}, content=b"x", headers=WEBM)
+    assert r.status_code == 404 and app.state.speech.heard == []

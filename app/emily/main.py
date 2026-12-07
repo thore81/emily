@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import aussprache
 from .blatt import uebungsblatt
 from .config import Settings, load_settings
 from .lehrplan import LehrplanStore, format_lehrplan, heute_dran, lade_katalog
@@ -39,6 +40,7 @@ VOKABELBUCH_PRO_SITZUNG = 3  # at most this many checks of Vokabelbuch words per
 MAX_BODY_BYTES = 4096
 AUDIO_PATH = "/api/sprache"
 KARTE_AUDIO_PATH = "/api/karte/sprache"  # speaking on the map: recognition only
+VOKABEL_AUDIO_PATH = "/api/vokabel/sprechen"  # saying one word of the Vokabelbuch: recognition only
 IMAGE_PATH = "/api/eltern/arbeitsblatt"
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_TICK_SECONDS = 60  # a gap longer than this between signs of life counts as at most one minute
@@ -242,7 +244,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             # Only the voice endpoints (conversation, map) accept audio, only the parents' worksheet endpoint accepts
             # images. Everything else is JSON.
             path = request.url.path
-            is_audio, is_image = path in (AUDIO_PATH, KARTE_AUDIO_PATH), path == IMAGE_PATH
+            is_audio, is_image = path in (AUDIO_PATH, KARTE_AUDIO_PATH, VOKABEL_AUDIO_PATH), path == IMAGE_PATH
             allowed = AUDIO_TYPES if is_audio else IMAGE_TYPES if is_image else {"application/json"}
             if ctype not in allowed:
                 return JSONResponse({"fehler": "Nicht erlaubt."}, status_code=415)
@@ -716,6 +718,73 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         vb.aufnehmen(paar["en"], paar["de"])
         return vb.liste()
 
+    def _bekanntes_wort(request: Request, en: str) -> str | None:
+        """Only words the child has (Vokabelbuch or this session's word list) can be heard and said: the
+        speech output never reads arbitrary text."""
+        en = (en or "").strip().lower()
+        buch = app.state.vokabelbuch.liste()
+        sess = _session(request)
+        for w in buch["ueben"] + buch["sicher"] + (sess.woerter if sess else []):
+            if w["en"].lower() == en:
+                return w["en"]
+        return None
+
+    @app.get("/api/vokabel/ton")
+    async def vokabel_ton(en: str, request: Request):
+        """One English word, spoken in the figure's English voice (to listen to as often as the child likes)."""
+        wort = _bekanntes_wort(request, en)
+        if wort is None:
+            return JSONResponse({"fehler": "Dieses Wort kenne ich nicht."}, status_code=404)
+        stimme = "m" if app.state.charakter.get().get("geschlecht") == "junge" else "w"
+        key = ("vokabel", wort.lower(), stimme)
+        wav = app.state.karte_toene.get(key)
+        if wav is None:
+            try:
+                wav = await app.state.speech.speak("en", wort, stimme=stimme)
+            except SpeechError:
+                return JSONResponse({"fehler": "Die Sprachausgabe ist gerade nicht bereit."}, status_code=503)
+            if len(app.state.karte_toene) > 400:  # words come and go; the map sentences are simply made again
+                app.state.karte_toene.clear()
+            app.state.karte_toene[key] = wav
+        return Response(wav, media_type="audio/wav")
+
+    @app.post(VOKABEL_AUDIO_PATH)
+    async def vokabel_sprechen(en: str, request: Request):
+        """The child says one word of its Vokabelbuch. Only speech recognition (English), no Claude, no
+        points: a fixed friendly sentence. Nothing is stored and the word's progress does not change."""
+        gelesen = await _lies_audio(request)
+        if isinstance(gelesen, JSONResponse):
+            return gelesen
+        audio, ctype = gelesen
+        wort = _bekanntes_wort(request, en)
+        if wort is None:
+            return JSONResponse({"fehler": "Dieses Wort kenne ich nicht."}, status_code=404)
+        if _restminuten() == 0:
+            return JSONResponse({"ende": True, "fehler": ENDE_TEXT}, status_code=403)
+        if app.state.karte_lock.locked():
+            return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
+        async with app.state.karte_lock:
+            try:
+                # The word as a hint: without it Whisper misses even well-said short words ("dog" -> "OK");
+                # with it a near miss passes ("dock"), a different word does not ("Tuesday" for "Thursday").
+                tr = await app.state.speech.transcribe(audio, ctype, app.state.config.get().get("stt_modell"),
+                                                       kontext=f"Say the word: {wort}.", sprache="en")
+            except SpeechError as e:
+                code, msg = SPEECH_ERRORS.get(e.kind, SPEECH_ERRORS["nicht_bereit"])
+                return JSONResponse({"fehler": msg}, status_code=code)
+            finally:
+                del audio
+        if tr.sekunden > s.max_audio_seconds:
+            return JSONResponse({"fehler": SPEECH_ERRORS["dauer"][1]}, status_code=413)
+        text = tr.text.strip()[:s.max_input_chars]
+        if not text:
+            return JSONResponse({"fehler": aussprache.NICHTS}, status_code=422)
+        gut = aussprache.klingt_wie(text, wort)
+        log.info("vokabel_sprechen stt_ms=%d gut=%s", tr.ms, gut)  # never the words themselves
+        sperre = app.state.config.get().get("sperrliste") or []
+        return {"gehoert": filter_text(text, sperre), "gut": gut,
+                "satz": aussprache.GUT if gut else aussprache.NOCHMAL}
+
     @app.post("/api/vokabelbuch/entfernen")
     async def vokabelbuch_entfernen(body: VokabelIn):
         """The child may take a word off once it sits securely."""
@@ -761,6 +830,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
                             return JSONResponse({"fehler": "Diese Station gibt es gerade nicht."}, status_code=422)
                         if station["status"] == "erledigt":
                             app.state.lehrplan.wiederholen(wahl.station)  # an old station: a repetition
+                        elif pos["wiederholung"]:
+                            app.state.lehrplan.wiederholen(None)  # back to the journey: the repetition ends
                 if pos["aktiv"]:
                     app.state.lehrplan.angekommen_gesehen()
             if not sess.display:

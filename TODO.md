@@ -12,7 +12,7 @@ Geschwister sollen EMILY getrennt nutzen können.
 
 ## Reisekarte: noch offen
 
-Karte, Kartenbild Klasse 5, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etappen, Vokabelbuch und Sprechen auf der Karte sind fertig (Zweig `dev-reisekarte`).
+Karte, Kartenbild Klasse 5, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etappen, Vokabelbuch (mit Anhören und Nachsprechen), Sprechen auf der Karte und Wiederholungen ohne Verlust der Reiseposition sind fertig (Zweig `dev-reisekarte`).
 
 - Kartenbild für Klasse 5 (Leiningerland) ist fertig. Offen:
   - Das Bild `app/static/karten/leiningerland.svg` wird von Hand nachbearbeitet und später eingespielt. Lage der Orte auf dem Bild danach in `reise.json` angleichen.

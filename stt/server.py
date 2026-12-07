@@ -141,7 +141,10 @@ async def transcribe(request: Request):
     name = request.headers.get("x-modell", "")
     name = name if name in MODELS else MODEL
     p_en = p_de = None
-    if LANGUAGE is None:
+    vorgabe = request.headers.get("x-sprache", "")
+    if vorgabe in ("en", "de"):  # the app knows the language (one English word of the Vokabelbuch)
+        lang = vorgabe
+    elif LANGUAGE is None:
         lang, p_en, p_de = await asyncio.to_thread(sprache, audio, name)
     else:
         lang = LANGUAGE

@@ -145,16 +145,19 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
     w = pos.get("wiederholung")
     w_hier = w if w and w.get("klasse", klasse) == klasse else None
     check = pos.get("check")
-    im_check = check is not None and not w
-    aktiv = w_hier["baustein"] if w_hier else (None if check is not None else pos.get("baustein", 0))
+    # The journey position stays where it is during a repetition: the repeated station is only marked,
+    # and the current station (or the look back) stays reachable, so nothing seems lost.
+    im_check = check is not None
+    aktiv = None if im_check else pos.get("baustein", 0)
+    wdh_nr = w_hier["baustein"] if w_hier else None
     stationen, zuletzt = [], None
     orte = e.get("orte") or []
     for i, b in enumerate(liste):
         f = fortschritt.get(b["titel"]) or {}
         erledigt = i < pos.get("baustein", 0) or bool(f.get("abgeschlossen")) or check is not None
-        status = "aktuell" if i == aktiv else ("erledigt" if erledigt else "kommt")
+        status = "aktuell" if i == aktiv else ("erledigt" if erledigt or i == wdh_nr else "kommt")
         stationen.append({"nr": i, "titel": b["titel"], "status": status,
-                          "wiederholung": status == "aktuell" and bool(w_hier),
+                          "wiederholung": i == wdh_nr,
                           "waehlbar": status in ("aktuell", "erledigt"),
                           "ort": orte[i] if i < len(orte) else None})
         if f.get("zuletzt") and (zuletzt is None or f["zuletzt"] > zuletzt[0]):

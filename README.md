@@ -58,6 +58,8 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Die Wörter kommen öfter dran als andere: bei Wortübungen zuerst, höchstens drei pro Einheit und jedes Wort höchstens einmal am Tag. Emily benutzt sie auch ab und zu im Gespräch.
   * Ein Wort sitzt, wenn es an drei verschiedenen Tagen richtig war und auch beim letzten Mal. Ein Fehler setzt nichts zurück. Dann darf das Kind es von der Liste nehmen oder wieder üben.
   * Das Kind sieht das Vokabelbuch auf der Reisekarte, die Eltern im Bericht. Es wird lokal gespeichert und ist Teil der Sicherung.
+  * **Anhören und nachsprechen:** Mit 🔊 spricht die englische Stimme ein Wort vor, beliebig oft (auch in der Wortliste neben dem Gespräch). Mit 🎤 hält das Kind die Taste gedrückt und sagt das Wort. Nur die lokale Spracherkennung hört zu, Claude wird nicht gefragt. Es kommt ein fester Satz zurück („Klingt gut!“ oder „Hör noch einmal hin …“), ohne Punkte; der Stand des Wortes ändert sich nicht.
+  * Die Spracherkennung prüft, ob das Wort erkannt wurde, nicht wie sauber es klingt. Sie bekommt das Wort als Hinweis: Fast richtig geht durch („dock“ für „dog“), ein anderes Wort nicht („Tuesday“ für „Thursday“).
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S7). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.

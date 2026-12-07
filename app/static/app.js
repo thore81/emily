@@ -262,7 +262,14 @@ function zeigeWoerter(liste) {
         if (r.ok) { b.textContent = "✓"; b.disabled = true; b.title = "Steht im Vokabelbuch"; }
       } catch (_) { /* no connection: nothing happens */ }
     });
-    plus.appendChild(b);
+    const hoeren = document.createElement("button");
+    hoeren.type = "button";
+    hoeren.className = "vb-plus";
+    hoeren.textContent = "🔊";
+    hoeren.title = "Anhören";
+    hoeren.setAttribute("aria-label", `${w.en} anhören`);
+    hoeren.addEventListener("click", () => hoereWort(w.en));
+    plus.append(hoeren, b);
     tr.append(en, de, plus);
     tbody.appendChild(tr);
   }
@@ -374,6 +381,11 @@ let aktiveTaste = sprechtaste;
 
 // Status line under the button in use (the map never shows the figure's name).
 function status(text) {
+  if (aktiveTaste.classList.contains("vb-mikro")) {  // a word of the Vokabelbuch: its own line
+    const zeile = aktiveTaste.closest("li").querySelector(".vb-status");
+    if (zeile) zeile.textContent = text;
+    return;
+  }
   document.getElementById(aktiveTaste === karteTaste ? "karte-status" : "hinweis").textContent = text;
 }
 
@@ -409,7 +421,8 @@ async function aufnahmeStarten() {
   if (beschaeftigt || recorder || beendet) return;
   if (!navigator.mediaDevices || !window.MediaRecorder) {
     status(aktiveTaste === karteTaste ? "Dieses Gerät kann hier nicht aufnehmen. Tippe auf eine Station."
-      : `Dieses Gerät kann hier nicht aufnehmen. Schreib ${NAME} doch.`);
+      : aktiveTaste === sprechtaste ? `Dieses Gerät kann hier nicht aufnehmen. Schreib ${NAME} doch.`
+      : "Dieses Gerät kann hier nicht aufnehmen.");
     return;
   }
   stoppeWiedergabe();
@@ -435,8 +448,9 @@ async function aufnahmeStarten() {
   recorder.start();
   aufnahmeStart = performance.now();
   aktiveTaste.classList.add("aktiv");
-  aktiveTaste.textContent = "Ich höre zu … loslassen zum Senden";
-  status(aktiveTaste === karteTaste ? "Ich höre zu …" : `${NAME} hört zu …`);
+  const wortTaste = aktiveTaste.classList.contains("vb-mikro");
+  aktiveTaste.textContent = wortTaste ? "Ich höre zu …" : "Ich höre zu … loslassen zum Senden";
+  status(wortTaste ? "Sag das Wort und lass dann los." : aktiveTaste === karteTaste ? "Ich höre zu …" : `${NAME} hört zu …`);
   maxTimer = setTimeout(aufnahmeBeenden, MAX_SEKUNDEN * 1000 - 300);
 }
 
@@ -450,7 +464,7 @@ async function sendeAufnahme() {
   const dauer = performance.now() - aufnahmeStart;
   recorder = null;
   aktiveTaste.classList.remove("aktiv");
-  aktiveTaste.textContent = TASTEN_TEXT.get(aktiveTaste);
+  aktiveTaste.textContent = TASTEN_TEXT.get(aktiveTaste) || aktiveTaste.dataset.text;
   gibMikrofonFrei();
   const blob = new Blob(teile, { type: typ });
   teile = [];
@@ -459,6 +473,7 @@ async function sendeAufnahme() {
     return;
   }
   if (aktiveTaste === karteTaste) { await sendeKarte(blob, typ); return; }
+  if (aktiveTaste.classList.contains("vb-mikro")) { await sendeVokabel(aktiveTaste, blob, typ); return; }
   messung.start = performance.now();
   setzeBeschaeftigt(true, `${NAME} denkt nach …`);
   try {
@@ -486,10 +501,10 @@ async function sendeAufnahme() {
 
 let tasteGedrueckt = false;
 
-function druecken(ev) {
+function druecken(ev, taste) {
   if (ev) ev.preventDefault();
   if (recorder) return;
-  aktiveTaste = kartenAnsicht ? karteTaste : sprechtaste;
+  aktiveTaste = taste || (kartenAnsicht ? karteTaste : sprechtaste);
   tasteGedrueckt = true;
   aufnahmeStarten();
 }
@@ -581,7 +596,9 @@ function station(s) {
         : "Wir schauen zurück auf die ganze Etappe. Was noch nicht klappt, kommt einfach wieder.")
       : s.status === "erledigt" ? "Geschafft" : "Nach der letzten Station schauen wir zurück";
   } else {
-    zusatz.textContent = s.status === "aktuell" ? (s.wiederholung ? "Wiederholung, hier geht es los" : "Hier geht es weiter")
+    // A repetition is only marked: the journey stays at the current station (it stays clickable).
+    zusatz.textContent = s.wiederholung ? "Wiederholung, hier geht es los"
+      : s.status === "aktuell" ? "Hier geht es weiter"
       : s.status === "erledigt" ? "Noch einmal üben" : "Kommt noch";
   }
   if (s.ort) zusatz.textContent = `${s.ort.name} · ${zusatz.textContent}`;
@@ -701,6 +718,62 @@ function zeigeFrueher(etappen) {
   document.getElementById("frueher").hidden = etappen.length === 0;
 }
 
+// Listen to one word and say it: the English voice speaks it, the speech recognition checks it (no Claude).
+// A friendly fixed sentence comes back; no points, and the word's progress does not change.
+function wortUeben(en) {
+  const hoeren = document.createElement("button");
+  hoeren.type = "button"; hoeren.className = "klein-knopf vb-hoeren"; hoeren.textContent = "🔊";
+  hoeren.title = "Anhören"; hoeren.setAttribute("aria-label", `${en} anhören`);
+  hoeren.addEventListener("click", () => hoereWort(en));
+  const mikro = document.createElement("button");
+  mikro.type = "button"; mikro.className = "klein-knopf vb-mikro"; mikro.textContent = "🎤 nachsprechen";
+  mikro.dataset.text = mikro.textContent; mikro.dataset.wort = en;
+  mikro.title = "Gedrückt halten und das Wort sagen";
+  mikro.addEventListener("pointerdown", (ev) => { mikro.setPointerCapture(ev.pointerId); druecken(ev, mikro); });
+  mikro.addEventListener("pointerup", loslassen);
+  mikro.addEventListener("pointercancel", loslassen);
+  mikro.addEventListener("contextmenu", (ev) => ev.preventDefault());
+  const zeile = document.createElement("small");
+  zeile.className = "vb-status"; zeile.setAttribute("role", "status");
+  return [hoeren, mikro, zeile];
+}
+
+async function hoereWort(en) {
+  stoppeWiedergabe();
+  const meine = wiedergabe;
+  let url;
+  try {
+    const r = await fetch(`api/vokabel/ton?en=${encodeURIComponent(en)}`, { credentials: "same-origin" });
+    if (!r.ok) return;
+    url = URL.createObjectURL(await r.blob());
+  } catch (_) { return; }
+  if (meine === wiedergabe) { try { await spiele(url); } catch (_) { /* nothing to hear */ } }
+  URL.revokeObjectURL(url);
+}
+
+async function sendeVokabel(taste, blob, typ) {
+  status("Einen Moment …");
+  taste.disabled = true;
+  let r, data = {};
+  try {
+    r = await fetch(`api/vokabel/sprechen?en=${encodeURIComponent(taste.dataset.wort)}`, {
+      method: "POST", headers: { "Content-Type": typ.split(";")[0] }, credentials: "same-origin", body: blob,
+    });
+    try { data = await r.json(); } catch (_) { /* ignore */ }
+  } catch (_) {
+    taste.disabled = false;
+    status("Keine Verbindung.");
+    return;
+  }
+  taste.disabled = false;
+  if (!r.ok) {
+    if (data.ende) { zeigeEnde(); return; }
+    status(data.fehler || "Das hat nicht geklappt.");
+    return;
+  }
+  status(data.gut ? data.satz : `${data.satz} (Ich habe „${data.gehoert}“ gehört.)`);
+}
+
 // "Mein Vokabelbuch": words the child asked about. Plain list: no points, no counts (no pressure).
 function vokabelEintrag(w, sicher) {
   const li = document.createElement("li");
@@ -708,7 +781,7 @@ function vokabelEintrag(w, sicher) {
   en.className = "vb-en"; en.lang = "en-GB"; en.textContent = w.en;
   const de = document.createElement("span");
   de.className = "vb-de"; de.textContent = w.de;
-  li.append(en, de);
+  li.append(en, de, ...wortUeben(w.en));
   if (sicher) {
     for (const [text, was] of [["wieder üben", "aufnehmen"], ["von der Liste nehmen", "entfernen"]]) {
       const b = document.createElement("button");

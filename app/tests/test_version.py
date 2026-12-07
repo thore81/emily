@@ -63,6 +63,17 @@ def test_version_between_releases_names_the_last_tag(tmp_path):
     assert "${v.seit_tag}+${v.abstand}" in js
 
 
+def test_marker_tags_are_no_versions(tmp_path):
+    """Only vX.Y.Z counts: a marker tag such as basis-gespraech-2026-12-07 is neither tag nor seit_tag."""
+    git = _git(tmp_path)
+    c3 = "5" * 40
+    _obj(git, c3, f"commit 99\x00tree x\nparent {C1}\ncommitter A <a@example.org> 1796600000 +0100\n\nB".encode())
+    (git / "refs" / "heads" / "main").write_text(c3 + "\n")
+    (git / "refs" / "tags" / "basis-gespraech-2026-12-07").write_text(c3 + "\n")
+    v = lese_version(git)
+    assert v["tag"] is None and v["seit_tag"] == "v0.2.0" and v["abstand"] == 1
+
+
 def test_no_git_folder(tmp_path):
     assert lese_version(tmp_path / "fehlt") is None
     assert lade(tmp_path / "version.json") is None

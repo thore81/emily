@@ -36,7 +36,7 @@ class SpeechError(Exception):
 
 class SpeechClient(Protocol):
     async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None,
-                         kontext: str = "") -> Transcript: ...
+                         kontext: str = "", sprache: str = "") -> Transcript: ...
     async def speak(self, lang: str, text: str, stimme: str = "w") -> bytes: ...
 
 
@@ -78,15 +78,18 @@ class HttpSpeech:
         self.client = httpx2.AsyncClient(timeout=httpx2.Timeout(30.0, connect=3.0))
 
     async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None,
-                         kontext: str = "") -> Transcript:
+                         kontext: str = "", sprache: str = "") -> Transcript:
         """kontext: Emily's last English sentence and the words being practised; helps Whisper with
-        children's accented English. Stays inside the local network like the audio."""
+        children's accented English. Stays inside the local network like the audio.
+        sprache: "en" or "de" skips the language detection (one English word of the Vokabelbuch)."""
         t0 = time.perf_counter()
         headers = {"content-type": content_type}
         if modell:
             headers["x-modell"] = modell
         if kontext:
             headers["x-kontext"] = quote(kontext[:STT_KONTEXT_MAX])
+        if sprache in ("en", "de"):
+            headers["x-sprache"] = sprache
         try:
             r = await self.client.post(f"{self.stt_url}/transcribe", content=audio, headers=headers)
         except Exception as e:

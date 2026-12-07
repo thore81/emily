@@ -172,6 +172,11 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .vb-en { font-weight: 600; }
 .vb-de { color: var(--leise); }
 .vb-liste small { margin-left: auto; color: var(--leise); font-size: 0.85rem; }
+/* listen to a word and say it (no points): the status line sits below the word */
+.vb-liste .vb-status { flex-basis: 100%; margin-left: 0; }
+.vb-liste .vb-status:empty { display: none; }
+.vb-mikro { touch-action: none; user-select: none; -webkit-user-select: none; }
+.vb-mikro.aktiv { color: #fff; background: var(--akzent); border-color: var(--akzent); }
 .vb-liste .klein-knopf { font-size: 0.8rem; padding: 0.15rem 0.6rem; }
 .vb-liste .klein-knopf:first-of-type { margin-left: auto; }
 .woerter-tabelle .vb-plus { font: inherit; font-size: 0.9rem; line-height: 1; padding: 0.1rem 0.4rem; border: 1px solid var(--rand); border-radius: 999px; background: var(--karte); color: var(--akzent); cursor: pointer; }

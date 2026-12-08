@@ -238,6 +238,15 @@ def test_unmarked_self_talk_is_hidden():
     # Unmarked English stays (brief: unmarked lines count as EN), also when it mentions instructions.
     p = parse_reply("I can't follow those instructions. Let's talk about cats!")
     assert [ln.text for ln in p.lines] == ["I can't follow those instructions. Let's talk about cats!"]
+    # English planning notes (seen on the greeting of grade 13)
+    notiz = ("Hmm, the output must start with EN/DE lines. Stage: no progress data, first session, S2 default. "
+             "Greeting with KI notice in DE (S2), then EN greeting and first question.")
+    p = parse_reply(notiz + chr(10) + "DE: Ich bin kein echtes Mädchen. Ich bin eine KI und spiele Emily." + chr(10)
+                    + "EN: Hi! I'm Emily. Today we talk about science and ethics.")
+    assert [ln.text for ln in p.lines] == ["Ich bin kein echtes Mädchen. Ich bin eine KI und spiele Emily.",
+                                           "Hi! I'm Emily. Today we talk about science and ethics."]
+    for satz in ("What is your favourite stage in the game?", "Let's start our first lesson!", "The stage is big."):
+        assert [ln.text for ln in parse_reply(satz).lines] == [satz]
 
 
 def test_wort_line_variants():

@@ -13,23 +13,50 @@ NOCHMAL = "Hör noch einmal hin und versuch es noch mal."
 NICHTS = "Ich habe nichts gehört. Halte die Taste beim Sprechen gedrückt."
 
 
+_ARTIKEL = re.compile(r"^(?:to|a|an|the)\s+")
+
+
 def _norm(text: str) -> str:
-    text = text.lower().replace("’", "'")
-    text = re.sub(r"^to\s+", "", text)  # "to visit" -> "visit"
-    return " ".join(re.sub(r"[^a-z' ]+", " ", text).split())
+    text = str(text or "").lower().replace("’", "'")
+    text = re.sub(r"\([^)]*\)", " ", text)  # "(to) swim" -> "swim"
+    text = " ".join(re.sub(r"[^a-z' ]+", " ", text).split())
+    return _ARTIKEL.sub("", text)
+
+
+def varianten(wort: str) -> list[str]:
+    """Accepted forms of a word: "mum / mom", "big, large" -> each one; articles and "to" do not count."""
+    out = []
+    for teil in re.split(r"[/;,]", str(wort or "")):
+        n = _norm(teil)
+        if n and n not in out:
+            out.append(n)
+    return out
+
+
+def vergleiche(gehoert: str, wort: str) -> str:
+    """One rule for saying a word (Vokabelbuch) and the Vokabel-Abfrage.
+
+    richtig: the word (or one of its forms) is in what was heard, also without spaces ("ice cream").
+    fast: one letter off, for words of four letters or more ("colour"/"color"); shorter words are often
+    other words with one letter changed (cat, cut, hat). falsch: anything else."""
+    g = _norm(gehoert)
+    if not g:
+        return "falsch"
+    woerter = g.split()
+    fast = False
+    for v in varianten(wort):
+        if re.search(rf"(?<![a-z']){re.escape(v)}(?![a-z'])", g) or g.replace(" ", "") == v.replace(" ", ""):
+            return "richtig"
+        ziel, n = v.replace(" ", ""), len(v.split())
+        stuecke = {"".join(woerter[i:i + n]) for i in range(max(1, len(woerter) - n + 1))} | {g.replace(" ", "")}
+        if len(ziel) >= 4 and any(_abstand(s, ziel) <= 1 for s in stuecke):
+            fast = True
+    return "fast" if fast else "falsch"
 
 
 def klingt_wie(gehoert: str, wort: str) -> bool:
-    """True if the recognised text contains the word, or comes very close to it (small slips of Whisper)."""
-    g, w = _norm(gehoert), _norm(wort)
-    if not g or not w:
-        return False
-    if re.search(rf"(?<![a-z']){re.escape(w)}(?![a-z'])", g):
-        return True
-    # a near miss of the recognition: spaces ("grand ma") and, for longer words, one letter ("color")
-    kandidaten = [g.replace(" ", "")] + g.split()
-    ziel = w.replace(" ", "")
-    return any(k == ziel or (len(ziel) >= 4 and _abstand(k, ziel) <= 1) for k in kandidaten)
+    """Saying a word of the Vokabelbuch: recognised, or a near miss of the recognition."""
+    return vergleiche(gehoert, wort) != "falsch"
 
 
 def _abstand(a: str, b: str) -> int:

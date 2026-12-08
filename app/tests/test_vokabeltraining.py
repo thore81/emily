@@ -12,6 +12,13 @@ def test_recognised_word_counts_small_slips_too():
     assert not klingt_wie("Yes, the day.", "yesterday")
     assert not klingt_wie("dog", "cat")
     assert not klingt_wie("", "cat")
+    assert klingt_wie("hous", "house") and not klingt_wie("hat", "cat")
+
+
+def test_saying_and_quiz_judge_alike():
+    from emily.abfrage import bewerte
+    for gehoert, wort in [("Dog.", "dog"), ("hous", "house"), ("doc", "dog"), ("Yes, the day.", "yesterday")]:
+        assert klingt_wie(gehoert, wort) == (bewerte(gehoert, wort) != "falsch")
 
 
 def test_listen_only_to_words_of_the_vokabelbuch(env):

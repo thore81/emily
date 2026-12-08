@@ -581,7 +581,7 @@ function ansicht(modus) {
   woerterBox.hidden = modus !== "gespraech" || !mitWortliste;
   zurKarte.hidden = aufKarte || document.body.classList.contains("demo");
   untertitelKnopf.hidden = modus !== "gespraech";
-  document.getElementById("ki-hinweis").hidden = aufKarte;
+  document.getElementById("ki-hinweis").hidden = modus !== "gespraech";  // only the conversation is AI
   document.getElementById("karte-hinweis").hidden = !aufKarte;
   const titel = aufKarte ? "Deine Reisekarte" : abfrageAnsicht ? "Vokabel-Abfrage" : NAME;
   document.getElementById("name").textContent = titel;

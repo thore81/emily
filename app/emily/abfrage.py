@@ -10,7 +10,7 @@ from __future__ import annotations
 import random
 import re
 
-from .aussprache import _abstand
+from .aussprache import vergleiche
 
 GELERNT = 3  # right answers (in different rounds) after which a word counts as learned
 ANZAHL_STANDARD = 20  # questions per round; the parents set 5 to 50
@@ -32,44 +32,9 @@ SAETZE = {
 ENDE = "That's the end of this round. Well done!"
 NICHTS = "Ich habe nichts gehört. Halte die Taste beim Sprechen gedrückt."
 
-_ARTIKEL = re.compile(r"^(?:to|a|an|the)\s+")
-
-
-def _norm(text: str) -> str:
-    text = str(text or "").lower().replace("’", "'")
-    text = re.sub(r"\([^)]*\)", " ", text)  # "(to) swim" -> "swim"
-    text = " ".join(re.sub(r"[^a-z' ]+", " ", text).split())
-    return _ARTIKEL.sub("", text)
-
-
-def varianten(wort: str) -> list[str]:
-    """Accepted forms of a word: "mum / mom", "big, large" -> each one; articles and "to" do not count."""
-    out = []
-    for teil in re.split(r"[/;,]", str(wort or "")):
-        n = _norm(teil)
-        if n and n not in out:
-            out.append(n)
-    return out
-
-
 def bewerte(antwort: str, wort: str) -> str:
-    """richtig: the word (or one of its forms) is in the answer. fast: one or two letters off (pronunciation
-    or spelling not quite right). falsch: anything else."""
-    a = _norm(antwort)
-    if not a:
-        return "falsch"
-    woerter = a.split()
-    fast = False
-    for v in varianten(wort):
-        if re.search(rf"(?<![a-z']){re.escape(v)}(?![a-z'])", a) or a.replace(" ", "") == v.replace(" ", ""):
-            return "richtig"
-        n = len(v.split())
-        ziel = v.replace(" ", "")
-        grenze = 2 if len(ziel) >= 8 else 1 if len(ziel) >= 3 else 0
-        stuecke = {"".join(woerter[i:i + n]) for i in range(max(1, len(woerter) - n + 1))} | {a.replace(" ", "")}
-        if grenze and any(_abstand(s, ziel) <= grenze for s in stuecke):
-            fast = True
-    return "fast" if fast else "falsch"
+    """richtig, fast (pronunciation or spelling one letter off) or falsch: the same rule as saying a word."""
+    return vergleiche(antwort, wort)
 
 
 def satz(ergebnis: str, wort: str, rng: random.Random | None = None) -> str:

@@ -423,7 +423,8 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "adressen": adressen(s.base_path),
             "version": _version_antwort(s),
             "lernstand": lernstand,
-            "einstellungen": {**{k: cfg[k] for k in ("tageslimit_min", "untertitel_standard", "ortsliste", "sperrliste", "wort_einzeln", "wortliste", "abfrage_anzahl")},
+            "einstellungen": {**{k: cfg[k] for k in ("untertitel_standard", "ortsliste", "sperrliste", "wort_einzeln", "wortliste", "abfrage_anzahl")},
+                              "tageslimit_min": cfg.get("tageslimit_min") or s.default_daily_minutes,
                               "stt_modell": cfg.get("stt_modell") or s.stt_default,
                               "modell": cfg.get("modell"), "modell_standard": s.model},
         }
@@ -803,6 +804,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         cfg = app.state.config.get()
         einst = {k: cfg[k] for k in EinstellungenIn.model_fields if k != "stt_modell"}
         einst["stt_modell"] = cfg.get("stt_modell") or s.stt_default
+        einst["tageslimit_min"] = cfg.get("tageslimit_min") or s.default_daily_minutes
         tag = today(s.tz).isoformat()
         data = {
             "format": EXPORT_FORMAT,

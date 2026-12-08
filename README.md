@@ -59,10 +59,10 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Ein Wort sitzt, wenn es an drei verschiedenen Tagen richtig war und auch beim letzten Mal. Ein Fehler setzt nichts zurück. Dann darf das Kind es von der Liste nehmen oder wieder üben.
   * Das Kind sieht das Vokabelbuch auf der Reisekarte, die Eltern im Bericht. Es wird lokal gespeichert und ist Teil der Sicherung.
   * **Anhören und nachsprechen:** Mit 🔊 spricht die englische Stimme ein Wort vor, beliebig oft (auch in der Wortliste neben dem Gespräch). Mit 🎤 hält das Kind die Taste gedrückt und sagt das Wort. Nur die lokale Spracherkennung hört zu, Claude wird nicht gefragt. Es kommt ein fester Satz zurück („Klingt gut!“ oder „Hör noch einmal hin …“), ohne Punkte; der Stand des Wortes ändert sich nicht.
-  * Die Spracherkennung prüft, ob das Wort erkannt wurde, nicht wie sauber es klingt. Sie bekommt das Wort als Hinweis: Fast richtig geht durch („dock“ für „dog“), ein anderes Wort nicht („Tuesday“ für „Thursday“).
+  * Die Spracherkennung prüft, ob das Wort erkannt wurde, nicht wie sauber es klingt. Sie bekommt das Wort als Hinweis. Ein Buchstabe daneben geht bei Wörtern ab vier Buchstaben durch („color“ für „colour“), ein anderes Wort nicht („Tuesday“ für „Thursday“). Kürzere Wörter müssen genau stimmen, weil ein Buchstabe dort oft ein anderes Wort ergibt (cat, cut, hat). Dieselbe Regel gilt in der Vokabel-Abfrage.
 * **Vokabel-Abfrage:** Im aufgeklappten Vokabelbuch auf der Reisekarte startet das Kind eine Abfrage-Runde. Die deutsche Stimme sagt ein Wort, das Kind hält die Taste gedrückt und sagt es auf Englisch (oder schreibt es).
   * Die Wörter kommen aus dem Vokabelbuch und aus dem Schulstoff (Vokabeln mit deutscher Bedeutung), zufällig gemischt.
-  * Die Figur antwortet auf Englisch mit dem Wort: Lob, wenn es stimmt („Great! Dog.“), „Almost!“, wenn ein, zwei Buchstaben abweichen, sonst das richtige Wort („Good try! The word is dog.“). „Weiß ich nicht“ geht auch.
+  * Die Figur antwortet auf Englisch mit dem Wort: Lob, wenn es stimmt („Great! Dog.“), „Almost!“, wenn bei Wörtern ab vier Buchstaben einer abweicht, sonst das richtige Wort („Good try! The word is dog.“). „Weiß ich nicht“ geht auch.
   * Ein Wort, das nicht geklappt hat, kommt in derselben Runde ein paar Wörter später noch einmal.
   * Eine Runde hat 20 Wörter, einstellbar im Elternbereich (5 bis 50). Bei wenigen Wörtern ist sie kürzer: Jedes Wort kommt höchstens dreimal. Danach geht es mit „Noch eine Runde“ beliebig oft weiter.
   * Ein Wort gilt als gelernt, wenn es in drei verschiedenen Runden richtig war. Gelernte Wörter kommen seltener, aber weiter ab und zu. Das Kind sieht keine Zähler.
@@ -119,7 +119,7 @@ Die wichtigsten Dateien:
 
 | Pfad | Inhalt |
 |---|---|
-| `app/prompt/systemprompt.txt` | Systemprompt (Teil B aus `englischtrainer-systemprompt.md`). Er bleibt im Container und wird nie an den Browser geschickt. |
+| `app/prompt/systemprompt.txt` | Systemprompt. Er bleibt im Container und wird nie an den Browser geschickt. |
 | `app/emily/main.py` | Sitzungen, Chat, Sprache, Zeitlimit, Sicherheitsheader |
 | `app/emily/eltern.py` | Elternbereich: PIN, Einstellungen, Schulstoff, Arbeitsblatt, Charakter, Bericht |
 | `app/emily/llm.py` | einzige Stelle, die die Claude API aufruft |
@@ -454,7 +454,7 @@ Der Bericht wertet den Lernstand der letzten 30 Tage aus:
 
 ### Schulstoff
 
-**Lehrplan.** Eingebaut sind Lehrpläne für Englisch als erste Fremdsprache, in drei Ebenen wählbar: Schulform (Gymnasium, IGS, Realschule plus, Hauptschule), Klassenstufe (Gymnasium und IGS 5 bis 13, Realschule plus und Hauptschule 5 bis 10) und Baustein. Klasse 5 hat 14 Bausteine von „Hello! Das bin ich“ bis „Ausblick: Pläne und Reisen“, die höheren Klassen je 4 bis 9, in der Oberstufe nach Themen (z. B. American Dream, Globalisierung, Shakespeare). Jeder Baustein hat Gesprächsanlässe, Wortschatz, Grammatik und Redemittel. Die Listen orientieren sich am Lehrplan Rheinland-Pfalz (ein Lehrplan für alle Schulformen der Sekundarstufe I, mit Niveaus) und der üblichen Reihenfolge im Schuljahr, sind aber nicht der amtliche Wortlaut. Die Schulform bestimmt Tempo und Tiefe. Emily bekommt pro Sitzung die nächsten zwei Gesprächsanlässe; nach jeder Sitzung mit mindestens zwei Beiträgen des Kindes rückt die App weiter, nach dem letzten Baustein beginnt die Klassenstufe von vorn (die Klassenstufe selbst wechselst du). Im Reiter „Schulstoff“ schaltest du den Lehrplan ein oder aus und wählst Schulform, Klassenstufe und Baustein. Der Stand ist Teil der Sicherung.
+**Lehrplan.** Eingebaut sind Lehrpläne für Englisch als erste Fremdsprache, in drei Ebenen wählbar: Schulform (Gymnasium, IGS, Realschule plus, Hauptschule), Klassenstufe (Gymnasium und IGS 5 bis 13, Realschule plus und Hauptschule 5 bis 10) und Baustein. Klasse 5 hat 14 Bausteine von „Hello! Das bin ich“ bis „Ausblick: Pläne und Reisen“, die höheren Klassen je 4 bis 9, in der Oberstufe nach Themen (z. B. American Dream, Globalisierung, Shakespeare). Jeder Baustein hat Gesprächsanlässe, Wortschatz, Grammatik und Redemittel. Die Listen orientieren sich am Lehrplan Rheinland-Pfalz (ein Lehrplan für alle Schulformen der Sekundarstufe I, mit Niveaus) und der üblichen Reihenfolge im Schuljahr, sind aber nicht der amtliche Wortlaut. Die Schulform bestimmt Tempo und Tiefe. Emily bekommt pro Sitzung die nächsten zwei Gesprächsanlässe; nach jeder Sitzung mit mindestens fünf Beiträgen des Kindes rückt die App weiter (kürzere Einheiten bringen den Lehrplan nicht voran). Nach dem letzten Baustein kommt der Reiserückblick; ist er geschafft, rückt die Reise eine Klasse weiter oder das Kind spielt die Klasse als Extratour (siehe „Deine Reisekarte“). Im Reiter „Schulstoff“ schaltest du den Lehrplan ein oder aus und wählst Schulform, Klasse und Baustein. Der Stand ist Teil der Sicherung.
 
 **Lernweg.** Rechts neben dem Elternbereich (auf dem Handy ganz unten, waagerecht zum Wischen) zeigt der Lernweg alle Bausteine der gewählten Klassenstufe: abgeschlossen (✓ mit Datum), aktuell, in Wiederholung (↻) und offen. Ein Klick auf einen Baustein zeigt Sitzungen, Übungsergebnisse und Inhalt. Gezählt wird ab diesem Update, ältere Sitzungen werden nicht nachgetragen.
 
@@ -607,7 +607,7 @@ Zu `EMILY_THINKING`:
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `EMILY_DAILY_MINUTES` | `15` | Tageslimit, solange im Elternbereich keines gespeichert ist |
+| `EMILY_DAILY_MINUTES` | `15` | Tageslimit, solange im Elternbereich keines gespeichert ist. Wer es dort einmal speichert, überschreibt diesen Wert. |
 | `EMILY_SESSION_IDLE_MIN` | `10` | Hat die Seite so viele Minuten kein Lebenszeichen gesendet, endet die Sitzung und ihr Lernstand wird geschrieben. |
 | `EMILY_ELTERN_PIN_HASH` | leer | Nur für ältere Installationen: PIN-Hash aus dem Kommandozeilen-Werkzeug. Normalerweise leer lassen und die PIN im Browser anlegen, siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen). |
 
@@ -1029,5 +1029,5 @@ EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen la
 
 ## Projektunterlagen
 
-* `emily-bauauftrag-claude-code.md`: Bauauftrag mit Meilensteinen und Abnahmekriterien.
-* `englischtrainer-systemprompt.md`: Systemprompt mit Hinweisen für Eltern, Vorlage für den Lernstand und didaktischen Grundlagen.
+* `docs/archiv/`: der ursprüngliche Bauauftrag und der erste Systemprompt (Version 3.2, Stand 05.12.2026). Nur zur Geschichte des Projekts; App und Prompt haben sich seitdem weit davon entfernt.
+* Aktuell gelten `app/prompt/systemprompt.txt`, die Didaktikseite (`app/static/didaktik.html`) und die Sicherheitsregeln (`app/static/regeln.html`).

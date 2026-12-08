@@ -19,7 +19,9 @@ def test_answers_are_right_almost_or_wrong():
     assert bewerte("I think it's swim", "(to) swim") == "richtig"
     assert bewerte("mom", "mum / mom") == "richtig"
     assert bewerte("icecream", "ice cream") == "richtig"
-    assert bewerte("doc", "dog") == "fast"  # one letter off: pronunciation not quite right
+    assert bewerte("hous", "house") == "fast"  # one letter off: pronunciation not quite right
+    assert bewerte("doc", "dog") == "falsch"  # short words: one letter makes another word (cat, cut, hat)
+    assert bewerte("Yes, the day.", "yesterday") == "falsch"
     assert bewerte("grandmather", "grandmother") == "fast"
     assert bewerte("cat", "dog") == "falsch"
     assert bewerte("Hund", "dog") == "falsch"

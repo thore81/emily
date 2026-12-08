@@ -299,3 +299,21 @@ def test_stt_model_setting_passed_to_stt(env):
     assert app.state.speech.modell == "base"
     body["stt_modell"] = "large-v3"
     assert client.post("/api/eltern/einstellungen", json=body).status_code == 422
+
+
+def test_daily_limit_from_env_until_the_parents_set_one(tmp_path, monkeypatch):
+    """EMILY_DAILY_MINUTES counts as long as the parents have not saved a limit."""
+    from emily.config import load_settings
+    from .conftest import PIN_HASH
+    monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_KEY)
+    settings = replace(load_settings(), data_dir=tmp_path, pin_hash=PIN_HASH, default_daily_minutes=7,
+                       min_seconds_between_messages=0.0, version_file=tmp_path / "version.json")
+    app = create_app(settings, llm=FakeLLM(), speech=FakeSpeech())
+    with TestClient(app) as client:
+        eltern(client)
+        d = client.get("/api/eltern/uebersicht").json()
+        assert d["limit_heute"] == 7 and d["einstellungen"]["tageslimit_min"] == 7
+        assert client.get("/api/eltern/sicherung").json()["einstellungen"]["tageslimit_min"] == 7
+        einst = {"tageslimit_min": 20, "untertitel_standard": True, "ortsliste": [], "sperrliste": []}
+        assert client.post("/api/eltern/einstellungen", json=einst).status_code == 200
+        assert client.get("/api/eltern/uebersicht").json()["limit_heute"] == 20

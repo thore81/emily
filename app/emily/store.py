@@ -112,7 +112,7 @@ class CounterStore:
 
 
 DEFAULT_SETTINGS = {
-    "tageslimit_min": 15,
+    "tageslimit_min": None,  # None = EMILY_DAILY_MINUTES from .env
     "ausnahme_datum": None,
     "ortsliste": [],
     "sperrliste": [],

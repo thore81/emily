@@ -288,6 +288,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         uebung_ziel=sess.uebung_ziel if (due or not sess.exercise_scored) else None,
         vokabelbuch=[] if sess.demo else p.wiederholung.buch_aktiv(),
         extratour=bool(lehrplan["aktiv"] and lehrplan.get("extratour") and not lehrplan.get("wiederholung")),
+        laenge=not sess.demo,  # the demo sets its level with /stufe
     )
     if due:
         sess.turns_since_exercise = 0

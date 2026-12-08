@@ -15,6 +15,7 @@ const sprechtaste = document.getElementById("sprechtaste");
 const untertitelKnopf = document.getElementById("untertitel");
 let beschaeftigt = false;
 let kartenAnsicht = false; // the map is shown: the talk button there chooses where to go
+let abfrageAnsicht = false; // the Vokabel-Abfrage is shown: the talk button there answers
 let NAME = "Emily";
 let beendet = false;
 let baldGezeigt = false;
@@ -376,7 +377,9 @@ input.addEventListener("input", aktualisiereZaehler);
 
 const messung = { start: 0 };
 const karteTaste = document.getElementById("karte-taste");
-const TASTEN_TEXT = new Map([[sprechtaste, sprechtaste.textContent], [karteTaste, karteTaste.textContent]]);
+const abfrageTaste = document.getElementById("abfrage-taste");
+const TASTEN_TEXT = new Map([[sprechtaste, sprechtaste.textContent], [karteTaste, karteTaste.textContent],
+  [abfrageTaste, abfrageTaste.textContent]]);
 let aktiveTaste = sprechtaste;
 
 // Status line under the button in use (the map never shows the figure's name).
@@ -386,7 +389,8 @@ function status(text) {
     if (zeile) zeile.textContent = text;
     return;
   }
-  document.getElementById(aktiveTaste === karteTaste ? "karte-status" : "hinweis").textContent = text;
+  document.getElementById(aktiveTaste === karteTaste ? "karte-status"
+    : aktiveTaste === abfrageTaste ? "abfrage-status" : "hinweis").textContent = text;
 }
 
 let stream = null;
@@ -448,7 +452,7 @@ async function aufnahmeStarten() {
   recorder.start();
   aufnahmeStart = performance.now();
   aktiveTaste.classList.add("aktiv");
-  const wortTaste = aktiveTaste.classList.contains("vb-mikro");
+  const wortTaste = aktiveTaste.classList.contains("vb-mikro") || aktiveTaste === abfrageTaste;
   aktiveTaste.textContent = wortTaste ? "Ich höre zu …" : "Ich höre zu … loslassen zum Senden";
   status(wortTaste ? "Sag das Wort und lass dann los." : aktiveTaste === karteTaste ? "Ich höre zu …" : `${NAME} hört zu …`);
   maxTimer = setTimeout(aufnahmeBeenden, MAX_SEKUNDEN * 1000 - 300);
@@ -474,6 +478,7 @@ async function sendeAufnahme() {
   }
   if (aktiveTaste === karteTaste) { await sendeKarte(blob, typ); return; }
   if (aktiveTaste.classList.contains("vb-mikro")) { await sendeVokabel(aktiveTaste, blob, typ); return; }
+  if (aktiveTaste === abfrageTaste) { await sendeAbfrage(blob, typ); return; }
   messung.start = performance.now();
   setzeBeschaeftigt(true, `${NAME} denkt nach …`);
   try {
@@ -504,7 +509,9 @@ let tasteGedrueckt = false;
 function druecken(ev, taste) {
   if (ev) ev.preventDefault();
   if (recorder) return;
-  aktiveTaste = taste || (kartenAnsicht ? karteTaste : sprechtaste);
+  const neu = taste || (abfrageAnsicht ? abfrageTaste : kartenAnsicht ? karteTaste : sprechtaste);
+  if (neu === abfrageTaste && (abfWartet || !abf)) return;
+  aktiveTaste = neu;
   tasteGedrueckt = true;
   aufnahmeStarten();
 }
@@ -514,10 +521,10 @@ function loslassen() {
   aufnahmeBeenden();
 }
 
-for (const taste of [sprechtaste, karteTaste]) {
+for (const taste of [sprechtaste, karteTaste, abfrageTaste]) {
   taste.addEventListener("pointerdown", (ev) => {
     taste.setPointerCapture(ev.pointerId);
-    druecken(ev);
+    druecken(ev, taste);
   });
   taste.addEventListener("pointerup", loslassen);
   taste.addEventListener("pointercancel", loslassen);
@@ -526,13 +533,13 @@ for (const taste of [sprechtaste, karteTaste]) {
 
 // Space bar = talk button, except while typing in the text field.
 document.addEventListener("keydown", (ev) => {
-  if (ev.code !== "Space" || ev.repeat || document.activeElement === input) return;
+  if (ev.code !== "Space" || ev.repeat || (document.activeElement && document.activeElement.tagName === "INPUT")) return;
   const fokus = document.activeElement;
-  if (fokus && (fokus.tagName === "BUTTON" || fokus.tagName === "SUMMARY") && fokus !== sprechtaste && fokus !== karteTaste) return;
+  if (fokus && (fokus.tagName === "BUTTON" || fokus.tagName === "SUMMARY") && !TASTEN_TEXT.has(fokus)) return;
   druecken(ev);
 });
 document.addEventListener("keyup", (ev) => {
-  if (ev.code !== "Space" || document.activeElement === input) return;
+  if (ev.code !== "Space" || (document.activeElement && document.activeElement.tagName === "INPUT")) return;
   ev.preventDefault();
   loslassen();
 });
@@ -563,17 +570,22 @@ const woerterBox = document.getElementById("woerter-box");
 const zurKarte = document.getElementById("zur-karte");
 let mitWortliste = true;
 
-function ansicht(aufKarte) {
+// modus: "karte", "gespraech" or "abfrage" (Vokabel-Abfrage)
+function ansicht(modus) {
+  const aufKarte = modus === "karte";
   kartenAnsicht = aufKarte;
+  abfrageAnsicht = modus === "abfrage";
   karte.hidden = !aufKarte;
-  gespraech.hidden = aufKarte;
-  woerterBox.hidden = aufKarte || !mitWortliste;
+  gespraech.hidden = modus !== "gespraech";
+  document.getElementById("abfrage").hidden = !abfrageAnsicht;
+  woerterBox.hidden = modus !== "gespraech" || !mitWortliste;
   zurKarte.hidden = aufKarte || document.body.classList.contains("demo");
-  untertitelKnopf.hidden = aufKarte;
+  untertitelKnopf.hidden = modus !== "gespraech";
   document.getElementById("ki-hinweis").hidden = aufKarte;
   document.getElementById("karte-hinweis").hidden = !aufKarte;
-  document.getElementById("name").textContent = aufKarte ? "Deine Reisekarte" : NAME;
-  document.title = aufKarte ? "Deine Reisekarte" : NAME;
+  const titel = aufKarte ? "Deine Reisekarte" : abfrageAnsicht ? "Vokabel-Abfrage" : NAME;
+  document.getElementById("name").textContent = titel;
+  document.title = titel;
 }
 
 function station(s) {
@@ -612,7 +624,7 @@ function station(s) {
 }
 
 async function ladeKarte() {
-  ansicht(true);
+  ansicht("karte");
   let d;
   try {
     const r = await fetch("api/karte", { credentials: "same-origin" });
@@ -881,16 +893,167 @@ async function sendeKarte(blob, typ) {
 async function losgehen(wahl) {
   stoppeWiedergabe();
   document.getElementById("karte-status").textContent = "";
-  ansicht(false);
+  ansicht("gespraech");
   verlauf.replaceChildren();
   await starte(wahl);
 }
 
 document.getElementById("frei").addEventListener("click", () => losgehen({ frei: true }));
 
+// ---------- Vokabel-Abfrage ----------
+// The German voice says a word, the child says (or types) it in English, the figure answers in English with
+// the word: praise, or the right word. Speech recognition only, no Claude. No points, no counter.
+
+const abfVerlauf = document.getElementById("abfrage-verlauf");
+let abf = null;  // {id, frage: {nr, de}}
+let abfWartet = false;
+
+function abfStatus(text) { document.getElementById("abfrage-status").textContent = text; }
+
+function abfBlase(klasse, text, lang) {
+  const div = document.createElement("div");
+  div.className = `blase ${klasse}`;
+  const p = document.createElement("p");
+  p.lang = lang;
+  p.textContent = text;
+  div.appendChild(p);
+  abfVerlauf.appendChild(div);
+  requestAnimationFrame(() => { abfVerlauf.scrollTop = abfVerlauf.scrollHeight; });
+  return div;
+}
+
+function abfSperren(an) {
+  abfWartet = an;
+  for (const id of ["abfrage-taste", "abfrage-weiss-nicht", "abfrage-pruefen", "abfrage-nochmal"]) {
+    document.getElementById(id).disabled = an;
+  }
+}
+
+// Speech of the round, one after the other: "einleitung", "frage" (German), "antwort", "ende" (English).
+async function sprichAbfrage(teile) {
+  stoppeWiedergabe();
+  const meine = wiedergabe;
+  const id = abf && abf.id;
+  for (const was of teile) {
+    let url;
+    try {
+      const r = await fetch(`api/abfrage/ton?id=${encodeURIComponent(id)}&was=${was}`, { credentials: "same-origin" });
+      if (!r.ok) return;
+      url = URL.createObjectURL(await r.blob());
+    } catch (_) { return; }
+    if (meine !== wiedergabe) { URL.revokeObjectURL(url); return; }
+    try { await spiele(url); } catch (_) { URL.revokeObjectURL(url); return; }
+    URL.revokeObjectURL(url);
+    if (meine !== wiedergabe) return;
+  }
+}
+
+function zeigeFrage() {
+  abfBlase("abf-de", abf.frage.de, "de");
+}
+
+async function abfrageStarten() {
+  stoppeWiedergabe();
+  ansicht("abfrage");
+  abfVerlauf.replaceChildren();
+  document.getElementById("abfrage-ende").hidden = true;
+  document.getElementById("abfrage-ueben").hidden = false;
+  abf = null;
+  abfSperren(true);
+  abfStatus("Einen Moment …");
+  let r;
+  try { r = await post("api/abfrage/start", {}); } catch (_) { abfStatus("Keine Verbindung."); return; }
+  if (!r.ok) {
+    if (pruefeEnde(r)) return;
+    abfStatus(r.data.fehler || "Das hat nicht geklappt.");
+    document.getElementById("abfrage-ueben").hidden = true;
+    return;
+  }
+  abf = { id: r.data.id, frage: r.data.frage };
+  abfBlase("abf-de abf-satz", r.data.einleitung, "de");
+  zeigeFrage();
+  abfSperren(false);
+  abfStatus("");
+  await sprichAbfrage(["einleitung", "frage"]);
+}
+
+function zeigeAbfrageSchritt(d) {
+  if (d.gehoert) abfBlase("kind", d.gehoert, "en");
+  else if (d.ergebnis === "weiss_nicht") abfBlase("kind", "Weiß ich nicht.", "de");
+  const b = abfBlase("abf-emily", d.satz, "en-GB");
+  if (d.ergebnis === "richtig") b.classList.add("richtig");
+  if (d.fertig) {
+    abfBlase("abf-emily", d.ende_satz, "en-GB");
+    document.getElementById("abfrage-ueben").hidden = true;
+    document.getElementById("abfrage-ende").hidden = false;
+    abfStatus("");
+    sprichAbfrage(["antwort", "ende"]);
+    return;
+  }
+  abf.frage = d.frage;
+  zeigeFrage();
+  abfStatus("");
+  sprichAbfrage(["antwort", "frage"]);
+}
+
+async function abfrageAntwort(antwort) {
+  if (abfWartet || !abf) return null;
+  abfSperren(true);
+  abfStatus("Einen Moment …");
+  let r, data = {};
+  try {
+    r = await antwort();
+    try { data = await r.json(); } catch (_) { /* ignore */ }
+  } catch (_) {
+    abfSperren(false);
+    abfStatus("Keine Verbindung.");
+    return;
+  }
+  abfSperren(false);
+  if (!r.ok) {
+    if (pruefeEnde({ status: r.status, data })) return;
+    abfStatus(data.fehler || "Das hat nicht geklappt.");
+    if (r.status === 404) { document.getElementById("abfrage-ueben").hidden = true; document.getElementById("abfrage-ende").hidden = false; }
+    return;
+  }
+  zeigeAbfrageSchritt(data);
+}
+
+function sendeAbfrage(blob, typ) {
+  return abfrageAntwort(() => fetch(`api/abfrage/antwort?id=${encodeURIComponent(abf.id)}`, {
+    method: "POST", headers: { "Content-Type": typ.split(";")[0] }, credentials: "same-origin", body: blob,
+  }));
+}
+
+function textAbfrage(body) {
+  return abfrageAntwort(() => fetch(`api/abfrage/text?id=${encodeURIComponent(abf.id)}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+    body: JSON.stringify(body),
+  }));
+}
+
+document.getElementById("abfrage-los").addEventListener("click", abfrageStarten);
+document.getElementById("abfrage-weiter").addEventListener("click", abfrageStarten);
+document.getElementById("abfrage-nochmal").addEventListener("click", () => { if (abf) sprichAbfrage(["frage"]); });
+document.getElementById("abfrage-weiss-nicht").addEventListener("click", () => textAbfrage({ weiss_nicht: true }));
+document.getElementById("abfrage-eingabe").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const feld = document.getElementById("abfrage-text");
+  const text = feld.value.trim();
+  if (!text) return;
+  feld.value = "";
+  textAbfrage({ text });
+});
+
 zurKarte.addEventListener("click", async () => {
   if (beschaeftigt) return;
   stoppeWiedergabe();
+  if (abfrageAnsicht) {
+    if (recorder) return;
+    abf = null;
+    await ladeKarte();
+    return;
+  }
   try { await post("api/sitzung/ende", {}); } catch (_) { /* the session also ends after a pause */ }
   woerter = [];
   zeigeWoerter([]);
@@ -927,7 +1090,7 @@ async function init() {
   document.addEventListener("visibilitychange", puls);
   // A running conversation (reload) or a demo goes straight on; otherwise the map comes first.
   if (st.demo || (st.verlauf && st.verlauf.length)) {
-    ansicht(false);
+    ansicht("gespraech");
     await starte();
   } else {
     await ladeKarte();

@@ -178,6 +178,17 @@
           </form>
         </div>
         <div class="karte">
+          <h2>Vokabel-Abfrage</h2>
+          <p class="leise-text">Im Vokabelbuch auf der Reisekarte: Die deutsche Stimme sagt ein Wort, dein Kind sagt es auf Englisch,
+            die Figur lobt oder nennt das richtige Wort. Die Wörter kommen aus dem Vokabelbuch und aus dem Schulstoff
+            (Vokabeln mit deutscher Bedeutung). Ein Wort gilt als gelernt, wenn es in 3 verschiedenen Runden richtig
+            war. Gelernte Wörter kommen seltener, aber weiter ab und zu. Dein Kind sieht keine Zähler.</p>
+          <div class="tabelle-rahmen">
+            <table><thead><tr><th>Wort</th><th>Bedeutung</th><th>Stand</th><th></th></tr></thead><tbody id="abf-tabelle"></tbody></table>
+          </div>
+          <p id="abf-leer" class="leise-text" hidden>Noch keine Abfrage gemacht.</p>
+        </div>
+        <div class="karte">
           <h2>Lehrplan-Fortschritt</h2>
           <p id="bl-kopf" class="leise-text"></p>
           <div class="tabelle-rahmen">
@@ -386,6 +397,11 @@
             <label class="schalter"><input id="wort-einzeln" type="checkbox"> Neue Wörter erst einzeln vorsprechen</label>
             <span class="leise-text">(„Chase.“ – „Das heißt jagen.“). Für Kinder, die schon sicherer sind, ausschalten:
               dann erklärt die Figur das Wort direkt („«Chase» heißt jagen.“).</span>
+          </div>
+          <div class="zeile">
+            <label for="abfrage-anzahl">Vokabel-Abfrage: Wörter pro Runde (5 bis 50)</label>
+            <input id="abfrage-anzahl" type="number" min="5" max="50">
+            <span class="leise-text">Bei wenigen Wörtern wird die Runde kürzer: Jedes Wort kommt höchstens dreimal.</span>
           </div>
           <div class="zeile">
             <label for="stt-modell">Spracherkennung</label>

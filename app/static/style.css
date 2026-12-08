@@ -168,6 +168,9 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .vokabelbuch summary:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
 .vokabelbuch h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; color: var(--leise); }
 .vokabelbuch [hidden] { display: none; }
+.abfrage-knopf { display: block; font: inherit; margin-top: 0.6rem; padding: 0.45rem 0.9rem; border: 0; border-radius: 0.4rem; background: var(--akzent); color: #fff; cursor: pointer; }
+.abfrage-knopf:hover { filter: brightness(1.1); }
+.abfrage-knopf:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
 .vb-leise { margin: 0.5rem 0 0; color: var(--leise); font-size: 1rem; }
 .vb-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .vb-liste li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--rand); }
@@ -183,3 +186,14 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .vb-liste .klein-knopf:first-of-type { margin-left: auto; }
 .woerter-tabelle .vb-plus { font: inherit; font-size: 0.9rem; line-height: 1; padding: 0.1rem 0.4rem; border: 1px solid var(--rand); border-radius: 999px; background: var(--karte); color: var(--akzent); cursor: pointer; }
 .woerter-tabelle .vb-plus:disabled { color: var(--leise); cursor: default; }
+
+/* Vokabel-Abfrage: German voice (word), child (answer), figure (praise or the right word). No counters. */
+.abfrage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.abfrage[hidden], .abfrage [hidden] { display: none; }
+.blase.abf-de { align-self: flex-start; background: #fff7e0; border-bottom-left-radius: 0.25rem; font-size: 1.6rem; font-weight: 600; }
+.blase.abf-de::before { content: "DE  "; font-size: 0.7rem; font-weight: 400; color: var(--leise); letter-spacing: 0.05em; }
+.blase.abf-de.abf-satz { font-size: 1.1rem; font-weight: 400; }
+.blase.abf-emily { align-self: flex-start; background: var(--emily); border-bottom-left-radius: 0.25rem; }
+.blase.abf-emily.richtig { border-color: #4a9a5c; }
+.abfrage-knoepfe { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; margin: 0.5rem 0; }
+.abfrage-ende { display: flex; justify-content: center; }

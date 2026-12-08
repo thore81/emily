@@ -121,6 +121,7 @@ DEFAULT_SETTINGS = {
     "wort_einzeln": True,  # S1/S2: repeat a new English word on its own before explaining it
     "wortliste": True,  # show the session word list (and worksheet download) on the child page
     "modell": None,  # conversation model (llm.MODELLE); None = EMILY_MODEL from .env
+    "abfrage_anzahl": 20,  # Vokabel-Abfrage: questions per round
 }
 
 
@@ -721,3 +722,84 @@ class VokabelbuchStore:
                 "letztes": v.get("letztes") if v.get("letztes") in UEBUNG_ERGEBNISSE else None}
         with _lock:
             self._save(clean)
+
+
+ABFRAGE_MAX = 400
+
+
+class AbfrageStore:
+    """Vokabel-Abfrage: right and wrong answers per word (abfrage.json). A word is learned after
+    abfrage.GELERNT right answers. Only learning content, never what the child said.
+    {"dog": {"en", "de", "richtig", "falsch", "gelernt", "zuletzt"}}.
+    """
+
+    def __init__(self, data_dir: Path, tz: ZoneInfo):
+        self.path = data_dir / "abfrage.json"
+        self.tz = tz
+
+    @staticmethod
+    def _key(en: str) -> str:
+        return " ".join(str(en).lower().split())
+
+    def _data(self) -> dict:
+        data = _read(self.path, {})
+        return data if isinstance(data, dict) else {}
+
+    def gelernt(self) -> set[str]:
+        return {k for k, v in self._data().items() if isinstance(v, dict) and v.get("gelernt")}
+
+    def ergebnis(self, en: str, de: str, richtig: bool, gelernt_ab: int) -> None:
+        en, de = " ".join(str(en).split())[:60], " ".join(str(de).split())[:60]
+        if not en:
+            return
+        with _lock:
+            data = self._data()
+            e = data.setdefault(self._key(en), {"en": en, "de": de, "richtig": 0, "falsch": 0,
+                                                "gelernt": False, "zuletzt": None})
+            e["de"] = de or e.get("de", "")
+            if richtig:
+                e["richtig"] = _count(e.get("richtig", 0)) + 1
+                e["gelernt"] = e["richtig"] >= gelernt_ab
+            else:
+                e["falsch"] = _count(e.get("falsch", 0)) + 1
+            e["zuletzt"] = today(self.tz).isoformat()
+            if len(data) > ABFRAGE_MAX:  # learned words go first, then the oldest
+                alt = sorted(data, key=lambda k: (not data[k].get("gelernt"), data[k].get("zuletzt") or ""))
+                for k in alt[: len(data) - ABFRAGE_MAX]:
+                    data.pop(k)
+            _write(self.path, data)
+
+    def liste(self) -> list[dict]:
+        """For the parents: every word asked so far, words still open first."""
+        data = [v for v in self._data().values() if isinstance(v, dict) and v.get("en")]
+        data.sort(key=lambda v: (bool(v.get("gelernt")), v["en"].lower()))
+        return [{"en": v["en"], "de": v.get("de", ""), "richtig": _count(v.get("richtig", 0)),
+                 "falsch": _count(v.get("falsch", 0)), "gelernt": bool(v.get("gelernt")),
+                 "zuletzt": v.get("zuletzt")} for v in data]
+
+    def zuruecksetzen(self, en: str) -> bool:
+        """The parents put a learned word back into the quiz."""
+        with _lock:
+            data = self._data()
+            if data.pop(self._key(en), None) is None:
+                return False
+            _write(self.path, data)
+        return True
+
+    def all(self) -> dict:
+        return self._data()
+
+    def replace(self, data: dict) -> None:
+        """Import from a backup: only well-formed entries."""
+        clean = {}
+        for v in (data or {}).values() if isinstance(data, dict) else []:
+            if not isinstance(v, dict):
+                continue
+            en, de = " ".join(str(v.get("en") or "").split())[:60], " ".join(str(v.get("de") or "").split())[:60]
+            if not en:
+                continue
+            clean[self._key(en)] = {"en": en, "de": de, "richtig": _count(v.get("richtig", 0)),
+                                    "falsch": _count(v.get("falsch", 0)), "gelernt": bool(v.get("gelernt")),
+                                    "zuletzt": v.get("zuletzt") if _is_day(v.get("zuletzt")) else None}
+        with _lock:
+            _write(self.path, dict(list(clean.items())[:ABFRAGE_MAX]))

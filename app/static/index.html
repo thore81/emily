@@ -64,6 +64,7 @@
         </details>
         <details id="vokabelbuch" class="vokabelbuch">
           <summary>Mein Vokabelbuch <span id="vb-zahl"></span></summary>
+          <button id="abfrage-los" class="abfrage-knopf" type="button">Vokabel-Abfrage</button>
           <p id="vb-leer" class="vb-leise">Hier sammeln sich die Wörter, nach denen du fragst. Sie kommen ab und zu
             wieder, an verschiedenen Tagen, bis sie sitzen.</p>
           <h3 id="vb-ueben-titel" hidden>Übe ich noch</h3>
@@ -72,6 +73,31 @@
           <ul id="vb-sicher" class="vb-liste"></ul>
         </details>
         <p id="rueckblick" class="rueckblick"></p>
+      </section>
+
+      <!-- Vokabel-Abfrage: the German voice gives a word, the child says it in English, the figure answers.
+           No points, no counter. -->
+      <section id="abfrage" class="abfrage" hidden aria-label="Vokabel-Abfrage">
+        <div id="abfrage-verlauf" class="verlauf" aria-live="polite"></div>
+        <p id="abfrage-status" class="hinweis" role="status"></p>
+        <div id="abfrage-ueben">
+          <button id="abfrage-taste" class="sprechtaste" type="button">Gedrückt halten und das englische Wort sagen</button>
+          <div class="abfrage-knoepfe">
+            <button id="abfrage-nochmal" class="klein-knopf" type="button">🔊 Wort nochmal hören</button>
+            <button id="abfrage-weiss-nicht" class="klein-knopf" type="button">Weiß ich nicht</button>
+          </div>
+          <form id="abfrage-eingabe" class="eingabe" autocomplete="off">
+            <label for="abfrage-text" class="unsichtbar">Englisches Wort</label>
+            <input id="abfrage-text" type="text" maxlength="60" placeholder="… oder schreiben" spellcheck="false" lang="en">
+            <button id="abfrage-pruefen" type="submit">Prüfen</button>
+          </form>
+        </div>
+        <div id="abfrage-ende" class="abfrage-ende" hidden>
+          <button id="abfrage-weiter" class="frei-knopf" type="button">
+            <strong>Noch eine Runde</strong>
+            <span>Neue Wörter, neu gemischt.</span>
+          </button>
+        </div>
       </section>
 
       <div id="gespraech" class="gespraech">

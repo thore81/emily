@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .config import Settings
+from . import abfrage as abfrage_mod
 from . import llm as llm_mod
 from .llm import LLMError
 from .pin import hash_pin, new_recovery_code, normalize_code, verify_pin
@@ -84,6 +85,7 @@ class EinstellungenIn(BaseModel):
     wort_einzeln: bool = True
     wortliste: bool = True
     modell: str | None = Field(default=None, pattern=r"^claude-(haiku|sonnet|opus)-5-5$")
+    abfrage_anzahl: int = Field(default=20, ge=5, le=50)
 
 
 class AusnahmeIn(BaseModel):
@@ -239,6 +241,7 @@ def _einstellungen_werte(body: EinstellungenIn) -> dict:
         "wort_einzeln": body.wort_einzeln,
         "wortliste": body.wortliste,
         "modell": body.modell if body.modell in llm_mod.MODELLE else None,
+        "abfrage_anzahl": body.abfrage_anzahl,
     }
 
 
@@ -420,7 +423,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "adressen": adressen(s.base_path),
             "version": _version_antwort(s),
             "lernstand": lernstand,
-            "einstellungen": {**{k: cfg[k] for k in ("tageslimit_min", "untertitel_standard", "ortsliste", "sperrliste", "wort_einzeln", "wortliste")},
+            "einstellungen": {**{k: cfg[k] for k in ("tageslimit_min", "untertitel_standard", "ortsliste", "sperrliste", "wort_einzeln", "wortliste", "abfrage_anzahl")},
                               "stt_modell": cfg.get("stt_modell") or s.stt_default,
                               "modell": cfg.get("modell"), "modell_standard": s.model},
         }
@@ -591,6 +594,21 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             return denied()
         app.state.vokabelbuch.entfernen(body.en, eltern=True)
         return app.state.vokabelbuch.liste()
+
+    @app.get("/api/eltern/abfrage")
+    async def abfrage(request: Request):
+        """Vokabel-Abfrage: every word asked so far, with right and wrong answers and whether it is learned."""
+        if not authorised(request):
+            return denied()
+        return {"woerter": app.state.abfrage.liste(), "gelernt_ab": abfrage_mod.GELERNT}
+
+    @app.post("/api/eltern/abfrage/zuruecksetzen")
+    async def abfrage_zuruecksetzen(body: VokabelElternIn, request: Request):
+        """Start a word afresh in the Vokabel-Abfrage (it counts as not learned again)."""
+        if not authorised(request):
+            return denied()
+        app.state.abfrage.zuruecksetzen(body.en)
+        return {"woerter": app.state.abfrage.liste(), "gelernt_ab": abfrage_mod.GELERNT}
 
     @app.get("/api/eltern/lehrplan/blatt")
     async def lehrplan_blatt(request: Request, klasse: int, baustein: int, neu: int = 0):
@@ -801,6 +819,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "sprechen": app.state.sprechen.all(),
             "wiederholung": app.state.wiederholung.all(),
             "vokabelbuch": app.state.vokabelbuch.all(),
+            "abfrage": app.state.abfrage.all(),
         }
         log.info("sicherung exportiert")
         return Response(
@@ -836,6 +855,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.sprechen.replace(werte["sprechen"])  # older backups: empty
         app.state.wiederholung.replace(werte["wiederholung"])
         app.state.vokabelbuch.replace(werte["vokabelbuch"])  # older backups: empty
+        app.state.abfrage.replace(werte["abfrage"])  # older backups: empty
         app.state.sessions.drop_all()  # running conversations use the old character and settings
         log.info("sicherung importiert")
         return {"ok": True, "name": werte["charakter"]["name"],
@@ -876,7 +896,7 @@ def _pruefe_sicherung(data, alter_name: str) -> dict | str:
         if lernstand is None:
             return "Der Lernstand in der Sicherung ist ungültig."
     tage = {}
-    for key in ("nutzung", "zaehler", "uebungen", "sprechen", "wiederholung", "vokabelbuch"):
+    for key in ("nutzung", "zaehler", "uebungen", "sprechen", "wiederholung", "vokabelbuch", "abfrage"):
         wert = data.get(key, {})
         if not isinstance(wert, dict):
             return "Die Nutzungsdaten in der Sicherung sind ungültig."

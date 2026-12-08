@@ -26,7 +26,7 @@ def _client_mit_pin(app, pin="2468"):
 def _fuelle(client):
     einst = {"tageslimit_min": 20, "untertitel_standard": False, "ortsliste": ["Grünstadt"],
              "sperrliste": ["Maxi"], "stt_modell": "base", "wort_einzeln": False, "wortliste": False,
-             "modell": "claude-sonnet-5-5"}
+             "modell": "claude-sonnet-5-5", "abfrage_anzahl": 12}
     assert client.post("/api/eltern/einstellungen", json=einst).status_code == 200
     assert client.post("/api/eltern/charakter", json={
         "name": "Nora", "geschlecht": "maedchen",

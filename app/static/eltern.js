@@ -228,6 +228,7 @@ async function ladeUebersicht() {
   $("modell").value = e.modell || "";
   $("wort-einzeln").checked = e.wort_einzeln !== false;
   $("wortliste").checked = e.wortliste !== false;
+  $("abfrage-anzahl").value = e.abfrage_anzahl || 20;
   $("orte").value = (e.ortsliste || []).join("\n");
   $("sperre").value = (e.sperrliste || []).join("\n");
 
@@ -267,11 +268,12 @@ $("einstellungen-speichern").addEventListener("click", async () => {
     modell: $("modell").value || null,
     wort_einzeln: $("wort-einzeln").checked,
     wortliste: $("wortliste").checked,
+    abfrage_anzahl: Number($("abfrage-anzahl").value),
     ortsliste: zeilenListe($("orte").value),
     sperrliste: zeilenListe($("sperre").value),
   });
   if (r.ok) { melde("Einstellungen gespeichert."); await ladeUebersicht(); }
-  else melde(r.status === 422 ? "Tageslimit 1 bis 30 Minuten, höchstens 30 Orte und 50 Namen." : fehlerText(r), true);
+  else melde(r.status === 422 ? "Tageslimit 1 bis 30 Minuten, Abfrage 5 bis 50 Wörter, höchstens 30 Orte und 50 Namen." : fehlerText(r), true);
 });
 
 $("lernstand-loeschen").addEventListener("click", async () => {
@@ -432,9 +434,41 @@ $("vb-form").addEventListener("submit", async (ev) => {
   if (await vokabelAktion("aufnehmen", en, de)) { $("vb-en").value = ""; $("vb-de").value = ""; melde("Wort aufgenommen."); }
 });
 
+// ---------- Vokabel-Abfrage ----------
+
+function zeigeAbfrage(d) {
+  const tbody = $("abf-tabelle");
+  tbody.replaceChildren();
+  for (const w of d.woerter) {
+    const tr = document.createElement("tr");
+    const stand = w.gelernt ? "gelernt" : `${w.richtig} von ${d.gelernt_ab} richtig`;
+    for (const t of [w.en, w.de, w.falsch ? `${stand}, ${w.falsch}× nicht gewusst` : stand]) {
+      const td = document.createElement("td"); td.textContent = t; tr.appendChild(td);
+    }
+    const td = document.createElement("td");
+    const b = document.createElement("button");
+    b.className = "leise"; b.type = "button"; b.textContent = "neu beginnen";
+    b.title = "Zählt wieder als nicht gelernt";
+    b.addEventListener("click", async () => {
+      const r = await api("POST", "api/eltern/abfrage/zuruecksetzen", { en: w.en });
+      if (r.ok) zeigeAbfrage(r.data); else melde(fehlerText(r), true);
+    });
+    td.appendChild(b);
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+  }
+  $("abf-leer").hidden = d.woerter.length > 0;
+}
+
+async function ladeAbfrage() {
+  const r = await api("GET", "api/eltern/abfrage");
+  if (r.ok) zeigeAbfrage(r.data);
+}
+
 async function ladeBericht() {
   await ladeLehrplan();
   await ladeVokabelbuch();
+  await ladeAbfrage();
   const r = await api("GET", "api/eltern/bericht");
   if (!r.ok) return;
   const d = r.data;

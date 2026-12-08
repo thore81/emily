@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import aussprache
+from . import abfrage, aussprache
 from .blatt import uebungsblatt
 from .config import Settings, load_settings
 from .lehrplan import LehrplanStore, format_lehrplan, heute_dran, lade_katalog
@@ -26,7 +26,8 @@ from .privacy import braucht_schutzpruefung, filter_text, looks_like_manipulatio
 from .reise import KARTE_SAETZE, format_reise, karte, karte_wahl
 from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
 from .store import (ApiKeyStore, CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
-                    SettingsStore, SprechStore, UsageStore, VokabelbuchStore, WiederholStore, today)
+                    SettingsStore, SprechStore, UsageStore, VokabelbuchStore,
+                    AbfrageStore, WiederholStore, today)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("emily")
@@ -41,6 +42,9 @@ MAX_BODY_BYTES = 4096
 AUDIO_PATH = "/api/sprache"
 KARTE_AUDIO_PATH = "/api/karte/sprache"  # speaking on the map: recognition only
 VOKABEL_AUDIO_PATH = "/api/vokabel/sprechen"  # saying one word of the Vokabelbuch: recognition only
+ABFRAGE_AUDIO_PATH = "/api/abfrage/antwort"  # Vokabel-Abfrage: the child's spoken answer, recognition only
+ABFRAGE_RUNDEN = 5  # rounds kept in memory at the same time (several devices)
+ABFRAGE_PAUSE = 1800  # a round nobody answered for this many seconds is dropped
 IMAGE_PATH = "/api/eltern/arbeitsblatt"
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_TICK_SECONDS = 60  # a gap longer than this between signs of life counts as at most one minute
@@ -117,6 +121,25 @@ class Session:
     frei: bool = False  # free practice chosen on the map: no course, the course does not move on
     vokabelbuch_n: int = 0  # exercises with words from the child's Vokabelbuch in this session
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+@dataclass
+class AbfrageRunde:
+    """One round of the Vokabel-Abfrage, in memory only (never what the child said)."""
+    fragen: list[dict]
+    woerter: list[str]  # the round's English words, as a hint for the speech recognition
+    demo: bool = False  # parents trying it out: nothing is stored, no time counted
+    nr: int = 0  # current question
+    satz: str = ""  # the figure's last answer (for its voice)
+    gezaehlt: set = field(default_factory=set)  # words already counted right in this round
+    last_tick: float = field(default_factory=time.time)
+
+
+class AbfrageTextIn(BaseModel):
+    """A typed answer in the Vokabel-Abfrage, or "I don't know"."""
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(default="", max_length=60)
+    weiss_nicht: bool = False
 
 
 class VokabelIn(BaseModel):
@@ -226,6 +249,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     app.state.uebungen = ExerciseStore(s.data_dir, s.tz)
     app.state.wiederholung = WiederholStore(s.data_dir, s.tz)
     app.state.vokabelbuch = VokabelbuchStore(s.data_dir, s.tz)
+    app.state.abfrage = AbfrageStore(s.data_dir, s.tz)
+    app.state.abfragen = {}  # round id -> AbfrageRunde
     app.state.karte_lock = asyncio.Lock()  # speech on the map: one recognition at a time
     app.state.karte_toene = {}  # (sentence, line, voice) -> WAV; the sentences are fixed
     app.state.sprechen = SprechStore(s.data_dir, s.tz)
@@ -244,7 +269,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             # Only the voice endpoints (conversation, map) accept audio, only the parents' worksheet endpoint accepts
             # images. Everything else is JSON.
             path = request.url.path
-            is_audio, is_image = path in (AUDIO_PATH, KARTE_AUDIO_PATH, VOKABEL_AUDIO_PATH), path == IMAGE_PATH
+            is_audio, is_image = path in (AUDIO_PATH, KARTE_AUDIO_PATH, VOKABEL_AUDIO_PATH,
+                                                             ABFRAGE_AUDIO_PATH), path == IMAGE_PATH
             allowed = AUDIO_TYPES if is_audio else IMAGE_TYPES if is_image else {"application/json"}
             if ctype not in allowed:
                 return JSONResponse({"fehler": "Nicht erlaubt."}, status_code=415)
@@ -791,6 +817,148 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         if not app.state.vokabelbuch.entfernen(body.en):
             return JSONResponse({"fehler": "Dieses Wort übst du noch."}, status_code=409)
         return app.state.vokabelbuch.liste()
+
+    # ---------- Vokabel-Abfrage ----------
+    # The German voice gives a word, the child says it in English, the figure answers with a fixed sentence.
+    # Speech recognition only, no Claude. Words: Vokabelbuch and Schulstoff. No points for the child.
+
+    def _abfrage_runde(rid: str) -> AbfrageRunde | None:
+        jetzt = time.time()
+        for k in [k for k, r in app.state.abfragen.items() if jetzt - r.last_tick > ABFRAGE_PAUSE]:
+            app.state.abfragen.pop(k, None)
+        return app.state.abfragen.get(rid)
+
+    def _abfrage_frage(r: AbfrageRunde) -> dict | None:
+        return {"nr": r.nr, "de": r.fragen[r.nr]["de"]} if r.nr < len(r.fragen) else None
+
+    @app.post("/api/abfrage/start")
+    async def abfrage_start(request: Request):
+        """A new round: words from the Vokabelbuch and the Schulstoff, random and mixed."""
+        sess = _session(request)
+        demo = sess is not None and sess.modus == "DEMO"
+        if _restminuten(sess) == 0:
+            return JSONResponse({"ende": True, "fehler": ENDE_TEXT}, status_code=403)
+        buch = app.state.vokabelbuch.liste()
+        woerter = abfrage.vorrat(buch["ueben"] + buch["sicher"], app.state.lernstoff.get().get("vokabeln", []))
+        if not woerter:
+            return JSONResponse({"fehler": "Noch keine Wörter da. Frag im Gespräch nach Wörtern, dann kommen "
+                                           "sie in dein Vokabelbuch. Oder deine Eltern tragen Schulstoff ein."},
+                                status_code=404)
+        try:
+            anzahl = max(5, min(50, int(app.state.config.get().get("abfrage_anzahl") or abfrage.ANZAHL_STANDARD)))
+        except (TypeError, ValueError):
+            anzahl = abfrage.ANZAHL_STANDARD
+        fragen = abfrage.runde(woerter, app.state.abfrage.gelernt(), anzahl)
+        hinweis = list({f["en"]: 1 for f in fragen})
+        secrets.SystemRandom().shuffle(hinweis)
+        r = AbfrageRunde(fragen=fragen, woerter=hinweis, demo=demo)
+        while len(app.state.abfragen) >= ABFRAGE_RUNDEN:  # the oldest round goes
+            app.state.abfragen.pop(min(app.state.abfragen, key=lambda k: app.state.abfragen[k].last_tick))
+        rid = secrets.token_urlsafe(12)
+        app.state.abfragen[rid] = r
+        return {"id": rid, "anzahl": len(fragen), "einleitung": abfrage.EINLEITUNG, "frage": _abfrage_frage(r)}
+
+    @app.get("/api/abfrage/ton")
+    async def abfrage_ton(id: str, was: str):
+        """Speech of the round: the German word (German voice), the figure's answer and the end (English
+        voice), the introduction (German). Only text of the round itself, never arbitrary text."""
+        r = _abfrage_runde(id)
+        if r is None:
+            return JSONResponse({"fehler": "Diese Runde ist vorbei."}, status_code=404)
+        frage = _abfrage_frage(r)
+        texte = {"einleitung": ("de", abfrage.EINLEITUNG), "frage": ("de", frage["de"]) if frage else None,
+                 "antwort": ("en", r.satz) if r.satz else None, "ende": ("en", abfrage.ENDE)}
+        zeile = texte.get(was)
+        if zeile is None:
+            return JSONResponse({"fehler": "Nicht gefunden."}, status_code=404)
+        stimme = "m" if app.state.charakter.get().get("geschlecht") == "junge" else "w"
+        key = ("abfrage", *zeile, stimme)
+        wav = app.state.karte_toene.get(key)
+        if wav is None:
+            try:
+                wav = await app.state.speech.speak(*zeile, stimme=stimme)
+            except SpeechError:
+                return JSONResponse({"fehler": "Die Sprachausgabe ist gerade nicht bereit."}, status_code=503)
+            if len(app.state.karte_toene) > 400:
+                app.state.karte_toene.clear()
+            app.state.karte_toene[key] = wav
+        return Response(wav, media_type="audio/wav")
+
+    def _abfrage_schritt(r: AbfrageRunde, ergebnis: str, gehoert: str) -> dict:
+        """Score the current question, answer in English, move on. A word that was not right comes again
+        later in the round. Right answers count at most once per word and round."""
+        jetzt = time.time()
+        if not r.demo:
+            app.state.usage.add(min(jetzt - r.last_tick, MAX_TICK_SECONDS))
+        r.last_tick = jetzt
+        wort = r.fragen[r.nr]
+        if not r.demo:
+            if ergebnis == "richtig" and wort["en"] not in r.gezaehlt:
+                r.gezaehlt.add(wort["en"])
+                app.state.abfrage.ergebnis(wort["en"], wort["de"], True, abfrage.GELERNT)
+            elif ergebnis != "richtig":
+                app.state.abfrage.ergebnis(wort["en"], wort["de"], False, abfrage.GELERNT)
+        if ergebnis != "richtig":
+            r.fragen = abfrage.nochmal(r.fragen, r.nr, wort)
+        r.satz = abfrage.satz(ergebnis, wort["en"])
+        r.nr += 1
+        log.info("abfrage ergebnis=%s", ergebnis)  # never the words themselves
+        sperre = app.state.config.get().get("sperrliste") or []
+        return {"ergebnis": ergebnis, "gehoert": filter_text(gehoert, sperre) if gehoert else "",
+                "en": wort["en"], "satz": r.satz, "frage": _abfrage_frage(r),
+                "fertig": r.nr >= len(r.fragen), "ende_satz": abfrage.ENDE if r.nr >= len(r.fragen) else ""}
+
+    def _abfrage_offen(id: str, request: Request) -> AbfrageRunde | JSONResponse:
+        r = _abfrage_runde(id)
+        if r is None or r.nr >= len(r.fragen):
+            return JSONResponse({"fehler": "Diese Runde ist vorbei."}, status_code=404)
+        if not r.demo and _restminuten() == 0:
+            return JSONResponse({"ende": True, "fehler": ENDE_TEXT}, status_code=403)
+        return r
+
+    @app.post(ABFRAGE_AUDIO_PATH)
+    async def abfrage_antwort(id: str, request: Request):
+        """The child's spoken answer: English speech recognition with the round's words as a hint (all of
+        them, so it does not lean towards the right one)."""
+        gelesen = await _lies_audio(request)
+        if isinstance(gelesen, JSONResponse):
+            return gelesen
+        audio, ctype = gelesen
+        r = _abfrage_offen(id, request)
+        if isinstance(r, JSONResponse):
+            return r
+        if app.state.karte_lock.locked():
+            return JSONResponse({"fehler": "Einen Moment bitte."}, status_code=429)
+        async with app.state.karte_lock:
+            try:
+                tr = await app.state.speech.transcribe(audio, ctype, app.state.config.get().get("stt_modell"),
+                                                       kontext="Words: " + ", ".join(r.woerter) + ".",
+                                                       sprache="en")
+            except SpeechError as e:
+                code, msg = SPEECH_ERRORS.get(e.kind, SPEECH_ERRORS["nicht_bereit"])
+                return JSONResponse({"fehler": msg}, status_code=code)
+            finally:
+                del audio
+        if tr.sekunden > s.max_audio_seconds:
+            return JSONResponse({"fehler": SPEECH_ERRORS["dauer"][1]}, status_code=413)
+        text = tr.text.strip()[:s.max_input_chars]
+        if not text:
+            return JSONResponse({"fehler": abfrage.NICHTS}, status_code=422)
+        if r.nr >= len(r.fragen):  # answered meanwhile on another device
+            return JSONResponse({"fehler": "Diese Runde ist vorbei."}, status_code=404)
+        return _abfrage_schritt(r, abfrage.bewerte(text, r.fragen[r.nr]["en"]), text)
+
+    @app.post("/api/abfrage/text")
+    async def abfrage_text(id: str, body: AbfrageTextIn, request: Request):
+        """A typed answer, or "I don't know" (then the figure says the word)."""
+        r = _abfrage_offen(id, request)
+        if isinstance(r, JSONResponse):
+            return r
+        text = " ".join(body.text.split())
+        if not body.weiss_nicht and not text:
+            return JSONResponse({"fehler": "Schreib das englische Wort."}, status_code=422)
+        ergebnis = "weiss_nicht" if body.weiss_nicht else abfrage.bewerte(text, r.fragen[r.nr]["en"])
+        return _abfrage_schritt(r, ergebnis, "" if body.weiss_nicht else text)
 
     @app.post("/api/sitzung/ende")
     async def sitzung_ende(request: Request):

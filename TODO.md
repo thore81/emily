@@ -13,6 +13,12 @@ Geschwister sollen EMILY getrennt nutzen können.
 ## Reisekarte: noch offen
 
 Karte, Kartenbild Klasse 5, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etappen, Vokabelbuch (mit Anhören und Nachsprechen), Sprechen auf der Karte und Wiederholungen ohne Verlust der Reiseposition sind fertig (Zweig `dev-reisekarte`).
+Die Vokabel-Abfrage entsteht im Zweig `dev-vokabelabfrage`.
+
+- Vokabel-Abfrage:
+  - Mit dem Kind ausprobieren: Ist „Almost!“ (ein, zwei Buchstaben daneben) bei kurzen Wörtern zu streng oder zu großzügig?
+  - Ob „gelernt“ in der Abfrage auch im Vokabelbuch zählen soll (jetzt getrennt: Vokabelbuch nach Tagen, Abfrage nach Runden).
+  - Vokabeln aus dem Lehrplan (Wortschatz der Bausteine) haben keine deutsche Bedeutung und fehlen deshalb in der Abfrage.
 
 - Kartenbild für Klasse 5 (Leiningerland) ist fertig. Offen:
   - Das Bild `app/static/karten/leiningerland.svg` wird von Hand nachbearbeitet und später eingespielt. Lage der Orte auf dem Bild danach in `reise.json` angleichen.

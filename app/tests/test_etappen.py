@@ -216,3 +216,19 @@ def test_look_back_counts_the_words_of_the_vocabulary_book(env):
     app.state.vokabelbuch.aufnehmen("yesterday", "gestern")
     app.state.vokabelbuch.aufnehmen("grandma", "Oma")
     assert client.get("/api/karte").json()["rueckblick"]["woerter"] == 2
+
+
+def test_parents_choose_one_class_only(env):
+    """The parents' page has a single class: choosing it sets the stage and the base for moving on by itself."""
+    client, _, app = env
+    eltern(client)
+    wahl = {"aktiv": True, "schulform": "gymnasium", "klasse": 6, "baustein": 0, "vorsprung": True}
+    d = client.post("/api/eltern/lehrplan", json=wahl).json()
+    assert d["klasse"] == 6 and d["schulklasse"] == 6
+    pos = app.state.lehrplan.get()
+    pos.update(klasse=7, angekommen=6)  # moved on by itself after the look back
+    app.state.lehrplan.save(pos)
+    d = client.post("/api/eltern/lehrplan", json={**wahl, "klasse": 7}).json()
+    assert d["klasse"] == 7 and d["schulklasse"] == 6  # saving the same class keeps the base: no second step
+    d = client.post("/api/eltern/lehrplan", json={**wahl, "klasse": 8}).json()
+    assert d["klasse"] == 8 and d["schulklasse"] == 8  # the parents trust the child with more

@@ -563,14 +563,6 @@ function rueckblickText(c) {
       + (offen.length ? `; kommt noch einmal: ${offen.slice(0, 6).join(", ")}.` : ".");
 }
 
-function fuelleSchulklassen(schulform, schulklasse) {
-  const sel = $("lp-schulklasse");
-  sel.replaceChildren();
-  const ks = lehrplan.schulformen[schulform].klassen;
-  for (const k of ks) sel.append(new Option(`Klasse ${k}`, String(k)));
-  sel.value = String(ks.includes(schulklasse) ? schulklasse : ks[0]);
-}
-
 function fuelleBausteine(klasse, baustein) {
   const sel = $("lp-baustein");
   const liste = $("lp-liste");
@@ -619,7 +611,7 @@ function zeigeRoadmap() {
   $("rm-fuellung").style.width = `${Math.round((fertig / liste.length) * 100)}%`;
   const w = d.wiederholung;
   $("rm-wdh").hidden = !w;
-  if (w) $("rm-wdh").textContent = `Wiederholung läuft: „${d.klassen[w.klasse][w.baustein].titel}“${w.klasse !== d.klasse ? ` (Etappe ${w.klasse})` : ""}. Danach geht es mit „${liste[d.baustein].titel}“ weiter.`;
+  if (w) $("rm-wdh").textContent = `Wiederholung läuft: „${d.klassen[w.klasse][w.baustein].titel}“${w.klasse !== d.klasse ? ` (Klasse ${w.klasse})` : ""}. Danach geht es mit „${liste[d.baustein].titel}“ weiter.`;
   const ol = $("rm-liste");
   ol.replaceChildren();
   liste.forEach((_, i) => {
@@ -793,7 +785,6 @@ function zeigeLehrplanDaten(d) {
   $("lp-aktiv").checked = d.aktiv;
   $("lp-schulform").value = d.schulform;
   fuelleKlassen(d.schulform, d.klasse);
-  fuelleSchulklassen(d.schulform, d.schulklasse);
   fuelleBausteine(d.klasse, d.baustein);
   $("lp-vorsprung").checked = d.vorsprung !== false;
   const liste = d.klassen[d.klasse];
@@ -802,11 +793,11 @@ function zeigeLehrplanDaten(d) {
   const s0 = w ? w.schritt : d.schritt;
   const heute = b.anlaesse.slice(s0, s0 + 2).join(" · ");
   $("lp-stand").textContent = !d.aktiv ? "Der Lehrplan ist aus. Die Figur wählt Themen aus ihrer allgemeinen Themenliste."
-    : d.check && !w ? `Nächste Sitzung: Reiserückblick auf Etappe ${d.klasse}. ${rueckblickText(d.check)}`
-    : `Nächste Sitzung: ${d.schulformen[d.schulform].name}, Klasse ${d.klasse}, ${w ? `Wiederholung${w.klasse !== d.klasse ? ` aus Etappe ${w.klasse}` : ""} von ` : ""}Baustein ${(w ? w.baustein : d.baustein) + 1}, „${b.titel}“: ${heute}`;
+    : d.check && !w ? `Nächste Sitzung: Reiserückblick auf Klasse ${d.klasse}. ${rueckblickText(d.check)}`
+    : `Nächste Sitzung: ${d.schulformen[d.schulform].name}, Klasse ${d.klasse}, ${w ? `Wiederholung${w.klasse !== d.klasse ? ` aus Klasse ${w.klasse}` : ""} von ` : ""}Baustein ${(w ? w.baustein : d.baustein) + 1}, „${b.titel}“: ${heute}`;
   const reise = [];
-  if (d.aktiv && d.klasse > d.schulklasse) reise.push(`Die Reise ist ${d.klasse - d.schulklasse} Schuljahr vor der Schule.`);
-  if (d.aktiv && d.extratour) reise.push("Etappe geschafft: Extratour auf höherer Stufe.");
+  if (d.aktiv && d.klasse > d.schulklasse) reise.push(`Nach dem Reiserückblick von Klasse ${d.schulklasse} von selbst weitergerückt.`);
+  if (d.aktiv && d.extratour) reise.push(`Klasse ${d.klasse} geschafft: Extratour auf höherer Stufe, bis du die Klasse erhöhst.`);
   const geschafft = Object.entries(d.geschafft || {}).map(([k, t]) => `Klasse ${k} am ${datumLang(t)}`);
   if (geschafft.length) reise.push(`Reiserückblick geschafft: ${geschafft.join(", ")}.`);
   $("lp-reise").textContent = reise.join(" ");
@@ -827,7 +818,6 @@ async function ladeLehrplan() {
 
 $("lp-schulform").addEventListener("change", () => {
   fuelleKlassen($("lp-schulform").value, Number($("lp-klasse").value));
-  fuelleSchulklassen($("lp-schulform").value, Number($("lp-schulklasse").value));
   fuelleBausteine(Number($("lp-klasse").value), 0);
 });
 $("lp-klasse").addEventListener("change", () => fuelleBausteine(Number($("lp-klasse").value), 0));
@@ -835,7 +825,7 @@ $("lp-klasse").addEventListener("change", () => fuelleBausteine(Number($("lp-kla
 $("lp-speichern").addEventListener("click", async () => {
   const body = { aktiv: $("lp-aktiv").checked, schulform: $("lp-schulform").value,
                  klasse: Number($("lp-klasse").value), baustein: Number($("lp-baustein").value),
-                 schulklasse: Number($("lp-schulklasse").value), vorsprung: $("lp-vorsprung").checked };
+                 vorsprung: $("lp-vorsprung").checked };
   const r = await api("POST", "api/eltern/lehrplan", body);
   if (r.ok) { melde("Lehrplan gespeichert."); rmGewaehlt = null; zeigeLehrplanDaten(r.data); }
   else melde(fehlerText(r), true);

@@ -46,8 +46,8 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Eine Station mit mindestens 8 Übungen, alle richtig, ist vorzeitig fertig.
   * Nach der letzten Station kommt der **Reiserückblick**: 20 Wörter und Grammatikthemen aus der ganzen Etappe. Es zählt jeweils die letzte Antwort; ein Fehler setzt nichts zurück, der Inhalt kommt einfach wieder. Bei mindestens 95 % richtig ist die Etappe geschafft.
   * Ohne Leistungsdruck: Das Kind sieht keine Zahlen, Reihen oder Prozente, und Emily zählt nie mit. Die Zahlen stehen im Elternbereich.
-  * Danach geht die Reise zur nächsten Etappe, höchstens ein Schuljahr vor der Schule. Die Eltern stellen dafür die Klasse in der Schule ein und können den Vorsprung abschalten.
-  * An der Grenze spielt das Kind die Etappe als **Extratour** auf höherer Stufe. Stellen die Eltern im neuen Schuljahr die Klasse hoch, geht die Reise weiter.
+  * Danach rückt die Reise von selbst in die nächste Klasse, höchstens eine über die Klasse, die die Eltern eingestellt haben. Die Eltern können das abschalten.
+  * Sonst spielt das Kind die Etappe als **Extratour** auf höherer Stufe. Stellen die Eltern eine höhere Klasse ein, geht die Reise weiter. Es gibt nur eine Klasse: Wer dem Kind mehr Stoff zutraut, stellt einfach eine höhere ein.
   * Frühere Etappen stehen zugeklappt auf der Karte; jede Station lässt sich einzeln wiederholen.
   * Auf der Karte kann das Kind auch sprechen: Taste gedrückt halten und „weiter“, eine Nummer, den Namen einer Station oder „freies Training“ sagen. Dafür läuft nur die Spracherkennung, Claude wird nicht gefragt; die Karte antwortet mit festen Sätzen.
   * Der Name der Figur steht nirgends auf der Karte. Es gibt keine Punkte, Sterne oder Serien.

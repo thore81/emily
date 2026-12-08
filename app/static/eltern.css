@@ -1,7 +1,7 @@
 /* Parents' area. Calm, plain, readable. */
 body.eltern { font-size: 1rem; }
 .eltern-seite { max-width: 60rem; margin: 0 auto; padding: 1rem; display: flex; flex-direction: column; gap: 1rem; }
-.eltern-kopf { display: flex; align-items: center; justify-content: space-between; }
+.eltern-kopf { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: space-between; }
 .eltern-kopf h1 { margin: 0; font-size: 1.6rem; }
 .karte { background: var(--karte); border: 1px solid var(--rand); border-radius: 0.75rem; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.6rem; }
 .karte h2 { margin: 0; font-size: 1.2rem; }
@@ -24,8 +24,11 @@ body.eltern { font-size: 1rem; }
 .reiter { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .reiter button { background: transparent; color: var(--text); border: 1px solid var(--rand); }
 .reiter button.aktiv { background: var(--akzent); color: #fff; border-color: var(--akzent); }
-.kopf-knoepfe { display: flex; gap: 0.4rem; }
+/* Header: Dashboard, Einstellungen, Abmelden. The Einstellungen view shows nothing of a single child. */
+.kopf-knoepfe { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: flex-end; }
 .kopf-knoepfe button.aktiv { background: var(--akzent); color: #fff; border-color: var(--akzent); }
+.modus-einstellungen .kind-leiste, .modus-einstellungen .reiter, .modus-einstellungen .roadmap { display: none; }
+.modus-einstellungen .bereich-raster { grid-template-columns: minmax(0, 1fr); }
 .reiter-inhalt { display: flex; flex-direction: column; gap: 1rem; }
 /* "hidden" must always win, also over the button and .karte display rules above. */
 .eltern [hidden] { display: none !important; }

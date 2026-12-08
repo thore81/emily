@@ -14,10 +14,11 @@
   <main class="eltern-seite">
     <header class="eltern-kopf">
       <h1>Elternbereich</h1>
-      <div class="kopf-knoepfe">
-        <button id="einstellungen-knopf" type="button" data-reiter="einstellungen" class="leise" hidden>Einstellungen</button>
-        <button id="abmelden" type="button" class="leise" hidden>Abmelden</button>
-      </div>
+      <nav id="kopf-nav" class="kopf-knoepfe" aria-label="Elternbereich" hidden>
+        <button id="dashboard-knopf" type="button" class="leise">Dashboard</button>
+        <button id="einstellungen-knopf" type="button" class="leise">Einstellungen</button>
+        <button id="abmelden" type="button" class="leise">Abmelden</button>
+      </nav>
     </header>
 
     <!-- Erste Einrichtung: PIN anlegen -->
@@ -83,9 +84,9 @@
       <div id="kind-leiste" class="kind-leiste" hidden>
         <label for="kind-wahl">Kind</label>
         <select id="kind-wahl"></select>
-        <span class="leise-text">Alles außer den Einstellungen gilt für dieses Kind.</span>
+        <span class="leise-text">Alle Reiter zeigen dieses Kind.</span>
       </div>
-      <nav class="reiter" aria-label="Bereiche">
+      <nav class="reiter" aria-label="Reiter des Kindes">
         <button type="button" data-reiter="uebersicht" class="aktiv">Übersicht</button>
         <button type="button" data-reiter="lernweg">Lernweg</button>
         <button type="button" data-reiter="woerter">Wörter</button>
@@ -406,10 +407,30 @@
             <button id="rs-los" type="button" class="gefahr">Zurücksetzen</button>
           </div>
         </div>
+        <div class="karte">
+          <h2 id="ls-titel">Lernstand</h2>
+          <p>Aktuelle Stufe: <strong id="stufe">–</strong></p>
+          <p class="leise-text">Rohdaten des Lernstands (JSON, Schema-geprüft). Das ist, was die Figur über das Kind weiß. Die lesbare Auswertung steht unter „Übersicht“, „Lernweg“ und „Wörter“.</p>
+          <pre id="lernstand-json" class="json"></pre>
+          <div class="zeile">
+            <a id="export" class="knopf kind-link" data-href="api/eltern/lernstand/export" href="api/eltern/lernstand/export" download>Als JSON exportieren</a>
+            <button id="lernstand-loeschen" type="button" class="gefahr">Lernstand löschen</button>
+          </div>
+          <p class="leise-text">Eine exportierte Datei lässt sich wieder einspielen, zum Beispiel nach dem Zurücksetzen der Figur.
+            Sie ersetzt den aktuellen Lernstand und wird vorher geprüft.</p>
+          <div class="zeile">
+            <input id="ls-datei" class="datei-input" type="file" accept="application/json,.json">
+            <label for="ls-datei" class="datei-knopf">Datei auswählen</label>
+            <span id="ls-datei-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
+            <button id="ls-import" type="button" disabled>Importieren</button>
+          </div>
+          <p id="ls-fehler" class="fehler" role="alert"></p>
+        </div>
       </section>
 
-      <!-- Einstellungen (the family; the raw Lernstand of the chosen child) -->
+      <!-- Einstellungen (the whole family; opened with the button in the header) -->
       <section id="einstellungen" class="reiter-inhalt" hidden>
+        <p class="leise-text">Diese Einstellungen gelten für die ganze Familie. Was nur ein Kind betrifft, steht im Dashboard.</p>
         <div class="karte">
           <h2>Schutz: Ortsliste und Sperrliste</h2>
           <p class="leise-text">Gilt für alle Kinder.</p>
@@ -524,9 +545,11 @@
             <button id="sicherung-einspielen" type="button" class="gefahr" disabled>Einspielen</button>
           </div>
           <p id="sicherung-fehler" class="fehler" role="alert"></p>
-          <h3>Ein Kind: <span id="sk-name"></span></h3>
+          <h3>Ein Kind</h3>
           <div class="zeile">
-            <a class="knopf kind-link" data-href="api/eltern/sicherung/kind" href="api/eltern/sicherung/kind" download>Sicherung dieses Kindes herunterladen</a>
+            <label for="sk-kind">Kind</label>
+            <select id="sk-kind"></select>
+            <a id="sk-laden" class="knopf" href="api/eltern/sicherung/kind" download>Sicherung herunterladen</a>
           </div>
           <p>Sicherung eines Kindes einspielen (auch eine ältere Sicherung oder eine Familiensicherung mit einem Kind)</p>
           <div class="zeile">
@@ -535,29 +558,10 @@
             <span id="sk-datei-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
           </div>
           <div class="zeile">
-            <button id="sk-ersetzen" type="button" class="gefahr" disabled>Daten dieses Kindes ersetzen</button>
+            <button id="sk-ersetzen" type="button" class="gefahr" disabled>Daten des gewählten Kindes ersetzen</button>
             <button id="sk-neu" type="button" disabled>Als neues Kind hinzufügen</button>
           </div>
           <p id="sk-fehler" class="fehler" role="alert"></p>
-        </div>
-        <div class="karte">
-          <h2 id="ls-titel">Lernstand</h2>
-          <p>Aktuelle Stufe: <strong id="stufe">–</strong></p>
-          <p class="leise-text">Rohdaten des Lernstands (JSON, Schema-geprüft). Die lesbare Auswertung steht unter „Übersicht“, „Lernweg“ und „Wörter“.</p>
-          <pre id="lernstand-json" class="json"></pre>
-          <div class="zeile">
-            <a id="export" class="knopf kind-link" data-href="api/eltern/lernstand/export" href="api/eltern/lernstand/export" download>Als JSON exportieren</a>
-            <button id="lernstand-loeschen" type="button" class="gefahr">Lernstand löschen</button>
-          </div>
-          <p class="leise-text">Eine exportierte Datei lässt sich wieder einspielen, zum Beispiel nach dem Zurücksetzen der Figur.
-            Sie ersetzt den aktuellen Lernstand und wird vorher geprüft.</p>
-          <div class="zeile">
-            <input id="ls-datei" class="datei-input" type="file" accept="application/json,.json">
-            <label for="ls-datei" class="datei-knopf">Datei auswählen</label>
-            <span id="ls-datei-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
-            <button id="ls-import" type="button" disabled>Importieren</button>
-          </div>
-          <p id="ls-fehler" class="fehler" role="alert"></p>
         </div>
         <div class="karte">
           <h2>Version</h2>

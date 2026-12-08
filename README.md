@@ -424,7 +424,12 @@ Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der 
 * Nach 5 falschen PINs (oder Wiederherstellungscodes) ist die Anmeldung 5 Minuten gesperrt.
 * PIN vergessen: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen).
 
-Der Elternbereich hat fünf Reiter für das gewählte Kind. Oben rechts neben **Abmelden** stehen die **Einstellungen** für die ganze Familie:
+Oben rechts stehen drei Knöpfe: **Dashboard**, **Einstellungen** und **Abmelden**.
+
+* **Dashboard:** die Auswahl des Kindes, fünf Reiter für dieses Kind und daneben sein Lernweg.
+* **Einstellungen:** alles, was für die ganze Familie gilt. Kind-Auswahl, Reiter und Lernweg sind dort ausgeblendet. **Dashboard** führt zurück zum zuletzt offenen Reiter.
+
+
 
 | Bereich | Inhalt | gilt für |
 |---|---|---|
@@ -432,17 +437,17 @@ Der Elternbereich hat fünf Reiter für das gewählte Kind. Oben rechts neben **
 | Lernweg | Lehrplan, Sprachstufe, Übungen, Fortschritt je Baustein | ein Kind |
 | Wörter | alle Wörter mit ihrem Stand, Vokabelbuch | ein Kind |
 | Schulstoff | eigene Vokabeln, Themen, Grammatik, Arbeitsblatt einlesen | ein Kind |
-| Figur | Standardfigur, Name und Charakter, Zurücksetzen | ein Kind |
-| Einstellungen (Knopf oben) | Schutz (Ortsliste, Sperrliste), Kinder, Modelle, API-Schlüssel, PIN, Sicherung, Lernstand, Version | die Familie |
+| Figur | Standardfigur, Name und Charakter, Zurücksetzen, Lernstand | ein Kind |
+| Einstellungen (Knopf oben) | Schutz (Ortsliste, Sperrliste), Kinder, Modelle, API-Schlüssel, Adresse, PIN, Sicherung, Version | die Familie |
 
-Rechts neben den Reitern (auf dem Handy ganz unten) steht immer der Lernweg des gewählten Kindes.
+Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der Lernweg des gewählten Kindes.
 
 ### Mehrere Kinder
 
 * Bis zu 6 Kinder, angelegt unter **Einstellungen › Kinder**. Am Anfang gibt es ein Kind („Kind 1“); umbenennen geht dort auch.
 * Jedes Kind hat seine eigene Figur, seinen Lernstand, Lernweg, seine Wörter und sein Vokabelbuch, seinen Schulstoff, sein Tageslimit und seine Nutzungszahlen.
 * Für alle gelten dieselben Modelle, Ortsliste, Sperrliste, derselbe API-Schlüssel und dieselbe PIN.
-* Gibt es mehr als ein Kind, wählst du oben im Elternbereich, wessen Daten du siehst.
+* Gibt es mehr als ein Kind, wählst du oben im Dashboard, wessen Daten du siehst.
 * Auf der Kinderseite fragt EMILY dann bei jedem Öffnen „Wer übt heute?“. Mit „wechseln“ oben kommt die Auswahl zurück. Bei nur einem Kind gibt es keine Auswahl.
 * Der Name dient nur zur Auswahl. Er bleibt lokal und geht nie an Claude.
 * Ein Kind löschen entfernt alle seine Daten endgültig. Das letzte Kind lässt sich nicht löschen.
@@ -579,11 +584,13 @@ Ein eigener Charakter liegt nur im Volume `data` (`kinder/<Kennung>/charakter.js
 
 **Zurücksetzen:** Setzt die Figur des gewählten Kindes auf Emily oder Aaron zurück. Ist „Gemeinsame Historie (Lernstand dieses Kindes) löschen“ angehakt, vergisst die Figur Stufe, Themen und Wörter der letzten Sitzungen mit diesem Kind und stuft es wie beim ersten Mal neu ein. Lehrplan-Fortschritt, Schulstoff, Einstellungen und Nutzungszahlen bleiben. Lade vorher die Sicherung des Kindes herunter (Knopf daneben), dann lässt sich alles wieder einspielen.
 
+**Lernstand:** Das ist, was die Figur über das Kind weiß. Die Karte zeigt die Stufe und die Rohdaten als JSON. Du kannst den Lernstand als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Einstellungen › Sichern und wiederherstellen**.
+
 **Gesprächsinhalte** speichert EMILY grundsätzlich nicht, deshalb gibt es auch keinen Export des Gesprächsverlaufs. Die Figur kennt aus früheren Sitzungen nur, was im Lernstand steht (Lernthemen, Wörter, Fehlerarten). Das ist Absicht: Datensparsamkeit beim Kind und eine lose Bindung an die Figur. Emily darf kurz an Gelerntes anknüpfen („Last time you learned 'goal'.“), sagt aber nie, dass sie das Kind vermisst, und bittet nie um Geheimnisse.
 
 ### Einstellungen
 
-Der Knopf **Einstellungen** steht oben rechts neben **Abmelden**. Alles hier gilt für die ganze Familie, nur der Lernstand ganz unten gehört zum gewählten Kind.
+Der Knopf **Einstellungen** steht oben rechts zwischen **Dashboard** und **Abmelden**. Alles hier gilt für die ganze Familie.
 
 **Schutz: Ortsliste und Sperrliste** (für alle Kinder):
 
@@ -629,11 +636,9 @@ Für Opus 5.5 und Sonnet 5.5 stellt EMILY die Anfrage selbst passend ein: Bei Op
 **Sichern und wiederherstellen:**
 
 * **Ganze Familie:** alle Kinder mit ihren Daten und Figuren und die Einstellungen in einer JSON-Datei. Einspielen ersetzt alles. Eine ältere Sicherung mit einer Figur für die ganze Familie gibt diese Figur jedem Kind.
-* **Ein Kind:** nur die Daten des gewählten Kindes, mit seiner Figur. Einspielen ersetzt seine Daten (der Name bleibt) oder legt es als neues Kind an. Das geht auch mit einer älteren Sicherung (aus der Zeit vor den Profilen) oder einer Familiensicherung mit genau einem Kind.
+* **Ein Kind:** das Kind wählst du direkt in der Karte aus. Die Sicherung enthält nur seine Daten, mit seiner Figur. Einspielen ersetzt seine Daten (der Name bleibt) oder legt es als neues Kind an. Das geht auch mit einer älteren Sicherung (aus der Zeit vor den Profilen) oder einer Familiensicherung mit genau einem Kind.
 * Nie in der Sicherung: PIN, Wiederherstellungscode, API-Schlüssel.
 * Details unter [Sichern](#sichern).
-
-**Lernstand** (des gewählten Kindes): Zeigt die Stufe und die Rohdaten als JSON. Du kannst den Lernstand als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Sichern und wiederherstellen** darüber.
 
 **Version:** Der Stand, mit dem die laufende App gebaut wurde: Tag (falls vorhanden), Commit-Nummer mit Link zu GitHub, Zweig und Datum. Wird beim Bauen aus dem Ordner `.git` gelesen, deshalb EMILY per `git clone` holen, nicht als ZIP. Nach `git pull` erst neu bauen, dann stimmt die Anzeige.
 

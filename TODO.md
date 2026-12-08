@@ -45,7 +45,7 @@ Offen:
 
 - Auf der Impressumseite einen Abschnitt „Version“ ergänzen: laufende Version (Tag, Commit, Datum, Zweig wie in `/app/version.json`) und kurz erklären, was diese Angaben bedeuten.
 - Darunter eine Änderungshistorie in Klartext: je Version die wichtigsten Neuerungen für Eltern (keine Commit-Liste), mit Link auf die Releases auf GitHub.
-- Bisher steht die Version nur im Elternbereich (Reiter Einstellungen).
+- Bisher steht die Version nur im Elternbereich (Einstellungen).
 
 ## Elternbereich verständlicher
 
@@ -57,7 +57,7 @@ Wünsche des Eltern-Agents aus der Lernsimulation (er bewertete „Fortschritt e
 - „Was ich zu Hause tun kann“: drei Wörter oder eine Struktur zum Abfragen.
 - Erklärung von Baustein, Schritt und Wiederholung und Hinweis, wenn der Lehrplan der Schul-Unit vorauseilt.
 
-Befund der Prüfung vom 08.12.2026, erledigt: neue Reiter Übersicht · Lernweg · Wörter · Schulstoff · Figur (je Kind), dazu der Knopf Einstellungen neben Abmelden (mit Ortsliste und Sperrliste). Die Sprachstufe ist im Lernweg erklärt, „Neue Wörter“ in der Tabelle „Wörter“ aufgegangen, Lehrplan und Fortschritt stehen zusammen im Lernweg, das rohe JSON unter Einstellungen. Lehrplan und Figur gelten je Kind; eine frühere Familienfigur wird beim Start in jedes Kind kopiert.
+Befund der Prüfung vom 08.12.2026, erledigt: Kopf mit Dashboard · Einstellungen · Abmelden. Das Dashboard zeigt ein Kind mit den Reitern Übersicht · Lernweg · Wörter · Schulstoff · Figur (mit Lernstand), die Einstellungen nur die Familie (Schutz, Kinder, Modelle, Schlüssel, PIN, Sicherung mit eigener Kind-Auswahl, Version). Die Sprachstufe ist im Lernweg erklärt, „Neue Wörter“ in der Tabelle „Wörter“ aufgegangen, Lehrplan und Fortschritt stehen zusammen im Lernweg, das rohe JSON unter Einstellungen. Lehrplan und Figur gelten je Kind; eine frühere Familienfigur wird beim Start in jedes Kind kopiert.
 
 - Offen: Wörter eingeben geht weiter an zwei Stellen: Vokabelbuch (Reiter Wörter) und Vokabeln (Schulstoff). Sie wirken verschieden (Vokabelbuch: öfter dran und auf der Karte; Schulstoff: Übungen im Gespräch). Zusammenlegen oder den Unterschied besser erklären.
 

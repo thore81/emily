@@ -11,7 +11,7 @@ let aktivesKind = sessionStorage.getItem(KIND_KEY);
 let kinder = [];
 
 function mitKind(url) {
-  if (!aktivesKind || !url.startsWith("api/eltern/")) return url;
+  if (!aktivesKind || !url.startsWith("api/eltern/") || /[?&]kind=/.test(url)) return url;
   return `${url}${url.includes("?") ? "&" : "?"}kind=${encodeURIComponent(aktivesKind)}`;
 }
 
@@ -46,8 +46,7 @@ const PANELE = ["einrichtung", "anmeldung", "zuruecksetzen", "code-anzeige", "be
 
 function zeigePanel(id) {
   PANELE.forEach((p) => { $(p).hidden = p !== id; });
-  $("abmelden").hidden = id !== "bereich";
-  $("einstellungen-knopf").hidden = id !== "bereich";
+  $("kopf-nav").hidden = id !== "bereich";
 }
 
 function zeigeAnmeldung() {
@@ -151,23 +150,34 @@ $("abmelden").addEventListener("click", async () => {
 
 // ---------- Reiter ----------
 
-// Übersicht, Lernweg, Wörter, Schulstoff and Figur show the chosen child; Einstellungen the family.
+// Two views: the Dashboard (child selection, the tabs of one child, the Lernweg on the side) and the
+// Einstellungen of the whole family (nothing of a single child is shown there).
 const laden = { uebersicht: ladeUebersicht, lernweg: ladeLernweg, woerter: ladeWoerter, schulstoff: ladeSchulstoff,
-  figur: ladeCharakter, einstellungen: ladeEinstellungen };
+  figur: ladeFigur, einstellungen: ladeEinstellungen };
 let aktiverReiter = "uebersicht";
+let dashboardReiter = "uebersicht";  // the tab the Dashboard button returns to
 
 async function zeigeReiter(ziel) {
   aktiverReiter = ziel;
+  const einstellungen = ziel === "einstellungen";
+  if (!einstellungen) dashboardReiter = ziel;
+  $("bereich").classList.toggle("modus-einstellungen", einstellungen);
+  for (const [knopf, an] of [["dashboard-knopf", !einstellungen], ["einstellungen-knopf", einstellungen]]) {
+    $(knopf).classList.toggle("aktiv", an);
+    if (an) $(knopf).setAttribute("aria-current", "page"); else $(knopf).removeAttribute("aria-current");
+  }
   document.querySelectorAll("[data-reiter]").forEach((k) => k.classList.toggle("aktiv", k.dataset.reiter === ziel));
   document.querySelectorAll(".reiter-inhalt").forEach((s) => { s.hidden = s.id !== ziel; });
   meldung.textContent = "";
   await laden[ziel]();
-  if (ziel !== "lernweg") await ladeLehrplan();  // the Lernweg on the side shows the chosen child
+  if (!einstellungen && ziel !== "lernweg") await ladeLehrplan();  // the Lernweg on the side shows the chosen child
 }
 
 document.querySelectorAll("[data-reiter]").forEach((knopf) => {
   knopf.addEventListener("click", () => zeigeReiter(knopf.dataset.reiter));
 });
+$("dashboard-knopf").addEventListener("click", () => zeigeReiter(dashboardReiter));
+$("einstellungen-knopf").addEventListener("click", () => zeigeReiter("einstellungen"));
 
 // ---------- Kinder ----------
 
@@ -179,7 +189,6 @@ function waehleKind(id) {
   rmGewaehlt = null;
   const name = kindName();
   $("heute-titel").textContent = kinder.length > 1 ? `Heute: ${name}` : "Heute";
-  $("sk-name").textContent = name;
   $("ls-titel").textContent = kinder.length > 1 ? `Lernstand: ${name}` : "Lernstand";
   $("lp-titel").textContent = kinder.length > 1 ? `Lehrplan: ${name}` : "Lehrplan";
   $("fig-titel").textContent = kinder.length > 1 ? `Figur von ${name}` : "Standardfigur";
@@ -196,6 +205,7 @@ function zeigeKinder(d) {
   $("kind-leiste").hidden = kinder.length < 2;
   $("kinder-max").textContent = String(d.max);
   $("kind-neu-form").hidden = kinder.length >= d.max;
+  zeigeSicherungKind($("sk-kind").value);
   const ul = $("kinder-liste");
   ul.replaceChildren(...kinder.map((k) => {
     const li = document.createElement("li");
@@ -370,6 +380,17 @@ async function ladeEinstellungen() {
   await ladeSchluessel();
   $("orte").value = (e.ortsliste || []).join("\n");
   $("sperre").value = (e.sperrliste || []).join("\n");
+}
+
+// Figur: the figure of the chosen child and what it knows about the child (the raw Lernstand).
+async function ladeFigur() {
+  await ladeCharakter();
+  await ladeLernstandRoh();
+}
+
+async function ladeLernstandRoh() {
+  const d = await holeUebersicht();
+  if (!d) return;
   $("stufe").textContent = d.stufe || "noch keine";
   $("lernstand-json").textContent = d.lernstand ? JSON.stringify(d.lernstand, null, 2) : "Noch kein Lernstand gespeichert.";
 }
@@ -416,7 +437,7 @@ $("einstellungen-speichern").addEventListener("click", () => speichereEinstellun
 $("lernstand-loeschen").addEventListener("click", async () => {
   if (!window.confirm("Lernstand wirklich löschen? Das lässt sich nicht rückgängig machen.")) return;
   const r = await api("POST", "api/eltern/lernstand/loeschen", {});
-  if (r.ok) { melde("Lernstand gelöscht."); await ladeEinstellungen(); }
+  if (r.ok) { melde("Lernstand gelöscht."); await ladeLernstandRoh(); }
   else melde(fehlerText(r), true);
 });
 
@@ -439,7 +460,7 @@ $("ls-import").addEventListener("click", async () => {
     $("ls-import").disabled = true;
     $("ls-fehler").textContent = "";
     melde(`Lernstand eingespielt: ${r.data.sitzungen} Sitzungen. Das Gespräch auf der Kinderseite beginnt neu.`);
-    await ladeEinstellungen();
+    await ladeLernstandRoh();
   } else {
     $("ls-fehler").textContent = fehlerText(r);
   }
@@ -516,13 +537,25 @@ $("sk-datei").addEventListener("change", () => {
   $("sk-fehler").textContent = "";
 });
 
+// The child of the backup card in the Einstellungen (independent of the child chosen in the Dashboard).
+function zeigeSicherungKind(id) {
+  const sel = $("sk-kind");
+  sel.replaceChildren(...kinder.map((k) => new Option(k.name, k.id)));
+  sel.value = kinder.some((k) => k.id === id) ? id : (aktivesKind || "");
+  $("sk-laden").href = `api/eltern/sicherung/kind?kind=${encodeURIComponent(sel.value)}`;
+}
+$("sk-kind").addEventListener("change", () => zeigeSicherungKind($("sk-kind").value));
+
 async function kindEinspielen(ziel) {
   const datei = $("sk-datei").files[0];
   if (!datei) return;
   if (datei.size > 2 * 1024 * 1024) { $("sk-fehler").textContent = "Die Datei ist zu groß (höchstens 2 MB)."; return; }
-  if (ziel === "ersetzen" && !window.confirm(`Daten von ${kindName()} ersetzen? Lernstand, Lernweg, Wörter, Schulstoff `
+  const sel = $("sk-kind");
+  const name = sel.selectedOptions[0] ? sel.selectedOptions[0].text : "";
+  if (ziel === "ersetzen" && !window.confirm(`Daten von ${name} ersetzen? Figur, Lernstand, Lernweg, Wörter, Schulstoff `
     + "und Nutzungszahlen werden durch die Datei ersetzt. Der Name bleibt.")) return;
-  const r = await api("POST", `api/eltern/sicherung/kind?ziel=${ziel}`, datei, { "Content-Type": "application/json" });
+  const ziel_kind = ziel === "ersetzen" ? `&kind=${encodeURIComponent(sel.value)}` : "";
+  const r = await api("POST", `api/eltern/sicherung/kind?ziel=${ziel}${ziel_kind}`, datei, { "Content-Type": "application/json" });
   if (!r.ok) { $("sk-fehler").textContent = fehlerText(r); return; }
   $("sk-datei").value = "";
   $("sk-datei-name").textContent = "Keine Datei ausgewählt";
@@ -530,10 +563,8 @@ async function kindEinspielen(ziel) {
   $("sk-neu").disabled = true;
   $("sk-fehler").textContent = "";
   zeigeKinder({ kinder: r.data.kinder, max: Number($("kinder-max").textContent) });
-  waehleKind(r.data.kind.id);
-  $("kind-wahl").value = r.data.kind.id;
+  zeigeSicherungKind(r.data.kind.id);
   melde(`Eingespielt für ${r.data.kind.name}: ${r.data.sitzungen} Sitzungen im Lernstand.`);
-  await zeigeReiter(aktiverReiter);
 }
 $("sk-ersetzen").addEventListener("click", () => kindEinspielen("ersetzen"));
 $("sk-neu").addEventListener("click", () => kindEinspielen("neu"));

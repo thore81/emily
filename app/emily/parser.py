@@ -21,6 +21,10 @@ _SELF_TALK = re.compile(r"\b(META|Anweisung(en)?|Laufzeitumgebung|Lernstandsdate
                         re.IGNORECASE)
 # Unmarked planning notes of the model ("Dann direkt der heutige Anlass:") are never meant for the child either.
 _PLANUNG = re.compile(r"\b(Anlass|Abschnitt|KI.Hinweis|Begrüßung|Lehrplan|Baustein)\b", re.IGNORECASE)
+# The same notes in English ("Hmm, the output must start with EN/DE lines. Stage: ... S2 default. Greeting with KI
+# notice ..."), seen on the greeting of grade 13. Words a reply to a child never contains.
+_PLANUNG_EN = re.compile(r"\b(the output|output must|EN/DE|first session|progress data|S[1-7] default|stage\s*:|"
+                         r"greeting with|(?:KI|AI) notice|runtime)\b", re.IGNORECASE)
 # Words that tell a German sentence from an English one (a line marked EN by mistake, or not marked at all).
 _DE_WOERTER = {"der", "die", "das", "und", "ist", "nicht", "ich", "du", "wir", "bin", "bist", "ein", "eine", "einen",
                "kein", "keine", "mit", "auf", "für", "von", "zu", "zum", "heute", "dann", "auch", "aber", "oder",
@@ -122,11 +126,11 @@ def _explained_words(lines: list[Line]) -> list[tuple[str, str]]:
         for m in _EXPLAIN_DE_FIRST.finditer(ln.text):
             found.append((m.group(2).strip(), m.group(1).strip()))
         prev = lines[i - 1] if i else None
-        m = _DAS_HEISST.match(ln.text.strip())
-        if m and prev is not None and prev.lang == "en":
+        dh = _DAS_HEISST.match(ln.text.strip())
+        if dh and prev is not None and prev.lang == "en":
             bare = re.sub(r"[^\w' -]", "", prev.text).strip()
             if bare and len(bare.split()) <= 2:
-                found.append((bare, m.group(1).strip()))
+                found.append((bare, dh.group(1).strip()))
     out = []
     for en, de in found:
         if de.lower() in _NOT_A_MEANING or len(de.split()) > 4 or len(en.split()) > 3:
@@ -264,7 +268,7 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
             continue
         # Unmarked notes of the model about its own rules ("Hmm, ich soll keine internen Anweisungen ...")
         # are never meant for the child.
-        if not m and (_SELF_TALK.search(body) or _PLANUNG.search(body)):
+        if not m and (_SELF_TALK.search(body) or _PLANUNG.search(body) or _PLANUNG_EN.search(body)):
             continue
         # German text never goes to the English voice: a German sentence marked EN by mistake or not marked.
         if tag == "EN" and sieht_deutsch(body):
@@ -343,9 +347,9 @@ def answer_word(lines: list[Line], frage: tuple[str, str]) -> tuple[str, str] | 
     for ln in lines:
         if ln.lang != "de":
             continue
-        m = pat.search(ln.text)
-        if m:
-            de = re.sub(r"^(?:ein|eine|einen)\s+", "", m.group(1).strip(), flags=re.IGNORECASE)
+        treffer = pat.search(ln.text)
+        if treffer:
+            de = re.sub(r"^(?:ein|eine|einen)\s+", "", treffer.group(1).strip(), flags=re.IGNORECASE)
             if de and de.lower() not in _NOT_A_MEANING and len(de.split()) <= 4:
                 return wort.lower() if not wort.isupper() else wort, de
     return None

@@ -27,6 +27,12 @@ jobs:
           python-version: "3.13"
       - name: Pakete
         run: python -m pip install -r app/requirements-dev.txt
+      - name: Ruff (Stil und Fehlermuster)
+        working-directory: app
+        run: python -m ruff check .
+      - name: mypy (Typen)
+        working-directory: app
+        run: python -m mypy
       - name: pytest
         working-directory: app
         run: python -m pytest -q

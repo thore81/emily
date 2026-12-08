@@ -1,7 +1,7 @@
 {
  "format": "emily-lehrplaene",
  "version": 1,
- "stand": "2026-12-07",
+ "stand": "2026-12-08",
  "hinweis": "Orientiert am Lehrplan Englisch Sekundarstufe I Rheinland-Pfalz und der üblichen Reihenfolge im Schuljahr; nicht der amtliche Wortlaut.",
  "schulformen": {
   "gymnasium": {
@@ -81,6 +81,18 @@
      "nice to meet you",
      "goodbye"
     ],
+    "bedeutungen": {
+     "name": "Name",
+     "age": "Alter",
+     "favourite": "Lieblings-",
+     "colour": "Farbe",
+     "number": "Zahl, Nummer",
+     "spell": "buchstabieren",
+     "live": "wohnen, leben",
+     "years old": "Jahre alt",
+     "nice to meet you": "schön, dich kennenzulernen",
+     "goodbye": "auf Wiedersehen, tschüss"
+    },
     "grammatik": [
      "to be: I am, you are, he/she/it is",
      "Fragewörter what, how old, where"
@@ -113,6 +125,20 @@
      "best friend",
      "baby"
     ],
+    "bedeutungen": {
+     "mother": "Mutter",
+     "father": "Vater",
+     "sister": "Schwester",
+     "brother": "Bruder",
+     "grandma": "Oma",
+     "grandpa": "Opa",
+     "aunt": "Tante",
+     "uncle": "Onkel",
+     "cousin": "Cousin, Cousine",
+     "friend": "Freund, Freundin",
+     "best friend": "bester Freund, beste Freundin",
+     "baby": "Baby"
+    },
     "grammatik": [
      "have got / has got",
      "Possessivbegleiter my, your, his, her, our, their",
@@ -149,6 +175,22 @@
      "board",
      "uniform"
     ],
+    "bedeutungen": {
+     "subject": "Schulfach",
+     "maths": "Mathe",
+     "German": "Deutsch",
+     "English": "Englisch",
+     "PE": "Sport (Schulfach)",
+     "art": "Kunst",
+     "music": "Musik",
+     "timetable": "Stundenplan",
+     "break": "Pause",
+     "pencil case": "Federmäppchen",
+     "ruler": "Lineal",
+     "rubber": "Radiergummi",
+     "board": "Tafel",
+     "uniform": "Schuluniform"
+    },
     "grammatik": [
      "there is / there are",
      "Plural mit -s (und child/children)",
@@ -182,6 +224,19 @@
      "afternoon",
      "evening"
     ],
+    "bedeutungen": {
+     "get up": "aufstehen",
+     "have breakfast": "frühstücken",
+     "go to school": "zur Schule gehen",
+     "come home": "nach Hause kommen",
+     "do homework": "Hausaufgaben machen",
+     "go to bed": "ins Bett gehen",
+     "Monday": "Montag",
+     "weekend": "Wochenende",
+     "morning": "Morgen, Vormittag",
+     "afternoon": "Nachmittag",
+     "evening": "Abend"
+    },
     "grammatik": [
      "simple present (I, you, we, they)",
      "Häufigkeitsadverbien always, usually, often, sometimes, never"
@@ -214,6 +269,19 @@
      "team",
      "practise"
     ],
+    "bedeutungen": {
+     "hobby": "Hobby",
+     "play football": "Fußball spielen",
+     "swim": "schwimmen",
+     "ride a bike": "Fahrrad fahren",
+     "read": "lesen",
+     "draw": "zeichnen",
+     "dance": "tanzen",
+     "play the guitar": "Gitarre spielen",
+     "club": "Verein, AG",
+     "team": "Mannschaft",
+     "practise": "üben, trainieren"
+    },
     "grammatik": [
      "simple present 3. Person: he/she/it + -s",
      "Fragen und Verneinung mit do/does, don't/doesn't",
@@ -247,6 +315,20 @@
      "cage",
      "vet"
     ],
+    "bedeutungen": {
+     "pet": "Haustier",
+     "dog": "Hund",
+     "cat": "Katze",
+     "rabbit": "Kaninchen",
+     "guinea pig": "Meerschweinchen",
+     "horse": "Pferd",
+     "budgie": "Wellensittich",
+     "tail": "Schwanz",
+     "fur": "Fell",
+     "feed": "füttern",
+     "cage": "Käfig",
+     "vet": "Tierarzt, Tierärztin"
+    },
     "grammatik": [
      "Adjektive vor dem Nomen: a small brown dog",
      "this/that, these/those"
@@ -280,6 +362,21 @@
      "shelf",
      "window"
     ],
+    "bedeutungen": {
+     "house": "Haus",
+     "flat": "Wohnung",
+     "room": "Zimmer",
+     "kitchen": "Küche",
+     "bathroom": "Badezimmer",
+     "bedroom": "Schlafzimmer",
+     "living room": "Wohnzimmer",
+     "garden": "Garten",
+     "bed": "Bett",
+     "desk": "Schreibtisch",
+     "cupboard": "Schrank",
+     "shelf": "Regal",
+     "window": "Fenster"
+    },
     "grammatik": [
      "Präpositionen des Ortes: in, on, under, next to, behind, in front of",
      "there is / there are (Wiederholung)"
@@ -312,6 +409,20 @@
      "thirsty",
      "delicious"
     ],
+    "bedeutungen": {
+     "breakfast": "Frühstück",
+     "lunch": "Mittagessen",
+     "dinner": "Abendessen",
+     "sandwich": "belegtes Brot, Sandwich",
+     "apple": "Apfel",
+     "chips": "Pommes frites",
+     "pizza": "Pizza",
+     "water": "Wasser",
+     "juice": "Saft",
+     "hungry": "hungrig",
+     "thirsty": "durstig",
+     "delicious": "lecker"
+    },
     "grammatik": [
      "some / any",
      "I'd like ... / Would you like ...?",
@@ -345,6 +456,20 @@
      "expensive",
      "shop"
     ],
+    "bedeutungen": {
+     "T-shirt": "T-Shirt",
+     "jeans": "Jeans",
+     "jumper": "Pullover",
+     "shoes": "Schuhe",
+     "jacket": "Jacke",
+     "cap": "Mütze, Kappe",
+     "dress": "Kleid",
+     "size": "Größe",
+     "price": "Preis",
+     "cheap": "billig",
+     "expensive": "teuer",
+     "shop": "Laden, Geschäft"
+    },
     "grammatik": [
      "present progressive: I'm wearing ..., What are you doing?",
      "Zahlen und Preise"
@@ -376,6 +501,19 @@
      "third",
      "celebrate"
     ],
+    "bedeutungen": {
+     "birthday": "Geburtstag",
+     "party": "Party, Feier",
+     "present": "Geschenk",
+     "cake": "Kuchen",
+     "invitation": "Einladung",
+     "January": "Januar",
+     "December": "Dezember",
+     "first": "erste, erster, erstes",
+     "second": "zweite, zweiter, zweites",
+     "third": "dritte, dritter, drittes",
+     "celebrate": "feiern"
+    },
     "grammatik": [
      "Ordnungszahlen und Datum: on the 5th of May",
      "Zeitpräpositionen in, on, at"
@@ -408,6 +546,20 @@
      "autumn",
      "winter"
     ],
+    "bedeutungen": {
+     "weather": "Wetter",
+     "sunny": "sonnig",
+     "rainy": "regnerisch",
+     "windy": "windig",
+     "cloudy": "bewölkt",
+     "snow": "Schnee; schneien",
+     "cold": "kalt",
+     "warm": "warm",
+     "spring": "Frühling",
+     "summer": "Sommer",
+     "autumn": "Herbst",
+     "winter": "Winter"
+    },
     "grammatik": [
      "present progressive gegen simple present: It's raining now. / It often rains."
     ],
@@ -439,6 +591,20 @@
      "right",
      "straight on"
     ],
+    "bedeutungen": {
+     "town": "Stadt",
+     "street": "Straße",
+     "station": "Bahnhof",
+     "library": "Bücherei, Bibliothek",
+     "park": "Park",
+     "supermarket": "Supermarkt",
+     "museum": "Museum",
+     "bus": "Bus",
+     "train": "Zug",
+     "left": "links",
+     "right": "rechts",
+     "straight on": "geradeaus"
+    },
     "grammatik": [
      "Imperativ (Wiederholung) bei Wegbeschreibungen",
      "Objektpronomen me, you, him, her, it, us, them"
@@ -471,6 +637,20 @@
      "were",
      "fun"
     ],
+    "bedeutungen": {
+     "yesterday": "gestern",
+     "last weekend": "letztes Wochenende",
+     "holiday": "Ferien, Urlaub",
+     "beach": "Strand",
+     "trip": "Ausflug, Reise",
+     "visit": "besuchen",
+     "went": "ging, fuhr (von go)",
+     "saw": "sah (von see)",
+     "had": "hatte (von have)",
+     "was": "war (von be)",
+     "were": "waren, warst (von be)",
+     "fun": "Spaß"
+    },
     "grammatik": [
      "simple past von be: was / were",
      "simple past regelmäßiger Verben mit -ed",
@@ -502,6 +682,18 @@
      "hotel",
      "souvenir"
     ],
+    "bedeutungen": {
+     "plan": "Plan; planen",
+     "tomorrow": "morgen",
+     "next week": "nächste Woche",
+     "travel": "reisen",
+     "suitcase": "Koffer",
+     "ticket": "Fahrkarte, Eintrittskarte",
+     "ferry": "Fähre",
+     "plane": "Flugzeug",
+     "hotel": "Hotel",
+     "souvenir": "Andenken, Souvenir"
+    },
     "grammatik": [
      "going to-Futur (Ausblick, nur wenn das Kind sicher ist)",
      "Wiederholung simple present und simple past"
@@ -534,6 +726,18 @@
      "guide",
      "river"
     ],
+    "bedeutungen": {
+     "sights": "Sehenswürdigkeiten",
+     "tower": "Turm",
+     "bridge": "Brücke",
+     "underground": "U-Bahn",
+     "map": "Karte, Stadtplan",
+     "ticket": "Fahrkarte, Eintrittskarte",
+     "visit": "besuchen",
+     "famous": "berühmt",
+     "guide": "Reiseführer, Führerin",
+     "river": "Fluss"
+    },
     "grammatik": [
      "simple past: Fragen und Verneinung mit did",
      "unregelmäßige Verben (Wiederholung)"
@@ -564,6 +768,18 @@
      "strange",
      "clue"
     ],
+    "bedeutungen": {
+     "suddenly": "plötzlich",
+     "scared": "verängstigt",
+     "noise": "Geräusch, Lärm",
+     "dark": "dunkel",
+     "adventure": "Abenteuer",
+     "escape": "entkommen, fliehen",
+     "lost": "verloren; verirrt",
+     "find": "finden",
+     "strange": "seltsam",
+     "clue": "Hinweis, Spur"
+    },
     "grammatik": [
      "past progressive: I was walking when ...",
      "simple past und past progressive"
@@ -594,6 +810,18 @@
      "the worst",
      "record"
     ],
+    "bedeutungen": {
+     "tall": "groß (Person, Gebäude)",
+     "fast": "schnell",
+     "heavy": "schwer",
+     "dangerous": "gefährlich",
+     "popular": "beliebt",
+     "expensive": "teuer",
+     "than": "als (beim Vergleich)",
+     "the best": "der, die, das beste",
+     "the worst": "der, die, das schlechteste",
+     "record": "Rekord"
+    },
     "grammatik": [
      "Steigerung der Adjektive: -er/-est, more/most",
      "unregelmäßig: good, better, best",
@@ -625,6 +853,18 @@
      "advice",
      "medicine"
     ],
+    "bedeutungen": {
+     "healthy": "gesund",
+     "ill": "krank",
+     "headache": "Kopfschmerzen",
+     "stomach ache": "Bauchschmerzen",
+     "doctor": "Arzt, Ärztin",
+     "exercise": "Bewegung, Sport",
+     "sleep": "schlafen; Schlaf",
+     "fit": "fit",
+     "advice": "Rat, Ratschlag",
+     "medicine": "Medizin, Medikament"
+    },
     "grammatik": [
      "must / mustn't / needn't",
      "should / shouldn't"
@@ -655,6 +895,18 @@
      "arrange",
      "invite"
     ],
+    "bedeutungen": {
+     "plan": "Plan; planen",
+     "future": "Zukunft",
+     "tomorrow": "morgen",
+     "probably": "wahrscheinlich",
+     "maybe": "vielleicht",
+     "robot": "Roboter",
+     "forecast": "Vorhersage",
+     "trip": "Ausflug, Reise",
+     "arrange": "vereinbaren, organisieren",
+     "invite": "einladen"
+    },
     "grammatik": [
      "going to-Futur für Pläne",
      "will-Futur für Vorhersagen"
@@ -685,6 +937,18 @@
      "quiet",
      "village"
     ],
+    "bedeutungen": {
+     "countryside": "Land, ländliche Gegend",
+     "farm": "Bauernhof",
+     "field": "Feld",
+     "hill": "Hügel",
+     "forest": "Wald",
+     "lake": "See",
+     "cow": "Kuh",
+     "sheep": "Schaf, Schafe",
+     "quiet": "ruhig, leise",
+     "village": "Dorf"
+    },
     "grammatik": [
      "Adverbien der Art und Weise: quickly, carefully",
      "Adjektiv oder Adverb?"
@@ -715,6 +979,18 @@
      "together",
      "lonely"
     ],
+    "bedeutungen": {
+     "friendship": "Freundschaft",
+     "trust": "vertrauen; Vertrauen",
+     "argue": "streiten",
+     "sorry": "Entschuldigung; es tut mir leid",
+     "help": "helfen; Hilfe",
+     "share": "teilen",
+     "secret": "Geheimnis",
+     "promise": "versprechen; Versprechen",
+     "together": "zusammen",
+     "lonely": "einsam"
+    },
     "grammatik": [
      "Possessivpronomen mine, yours, his, hers",
      "some/any, somebody, anything"
@@ -745,6 +1021,18 @@
      "meet",
      "experience"
     ],
+    "bedeutungen": {
+     "ever": "jemals",
+     "never": "nie",
+     "already": "schon",
+     "yet": "schon (Frage); noch nicht (verneint)",
+     "just": "gerade (eben)",
+     "try": "probieren, versuchen",
+     "taste": "probieren, schmecken",
+     "climb": "klettern",
+     "meet": "treffen, kennenlernen",
+     "experience": "Erfahrung, Erlebnis"
+    },
     "grammatik": [
      "present perfect: Einführung mit ever, never, already, yet, just"
     ],
@@ -774,6 +1062,18 @@
      "sunburn",
      "castle"
     ],
+    "bedeutungen": {
+     "seaside": "Küste, Meer (Urlaubsort)",
+     "beach": "Strand",
+     "camping": "Camping, Zelten",
+     "tent": "Zelt",
+     "ferry": "Fähre",
+     "coast": "Küste",
+     "luggage": "Gepäck",
+     "souvenir": "Andenken, Souvenir",
+     "sunburn": "Sonnenbrand",
+     "castle": "Burg, Schloss"
+    },
     "grammatik": [
      "Wiederholung simple past und going to",
      "Fragewörter (Wiederholung)"
@@ -806,6 +1106,18 @@
      "kilt",
      "bagpipes"
     ],
+    "bedeutungen": {
+     "Scotland": "Schottland",
+     "Wales": "Wales",
+     "castle": "Burg, Schloss",
+     "legend": "Sage, Legende",
+     "monster": "Ungeheuer, Monster",
+     "Highlands": "das schottische Hochland",
+     "language": "Sprache",
+     "flag": "Flagge",
+     "kilt": "Kilt, Schottenrock",
+     "bagpipes": "Dudelsack"
+    },
     "grammatik": [
      "present perfect mit since und for",
      "present perfect oder simple past?"
@@ -836,6 +1148,18 @@
      "online",
      "message"
     ],
+    "bedeutungen": {
+     "screen": "Bildschirm",
+     "series": "Serie",
+     "episode": "Folge",
+     "channel": "Sender, Kanal",
+     "review": "Kritik, Bewertung",
+     "stream": "streamen",
+     "download": "herunterladen",
+     "advert": "Werbung, Anzeige",
+     "online": "online, im Internet",
+     "message": "Nachricht"
+    },
     "grammatik": [
      "Relativsätze mit who, which, that",
      "contact clauses"
@@ -866,6 +1190,18 @@
      "condition",
      "possible"
     ],
+    "bedeutungen": {
+     "if": "wenn, falls",
+     "unless": "außer wenn, es sei denn",
+     "win": "gewinnen",
+     "lose": "verlieren",
+     "weather": "Wetter",
+     "chance": "Chance, Möglichkeit",
+     "decide": "entscheiden",
+     "choose": "wählen, aussuchen",
+     "condition": "Bedingung",
+     "possible": "möglich"
+    },
     "grammatik": [
      "if-Sätze Typ I",
      "will-Futur (Wiederholung)"
@@ -896,6 +1232,18 @@
      "believe",
      "explain"
     ],
+    "bedeutungen": {
+     "mystery": "Rätsel, Geheimnis",
+     "ghost": "Geist, Gespenst",
+     "detective": "Detektiv, Detektivin",
+     "evidence": "Beweis, Beweise",
+     "solve": "lösen",
+     "suspect": "Verdächtige, Verdächtiger",
+     "witness": "Zeuge, Zeugin",
+     "disappear": "verschwinden",
+     "believe": "glauben",
+     "explain": "erklären"
+    },
     "grammatik": [
      "past progressive und simple past (Wiederholung)",
      "reflexive Pronomen myself, yourself"
@@ -926,6 +1274,18 @@
      "crowd",
      "noisy"
     ],
+    "bedeutungen": {
+     "skyscraper": "Wolkenkratzer",
+     "subway": "U-Bahn (amerikanisch)",
+     "block": "Häuserblock",
+     "apartment": "Wohnung (amerikanisch)",
+     "downtown": "Innenstadt",
+     "neighbourhood": "Viertel, Nachbarschaft",
+     "yellow cab": "gelbes Taxi",
+     "statue": "Statue",
+     "crowd": "Menschenmenge",
+     "noisy": "laut"
+    },
     "grammatik": [
      "Passiv im simple present und simple past",
      "britisches und amerikanisches Englisch"
@@ -956,6 +1316,18 @@
      "exam",
      "timetable"
     ],
+    "bedeutungen": {
+     "rules": "Regeln",
+     "allowed": "erlaubt",
+     "uniform": "Schuluniform",
+     "detention": "Nachsitzen",
+     "term": "Schulhalbjahr, Trimester",
+     "grade": "Note; Klassenstufe",
+     "canteen": "Mensa, Kantine",
+     "club": "Verein, AG",
+     "exam": "Prüfung",
+     "timetable": "Stundenplan"
+    },
     "grammatik": [
      "Ersatzformen der Modalverben: have to, be allowed to, be able to"
     ],
@@ -985,6 +1357,18 @@
      "competition",
      "champion"
     ],
+    "bedeutungen": {
+     "match": "Spiel (Sport)",
+     "team": "Mannschaft",
+     "coach": "Trainer, Trainerin",
+     "score": "Punktestand; ein Tor erzielen",
+     "win": "gewinnen",
+     "lose": "verlieren",
+     "training": "Training",
+     "fair": "fair, gerecht",
+     "competition": "Wettbewerb",
+     "champion": "Meister, Meisterin"
+    },
     "grammatik": [
      "Adverbien (Wiederholung und Steigerung)",
      "Gerundium nach like, love, hate"
@@ -1015,6 +1399,18 @@
      "support",
      "idea"
     ],
+    "bedeutungen": {
+     "help": "helfen; Hilfe",
+     "volunteer": "Freiwillige, Freiwilliger; ehrenamtlich helfen",
+     "charity": "Wohltätigkeitsorganisation",
+     "raise money": "Geld sammeln",
+     "project": "Projekt",
+     "organise": "organisieren",
+     "community": "Gemeinschaft, Gemeinde",
+     "neighbour": "Nachbar, Nachbarin",
+     "support": "unterstützen; Unterstützung",
+     "idea": "Idee"
+    },
     "grammatik": [
      "will und going to (Wiederholung)",
      "Infinitiv mit to: want to, decide to"
@@ -1047,6 +1443,18 @@
      "journey",
      "pack"
     ],
+    "bedeutungen": {
+     "island": "Insel",
+     "coast": "Küste",
+     "harbour": "Hafen",
+     "beach": "Strand",
+     "capital": "Hauptstadt",
+     "ferry": "Fähre",
+     "sunshine": "Sonnenschein",
+     "landscape": "Landschaft",
+     "journey": "Reise, Fahrt",
+     "pack": "packen"
+    },
     "grammatik": [
      "if-Sätze Typ II",
      "would"
@@ -1077,6 +1485,18 @@
      "second language",
      "abroad"
     ],
+    "bedeutungen": {
+     "language school": "Sprachschule",
+     "host family": "Gastfamilie",
+     "exchange student": "Austauschschüler, Austauschschülerin",
+     "course": "Kurs",
+     "classmate": "Mitschüler, Mitschülerin",
+     "homesick": "heimwehkrank, mit Heimweh",
+     "culture": "Kultur",
+     "bilingual": "zweisprachig",
+     "second language": "Zweitsprache",
+     "abroad": "im Ausland, ins Ausland"
+    },
     "grammatik": [
      "indirekte Rede: Aussagen",
      "Zeitverschiebung (backshift)"
@@ -1107,6 +1527,18 @@
      "queen",
      "change"
     ],
+    "bedeutungen": {
+     "history": "Geschichte (Vergangenheit)",
+     "century": "Jahrhundert",
+     "invention": "Erfindung",
+     "invent": "erfinden",
+     "discover": "entdecken",
+     "war": "Krieg",
+     "peace": "Frieden",
+     "king": "König",
+     "queen": "Königin",
+     "change": "verändern; Veränderung"
+    },
     "grammatik": [
      "past perfect",
      "Passiv (Wiederholung, alle Zeiten)"
@@ -1137,6 +1569,18 @@
      "tradition",
      "history"
     ],
+    "bedeutungen": {
+     "Malta": "Malta",
+     "Maltese": "maltesisch; Maltesisch",
+     "Mediterranean": "Mittelmeer; Mittelmeer-",
+     "colony": "Kolonie",
+     "independent": "unabhängig",
+     "official language": "Amtssprache",
+     "harbour": "Hafen",
+     "festival": "Fest, Festival",
+     "tradition": "Tradition, Brauch",
+     "history": "Geschichte (Vergangenheit)"
+    },
     "grammatik": [
      "Relativsätze (Wiederholung), auch non-defining",
      "Mengenangaben: much, many, a lot of"
@@ -1167,6 +1611,18 @@
      "responsible",
      "future"
     ],
+    "bedeutungen": {
+     "job": "Beruf, Arbeitsstelle",
+     "career": "Laufbahn, Karriere",
+     "skill": "Fähigkeit",
+     "apply": "sich bewerben",
+     "interview": "Vorstellungsgespräch",
+     "salary": "Gehalt",
+     "training": "Ausbildung, Schulung",
+     "experience": "Erfahrung",
+     "responsible": "verantwortlich; verantwortungsbewusst",
+     "future": "Zukunft"
+    },
     "grammatik": [
      "will-Futur, going to, present progressive für die Zukunft",
      "Gerundium nach Präpositionen"
@@ -1197,6 +1653,18 @@
      "follower",
      "app"
     ],
+    "bedeutungen": {
+     "social media": "soziale Medien",
+     "post": "Beitrag; posten",
+     "profile": "Profil",
+     "privacy": "Privatsphäre, Datenschutz",
+     "password": "Passwort",
+     "online": "online, im Internet",
+     "fake": "gefälscht, falsch",
+     "share": "teilen",
+     "follower": "Follower, Abonnent",
+     "app": "App"
+    },
     "grammatik": [
      "Modalverben (Wiederholung): may, might, could",
      "Meinungen ausdrücken"
@@ -1227,6 +1695,18 @@
      "audience",
      "culture"
     ],
+    "bedeutungen": {
+     "music": "Musik",
+     "band": "Band",
+     "concert": "Konzert",
+     "lyrics": "Liedtext",
+     "genre": "Genre, Stilrichtung",
+     "festival": "Festival",
+     "album": "Album",
+     "perform": "auftreten, aufführen",
+     "audience": "Publikum",
+     "culture": "Kultur"
+    },
     "grammatik": [
      "Passiv mit Modalverben: can be done",
      "Adjektive mit -ed und -ing"
@@ -1259,6 +1739,18 @@
      "landscape",
      "border"
     ],
+    "bedeutungen": {
+     "road trip": "Autoreise",
+     "national park": "Nationalpark",
+     "desert": "Wüste",
+     "coast": "Küste",
+     "canyon": "Schlucht, Canyon",
+     "state": "Bundesstaat",
+     "highway": "Fernstraße, Autobahn (amerikanisch)",
+     "motel": "Motel",
+     "landscape": "Landschaft",
+     "border": "Grenze"
+    },
     "grammatik": [
      "if-Sätze Typ III",
      "Wiederholung Typ I und II"
@@ -1288,6 +1780,18 @@
      "Indigenous",
      "province"
     ],
+    "bedeutungen": {
+     "Canada": "Kanada",
+     "wilderness": "Wildnis",
+     "lake": "See",
+     "bear": "Bär",
+     "moose": "Elch",
+     "maple": "Ahorn",
+     "French": "Französisch; französisch",
+     "snow": "Schnee",
+     "Indigenous": "indigen (Ureinwohner betreffend)",
+     "province": "Provinz"
+    },
     "grammatik": [
      "Partizipialkonstruktionen (Einführung)",
      "Gerundium oder Infinitiv"
@@ -1318,6 +1822,18 @@
      "species",
      "sustainable"
     ],
+    "bedeutungen": {
+     "environment": "Umwelt",
+     "climate change": "Klimawandel",
+     "pollution": "Verschmutzung",
+     "recycle": "wiederverwerten, recyceln",
+     "waste": "Abfall; verschwenden",
+     "energy": "Energie",
+     "renewable": "erneuerbar",
+     "protect": "schützen",
+     "species": "Art, Arten (Tiere, Pflanzen)",
+     "sustainable": "nachhaltig"
+    },
     "grammatik": [
      "Passiv (Wiederholung)",
      "Modalverben für Vorschläge: should, ought to"
@@ -1348,6 +1864,18 @@
      "adult",
      "freedom"
     ],
+    "bedeutungen": {
+     "responsibility": "Verantwortung",
+     "independent": "selbstständig, unabhängig",
+     "rights": "Rechte",
+     "rule": "Regel",
+     "role model": "Vorbild",
+     "pressure": "Druck",
+     "decision": "Entscheidung",
+     "trust": "vertrauen; Vertrauen",
+     "adult": "Erwachsene, Erwachsener",
+     "freedom": "Freiheit"
+    },
     "grammatik": [
      "indirekte Rede: Fragen und Aufforderungen",
      "Konjunktionen: although, however, therefore"
@@ -1378,6 +1906,18 @@
      "border",
      "peace"
     ],
+    "bedeutungen": {
+     "Ireland": "Irland",
+     "Irish": "irisch; Irisch",
+     "green": "grün",
+     "emigrate": "auswandern",
+     "famine": "Hungersnot",
+     "tradition": "Tradition, Brauch",
+     "pub": "Kneipe, Pub",
+     "Celtic": "keltisch",
+     "border": "Grenze",
+     "peace": "Frieden"
+    },
     "grammatik": [
      "Relativsätze (Wiederholung)",
      "Partizipien als Adjektive"
@@ -1407,6 +1947,18 @@
      "motivated",
      "part-time"
     ],
+    "bedeutungen": {
+     "application": "Bewerbung",
+     "CV": "Lebenslauf",
+     "strength": "Stärke",
+     "weakness": "Schwäche",
+     "interview": "Vorstellungsgespräch",
+     "employer": "Arbeitgeber, Arbeitgeberin",
+     "experience": "Erfahrung",
+     "reliable": "zuverlässig",
+     "motivated": "motiviert",
+     "part-time": "Teilzeit-"
+    },
     "grammatik": [
      "formelles und informelles Englisch",
      "Fragen im Vorstellungsgespräch"
@@ -1439,6 +1991,18 @@
      "effect",
      "developing country"
     ],
+    "bedeutungen": {
+     "globalisation": "Globalisierung",
+     "trade": "Handel",
+     "fair trade": "fairer Handel",
+     "product": "Produkt",
+     "factory": "Fabrik",
+     "worker": "Arbeiter, Arbeiterin",
+     "consumer": "Verbraucher, Verbraucherin",
+     "company": "Firma, Unternehmen",
+     "effect": "Wirkung, Auswirkung",
+     "developing country": "Entwicklungsland"
+    },
     "grammatik": [
      "gemischte if-Sätze (Einführung)",
      "Wiederholung aller if-Sätze"
@@ -1469,6 +2033,18 @@
      "source",
      "influence"
     ],
+    "bedeutungen": {
+     "news": "Nachrichten",
+     "journalist": "Journalist, Journalistin",
+     "freedom": "Freiheit",
+     "vote": "wählen, abstimmen",
+     "election": "Wahl",
+     "democracy": "Demokratie",
+     "debate": "Debatte",
+     "argument": "Argument",
+     "source": "Quelle",
+     "influence": "Einfluss; beeinflussen"
+    },
     "grammatik": [
      "Passiv (alle Formen, Wiederholung)",
      "Argumentieren: linking words"
@@ -1499,6 +2075,18 @@
      "struggle",
      "reconciliation"
     ],
+    "bedeutungen": {
+     "South Africa": "Südafrika",
+     "apartheid": "Apartheid (Rassentrennung)",
+     "freedom": "Freiheit",
+     "equality": "Gleichheit, Gleichberechtigung",
+     "rainbow nation": "Regenbogennation",
+     "township": "Township (Wohnsiedlung)",
+     "wildlife": "Tierwelt, wilde Tiere",
+     "president": "Präsident, Präsidentin",
+     "struggle": "Kampf",
+     "reconciliation": "Versöhnung"
+    },
     "grammatik": [
      "Partizipialsätze",
      "indirekte Rede (Wiederholung)"
@@ -1529,6 +2117,18 @@
      "describe",
      "twist"
     ],
+    "bedeutungen": {
+     "character": "Figur (in einer Geschichte)",
+     "plot": "Handlung",
+     "setting": "Schauplatz",
+     "narrator": "Erzähler, Erzählerin",
+     "ending": "Schluss, Ende",
+     "conflict": "Konflikt",
+     "tension": "Spannung",
+     "atmosphere": "Stimmung, Atmosphäre",
+     "describe": "beschreiben",
+     "twist": "überraschende Wendung"
+    },
     "grammatik": [
      "Zeitformen im Erzählen",
      "Stilmittel benennen (einfach)"
@@ -1559,6 +2159,18 @@
      "opportunity",
      "challenge"
     ],
+    "bedeutungen": {
+     "future": "Zukunft",
+     "plan": "Plan; planen",
+     "apprenticeship": "Ausbildung, Lehre",
+     "university": "Universität",
+     "gap year": "Auszeit vor oder nach dem Studium",
+     "abroad": "im Ausland, ins Ausland",
+     "goal": "Ziel",
+     "dream": "Traum; träumen",
+     "opportunity": "Gelegenheit, Chance",
+     "challenge": "Herausforderung"
+    },
     "grammatik": [
      "future progressive und future perfect (Ausblick)",
      "will/going to (Wiederholung)"
@@ -1591,6 +2203,18 @@
      "background",
      "stereotype"
     ],
+    "bedeutungen": {
+     "identity": "Identität",
+     "belonging": "Zugehörigkeit",
+     "expectation": "Erwartung",
+     "peer group": "Gleichaltrige, Clique",
+     "self-confidence": "Selbstbewusstsein",
+     "conflict": "Konflikt",
+     "independence": "Unabhängigkeit, Selbstständigkeit",
+     "values": "Werte",
+     "background": "Herkunft, Hintergrund",
+     "stereotype": "Klischee, Stereotyp"
+    },
     "grammatik": [
      "Argumentieren und Meinungen begründen",
      "Textanalyse: Erzählperspektive"
@@ -1621,6 +2245,18 @@
      "reconciliation",
      "distance"
     ],
+    "bedeutungen": {
+     "outback": "Outback (australisches Hinterland)",
+     "reef": "Riff",
+     "Aboriginal": "die Aborigines betreffend",
+     "Indigenous": "indigen (Ureinwohner betreffend)",
+     "heritage": "Erbe",
+     "drought": "Dürre",
+     "wildlife": "Tierwelt, wilde Tiere",
+     "accent": "Akzent",
+     "reconciliation": "Versöhnung",
+     "distance": "Entfernung"
+    },
     "grammatik": [
      "Partizipialkonstruktionen (Wiederholung)",
      "Sprachvarietäten: australisches Englisch"
@@ -1651,6 +2287,18 @@
      "contrast",
      "lingua franca"
     ],
+    "bedeutungen": {
+     "diversity": "Vielfalt",
+     "colony": "Kolonie",
+     "independence": "Unabhängigkeit",
+     "multilingual": "mehrsprachig",
+     "global": "weltweit, global",
+     "variety": "Varietät, Sprachvariante",
+     "tradition": "Tradition, Brauch",
+     "economy": "Wirtschaft",
+     "contrast": "Gegensatz, Kontrast",
+     "lingua franca": "Verkehrssprache"
+    },
     "grammatik": [
      "Gerundium oder Infinitiv (Wiederholung)",
      "Sprachvarietäten: indisches Englisch"
@@ -1681,6 +2329,18 @@
      "society",
      "heritage"
     ],
+    "bedeutungen": {
+     "monarchy": "Monarchie",
+     "parliament": "Parlament",
+     "nation": "Nation",
+     "multicultural": "multikulturell",
+     "immigration": "Einwanderung",
+     "Brexit": "Brexit (Austritt Großbritanniens aus der EU)",
+     "tradition": "Tradition, Brauch",
+     "modern": "modern",
+     "society": "Gesellschaft",
+     "heritage": "Erbe"
+    },
     "grammatik": [
      "Partizipial- und Gerundialkonstruktionen",
      "Stil: formell und informell"
@@ -1711,6 +2371,18 @@
      "freedom",
      "pursuit"
     ],
+    "bedeutungen": {
+     "American Dream": "amerikanischer Traum",
+     "opportunity": "Gelegenheit, Chance",
+     "equality": "Gleichheit, Gleichberechtigung",
+     "immigrant": "Einwanderer, Einwanderin",
+     "success": "Erfolg",
+     "wealth": "Reichtum, Wohlstand",
+     "poverty": "Armut",
+     "myth": "Mythos",
+     "freedom": "Freiheit",
+     "pursuit": "Streben, Verfolgung (eines Ziels)"
+    },
     "grammatik": [
      "Konditionalsätze (alle Typen)",
      "Inversion zur Betonung (Ausblick)"
@@ -1741,6 +2413,18 @@
      "platform",
      "regulation"
     ],
+    "bedeutungen": {
+     "algorithm": "Algorithmus",
+     "filter bubble": "Filterblase",
+     "artificial intelligence": "künstliche Intelligenz",
+     "influencer": "Influencer, Influencerin",
+     "data": "Daten",
+     "privacy": "Privatsphäre, Datenschutz",
+     "manipulation": "Manipulation",
+     "digital": "digital",
+     "platform": "Plattform",
+     "regulation": "Regulierung, Vorschrift"
+    },
     "grammatik": [
      "Passiv und unpersönliche Konstruktionen: It is said that ...",
      "Diskussionsredemittel"
@@ -1773,6 +2457,18 @@
      "outsourcing",
      "citizen"
     ],
+    "bedeutungen": {
+     "globalisation": "Globalisierung",
+     "inequality": "Ungleichheit",
+     "exploitation": "Ausbeutung",
+     "responsibility": "Verantwortung",
+     "consumer": "Verbraucher, Verbraucherin",
+     "supply chain": "Lieferkette",
+     "sustainability": "Nachhaltigkeit",
+     "multinational": "multinationaler Konzern",
+     "outsourcing": "Auslagerung",
+     "citizen": "Bürger, Bürgerin"
+    },
     "grammatik": [
      "Konzessive und kausale Verknüpfungen",
      "Mediation: Inhalte sinngemäß übertragen"
@@ -1803,6 +2499,18 @@
      "policy",
      "sustainable"
     ],
+    "bedeutungen": {
+     "climate crisis": "Klimakrise",
+     "emission": "Ausstoß, Emission",
+     "activist": "Aktivist, Aktivistin",
+     "protest": "Protest; protestieren",
+     "technology": "Technik, Technologie",
+     "renewable": "erneuerbar",
+     "carbon": "Kohlenstoff, CO2",
+     "future generations": "künftige Generationen",
+     "policy": "Politik, Richtlinie",
+     "sustainable": "nachhaltig"
+    },
     "grammatik": [
      "Modalverben der Vermutung (must have, might have)",
      "Argumentation"
@@ -1833,6 +2541,18 @@
      "diversity",
      "power"
     ],
+    "bedeutungen": {
+     "empire": "Weltreich, Imperium",
+     "colonialism": "Kolonialismus",
+     "independence": "Unabhängigkeit",
+     "legacy": "Erbe, Vermächtnis",
+     "identity": "Identität",
+     "language": "Sprache",
+     "heritage": "Erbe",
+     "post-colonial": "postkolonial",
+     "diversity": "Vielfalt",
+     "power": "Macht"
+    },
     "grammatik": [
      "Partizipialsätze (Wiederholung)",
      "Textanalyse: Stilmittel"
@@ -1863,6 +2583,18 @@
      "fate",
      "ambition"
     ],
+    "bedeutungen": {
+     "play": "Theaterstück",
+     "tragedy": "Tragödie",
+     "comedy": "Komödie",
+     "stage": "Bühne",
+     "audience": "Publikum",
+     "character": "Figur (in einem Stück)",
+     "soliloquy": "Monolog, Selbstgespräch auf der Bühne",
+     "conflict": "Konflikt",
+     "fate": "Schicksal",
+     "ambition": "Ehrgeiz"
+    },
     "grammatik": [
      "Stilmittel und Wirkung",
      "Analyse sprachlicher Mittel"
@@ -1895,6 +2627,18 @@
      "dilemma",
      "progress"
     ],
+    "bedeutungen": {
+     "ethics": "Ethik",
+     "genetic engineering": "Gentechnik",
+     "research": "Forschung",
+     "risk": "Risiko",
+     "benefit": "Nutzen, Vorteil",
+     "responsibility": "Verantwortung",
+     "consequence": "Folge, Konsequenz",
+     "regulation": "Regulierung, Vorschrift",
+     "dilemma": "Dilemma, Zwickmühle",
+     "progress": "Fortschritt"
+    },
     "grammatik": [
      "Komplexe Satzgefüge",
      "gemischte Konditionalsätze"
@@ -1925,6 +2669,18 @@
      "warning",
      "vision"
     ],
+    "bedeutungen": {
+     "utopia": "Utopie",
+     "dystopia": "Dystopie",
+     "surveillance": "Überwachung",
+     "control": "Kontrolle; kontrollieren",
+     "society": "Gesellschaft",
+     "freedom": "Freiheit",
+     "rebel": "Rebell, Rebellin; rebellieren",
+     "totalitarian": "totalitär",
+     "warning": "Warnung",
+     "vision": "Vision, Vorstellung"
+    },
     "grammatik": [
      "Inversion und Betonung",
      "Textanalyse: Erzähler und Wirkung"
@@ -1955,6 +2711,18 @@
      "equality",
      "participation"
     ],
+    "bedeutungen": {
+     "democracy": "Demokratie",
+     "constitution": "Verfassung",
+     "election": "Wahl",
+     "minority": "Minderheit",
+     "rights": "Rechte",
+     "movement": "Bewegung",
+     "protest": "Protest; protestieren",
+     "justice": "Gerechtigkeit",
+     "equality": "Gleichheit, Gleichberechtigung",
+     "participation": "Beteiligung, Teilhabe"
+    },
     "grammatik": [
      "Argumentation und Erörterung",
      "Zitate einbinden"
@@ -1985,6 +2753,18 @@
      "job market",
      "skills"
     ],
+    "bedeutungen": {
+     "career": "Laufbahn, Karriere",
+     "automation": "Automatisierung",
+     "flexibility": "Flexibilität",
+     "work-life balance": "Gleichgewicht von Arbeit und Freizeit",
+     "qualification": "Abschluss, Qualifikation",
+     "abroad": "im Ausland, ins Ausland",
+     "ambition": "Ehrgeiz",
+     "motivation": "Motivation",
+     "job market": "Arbeitsmarkt",
+     "skills": "Fähigkeiten"
+    },
     "grammatik": [
      "Bewerbungssprache und formelle Register",
      "Wiederholung aller Zeiten"

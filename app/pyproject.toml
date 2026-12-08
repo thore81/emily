@@ -1,0 +1,36 @@
+# Development tools only (tests, lint, type check). The app itself is started with uvicorn, not installed.
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["evals/__pycache__"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, import order, bugbear, pyupgrade
+select = ["E", "W", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares dependencies and query parameters as default values.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests and evals use long fixture lines freely.
+"tests/*" = ["E501"]
+"evals/*" = ["E501"]
+# Prompt texts, figure descriptions and regular expressions: splitting them would make them harder to read.
+"emily/llm.py" = ["E501"]
+"emily/parser.py" = ["E501"]
+"emily/privacy.py" = ["E501"]
+"emily/store.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+packages = ["emily"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true

@@ -46,7 +46,8 @@ class Settings:
     data_dir: Path = field(default_factory=lambda: Path(os.environ.get("EMILY_DATA_DIR", "/data")))
     prompt_file: Path = field(
         default_factory=lambda: Path(
-            os.environ.get("EMILY_PROMPT_FILE", str(Path(__file__).resolve().parent.parent / "prompt" / "systemprompt.txt"))
+            os.environ.get("EMILY_PROMPT_FILE",
+                           str(Path(__file__).resolve().parent.parent / "prompt" / "systemprompt.txt"))
         )
     )
     static_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent / "static")

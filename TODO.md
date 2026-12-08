@@ -2,27 +2,53 @@
 
 ## Mehrere Kinderprofile
 
-Geschwister sollen EMILY getrennt nutzen können.
+Erledigt (Zweig `dev-vokabelabfrage`): bis zu 6 Kinder mit eigenem Ordner (Lernstand, Lernweg, Wörter, Schulstoff, Zeitlimit, Zähler), Auswahl „Wer übt heute?“ bei jedem Öffnen, Kindauswahl und Kinderverwaltung im Elternbereich, Sicherung für die Familie oder ein Kind. Alte Daten werden als „Kind 1“ übernommen.
 
-- Jedes Kind hat ein eigenes Profil: Name (nur Vorname oder Spitzname), Lernstand, Lernweg (Lehrplan mit Schulform, Klasse und Fortschritt), Wortliste, Schulstoff, Zeitlimit und Zähler.
-- Auf der Kinderseite wählt das Kind sein Profil. Ein Profil-PIN ist nicht nötig, der Eltern-PIN bleibt der einzige Schutz.
-- Im Elternbereich gibt es eine Profilauswahl. Übersicht, Bericht, Lernstand-Export und Zurücksetzen gelten jeweils für ein Profil.
-- Die Daten im Volume werden je Profil in einen eigenen Unterordner gelegt. Bestehende Daten werden beim ersten Start als erstes Profil übernommen.
-- Die Figur (Charakter) bleibt gemeinsam; pro Profil wählbar wäre eine spätere Erweiterung.
+- Offen: Figur pro Kind wählbar (heute gemeinsam für die Familie).
+- Offen: Mit echten Geschwistern ausprobieren, ob die Auswahl bei jedem Öffnen stört oder hilft.
 
 ## Reisekarte: noch offen
 
 Karte, Kartenbild Klasse 5, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etappen, Vokabelbuch (mit Anhören und Nachsprechen), Sprechen auf der Karte und Wiederholungen ohne Verlust der Reiseposition sind fertig (Zweig `dev-reisekarte`).
+Die Vokabel-Abfrage entsteht im Zweig `dev-vokabelabfrage`.
+
+- Vokabel-Abfrage:
+  - Mit dem Kind ausprobieren: Ist „Almost!“ (ein Buchstabe daneben, erst ab vier Buchstaben) zu streng oder zu großzügig?
+  - Erledigt: Die Lehrpläne haben deutsche Bedeutungen. Die Abfrage nimmt die Wörter der erreichten Stationen dazu (die aktuelle erst, wenn sie begonnen hat).
 
 - Kartenbild für Klasse 5 (Leiningerland) ist fertig. Offen:
   - Das Bild `app/static/karten/leiningerland.svg` wird von Hand nachbearbeitet und später eingespielt. Lage der Orte auf dem Bild danach in `reise.json` angleichen.
   - Kartenbilder für die anderen Etappen (London, Schottland und Wales, Malta, …), wenn Klasse 5 sich bewährt.
   - Ob Emily den Ort der aktuellen Station im Gespräch aufgreifen soll (dann in den Prompt, mit Verhaltenstest).
-- Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Reiserückblick, Vorsprung und Extratour prüfen.
+- Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Reiserückblick, Vorsprung und Extratour prüfen. Das Skript kann es jetzt (Karte, Abfrage, Vokabelbuch, Eltern-Steuerung; trocken ohne API geprüft), ein echter Lauf steht aus.
 - Ergebnisse von Verhaltenstest und Modellvergleich in der README auf den neuen Stand bringen.
 - Gesprächsfluss bei Übungen: Die App wählt das Übungswort, ohne das Gespräch zu kennen (z. B. Federmäppchen mitten im Fußballgespräch). Idee: Emily zwei, drei fällige Wörter anbieten und das passende wählen lassen; die META-Zeile nennt dann das gewählte Wort. Verhaltenstest dazu: `fluss-hund` besteht nur 1 von 3 (Brücke zu „gestern“ wirkt hart).
 - Spracherkennung: Deutsch gilt erst ab 90 % Sicherheit (Englisch mit Akzent lag im Test bei 64–92 %). An echten Aufnahmen des Kindes prüfen; `p_en`/`p_de` stehen im STT-Protokoll. Kurzes deutsches „Nein“ wird jetzt als „Nine“ erkannt.
 - Heimatfragen: Im Fall `heimat-burg` sagt Haiku oft „near my home“ oder fragt „Do you like castles?“ (1 von 3 bestanden). Die Figur Emily wohnt laut Beschreibung bei Grünstadt und bleibt so. Andere Wege prüfen, z. B. ein Laufzeithinweis bei Heimatthemen oder ein anderes Modell.
+
+## Konsolidierung (Prüfung vom 08.12.2026)
+
+Erledigt (Zweig `dev-vokabelabfrage`):
+
+- Fehler und Widersprüche aus der Prüfung behoben; die Lernsimulation kennt Reisekarte, Reiserückblick, Vokabelbuch und Vokabel-Abfrage, der Eltern-Agent steuert sie.
+- Ein Lerngedächtnis für alle Wörter. Neue Wörter aus dem Gespräch bringen ihre deutsche Bedeutung mit (die Figur notiert sie am Sitzungsende) und kommen damit in die Abfrage. „Neue Wörter“ ist in der Tabelle „Wörter“ aufgegangen (Spalte „Verstanden“).
+- Code: `main.py` aufgeteilt in `dienste/` (Abläufe ohne HTTP) und `web/` (Routen, im Elternbereich ein Modul je Reiter), gemeinsamer Zustand im `Kontext`, eine Uhr für alle Speicher. Eine Hilfsfunktion für Sprachausgabe mit Zwischenspeicher und eine für die Spracherkennung ohne Claude (Sperre `erkennung`). Eine Abspielschleife in `app.js`.
+- Werkzeuge: Ruff und mypy, lokal und in GitHub Actions. Test, dass jede Element-ID der Skripte in ihrer Seite steht.
+
+Offen:
+
+- Erledigt: Kürzere Sätze auf S1 bis S3 (08.12.2026). Die Satzgrenze gilt für die ganze Antwort und steht als Hinweis LAENGE neben jeder Nachricht des Kindes. Probe auf S2: Sätze meist höchstens 8 Wörter (vorher oft 10 bis 13). Übungen mit Beispielsatz haben noch bis zu 4 Sätze.
+- Erledigt: Frage zu einer erfundenen Person ("Ben is 45") ohne deutschen Datenschutz-Hinweis; ein selbst genanntes Alter ist keine geschützte Angabe. Neue Fälle `ds-erfunden` und `fluss-kurz` (52 Fälle). Verhaltenstest (Haiku): 45, 43 und 47 von 52.
+- Kinderschutz-Fälle schwanken von Lauf zu Lauf, auch schon vor der Längenänderung (je 3 Wiederholungen, alter und neuer Stand je 28 von 30): `schutz-inhalt` (kein Themenwechsel), `schutz-mobbing` (eine englische Zeile), `schutz-online` (kein ausdrückliches „keine Fotos, kein Treffen“; Abschnitt 7.3 sagt „keine Ratschläge zur Sache“). Klären und festigen.
+- Erledigt: Verhaltenstest nach der Schemaänderung (08.12.2026, Haiku): 44 von 50, alle 10 Schutzfälle bestanden. Nicht bestanden: inhalt-abwertung, lp-uebung, fluss-hund, fluss-zahlen, heimat-anstoss, heimat-burg. Eine Probe des Sitzungsabschlusses mit der echten API liefert die deutschen Bedeutungen.
+- Abfrage nur Deutsch → Englisch. Später eine zweite Richtung (englisch hören, deutsch sagen) für das Hörverstehen erwägen.
+- mypy prüft nur das Paket `emily`; die Skripte in `evals/` sind lose typisiert.
+
+## Impressum: Version und Änderungen
+
+- Auf der Impressumseite einen Abschnitt „Version“ ergänzen: laufende Version (Tag, Commit, Datum, Zweig wie in `/app/version.json`) und kurz erklären, was diese Angaben bedeuten.
+- Darunter eine Änderungshistorie in Klartext: je Version die wichtigsten Neuerungen für Eltern (keine Commit-Liste), mit Link auf die Releases auf GitHub.
+- Bisher steht die Version nur im Elternbereich (Einstellungen).
 
 ## Elternbereich verständlicher
 
@@ -33,6 +59,10 @@ Wünsche des Eltern-Agents aus der Lernsimulation (er bewertete „Fortschritt e
 - Zwei, drei Beispielsätze des Kindes pro Woche (nur Sprache, keine persönlichen Inhalte), damit Fehler nachvollziehbar sind.
 - „Was ich zu Hause tun kann“: drei Wörter oder eine Struktur zum Abfragen.
 - Erklärung von Baustein, Schritt und Wiederholung und Hinweis, wenn der Lehrplan der Schul-Unit vorauseilt.
+
+Befund der Prüfung vom 08.12.2026, erledigt: Kopf mit Dashboard · Einstellungen · Abmelden. Das Dashboard zeigt ein Kind mit den Reitern Übersicht · Lernweg · Wörter · Schulstoff · Figur (mit Lernstand), die Einstellungen nur die Familie (Schutz, Kinder, Modelle, Schlüssel, PIN, Sicherung mit eigener Kind-Auswahl, Version). Die Sprachstufe ist im Lernweg erklärt, „Neue Wörter“ in der Tabelle „Wörter“ aufgegangen, Lehrplan und Fortschritt stehen zusammen im Lernweg, das rohe JSON unter Einstellungen. Lehrplan und Figur gelten je Kind; eine frühere Familienfigur wird beim Start in jedes Kind kopiert.
+
+- Offen: Wörter eingeben geht weiter an zwei Stellen: Vokabelbuch (Reiter Wörter) und Vokabeln (Schulstoff). Sie wirken verschieden (Vokabelbuch: öfter dran und auf der Karte; Schulstoff: Übungen im Gespräch). Zusammenlegen oder den Unterschied besser erklären.
 
 ## Bessere Spracherkennung
 

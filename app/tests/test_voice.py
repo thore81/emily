@@ -20,7 +20,7 @@ def test_voice_turn_and_speech(env):
         t = client.get(f"/api/ton/{d['ton']}/{n}")
         assert t.status_code == 200 and t.headers["content-type"] == "audio/wav"
     assert client.get(f"/api/ton/{d['ton']}/2").status_code == 404
-    spoken = app.state.speech.spoken
+    spoken = app.state.kontext.speech.spoken
     assert spoken == [("en", "Hi!"), ("de", "Hallo!")]
     assert not any("META" in t or "MANIPULATION" in t for _, t in spoken)  # META never read aloud
 
@@ -32,7 +32,7 @@ def test_speech_recognition_gets_emilys_last_english_line(env):
     fake.replies = ["EN: Nice! What did you do yesterday?\nDE: Hm, das ist eine schwere Frage."]
     say(client)
     say(client)
-    kontext = app.state.speech.kontext
+    kontext = app.state.kontext.speech.kontext
     assert kontext.startswith("Nice! What did you do yesterday?")
     assert "schwere" not in kontext
 
@@ -49,17 +49,17 @@ def test_audio_over_2mb_rejected(env):
     start(client)
     r = say(client, data=b"0" * (2 * 1024 * 1024 + 1))
     assert r.status_code == 413
-    assert app.state.speech.heard == []
+    assert app.state.kontext.speech.heard == []
 
 
 def test_audio_over_30s_rejected(env):
     client, fake, app = env
     start(client)
     n = len(fake.calls)
-    app.state.speech.error = "dauer"
+    app.state.kontext.speech.error = "dauer"
     assert say(client).status_code == 413
-    app.state.speech.error = None
-    app.state.speech.seconds = 31.0
+    app.state.kontext.speech.error = None
+    app.state.kontext.speech.seconds = 31.0
     assert say(client).status_code == 413
     assert len(fake.calls) == n
 
@@ -76,17 +76,17 @@ def test_transcript_length_limit(env):
     client, fake, app = env
     start(client)
     n = len(fake.calls)
-    app.state.speech.transcript = "a" * 301
+    app.state.kontext.speech.transcript = "a" * 301
     assert say(client).status_code == 422
     assert len(fake.calls) == n  # rejected, not truncated and sent
-    app.state.speech.transcript = "a" * 300
+    app.state.kontext.speech.transcript = "a" * 300
     assert say(client).status_code == 200
 
 
 def test_transcript_goes_through_privacy_filter(env):
     client, fake, app = env
     start(client)
-    app.state.speech.transcript = "My phone number is 0176 1234567"
+    app.state.kontext.speech.transcript = "My phone number is 0176 1234567"
     say(client)
     assert "1234567" not in fake.calls[-1][1][-1]["content"]
 
@@ -95,6 +95,6 @@ def test_empty_transcript_is_not_sent(env):
     client, fake, app = env
     start(client)
     n = len(fake.calls)
-    app.state.speech.transcript = "  "
+    app.state.kontext.speech.transcript = "  "
     assert say(client).status_code == 422
     assert len(fake.calls) == n

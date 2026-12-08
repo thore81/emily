@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import re
+from typing import Any
 
 import jsonschema
 
@@ -22,20 +23,20 @@ _str = {"type": "string", "maxLength": MAX_STR}
 _strs = {"type": "array", "items": _str}
 _stufe = {"type": "string", "enum": STUFEN}
 
+# A new word of a session. "de": its German meaning, as in a vocabulary book (older files have none).
+_NEUES_WORT = {
+    "type": "object",
+    "properties": {"wort": _str, "de": _str, "verstanden": {"type": "string", "enum": ["ja", "teilweise", "nein"]}},
+    "required": ["wort", "verstanden"],
+    "additionalProperties": False,
+}
+
 SESSION_FIELDS = {
     "themen": _strs,
     "verstaendnis": {"type": "string", "enum": ["meist ohne Hilfe", "teils mit Hilfe", "oft mit Hilfe"]},
     "antwortlaenge": {"type": "string", "enum": ["Wörter", "kurze Sätze", "ganze Sätze", "mehrere Sätze"]},
     "deutschanteil": {"type": "string", "enum": ["selten", "manchmal", "oft"]},
-    "neue_woerter": {
-        "type": "array",
-        "items": {
-            "type": "object",
-            "properties": {"wort": _str, "verstanden": {"type": "string", "enum": ["ja", "teilweise", "nein"]}},
-            "required": ["wort", "verstanden"],
-            "additionalProperties": False,
-        },
-    },
+    "neue_woerter": {"type": "array", "items": _NEUES_WORT},
     "neue_strukturen": _strs,
     "pruefungen_nach_oben": {
         "type": "array",
@@ -73,7 +74,7 @@ SESSION_SCHEMA = {
     "additionalProperties": False,
 }
 
-FILE_SCHEMA = {
+FILE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "version": {"type": "integer"},
@@ -103,6 +104,8 @@ END_SCHEMA = {
     "properties": {
         "aktuelle_stufe": _stufe,
         **SESSION_FIELDS,
+        # at the end of a session the model always gives the meaning
+        "neue_woerter": {"type": "array", "items": {**_NEUES_WORT, "required": ["wort", "de", "verstanden"]}},
         "wortschatz_wiederholen": _strs,
         "wiederkehrende_fehler": _strs,
         "stufenwechsel_begruendung": {"type": "string"},
@@ -129,7 +132,9 @@ END_MESSAGE = (
     "Abschnitt 10, nur aus diesem Gespräch und der bisherigen Lernstandsdatei. Nur sprachliche Beobachtungen: "
     "Wörter, Strukturen, Fehlertypen, Kategorien. Niemals Namen, Orte, Zitate persönlicher Inhalte, Gefühle "
     "oder Gesundheitsangaben. themen: kurze englische Stichworte (z. B. animals). hilfe_noetig: kurze "
-    "sprachliche Bereiche, in denen das Kind Hilfe brauchte (z. B. simple past, Wortschatz Essen). uebungen: jede "
+    "sprachliche Bereiche, in denen das Kind Hilfe brauchte (z. B. simple past, Wortschatz Essen). neue_woerter: "
+    "jedes neue englische Wort mit seiner deutschen Bedeutung in de, kurz wie im Vokabelheft (z. B. wort chase, "
+    "de jagen). uebungen: jede "
     "Übung nach Abschnitt 12 mit Wort oder Grammatikthema und Ergebnis. stufenwechsel_begruendung: ein Satz, "
     "wenn sich die Stufe ändert, sonst leer.]"
 )
@@ -178,7 +183,8 @@ def clean_file(data, sperrliste: list[str] | None = None) -> dict | None:
     """Clean a whole Lernstand file and validate it against FILE_SCHEMA. None if unusable."""
     if not isinstance(data, dict):
         return None
-    base = empty_file(data.get("aktuelle_stufe") if data.get("aktuelle_stufe") in STUFEN else "S2")
+    stufe = data.get("aktuelle_stufe")
+    base = empty_file(stufe if isinstance(stufe, str) and stufe in STUFEN else "S2")
     base.update({k: v for k, v in data.items() if k in FILE_SCHEMA["properties"]})
     base["version"] = VERSION
     out = clean(base, FILE_SCHEMA, sperrliste or [])

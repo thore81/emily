@@ -23,6 +23,7 @@ import json
 import re
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from .store import _lock, _read, _write
 
@@ -48,6 +49,18 @@ def _texte(werte, max_anzahl: int, max_laenge: int, min_anzahl: int = 1) -> list
         if not isinstance(w, str) or not w.strip() or len(w) > max_laenge:
             return None
         out.append(w.strip())
+    return out
+
+
+def _bedeutungen(werte, wortschatz: list[str]) -> dict[str, str] | None:
+    """German meanings of a block's words (optional): {english word of the block: German meaning}."""
+    if not isinstance(werte, dict) or len(werte) > len(wortschatz):
+        return None
+    out = {}
+    for en, de in werte.items():
+        if en not in wortschatz or not isinstance(de, str) or not de.strip() or len(de) > 60:
+            return None
+        out[en] = de.strip()
     return out
 
 
@@ -80,10 +93,13 @@ def pruefe_katalog(data) -> dict | str:
                       "redemittel": _texte(b.get("redemittel"), 8, 120, min_anzahl=0)}
             if any(v is None for v in felder.values()):
                 return f"Klasse {k}, „{b['titel']}“: ungültige Inhalte."
+            bedeutungen = _bedeutungen(b.get("bedeutungen", {}), felder["wortschatz"] or [])
+            if bedeutungen is None:
+                return f"Klasse {k}, „{b['titel']}“: ungültige deutsche Bedeutungen."
             if b["titel"] in titel:
                 return f"Klasse {k}: Titel „{b['titel']}“ doppelt."
             titel.add(b["titel"])
-            bs.append({"titel": b["titel"].strip(), **felder})
+            bs.append({"titel": b["titel"].strip(), **felder, "bedeutungen": bedeutungen})
         klassen[int(k)] = bs
     sf_roh = data.get("schulformen")
     if not isinstance(sf_roh, dict) or not (1 <= len(sf_roh) <= 10):
@@ -192,7 +208,8 @@ def bereinige_fortschritt(roh) -> dict:
         for titel, e in list(bloecke.items())[:30]:
             if not (isinstance(titel, str) and 1 <= len(titel) <= 80 and isinstance(e, dict)):
                 continue
-            u = e.get("uebungen") if isinstance(e.get("uebungen"), dict) else {}
+            u = e.get("uebungen")
+            u = u if isinstance(u, dict) else {}
             sauber[titel] = {"sitzungen": _zahl(e.get("sitzungen")), "zuletzt": _datum_oder_none(e.get("zuletzt")),
                              "abgeschlossen": _datum_oder_none(e.get("abgeschlossen")),
                              "wiederholt": _zahl(e.get("wiederholt")),
@@ -203,10 +220,11 @@ def bereinige_fortschritt(roh) -> dict:
     return out
 
 
-def rueckblick_inhalte(katalog: "Katalog", klasse: int) -> list[dict]:
+def rueckblick_inhalte(katalog: Katalog, klasse: int) -> list[dict]:
     """The items of the look back: words taken in turn from every block, grammar spread over the stage."""
     liste = katalog.bausteine(klasse)
-    woerter, j = [], 0
+    woerter: list[str] = []
+    j = 0
     while len(woerter) < RUECKBLICK_WOERTER and any(j < len(b["wortschatz"]) for b in liste):
         for b in liste:
             if j < len(b["wortschatz"]) and b["wortschatz"][j] not in woerter and len(woerter) < RUECKBLICK_WOERTER:
@@ -226,7 +244,7 @@ def rueckblick_stand(c: dict) -> dict:
             "gefragt": sum(i["stand"] is not None for i in inh)}
 
 
-def _check_sauber(c, katalog: "Katalog", klasse: int) -> dict | None:
+def _check_sauber(c, katalog: Katalog, klasse: int) -> dict | None:
     if not isinstance(c, dict):
         return None
     inhalte = rueckblick_inhalte(katalog, klasse)
@@ -237,7 +255,7 @@ def _check_sauber(c, katalog: "Katalog", klasse: int) -> dict | None:
             "bestanden": _datum_oder_none(c.get("bestanden"))}
 
 
-def _neuer_check(katalog: "Katalog", klasse: int) -> dict:
+def _neuer_check(katalog: Katalog, klasse: int) -> dict:
     return {"inhalte": rueckblick_inhalte(katalog, klasse), "sitzungen": 0, "bestanden": None}
 
 
@@ -246,9 +264,10 @@ class LehrplanStore:
     "vorsprung"}, an optional repetition {"klasse", "baustein", "schritt"} (this or an earlier stage), the stage
     check, Extratour, the stages passed and the progress per grade and block."""
 
-    POSITION = {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 0, "schritt": 0}
-    REISE = {"schulklasse": None, "vorsprung": True, "check": None, "extratour": False, "angekommen": None,
-             "geschafft": {}}
+    POSITION: dict[str, Any] = {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 0, "schritt": 0}
+    REISE: dict[str, Any] = {
+        "schulklasse": None, "vorsprung": True, "check": None, "extratour": False, "angekommen": None, "geschafft": {},
+    }
 
     def __init__(self, data_dir: Path, katalog: Katalog):
         self.path = data_dir / "lehrplan.json"
@@ -294,7 +313,7 @@ class LehrplanStore:
                 wl = kat.bausteine(wk)
                 eigener = wk == out["klasse"] and w["baustein"] == out["baustein"] and out["check"] is None
                 if 0 <= w["baustein"] < len(wl) and not eigener:
-                    s = w.get("schritt") if isinstance(w.get("schritt"), int) else 0
+                    s = w["schritt"] if isinstance(w.get("schritt"), int) else 0
                     out["wiederholung"] = {"klasse": wk, "baustein": w["baustein"],
                                            "schritt": s if 0 <= s < len(wl[w["baustein"]]["anlaesse"]) else 0}
         out["fortschritt"] = bereinige_fortschritt(data.get("fortschritt"))
@@ -417,7 +436,7 @@ class LehrplanStore:
             else:
                 pos["wiederholung"]["schritt"] = schritt
         elif fertig and not e.get("festigung") and not e["abgeschlossen"] and (
-                n < MIN_UEBUNGEN or quote(e["uebungen"]) < FESTIGUNG_QUOTE):
+                n < MIN_UEBUNGEN or (quote(e["uebungen"]) or 0.0) < FESTIGUNG_QUOTE):
             e["festigung"] = tag.isoformat()  # one more session on the last starters, then it moves on
             pos["schritt"] = max(0, len(b["anlaesse"]) - ANLAESSE_PRO_SITZUNG)
         elif fertig:
@@ -437,8 +456,8 @@ class LehrplanStore:
     def uebung(self, ergebnisse: list[tuple[str, str]], tag: date | None = None, ziel: dict | None = None) -> None:
         """Exercise results of the child count for the block practised right now, or for the look back at the
         end of a stage: there the item asked (ziel) keeps its last result; nothing else is reset."""
-        ergebnisse = [e for _, e in ergebnisse if e in ERGEBNISSE]
-        if not ergebnisse:
+        werte = [e for _, e in ergebnisse if e in ERGEBNISSE]
+        if not werte:
             return
         pos = self.get()
         if not pos["aktiv"]:
@@ -449,7 +468,7 @@ class LehrplanStore:
                                                                                         ziel.get("inhalt"))), None)
             if item is None or c["bestanden"]:
                 return
-            item["stand"] = ergebnisse[0]
+            item["stand"] = werte[0]
             st = rueckblick_stand(c)
             if st["gesamt"] and st["richtig"] >= st["gesamt"] * RUECKBLICK_QUOTE - 1e-9:
                 c["bestanden"] = (tag or date.today()).isoformat()  # the journey goes on after the session
@@ -458,7 +477,7 @@ class LehrplanStore:
         idx, _, wdh = self.aktiver_baustein(pos)
         k = pos["wiederholung"]["klasse"] if wdh else pos["klasse"]
         e = self._eintrag(pos, self.katalog.bausteine(k)[idx]["titel"], k)
-        for x in ergebnisse:
+        for x in werte:
             e["uebungen"][x] += 1
         self.save(pos)
 
@@ -477,13 +496,14 @@ def _check_inhalt(pos: dict, katalog: Katalog) -> dict:
     offen = sorted((i for i in c.get("inhalte") or [] if i["stand"] != "richtig"), key=lambda i: i["stand"] is not None)
     return {"anlaesse": (anlaesse[start:] + anlaesse[:start])[:2],
             "woerter": [i["inhalt"] for i in offen if i["art"] == "vokabel"],
-            "grammatik": [i["inhalt"] for i in offen if i["art"] == "grammatik"], "check": True}
+            "grammatik": [i["inhalt"] for i in offen if i["art"] == "grammatik"], "check": True,
+            "bedeutungen": {en: de for b in liste for en, de in b.get("bedeutungen", {}).items()}}
 
 
 def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
     if not pos or not pos.get("aktiv") or katalog is None:
         return "(aus)"
-    form = katalog.schulformen.get(pos.get("schulform")) or next(iter(katalog.schulformen.values()))
+    form = katalog.schulformen.get(pos.get("schulform", "")) or next(iter(katalog.schulformen.values()))
     liste = katalog.bausteine(pos.get("klasse", 5))
     teile = [f"Schulform: {form['name']}, Klasse {pos.get('klasse', 5)}. {form['niveau']}".strip()]
     w = pos.get("wiederholung")
@@ -530,7 +550,8 @@ def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
                  "(kein \"How old are you?\", kein \"Where do you live?\").")
     if schritt > 0:
         teile.append("Schon besprochen: " + " | ".join(b["anlaesse"][:schritt]))
-    frueher = [x["titel"] for x in liste[:pos["baustein"]] if x is not b] if not w or w["klasse"] == pos.get("klasse", 5) else []
+    gleiche_etappe = not w or w["klasse"] == pos.get("klasse", 5)
+    frueher = [x["titel"] for x in liste[:pos["baustein"]] if x is not b] if gleiche_etappe else []
     if frueher:
         teile.append("Frühere Bausteine (zum Wiederholen): " + ", ".join(frueher[-3:]))
     return "\n".join(teile)
@@ -547,4 +568,17 @@ def heute_dran(pos: dict | None, katalog: Katalog | None) -> dict | None:
     idx, schritt = (w["baustein"], w["schritt"]) if w else (pos["baustein"], pos["schritt"])
     b = liste[idx]
     return {"anlaesse": b["anlaesse"][schritt:schritt + ANLAESSE_PRO_SITZUNG] or b["anlaesse"][:1],
-            "woerter": b["wortschatz"][:8], "grammatik": b["grammatik"][:2]}
+            "woerter": b["wortschatz"][:8], "grammatik": b["grammatik"][:2],
+            "bedeutungen": {w: b["bedeutungen"][w] for w in b["wortschatz"][:8] if w in b.get("bedeutungen", {})}}
+
+
+def gelernte_bedeutungen(pos: dict | None, katalog: Katalog | None) -> list[dict]:
+    """Words with a German meaning from the blocks of the current stage the child has met, for the Vokabel-Abfrage:
+    the blocks before the current one, and the current one once its first conversation step is done. Later blocks
+    are not asked: retrieval needs words the child has met (a new child has none yet)."""
+    if not pos or not pos.get("aktiv") or katalog is None:
+        return []
+    liste = katalog.bausteine(pos.get("klasse", 5))
+    begonnen = 1 if pos.get("schritt", 0) > 0 else 0
+    bis = len(liste) if pos.get("check") is not None else min(len(liste), pos.get("baustein", 0) + begonnen)
+    return [{"en": en, "de": de} for b in liste[:bis] for en, de in b.get("bedeutungen", {}).items()]

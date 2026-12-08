@@ -11,7 +11,7 @@ import json
 import re
 import sys
 import zlib
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 _SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -41,9 +41,9 @@ def _refs(git: Path) -> dict[str, str]:
     base = git / "refs"
     if base.is_dir():
         for f in base.rglob("*"):
-            sha = _read(f) if f.is_file() else None
-            if sha and _SHA.match(sha):
-                refs["refs/" + f.relative_to(base).as_posix()] = sha
+            inhalt = _read(f) if f.is_file() else None
+            if inhalt and _SHA.match(inhalt):
+                refs["refs/" + f.relative_to(base).as_posix()] = inhalt
     return refs
 
 
@@ -173,7 +173,7 @@ def _tag_target(git: Path, sha: str) -> str:
 def _commit_date(git: Path, sha: str) -> str | None:
     obj = _object(git, sha)
     m = re.search(rb"^committer .* (\d+) [+-]\d{4}$", obj or b"", re.MULTILINE)
-    return datetime.fromtimestamp(int(m.group(1)), timezone.utc).date().isoformat() if m else None
+    return datetime.fromtimestamp(int(m.group(1)), UTC).date().isoformat() if m else None
 
 
 def _parents(git: Path, sha: str) -> list[str]:

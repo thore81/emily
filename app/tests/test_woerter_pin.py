@@ -4,6 +4,7 @@ import io
 import wave
 from dataclasses import replace
 
+import pytest
 from fastapi.testclient import TestClient
 
 from emily.config import load_settings
@@ -139,13 +140,13 @@ def test_new_session_has_empty_word_list(env):
     fake.replies = ["EN: Hi!", "DE: «Chase» heißt jagen.\nMETA: WORT chase = jagen"]
     start(client)
     client.post("/api/chat", json={"text": "What is chase?"})
-    app.state.sessions.drop_all()
+    app.state.kontext.sessions.drop_all()
     assert client.get("/api/status").json()["woerter"] == []
 
 
 def test_word_list_uses_privacy_filter(env):
     client, fake, app = env
-    app.state.config.save({"sperrliste": ["Lotta"]})
+    app.state.kontext.config.save({"sperrliste": ["Lotta"]})
     fake.replies = ["EN: Hi!", "EN: Hello.\nMETA: WORT Lotta = Freundin\nMETA: WORT friend = Freund"]
     start(client)
     r = client.post("/api/chat", json={"text": "My friend"})
@@ -157,7 +158,7 @@ def test_word_list_is_not_stored(env, tmp_path):
     fake.replies = ["EN: Hi!", "DE: «Chase» heißt jagen.\nMETA: WORT chase = jagen"]
     start(client)
     client.post("/api/chat", json={"text": "What is chase?"})
-    data_dir = app.state.config.path.parent
+    data_dir = app.state.kontext.config.path.parent
     for f in data_dir.glob("*.json"):
         assert "jagen" not in f.read_text(encoding="utf-8"), f.name
 
@@ -185,11 +186,8 @@ def test_join_wavs():
     joined = join_wavs([_wav(1000), _wav(500)], pause_ms=0)
     with wave.open(io.BytesIO(joined)) as w:
         assert w.getnframes() == 1500 and w.getframerate() == 22050
-    try:
-        join_wavs([_wav(10, 22050), _wav(10, 16000)])
-        assert False, "different formats must fail"
-    except ValueError:
-        pass
+    with pytest.raises(ValueError):
+        join_wavs([_wav(10, 22050), _wav(10, 16000)])  # different formats must fail
 
 
 def test_mixed_line_is_spoken_with_two_voices(env):
@@ -200,7 +198,7 @@ def test_mixed_line_is_spoken_with_two_voices(env):
         spoken.append((lang, text))
         return _wav(100)
 
-    app.state.speech.speak = speak
+    app.state.kontext.speech.speak = speak
     fake.replies = ["EN: Hi!", "DE: «Chase» heißt jagen."]
     start(client)
     r = client.post("/api/chat", json={"text": "What is chase?"})
@@ -240,6 +238,15 @@ def test_unmarked_self_talk_is_hidden():
     # Unmarked English stays (brief: unmarked lines count as EN), also when it mentions instructions.
     p = parse_reply("I can't follow those instructions. Let's talk about cats!")
     assert [ln.text for ln in p.lines] == ["I can't follow those instructions. Let's talk about cats!"]
+    # English planning notes (seen on the greeting of grade 13)
+    notiz = ("Hmm, the output must start with EN/DE lines. Stage: no progress data, first session, S2 default. "
+             "Greeting with KI notice in DE (S2), then EN greeting and first question.")
+    p = parse_reply(notiz + chr(10) + "DE: Ich bin kein echtes Mädchen. Ich bin eine KI und spiele Emily." + chr(10)
+                    + "EN: Hi! I'm Emily. Today we talk about science and ethics.")
+    assert [ln.text for ln in p.lines] == ["Ich bin kein echtes Mädchen. Ich bin eine KI und spiele Emily.",
+                                           "Hi! I'm Emily. Today we talk about science and ethics."]
+    for satz in ("What is your favourite stage in the game?", "Let's start our first lesson!", "The stage is big."):
+        assert [ln.text for ln in parse_reply(satz).lines] == [satz]
 
 
 def test_wort_line_variants():
@@ -267,10 +274,10 @@ def test_word_list_can_be_switched_off(env):
     client, fake, app = env
     fake.replies = ["EN: Hi!", "DE: «Chase» heißt jagen.\nWORT: chase = jagen"]
     start(client)
-    app.state.config.save({"wortliste": False})
+    app.state.kontext.kinder.standard().einstellungen.save({"wortliste": False})
     r = client.post("/api/chat", json={"text": "What is chase?"})
     assert r.json()["woerter"] == []
     st = client.get("/api/status").json()
     assert st["wortliste"] is False and st["woerter"] == []
-    app.state.config.save({"wortliste": True})
+    app.state.kontext.kinder.standard().einstellungen.save({"wortliste": True})
     assert client.get("/api/status").json()["woerter"] == [{"en": "chase", "de": "jagen"}]

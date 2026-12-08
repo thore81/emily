@@ -12,7 +12,9 @@ RESULT = {
     "verstaendnis": "teils mit Hilfe",
     "antwortlaenge": "kurze Sätze",
     "deutschanteil": "manchmal",
-    "neue_woerter": [{"wort": "whiskers", "verstanden": "ja"}, {"wort": "chase", "verstanden": "vielleicht"}],
+    "neue_woerter": [{"wort": "whiskers", "de": "Schnurrhaare", "verstanden": "ja"},
+                     {"wort": "chase", "de": "jagen", "verstanden": "vielleicht"},
+                     {"wort": "tail", "verstanden": "ja"}],
     "neue_strukturen": ["because"],
     "pruefungen_nach_oben": [],
     "fokusfehler": ["3rd person s"],
@@ -43,19 +45,21 @@ def chat_a_bit(client, n=3):
 
 def test_time_up_writes_cleaned_lernstand(env):
     client, fake, app = env
-    app.state.config.save({"sperrliste": ["Lotta"]})
+    app.state.kontext.config.save({"sperrliste": ["Lotta"]})
     fake.lernstand_result = RESULT
     start(client)
     chat_a_bit(client)
-    app.state.usage.add(15 * 60)
+    app.state.kontext.kinder.standard().usage.add(15 * 60)
     assert client.post("/api/chat", json={"text": "bye"}).status_code == 403
-    path = app.state.settings.data_dir / "lernstand.json"
+    path = app.state.kontext.kinder.standard().ordner / "lernstand.json"
     assert wait_for(path)
     data = json.loads(path.read_text(encoding="utf-8"))
     s = data["sitzungen"][-1]
     assert data["version"] == 4 and data["aktuelle_stufe"] == "S3"
     assert "lieblingsfarbe" not in json.dumps(data)                       # unknown field dropped
-    assert [w["wort"] for w in s["neue_woerter"]] == ["whiskers"]          # invalid enum dropped
+    assert s["neue_woerter"] == [{"wort": "whiskers", "de": "Schnurrhaare", "verstanden": "ja"}]  # invalid enum
+    # and a word without its meaning are dropped; the meaning goes into the one learning memory
+    assert app.state.kontext.kinder.standard().wiederholung.bedeutung("whiskers") == "Schnurrhaare"
     assert "Lotta" not in json.dumps(data) and "Kirchweg" not in json.dumps(data)  # privacy filter
     assert s["uebungen"][1] == {"art": "grammatik", "inhalt": "simple past", "ergebnis": "teilweise"}
     assert data["stufenwechsel"] == []  # first session: no change recorded
@@ -69,11 +73,11 @@ def test_idle_session_is_finalized(env):
     fake.lernstand_result = RESULT
     start(client)
     chat_a_bit(client)
-    for sess in app.state.sessions._s.values():
+    for sess in app.state.kontext.sessions._s.values():
         sess.last_active -= 3600
     client.get("/api/status")  # cleanup runs on the next request
-    assert wait_for(app.state.settings.data_dir / "lernstand.json")
-    assert app.state.sessions._s == {}
+    assert wait_for(app.state.kontext.kinder.standard().ordner / "lernstand.json")
+    assert app.state.kontext.sessions._s == {}
 
 
 def test_short_session_writes_nothing(env):
@@ -81,7 +85,7 @@ def test_short_session_writes_nothing(env):
     fake.lernstand_result = RESULT
     start(client)
     client.post("/api/chat", json={"text": "hi"})
-    app.state.sessions.drop_all()
+    app.state.kontext.sessions.drop_all()
     time.sleep(0.2)
     assert fake.finished == []
 
@@ -93,9 +97,9 @@ def test_demo_never_writes_lernstand(env):
     client.post("/api/eltern/demo", json={})
     start(client)
     chat_a_bit(client)
-    app.state.sessions.drop_all()
+    app.state.kontext.sessions.drop_all()
     time.sleep(0.2)
-    assert fake.finished == [] and not (app.state.settings.data_dir / "lernstand.json").exists()
+    assert fake.finished == [] and not (app.state.kontext.kinder.standard().ordner / "lernstand.json").exists()
 
 
 def test_unknown_fields_cleaned():
@@ -105,7 +109,7 @@ def test_unknown_fields_cleaned():
         "wortschatz_wiederholen": ["vet"], "wiederkehrende_fehler": [], "stufenwechsel": []}
     out = clean_file(raw)
     assert "geheim" not in out and "zitat" not in out["sitzungen"][0]
-    assert out["sitzungen"][0]["neue_woerter"] == [{"wort": "vet", "verstanden": "ja"}]
+    assert out["sitzungen"][0]["neue_woerter"] == [{"wort": "vet", "verstanden": "ja"}]  # older files: no "de"
     assert out["version"] == 4
 
 
@@ -120,8 +124,8 @@ def test_level_change_recorded():
 def test_report(env):
     client, fake, app = env
     from emily.store import today
-    d = today(app.state.settings.tz).isoformat()
-    app.state.lernstand.save(merge_session(None, RESULT, d, 15, []))
+    d = today(app.state.kontext.settings.tz).isoformat()
+    app.state.kontext.kinder.standard().lernstand.save(merge_session(None, RESULT, d, 15, []))
     eltern(client)
     r = client.get("/api/eltern/bericht").json()
     assert r["stufe"] == "S3"
@@ -133,4 +137,4 @@ def test_report(env):
 
 def test_json_never_shown_or_spoken():
     p = parse_reply('EN: Bye bye!\n{\n"aktuelle_stufe": "S2",\n}')
-    assert [l.text for l in p.lines] == ["Bye bye!"]
+    assert [ln.text for ln in p.lines] == ["Bye bye!"]

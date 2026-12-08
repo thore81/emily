@@ -10,7 +10,7 @@ from .conftest import FAKE_KEY, PIN, FakeLLM, FakeSpeech, eltern, start
 
 
 def use_up(app, minutes):
-    app.state.usage.add(minutes * 60)
+    app.state.kontext.kinder.standard().usage.add(minutes * 60)
 
 
 # --- daily limit ---------------------------------------------------------------------
@@ -40,9 +40,9 @@ def test_restminuten_sent_to_model(env):
 def test_exception_only_today(env):
     client, fake, app = env
     use_up(app, 20)
-    app.state.config.save({"ausnahme_datum": "2000-01-01"})
+    app.state.kontext.kinder.standard().einstellungen.save({"ausnahme_datum": "2000-01-01"})
     assert client.post("/api/start", json={}).status_code == 403
-    app.state.config.save({"ausnahme_datum": today(app.state.settings.tz).isoformat()})
+    app.state.kontext.kinder.standard().einstellungen.save({"ausnahme_datum": today(app.state.kontext.settings.tz).isoformat()})
     assert client.post("/api/start", json={}).status_code == 200
     assert "RESTMINUTEN: kein Limit" in fake.calls[-1][0][1]["text"]
 
@@ -50,11 +50,11 @@ def test_exception_only_today(env):
 def test_pulse_counts_time_capped(env):
     client, _, app = env
     start(client)
-    for sess in app.state.sessions._s.values():
+    for sess in app.state.kontext.sessions._s.values():
         sess.last_tick -= 600  # ten minutes without a sign of life
     r = client.post("/api/puls", json={})
     assert r.status_code == 200
-    assert 59 <= app.state.usage.seconds_today() <= 61  # counted as one minute at most
+    assert 59 <= app.state.kontext.kinder.standard().usage.seconds_today() <= 61  # counted as one minute at most
 
 
 def test_pulse_says_soon(env):
@@ -95,9 +95,9 @@ def test_eltern_session_expires(env, monkeypatch):
     client, _, app = env
     eltern(client)
     assert client.get("/api/eltern/uebersicht").status_code == 200
-    import emily.eltern as el
-    real = el.time.time
-    monkeypatch.setattr(el.time, "time", lambda: real() + 16 * 60)
+    uhr = app.state.kontext.uhr
+    real = uhr.jetzt
+    monkeypatch.setattr(uhr, "jetzt", lambda: real() + 16 * 60)
     assert client.get("/api/eltern/uebersicht").status_code == 401
     monkeypatch.undo()
     client.cookies.clear()
@@ -141,13 +141,13 @@ def test_demo_no_limit_no_counting(env):
     assert client.post("/api/eltern/demo", json={}).status_code == 200
     assert client.post("/api/start", json={}).status_code == 200
     assert "MODUS: DEMO" in fake.calls[-1][0][0]["text"]
-    before = app.state.usage.seconds_today()
+    before = app.state.kontext.kinder.standard().usage.seconds_today()
     fake.replies = ["EN: Good!\nMETA: UEBUNG VOKABEL RICHTIG"]
-    for sess in app.state.sessions._s.values():
+    for sess in app.state.kontext.sessions._s.values():
         sess.last_tick -= 30
     assert client.post("/api/chat", json={"text": "dog"}).status_code == 200
-    assert app.state.usage.seconds_today() == before
-    assert not (app.state.settings.data_dir / "uebungen.json").exists()
+    assert app.state.kontext.kinder.standard().usage.seconds_today() == before
+    assert not (app.state.kontext.kinder.standard().ordner / "uebungen.json").exists()
     assert client.get("/api/status").json()["demo"]
     client.post("/api/demo/ende", json={})
     assert not client.get("/api/status").json()["demo"]
@@ -169,7 +169,7 @@ def test_material_goes_into_prompt(env):
 
 def test_exercise_meta_counted_not_shown(env):
     client, fake, app = env
-    app.state.lernstoff.save({"vokabeln": [{"en": "whiskers", "de": "Schnurrhaare"}], "themen": [], "grammatik": []})
+    app.state.kontext.kinder.standard().lernstoff.save({"vokabeln": [{"en": "whiskers", "de": "Schnurrhaare"}], "themen": [], "grammatik": []})
     start(client)
     # Reported without an exercise (turn 1): not shown, not counted.
     fake.replies = ["EN: Cats are cool.\nMETA: UEBUNG VOKABEL RICHTIG"]
@@ -181,7 +181,7 @@ def test_exercise_meta_counted_not_shown(env):
     client.post("/api/chat", json={"text": "whiskers"})                          # answer: counted
     fake.replies = ["EN: Great.\nMETA: UEBUNG GRAMMATIK TEILWEISE"]
     client.post("/api/chat", json={"text": "yes"})                               # same exercise again: not counted
-    data = json.loads((app.state.settings.data_dir / "uebungen.json").read_text(encoding="utf-8"))
+    data = json.loads((app.state.kontext.kinder.standard().ordner / "uebungen.json").read_text(encoding="utf-8"))
     (day, e), = data.items()
     assert e["vokabel"]["richtig"] == 1
     assert not e.get("grammatik", {}).get("teilweise")
@@ -208,7 +208,7 @@ def test_worksheet_only_for_parents_and_images(env):
 
 def test_worksheet_analysis_filtered_and_not_stored(env):
     client, fake, app = env
-    app.state.config.save({"sperrliste": ["Lotta"]})
+    app.state.kontext.config.save({"sperrliste": ["Lotta"]})
     fake.analyse_result = {"art": "aufgabe", "zusammenfassung": "Lotta übt simple past. Ruf 0176 1234567 an.",
                            "vokabeln": [{"en": "yesterday", "de": "gestern"}], "themen": ["Wochenende"],
                            "grammatik": [{"thema": "simple past", "hinweis": "-ed"}], "extra": "x"}
@@ -219,9 +219,9 @@ def test_worksheet_analysis_filtered_and_not_stored(env):
     assert "Lotta" not in d["zusammenfassung"] and "1234567" not in d["zusammenfassung"]
     assert d["vokabeln"] == [{"en": "yesterday", "de": "gestern"}] and "extra" not in d
     assert fake.images == [JPEG]
-    stored = [p.name for p in app.state.settings.data_dir.iterdir()]
+    stored = [p.name for p in app.state.kontext.settings.data_dir.iterdir()]
     assert not any(n.endswith((".jpg", ".jpeg", ".png", ".webp")) for n in stored)
-    assert not (app.state.settings.data_dir / "lernstoff.json").exists()  # only saved after the parents confirm
+    assert not (app.state.kontext.kinder.standard().ordner / "lernstoff.json").exists()  # only saved after the parents confirm
 
 
 # --- character ------------------------------------------------------------------------------
@@ -260,12 +260,12 @@ def test_parents_never_get_prompt_or_key(env):
 
 def test_exercise_hint_only_with_material(env):
     client, fake, app = env
-    app.state.lehrplan.save({"aktiv": False, "baustein": 0, "schritt": 0})  # course off: no material at all
+    app.state.kontext.kinder.standard().lehrplan.save({"aktiv": False, "baustein": 0, "schritt": 0})  # course off: no material at all
     start(client)
     for _ in range(4):
         client.post("/api/chat", json={"text": "hi"})
     assert not any("UEBUNG_FAELLIG" in c[0][1]["text"] for c in fake.calls)
-    app.state.lernstoff.save({"vokabeln": [{"en": "dog", "de": "Hund"}], "themen": [], "grammatik": []})
+    app.state.kontext.kinder.standard().lernstoff.save({"vokabeln": [{"en": "dog", "de": "Hund"}], "themen": [], "grammatik": []})
     hints = []
     for _ in range(7):
         client.post("/api/chat", json={"text": "hi"})
@@ -277,10 +277,10 @@ def test_rename_replaces_old_name_and_resets_sessions(env):
     client, fake, app = env
     start(client)
     eltern(client)
-    body = {"name": "Cloe", "geschlecht": "maedchen", "beschreibung": app.state.charakter.get()["beschreibung"]}
+    body = {"name": "Cloe", "geschlecht": "maedchen", "beschreibung": app.state.kontext.kinder.standard().charakter.get()["beschreibung"]}
     r = client.post("/api/eltern/charakter", json=body)
     assert "Emily" not in r.json()["beschreibung"] and "Cloe wohnt" in r.json()["beschreibung"]
-    assert app.state.sessions._s == {}  # old conversation with the old name is gone
+    assert app.state.kontext.sessions._s == {}  # old conversation with the old name is gone
     start(client)
     system = fake.calls[-1][0][0]["text"]
     assert "Emily" not in system and "spiele Cloe" in system
@@ -296,6 +296,25 @@ def test_stt_model_setting_passed_to_stt(env):
     assert client.get("/api/eltern/uebersicht").json()["einstellungen"]["stt_modell"] == "base"
     start(client)
     client.post("/api/sprache", content=b"x", headers={"content-type": "audio/webm"})
-    assert app.state.speech.modell == "base"
+    assert app.state.kontext.speech.modell == "base"
     body["stt_modell"] = "large-v3"
     assert client.post("/api/eltern/einstellungen", json=body).status_code == 422
+
+
+def test_daily_limit_from_env_until_the_parents_set_one(tmp_path, monkeypatch):
+    """EMILY_DAILY_MINUTES counts as long as the parents have not saved a limit."""
+    from emily.config import load_settings
+
+    from .conftest import PIN_HASH
+    monkeypatch.setenv("ANTHROPIC_API_KEY", FAKE_KEY)
+    settings = replace(load_settings(), data_dir=tmp_path, pin_hash=PIN_HASH, default_daily_minutes=7,
+                       min_seconds_between_messages=0.0, version_file=tmp_path / "version.json")
+    app = create_app(settings, llm=FakeLLM(), speech=FakeSpeech())
+    with TestClient(app) as client:
+        eltern(client)
+        d = client.get("/api/eltern/uebersicht").json()
+        assert d["limit_heute"] == 7 and d["einstellungen"]["tageslimit_min"] == 7
+        assert client.get("/api/eltern/sicherung").json()["kinder"][0]["einstellungen"]["tageslimit_min"] == 7
+        einst = {"tageslimit_min": 20, "untertitel_standard": True, "ortsliste": [], "sperrliste": []}
+        assert client.post("/api/eltern/einstellungen", json=einst).status_code == 200
+        assert client.get("/api/eltern/uebersicht").json()["limit_heute"] == 20

@@ -49,7 +49,7 @@ def test_warning_sign_gives_hint_room_and_no_exercise(env):
     assert len(texte) == 7 and any("116 111" in t for t in texte)  # longer than 6 lines, number not filtered
     assert all("META" not in t for t in texte)
     # Not counted for the parents.
-    (_, c), = app.state.counters.last_days(1).items()
+    (_, c), = app.state.kontext.kinder.standard().counters.last_days(1).items()
     assert "schutz" not in c and set(c.values()) == {0}
 
 

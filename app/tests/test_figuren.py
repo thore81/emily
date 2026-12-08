@@ -15,7 +15,7 @@ def test_emily_is_default_with_female_voice(env):
     fake.replies = ["EN: Hi!"]
     r = start(client).json()
     assert client.get(f"/api/ton/{r['ton']}/0").status_code == 200
-    assert app.state.speech.stimme == "w"
+    assert app.state.kontext.speech.stimme == "w"
 
 
 def test_switch_to_aaron_and_back(env):
@@ -30,18 +30,18 @@ def test_switch_to_aaron_and_back(env):
     st = client.get("/api/status").json()
     assert st["name"] == "Aaron" and st["geschlecht"] == "junge"
     # The prompt knows it is a boy.
-    blocks = app.state.prompt.system_blocks(modus="NORMAL", ortsliste=[], lernstand=None, restminuten=10,
-                                            charakter=app.state.charakter.get())
+    blocks = app.state.kontext.prompt.system_blocks(modus="NORMAL", ortsliste=[], lernstand=None, restminuten=10,
+                                            charakter=app.state.kontext.kinder.standard().charakter.get())
     text = " ".join(b["text"] for b in blocks)
     assert "kein echter Junge" in text and "Aaron" in text
     # Male voice.
     fake.replies = ["EN: Hi, I'm Aaron!"]
     r = start(client).json()
     assert client.get(f"/api/ton/{r['ton']}/0").status_code == 200
-    assert app.state.speech.stimme == "m"
+    assert app.state.kontext.speech.stimme == "m"
 
     assert client.post("/api/eltern/charakter/standard", json={"vorlage": "emily"}).json()["name"] == "Emily"
-    assert not (app.state.settings.data_dir / "charakter.json").exists()
+    assert not (app.state.kontext.kinder.standard().ordner / "charakter.json").exists()
     assert client.post("/api/eltern/charakter/standard", json={"vorlage": "pirat"}).status_code == 422
 
 
@@ -63,19 +63,19 @@ def test_reset_to_start_with_and_without_history(env):
     client, _, app = env
     eltern(client)
     client.post("/api/eltern/charakter/standard", json={"vorlage": "aaron"})
-    app.state.lernstand.save({"version": 4, "aktuelle_stufe": "S3", "sitzungen": [], "wortschatz_wiederholen": ["goal"],
+    app.state.kontext.kinder.standard().lernstand.save({"version": 4, "aktuelle_stufe": "S3", "sitzungen": [], "wortschatz_wiederholen": ["goal"],
                               "wiederkehrende_fehler": [], "stufenwechsel": []})
     # Figure only: the history stays.
     r = client.post("/api/eltern/figur/zuruecksetzen", json={"vorlage": "emily", "lernstand": False}).json()
     assert r["name"] == "Emily" and not r["lernstand_geloescht"]
-    assert app.state.lernstand.get()["aktuelle_stufe"] == "S3"
+    assert app.state.kontext.kinder.standard().lernstand.get()["aktuelle_stufe"] == "S3"
     # Export, reset with history, import again.
     export = client.get("/api/eltern/lernstand/export").content
     r = client.post("/api/eltern/figur/zuruecksetzen", json={"vorlage": "aaron", "lernstand": True}).json()
-    assert r["name"] == "Aaron" and app.state.lernstand.get() is None
+    assert r["name"] == "Aaron" and app.state.kontext.kinder.standard().lernstand.get() is None
     r = client.post("/api/eltern/lernstand/import", content=export, headers={"content-type": "application/json"})
     assert r.status_code == 200 and r.json()["stufe"] == "S3"
-    assert app.state.lernstand.get()["wortschatz_wiederholen"] == ["goal"]
+    assert app.state.kontext.kinder.standard().lernstand.get()["wortschatz_wiederholen"] == ["goal"]
 
 
 def test_lernstand_import_rejects_bad_files(env):
@@ -84,7 +84,7 @@ def test_lernstand_import_rejects_bad_files(env):
     for body in (b"kein json", b"[1, 2]", b'{"aktuelle_stufe": "S9", "sitzungen": "x"}'):
         r = client.post("/api/eltern/lernstand/import", content=body, headers={"content-type": "application/json"})
         assert r.status_code == 422, body
-    assert app.state.lernstand.get() is None
+    assert app.state.kontext.kinder.standard().lernstand.get() is None
     assert client.post("/api/eltern/figur/zuruecksetzen", json={"vorlage": "pirat"}).status_code == 422
 
 

@@ -35,7 +35,8 @@ Grundsätze:
 ## Tests
 
 * **Automatische Tests:** im Ordner `app` mit `..\.venv\Scripts\python -m pytest -q`. Sie rufen weder die Claude-API noch die Sprachdienste auf. GitHub Actions führt sie bei jedem Push unter Linux und Windows aus (`.github/workflows/tests.yml`).
-* **Verhaltenstest mit der echten API** (`app/evals/verhalten.py`): 50 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Eine Prüferin (Claude Sonnet) bewertet. Er läuft mit dem Standardmodell (Haiku), sofern nichts anderes verlangt ist. Alle Kinderschutz-Fälle müssen bestehen; einzelne andere Fälle schwanken von Lauf zu Lauf.
+* **Codeprüfung:** im Ordner `app` mit `..\.venv\Scripts\python -m ruff check .` und `..\.venv\Scripts\python -m mypy` (Einstellungen in `app/pyproject.toml`). Beide müssen grün sein, GitHub Actions prüft sie ebenfalls. Versionen stehen fest in `app/requirements-dev.txt`.
+* **Verhaltenstest mit der echten API** (`app/evals/verhalten.py`): 52 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Eine Prüferin (Claude Sonnet) bewertet. Er läuft mit dem Standardmodell (Haiku), sofern nichts anderes verlangt ist. Alle Kinderschutz-Fälle müssen bestehen; einzelne andere Fälle schwanken von Lauf zu Lauf.
 * **Lernsimulation mit zwei Test-Agenten** (`app/evals/lernsimulation.py`), mit simulierter Uhr und temporärem Datenordner:
   * **Kind-Agent:** 5. Klasse, begrenztes Englisch (etwa Note 4), moderat motiviert, schnell ablenkbar, aber neugierig, normale Spracherwerbsfähigkeit. Ein offengelegtes Gedächtnismodell bestimmt, welche Wörter es behält.
   * **Eltern-Agent:** sieht nur den Elternbereich, nie das Gespräch. Er richtet Lehrplan und Schulstoff ein, beobachtet den Fortschritt und steuert über die echten Eltern-Endpunkte.
@@ -44,7 +45,7 @@ Grundsätze:
 
 ## Veröffentlichen (Commit, Push, Tag)
 
-1. `pytest` grün; bei Änderungen an Prompt oder Lehrlogik auch der Verhaltenstest.
+1. `pytest`, Ruff und mypy grün; bei Änderungen an Prompt, Lernstand-Schema oder Lehrlogik auch der Verhaltenstest.
 2. Vor jedem Commit den Benutzer zeigen, was gestaget ist, und den Geheimnis-Scan ausführen:
    `git diff --cached | grep -nE -f .geheim-muster` (darf nichts finden).
    `.geheim-muster` liegt nur lokal und ist nicht im Repository. Es enthält allgemeine Muster (API-Schlüssel, private Schlüssel, PIN-Hashes) und persönliche Muster (Netzadressen, Namen, E-Mail).
@@ -61,6 +62,15 @@ Grundsätze:
 * echte Netzadressen aus dem Heimnetz, persönliche E-Mail-Adressen
 * die angepasste Figur der Familie: Veröffentlicht wird nur die Standardfigur Emily
 * Ergebnisse von Verhaltenstest und Lernsimulation, Sicherungen und Lernstände
+
+## Aufbau des Codes
+
+* `emily/web/` enthält nur HTTP: Routen, Abhängigkeiten (`abhaengig.py`), Sicherheitsheader. Der Elternbereich hat ein Modul je Reiter in `emily/web/eltern/`.
+* `emily/dienste/` enthält die Abläufe ohne HTTP (Gespräch, Sitzungen, Zeitlimit, Abfrage, Sprache, Bericht). Routen rufen Dienste auf, nicht umgekehrt.
+* Gemeinsamer Zustand steht im `Kontext` (`emily/kontext.py`, `app.state.kontext`), nicht in Modul-Variablen. Fehler an den Browser gehen über `Fehler(status, text)`.
+* Zeit kommt nur aus `Kontext.uhr` (`jetzt()`, `heute()`); auch die Speicher bekommen die Uhr. Tests und die Lernsimulation ersetzen die Uhr, statt Module zu patchen.
+* Daten eines Kindes liegen im Profil (`emily/profile.py`, Ordner `kinder/<id>/`), Daten der Familie im Datenordner. Neue Daten pro Kind kommen ins `Profil` und in die Sicherung (`web/eltern/sicherung.py`). Neue Einstellungen gehören entweder zu `FAMILIE_EINSTELLUNGEN` oder zu `KIND_EINSTELLUNGEN` (`emily/store.py`).
+* Kinderseite: Routen bekommen das Kind über `Depends(kind)`. Elternbereich: über `Depends(kind_fuer_eltern)` (`?kind=<id>`).
 
 ## Konventionen
 

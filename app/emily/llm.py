@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import json
-import re
 import logging
+import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 
 import anthropic
 
@@ -46,7 +47,7 @@ def _uebung_hinweis(ziel: dict) -> str:
         # added a second question or gave the word away in the bridge (behaviour test, app/evals). The question
         # comes out of the conversation; the German word is given by the inner voice, which does not steer.
         wer = {"vokabelbuch": "aus dem Vokabelbuch des Kindes (es hat selbst danach gefragt)",
-               "check": "im Reiserückblick auf die Etappe (kein Wort von Test oder Prüfung, nie mitzählen)"}.get(ziel.get("quelle"), "")
+               "check": "im Reiserückblick auf die Etappe (kein Wort von Test oder Prüfung, nie mitzählen)"}.get(ziel.get("quelle", ""), "")
         de = ziel.get("de") or f"<deutsches Wort für {inhalt}>"
         return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a): "
                 f"WIEDERHOLUNG des Wortes \"{inhalt}\" {wer}".rstrip() + ". Das Gespräch läuft dabei flüssig "
@@ -74,7 +75,29 @@ def _uebung_hinweis(ziel: dict) -> str:
 
 
 AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK",
-            "EXTRATOUR")
+            "EXTRATOUR", "LAENGE")
+
+# Length of one whole answer on the low levels (prompt section 5). Repeated next to the child's message: with the
+# exercise and course hints the model wrote sentences of 10 to 13 words on S2 (probe of 08.12.2026).
+LAENGE = {
+    "S1": "höchstens 2 EN Sätze mit je 1 bis 4 Wörtern",
+    "S2": "höchstens 3 EN Sätze mit je höchstens 8 Wörtern, nur Hauptsätze",
+    "S3": "höchstens 4 EN Sätze mit je höchstens 12 Wörtern",
+}
+
+
+def laenge_hinweis(lernstand: dict | None) -> str:
+    """The length limit of the child's level for this answer, or "" above S3."""
+    stufe = (lernstand or {}).get("aktuelle_stufe") or "S2"  # empty file: S2 (prompt section 5)
+    grenze = LAENGE.get(stufe)
+    if not grenze:
+        return ""
+    # The level is not named: with "Stufe S2" in the hint the model once wrote its reasoning about it into the answer.
+    return ("\n" + f"LAENGE: Deine ganze Antwort hat {grenze}, Lob und Übung eingeschlossen, und genau "
+            "eine einfache Frage (keine angehängte zweite Frage wie \", or is it something else?\" oder \"and why?\"). "
+            "Höchstens eine kurze DE Zeile. Ausnahme: eine Prüffrage nach Abschnitt 5, Punkt 4. Schreib nur die "
+            "fertige Antwort, ohne Überlegungen und ohne Selbstkorrektur.")
+
 
 # The child does not know what to say. Outside an exercise the app asks for a real change of topic: left to itself
 # the model tended to stay with the old topic ("Is your cat fast or slow?").
@@ -121,6 +144,7 @@ class PromptBuilder:
         einstieg: bool = False,
         vokabelbuch: list[dict] | None = None,
         extratour: bool = False,
+        laenge: bool = False,
     ) -> list[dict]:
         from .store import DEFAULT_CHARAKTER
 
@@ -246,6 +270,8 @@ class PromptBuilder:
                 f"Anlass \"{anlass}\", nicht dem bisherigen Thema; bau eine kurze Brücke (Abschnitt 14). "
                 "Sprecht ihr schon über diesen Anlass, machst du dort weiter."
             )
+        if laenge:  # not in protective mode (returned above): section 7 has its own limits
+            volatile += laenge_hinweis(lernstand)
         return [
             {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},
             {"type": "text", "text": volatile},
@@ -433,7 +459,8 @@ class AnthropicLLM:
 
         t0 = time.perf_counter()
         try:
-            resp = await self.client.with_options(timeout=120.0).messages.create(
+            # The SDK overloads do not accept our plain dict content blocks.
+            resp = await self.client.with_options(timeout=120.0).messages.create(  # type: ignore[call-overload]
                 model=self.s.analyse_model,
                 max_tokens=8000,
                 system=ANALYSE_SYSTEM,
@@ -456,7 +483,7 @@ class AnthropicLLM:
         log.info("analyse api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
-        text = next((b.text for b in resp.content if getattr(b, "type", None) == "text"), "")
+        text = next((getattr(b, "text", "") for b in resp.content if getattr(b, "type", None) == "text"), "")
         try:
             data = json.loads(text)
         except json.JSONDecodeError:
@@ -483,7 +510,7 @@ class AnthropicLLM:
         log.info("blatt api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
-        text = next((b.text for b in resp.content if getattr(b, "type", None) == "text"), "")
+        text = next((getattr(b, "text", "") for b in resp.content if getattr(b, "type", None) == "text"), "")
         try:
             data = json.loads(text)
         except json.JSONDecodeError:

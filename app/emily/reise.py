@@ -25,8 +25,10 @@ def _ort(o, bild: dict) -> dict | None:
         return None
     name, x, y = _text(o.get("name"), 40), o.get("x"), o.get("y")
     text = _text(o.get("text"), 300) if "text" in o else ""
+    if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in (x, y)):
+        return None
+    assert isinstance(x, (int, float)) and isinstance(y, (int, float))
     if not (name and text is not None and o.get("schrift", "r") in _SCHRIFT
-            and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (x, y))
             and 0 <= x <= bild["breite"] and 0 <= y <= bild["hoehe"]):
         return None
     return {"name": name, "x": x, "y": y, "schrift": o.get("schrift", "r"), "text": text}
@@ -193,7 +195,7 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
     }
 
 
-# ---------- Talking on the map (no API: fixed sentences, the child's answer matched after speech recognition) ----------
+# ---------- Talking on the map (no API: fixed sentences, the child's answer matched after speech recognition)
 
 # What the map says. Neutral on purpose: no name of the figure, no "I missed you" (prompt section 7.1).
 KARTE_SAETZE = {

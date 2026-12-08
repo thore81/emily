@@ -85,8 +85,8 @@ def test_overview_shows_version_with_commit_link(env, tmp_path):
     assert client.get("/api/eltern/uebersicht").json()["version"] is None  # development build
     datei = tmp_path / "version.json"
     datei.write_text(json.dumps(lese_version(_git(tmp_path))))
-    from emily.eltern import _version_antwort
-    v = _version_antwort(replace(app.state.settings, version_file=datei, repo_url="https://github.com/example/emily"))
+    from emily.web.eltern.einstellungen import version_antwort as _version_antwort
+    v = _version_antwort(replace(app.state.kontext.settings, version_file=datei, repo_url="https://github.com/example/emily"))
     assert v == {"kurz": "1111111", "zweig": "main", "tag": "v0.2.0", "datum": "2026-12-05",
                  "seit_tag": None, "abstand": None, "url": f"https://github.com/example/emily/commit/{C1}"}
 

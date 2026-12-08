@@ -55,7 +55,7 @@ def test_served_under_emily_with_redirects(tmp_path):
 
 
 def test_addresses_from_env(tmp_path, monkeypatch):
-    from emily.eltern import adressen
+    from emily.web.eltern.einstellungen import adressen
     monkeypatch.setenv("EMILY_HOST_IP", "192.0.2.5")
     monkeypatch.setenv("EMILY_HOST_NAMES", "emily.lan")
     monkeypatch.setenv("HTTPS_PORT", "443")
@@ -78,7 +78,7 @@ def key_client(tmp_path, monkeypatch):
 
 def test_no_key_means_no_client(key_client):
     app, client, _ = key_client
-    assert app.state.llm is None
+    assert app.state.kontext.llm is None
     assert client.post("/api/eltern/einrichten", json={"pin": "2468"}).status_code == 200
     assert client.get("/api/eltern/apikey").json() == {"quelle": None, "ende": "", "bereit": False}
 
@@ -103,13 +103,13 @@ def test_key_is_checked_stored_and_never_returned(key_client, monkeypatch):
     assert r.json() == {"ok": True, "quelle": "elternbereich", "ende": "wxyz", "bereit": True}
     assert KEY not in r.text
     assert (tmp_path / "api_key").read_text(encoding="utf-8") == KEY
-    assert isinstance(app.state.llm, llm_mod.AnthropicLLM)
+    assert isinstance(app.state.kontext.llm, llm_mod.AnthropicLLM)
     # Not in the backup file, not in the overview.
     assert KEY not in client.get("/api/eltern/sicherung").text
     assert KEY not in client.get("/api/eltern/uebersicht").text
     # Remove: without a key in .env there is no client again.
     r = client.post("/api/eltern/apikey/loeschen", json={})
-    assert r.json()["quelle"] is None and app.state.llm is None
+    assert r.json()["quelle"] is None and app.state.kontext.llm is None
     assert not (tmp_path / "api_key").exists()
 
 
@@ -120,7 +120,7 @@ def test_key_from_parents_area_wins_over_env(tmp_path, monkeypatch):
     with TestClient(app) as client:
         client.post("/api/eltern/einrichten", json={"pin": "2468"})
         assert client.get("/api/eltern/apikey").json()["quelle"] == "elternbereich"
-        assert app.state.llm.client.api_key == KEY
+        assert app.state.kontext.llm.client.api_key == KEY
 
 
 def test_test_client_is_never_replaced(tmp_path, monkeypatch):
@@ -133,4 +133,4 @@ def test_test_client_is_never_replaced(tmp_path, monkeypatch):
     with TestClient(app) as client:
         client.post("/api/eltern/einrichten", json={"pin": "2468"})
         assert client.post("/api/eltern/apikey", json={"key": KEY}).status_code == 200
-        assert app.state.llm is fake
+        assert app.state.kontext.llm is fake

@@ -97,10 +97,10 @@ class Seiten:
               trennlinie: bool = False, schreiblinie: tuple[float, float] | None = None, farbe=SCHWARZ) -> None:
         """One table row. zellen: (x, breite, text, font, groesse); texts wrap within their width."""
         umbr = [umbrechen(t, w, g, f) for x, w, t, f, g in zellen]
-        hoehe = max(len(u) * g * 1.4 for u, (_, _, _, _, g) in zip(umbr, zellen)) + abstand
+        hoehe = max(len(u) * g * 1.4 for u, (_, _, _, _, g) in zip(umbr, zellen, strict=True)) + abstand
         self.platz(hoehe)
-        for u, (x, _, _, f, g) in zip(umbr, zellen):
-            for i, z in enumerate(u):
+        for u, (x, _, _, f, g) in zip(umbr, zellen, strict=True):
+            for z in u:
                 self.text(x, z, g, f, farbe)
                 self.y += g * 1.4
             self.y -= len(u) * g * 1.4

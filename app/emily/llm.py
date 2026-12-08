@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import json
-import re
 import logging
+import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 
 import anthropic
 
@@ -46,7 +47,7 @@ def _uebung_hinweis(ziel: dict) -> str:
         # added a second question or gave the word away in the bridge (behaviour test, app/evals). The question
         # comes out of the conversation; the German word is given by the inner voice, which does not steer.
         wer = {"vokabelbuch": "aus dem Vokabelbuch des Kindes (es hat selbst danach gefragt)",
-               "check": "im Reiserückblick auf die Etappe (kein Wort von Test oder Prüfung, nie mitzählen)"}.get(ziel.get("quelle"), "")
+               "check": "im Reiserückblick auf die Etappe (kein Wort von Test oder Prüfung, nie mitzählen)"}.get(ziel.get("quelle", ""), "")
         de = ziel.get("de") or f"<deutsches Wort für {inhalt}>"
         return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a): "
                 f"WIEDERHOLUNG des Wortes \"{inhalt}\" {wer}".rstrip() + ". Das Gespräch läuft dabei flüssig "
@@ -433,7 +434,8 @@ class AnthropicLLM:
 
         t0 = time.perf_counter()
         try:
-            resp = await self.client.with_options(timeout=120.0).messages.create(
+            # The SDK overloads do not accept our plain dict content blocks.
+            resp = await self.client.with_options(timeout=120.0).messages.create(  # type: ignore[call-overload]
                 model=self.s.analyse_model,
                 max_tokens=8000,
                 system=ANALYSE_SYSTEM,
@@ -456,7 +458,7 @@ class AnthropicLLM:
         log.info("analyse api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
-        text = next((b.text for b in resp.content if getattr(b, "type", None) == "text"), "")
+        text = next((getattr(b, "text", "") for b in resp.content if getattr(b, "type", None) == "text"), "")
         try:
             data = json.loads(text)
         except json.JSONDecodeError:
@@ -483,7 +485,7 @@ class AnthropicLLM:
         log.info("blatt api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
-        text = next((b.text for b in resp.content if getattr(b, "type", None) == "text"), "")
+        text = next((getattr(b, "text", "") for b in resp.content if getattr(b, "type", None) == "text"), "")
         try:
             data = json.loads(text)
         except json.JSONDecodeError:

@@ -2,7 +2,7 @@
 import random
 from datetime import date
 
-from emily.blatt import breite, umbrechen, uebungsblatt
+from emily.blatt import breite, uebungsblatt, umbrechen
 
 from .conftest import start
 

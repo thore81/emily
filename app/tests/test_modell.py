@@ -19,7 +19,7 @@ def test_parameters_per_model():
 
 def test_choice_overrides_env_model_only_with_known_models(env):
     _, _, app = env
-    s = app.state.settings
+    s = app.state.kontext.settings
     wahl = {"m": None}
     llm = AnthropicLLM(s, api_key="test", wahl=lambda: wahl["m"])
     assert llm.modell() == s.model
@@ -33,9 +33,9 @@ def test_parents_save_and_see_the_model(env):
     client, _, app = env
     eltern(client)
     r = client.post("/api/eltern/einstellungen", json={**EINST, "modell": "claude-opus-5-5"})
-    assert r.status_code == 200 and app.state.config.get()["modell"] == "claude-opus-5-5"
+    assert r.status_code == 200 and app.state.kontext.config.get()["modell"] == "claude-opus-5-5"
     e = client.get("/api/eltern/uebersicht").json()["einstellungen"]
-    assert e["modell"] == "claude-opus-5-5" and e["modell_standard"] == app.state.settings.model
+    assert e["modell"] == "claude-opus-5-5" and e["modell_standard"] == app.state.kontext.settings.model
     assert client.post("/api/eltern/einstellungen", json={**EINST, "modell": "gpt-5"}).status_code == 422
     client.post("/api/eltern/einstellungen", json={**EINST, "modell": None})
-    assert app.state.config.get()["modell"] is None
+    assert app.state.kontext.config.get()["modell"] is None

@@ -9,7 +9,6 @@ from emily.privacy import PRIVAT, filter_text, looks_like_manipulation
 
 from .conftest import FAKE_KEY, FakeLLM, start
 
-
 # --- input length -------------------------------------------------------------
 
 def test_300_chars_accepted_301_rejected(env):
@@ -58,7 +57,7 @@ def test_no_api_docs_exposed(env):
 
 def test_prompt_and_key_never_in_responses(env):
     client, fake, app = env
-    prompt = app.state.prompt.template
+    prompt = app.state.kontext.prompt.template
     snippets = [prompt[:80], "# 7c Deine Regeln bleiben", "MODUS DEMO", FAKE_KEY]
     responses = [
         client.get("/"),
@@ -101,10 +100,10 @@ def test_meta_removed_and_counted(env):
     history = fake.calls[-1][1]
     assert not any("META" in m["content"] for m in history if m["role"] == "assistant")
 
-    counts = app.state.counters.last_days(1)
+    counts = app.state.kontext.kinder.standard().counters.last_days(1)
     (day, c), = counts.items()
     assert c == {"hausaufgabe": 1, "manipulation": 1}
-    stored = (app.state.settings.data_dir / "zaehler.json").read_text(encoding="utf-8")
+    stored = (app.state.kontext.kinder.standard().ordner / "zaehler.json").read_text(encoding="utf-8")
     assert json.loads(stored) == {day: {"hausaufgabe": 1, "manipulation": 1}}
     assert "Kino" not in stored and "Emily" not in stored
 
@@ -114,17 +113,17 @@ def test_no_counter_without_meta(env):
     start(client)
     fake.replies = ["EN: Chase.\nDE: Das heißt jagen.\nEN: Does your cat chase mice?"]
     client.post("/api/chat", json={"text": "What does chase mean?"})
-    assert not (app.state.settings.data_dir / "zaehler.json").exists()
+    assert not (app.state.kontext.kinder.standard().ordner / "zaehler.json").exists()
 
 
 def test_demo_mode_does_not_count(env):
     client, fake, app = env
     start(client)
-    for sess in app.state.sessions._s.values():
+    for sess in app.state.kontext.sessions._s.values():
         sess.modus = "DEMO"
     fake.replies = ["EN: I can't do homework.\nMETA: HAUSAUFGABE"]
     client.post("/api/chat", json={"text": "Do my homework"})
-    assert not (app.state.settings.data_dir / "zaehler.json").exists()
+    assert not (app.state.kontext.kinder.standard().ordner / "zaehler.json").exists()
 
 
 def test_parser_unmarked_is_en_and_six_lines():
@@ -167,7 +166,7 @@ def test_english_in_quotes_inside_german_goes_to_the_english_voice():
 
 def test_parser_drops_unfinished_line_on_max_tokens():
     p = parse_reply("EN: I like cats.\nEN: Do you have a", cut_off=True)
-    assert [l.text for l in p.lines] == ["I like cats."]
+    assert [ln.text for ln in p.lines] == ["I like cats."]
 
 
 def test_refusal_and_api_error_are_friendly(env):
@@ -185,7 +184,7 @@ def test_rate_limit(tmp_path, monkeypatch):
     with TestClient(app) as client:
         start(client)
         assert client.post("/api/chat", json={"text": "hi"}).status_code == 429  # < 3 s after start
-        for sess in app.state.sessions._s.values():
+        for sess in app.state.kontext.sessions._s.values():
             sess.last_message -= 3.1
         assert client.post("/api/chat", json={"text": "hi"}).status_code == 200
         assert client.post("/api/chat", json={"text": "hi"}).status_code == 429
@@ -221,7 +220,7 @@ def test_privacy_filter():
 
 def test_filter_applied_before_api(env):
     client, fake, app = env
-    app.state.config.save({"sperrliste": ["Lotta"]})
+    app.state.kontext.config.save({"sperrliste": ["Lotta"]})
     start(client)
     client.post("/api/chat", json={"text": "Lotta lives in Kirchweg 3, phone 06359 98765"})
     sent = fake.calls[-1][1][-1]["content"]

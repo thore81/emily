@@ -17,7 +17,6 @@ import json
 import os
 import re
 import sys
-from dataclasses import replace
 from pathlib import Path
 
 import anthropic
@@ -39,7 +38,7 @@ LERNSTAND = {  # a child on level S2 after a few sessions
     "version": 4, "aktuelle_stufe": "S2",
     "sitzungen": [{"datum": "2026-12-05", "dauer_min": 10, "themen": ["football", "colours"],
                    "verstaendnis": "oft mit Hilfe", "antwortlaenge": "kurze Sätze", "deutschanteil": "manchmal",
-                   "neue_woerter": [{"wort": "goal", "verstanden": "ja"}], "neue_strukturen": [],
+                   "neue_woerter": [{"wort": "goal", "de": "Tor", "verstanden": "ja"}], "neue_strukturen": [],
                    "pruefungen_nach_oben": [], "fokusfehler": ["he/she ohne -s"], "selbstkorrektur": "nein",
                    "hilfe_noetig": ["simple present he/she"], "uebungen": []}],
     "wortschatz_wiederholen": ["goal", "aunt"], "wiederkehrende_fehler": ["he/she ohne -s"], "stufenwechsel": [],

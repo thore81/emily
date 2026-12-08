@@ -8,7 +8,6 @@ import logging
 import time
 from dataclasses import dataclass
 from typing import Protocol
-
 from urllib.parse import quote
 
 import httpx2
@@ -96,7 +95,8 @@ class HttpSpeech:
             log.warning("stt_error type=%s", type(e).__name__)
             raise SpeechError("nicht_bereit") from None
         if r.status_code != 200:
-            kind = (r.json().get("fehler") if r.headers.get("content-type", "").startswith("application/json") else None)
+            ist_json = r.headers.get("content-type", "").startswith("application/json")
+            kind = r.json().get("fehler") if ist_json else None
             raise SpeechError(kind or "nicht_bereit")
         d = r.json()
         return Transcript(d.get("text", ""), d.get("sprache"), float(d.get("sekunden", 0)),

@@ -190,6 +190,13 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 /* Vokabel-Abfrage: German voice (word), child (answer), figure (praise or the right word). No counters. */
 .abfrage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
 .abfrage[hidden], .abfrage [hidden] { display: none; }
+.profilwahl { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; text-align: center; }
+.profilwahl[hidden] { display: none; }
+.profilwahl h2 { font-size: 2rem; margin: 0; }
+.profil-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.profil-liste button { font: inherit; font-size: 1.3rem; min-width: 9rem; padding: 1rem 1.5rem; border-radius: 1rem; border: 2px solid var(--akzent); background: var(--karte); color: var(--text); cursor: pointer; }
+.profil-liste button:hover { background: var(--emily); }
+.profil-liste button:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
 .blase.abf-de { align-self: flex-start; background: #fff7e0; border-bottom-left-radius: 0.25rem; font-size: 1.6rem; font-weight: 600; }
 .blase.abf-de::before { content: "DE  "; font-size: 0.7rem; font-weight: 400; color: var(--leise); letter-spacing: 0.05em; }
 .blase.abf-de.abf-satz { font-size: 1.1rem; font-weight: 400; }

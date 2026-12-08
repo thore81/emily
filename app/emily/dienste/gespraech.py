@@ -1,0 +1,383 @@
+"""The conversation with the figure: one child turn, exercises, word lists, the Lernstand at the end.
+
+No HTTP in here: the routes in emily.web.kind call these functions with the shared Kontext, the child's
+Profil and its Session.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+
+from ..kontext import Kontext
+from ..lehrplan import format_lehrplan, heute_dran
+from ..lernstand import END_MESSAGE, merge_session
+from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort
+from ..parser import Line, answer_word, parse_reply, wortfrage
+from ..privacy import braucht_schutzpruefung, filter_text, looks_like_manipulation
+from ..profile import Profil
+from ..reise import format_reise
+from ..store import WiederholStore
+from . import zeit
+from .sitzungen import Session
+
+log = logging.getLogger("emily")
+
+VOKABELBUCH_PRO_SITZUNG = 3  # at most this many checks of Vokabelbuch words per session
+LEHRPLAN_MIN_ZUEGE = 5  # child turns a unit needs to move the course on
+MAX_WORDS = 40  # per session
+SCHUTZ_MAX_TOKENS = 500  # room for a protective answer (prompt section 7)
+SCHUTZ_MAX_LINES = 10
+START_MESSAGE = "[Laufzeitumgebung: Die Sitzung beginnt. Das Kind hat die App geöffnet. Begrüße es.]"
+# The child says goodbye: no exercise in the answer (prompt section 4d, loose bond 7.1).
+ABSCHIED = re.compile(r"\b(?:bye|goodbye|tsch(?:ü|ue)ss?|ciao|gute nacht|good night|ich muss (?:jetzt )?"
+                      r"(?:los|weg|gehen|aufhören|essen)|ich hör(?:e)? (?:jetzt )?auf)\b", re.IGNORECASE)
+FALLBACK_LINES = {
+    "error": [Line("en", "Oh, I can't hear you right now."),
+              Line("de", "Emily ist gerade nicht erreichbar. Versuch es gleich noch einmal.")],
+    "refusal": [Line("en", "Let's talk about something else. What do you like to do?")],
+    "empty": [Line("en", "Sorry, can you say that again?")],
+}
+
+
+# ---------- course ----------
+
+def lehrplan_fuer(p: Profil, sess: Session) -> dict:
+    """The course position for this session; free practice from the map runs without the course."""
+    pos = p.lehrplan.get()
+    return {**pos, "aktiv": False} if sess.frei else pos
+
+
+def lehrplan_text(k: Kontext, sess: Session, pos: dict) -> str:
+    if sess.frei:
+        return ("(aus) FREIES TRAINING: Das Kind hat auf seiner Reisekarte Freies Training gewählt. Es gibt "
+                "keinen Anlass aus dem Lehrplan; frag, worüber es reden möchte, und folge seinem Thema.")
+    return format_lehrplan(pos, k.katalog)
+
+
+# ---------- Lernstand at the end of a session ----------
+
+def braucht_lernstand(sess: Session) -> bool:
+    return sess.modus == "LERNEN" and not sess.finalized and sess.child_turns >= 2
+
+
+async def abschliessen(k: Kontext, sess: Session) -> None:
+    """One closing API call: structured Lernstand entries, cleaned, validated, merged. Never in DEMO."""
+    if not braucht_lernstand(sess):
+        return
+    sess.finalized = True
+    p = k.profil(sess.profil)
+    if p is None:  # the child was deleted meanwhile
+        return
+    # The course moves on after every real session, also if the Lernstand call fails.
+    lehrplan_vorher = lehrplan_fuer(p, sess)  # same prompt as in the conversation (prompt cache)
+    # Several short units a day are welcome, but only a real one (enough turns) moves the course on.
+    if sess.child_turns >= LEHRPLAN_MIN_ZUEGE and not sess.frei:
+        pos = p.lehrplan.weiter(k.uhr.heute())
+        log.info("lehrplan baustein=%d schritt=%d wiederholung=%s", pos["baustein"], pos["schritt"],
+                 bool(pos["wiederholung"]))
+    llm_client = k.llm
+    if llm_client is None or not hasattr(llm_client, "finish_session"):
+        return
+    cfg, kcfg = k.config.get(), p.einstellungen.get()
+    system = k.prompt.system_blocks(
+        modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=p.lernstand.get(),
+        restminuten=0, charakter=p.charakter.get(), lernstoff=p.lernstoff.get(),
+        wort_einzeln=kcfg.get("wort_einzeln", True),
+        lehrplan=lehrplan_text(k, sess, lehrplan_vorher),
+        reise=format_reise(lehrplan_vorher["klasse"]),
+    )
+    messages = sess.history[-k.settings.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
+    if messages[0]["role"] != "user":
+        messages = messages[1:]
+    try:
+        result = await llm_client.finish_session(system, messages)
+    except LLMError:
+        log.warning("lernstand_not_written")
+        return
+    merged = merge_session(p.lernstand.get(), result, k.uhr.heute().isoformat(),
+                           round(sess.seconds / 60), cfg.get("sperrliste") or [])
+    p.lernstand.save(merged)
+    for w in merged["sitzungen"][-1].get("neue_woerter", []) if merged.get("sitzungen") else []:
+        # New words go into spaced repetition; not understood yet = due again today.
+        p.wiederholung.neu("vokabel", w.get("wort", ""), sofort=w.get("verstanden") != "ja", de=w.get("de", ""))
+    log.info("lernstand_written sitzungen=%d", len(merged["sitzungen"]))
+
+
+def abschluss_planen(k: Kontext, sess: Session) -> None:
+    """Write the Lernstand in the background (the session ends now: map, pause, time up, shutdown)."""
+    if not braucht_lernstand(sess):
+        return
+    try:
+        task = asyncio.get_running_loop().create_task(abschliessen(k, sess))
+    except RuntimeError:  # no running loop (e.g. shutdown)
+        return
+    k.background.add(task)
+    task.add_done_callback(k.background.discard)
+
+
+# ---------- exercises ----------
+
+def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: dict | None) -> dict | None:
+    """What the next exercise practises: vocabulary and grammar alternate (interleaving); due items from the
+    repetition store come first (spaced retrieval), then new material from Schulstoff and today's block."""
+    store = p.wiederholung
+    art = ("vokabel", "grammatik")[sess.exercises_given % 2]
+    andere = "grammatik" if art == "vokabel" else "vokabel"
+    bedeutungen = (heute or {}).get("bedeutungen", {})
+    ziel = None
+    if heute is not None and heute.get("check"):
+        # Look back at the end of a stage: its open items from memory (known ones too), nothing else between.
+        vorrat = {"vokabel": heute.get("woerter", []), "grammatik": heute.get("grammatik", [])}
+        for a in (art, andere):
+            kandidat = next((x for x in vorrat[a] if WiederholStore._key(a, x) not in sess.geuebt), None)
+            if kandidat:
+                ziel = {"art": a, "inhalt": kandidat, "quelle": "check"}
+                if a == "vokabel" and bedeutungen.get(kandidat):
+                    ziel["de"] = bedeutungen[kandidat]
+                break
+        if ziel:
+            sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
+        return ziel
+    if art == "vokabel" and sess.vokabelbuch_n < VOKABELBUCH_PRO_SITZUNG:
+        v = store.buch_dran({x.split("|", 1)[1] for x in sess.geuebt if x.startswith("vokabel|")})
+        if v:
+            ziel = {"art": "vokabel", "inhalt": v["en"], "de": v["de"], "quelle": "vokabelbuch"}
+            sess.vokabelbuch_n += 1
+    for a in (art, andere) if ziel is None else ():
+        f = store.faellig(a, ausser=sess.geuebt, n=1)
+        if f:
+            ziel = {"art": a, "inhalt": f[0]["inhalt"], "quelle": "wiederholung"}
+            if a == "vokabel" and store.bedeutung(f[0]["inhalt"]):
+                ziel["de"] = store.bedeutung(f[0]["inhalt"])
+            break
+    if ziel is None:
+        neu = {"vokabel": [v["en"] for v in lernstoff.get("vokabeln", [])] + (heute or {}).get("woerter", []),
+               "grammatik": [g["thema"] for g in lernstoff.get("grammatik", [])]
+               + (heute or {}).get("grammatik", [])}
+        for a in (art, andere):
+            kandidat = next((x for x in neu[a] if WiederholStore._key(a, x) not in sess.geuebt
+                             and not store.bekannt(a, x)), None)
+            if kandidat:
+                ziel = {"art": a, "inhalt": kandidat, "quelle": "neu"}
+                de = next((v.get("de") for v in lernstoff.get("vokabeln", []) if v["en"] == kandidat), "")
+                de = de or bedeutungen.get(kandidat, "")
+                if a == "vokabel" and de:
+                    ziel["de"] = de
+                break
+    if ziel:
+        sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
+    return ziel
+
+
+# ---------- word lists ----------
+
+def wortliste_an(p: Profil) -> bool:
+    return bool(p.einstellungen.get().get("wortliste", True))
+
+
+def woerter_fuer_browser(p: Profil, sess: Session | None) -> list[dict]:
+    """Word list for the browser; empty if the parents switched it off."""
+    return sess.woerter if sess is not None and wortliste_an(p) else []
+
+
+def woerter_merken(k: Kontext, sess: Session, words: list[tuple[str, str]]) -> None:
+    """Session word list for the child (right side, download). Lives only as long as the session."""
+    sperre = k.sperrliste()
+    seen = {w["en"].lower() for w in sess.woerter}
+    for en, de in words:
+        en, de = filter_text(en, sperre), filter_text(de, sperre)
+        if "[privat]" in en or "[privat]" in de or en.lower() in seen or len(sess.woerter) >= MAX_WORDS:
+            continue
+        sess.woerter.append({"en": en, "de": de})
+        seen.add(en.lower())
+
+
+def ins_vokabelbuch(k: Kontext, p: Profil, frage: tuple[str, str], woerter: list[tuple[str, str]]) -> None:
+    """A word the child asked about goes into its Vokabelbuch: the WORT pair that matches the question."""
+    wort = frage[0].lower()
+    paar = next((x for x in woerter if wort in (x[0].lower(), x[1].lower())), woerter[0])
+    sperre = k.sperrliste()
+    en, de = filter_text(paar[0], sperre), filter_text(paar[1], sperre)
+    if "[privat]" not in en and "[privat]" not in de:
+        p.wiederholung.buch_aufnehmen(en, de)
+
+
+def stt_kontext(p: Profil, sess: Session) -> str:
+    """Context for the speech recognition: Emily's last English line and the words being practised.
+    Only for this local service, never logged."""
+    satz = next((ln.text for ln in reversed(sess.reply_lines) if ln.lang == "en"), "")
+    woerter: list[str] = []
+    if sess.uebung_ziel and sess.uebung_ziel.get("art") == "vokabel":
+        woerter.append(sess.uebung_ziel["inhalt"])
+    woerter += [w["en"] for w in sess.woerter[-5:]]
+    if not sess.demo:
+        woerter += [v["en"] for v in p.wiederholung.buch_aktiv(5)]
+    woerter = list(dict.fromkeys(w for w in woerter if w and len(w) <= 40))[:8]
+    teile = [satz] if satz else []
+    if woerter:
+        teile.append("Words: " + ", ".join(woerter) + ".")
+    return " ".join(teile)
+
+
+# ---------- one turn ----------
+
+def antwort_merken(sess: Session, lines: list[Line]) -> dict:
+    sess.reply_id += 1
+    sess.reply_lines = list(lines)
+    return {"wer": "emily", "zeilen": [ln.as_dict() for ln in lines], "ton": sess.reply_id}
+
+
+def zu_schnell(k: Kontext, sess: Session) -> bool:
+    now = k.uhr.jetzt()
+    if now - sess.last_message < k.settings.min_seconds_between_messages:
+        return True
+    sess.last_message = now
+    return False
+
+
+async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorfilter: bool,
+                      schutz: bool = False) -> list[Line]:
+    llm_client: LLMClient | None = k.llm
+    if llm_client is None:
+        return FALLBACK_LINES["error"]
+    s = k.settings
+    cfg, kcfg = k.config.get(), p.einstellungen.get()
+    lernstoff = p.lernstoff.get()
+    lehrplan = lehrplan_fuer(p, sess)
+    has_material = lehrplan["aktiv"] or any(lernstoff.get(x) for x in ("vokabeln", "themen", "grammatik"))
+    child_turn = user_text != START_MESSAGE
+    frage = wortfrage(user_text) if child_turn else None
+    # After a protective answer the rest of the session stays careful: room for long answers, no exercises.
+    treffer, schutz = schutz, schutz or sess.schutz_folge
+    if child_turn and has_material:
+        sess.turns_since_exercise += 1
+    # Many short retrieval exercises: the first on the 2nd child turn, then on every 3rd (prompt section 12a).
+    # Never an exercise in an answer that may have to protect the child (prompt section 7).
+    due = (has_material and child_turn and not schutz and not ABSCHIED.search(user_text)
+           and sess.turns_since_exercise >= (2 if sess.exercises_given == 0 else 3))
+    heute = heute_dran(lehrplan, k.katalog)
+    # The child answers the exercise of the last reply: the result line must not be forgotten.
+    auswerten = child_turn and not sess.exercise_scored and sess.turns_since_exercise == 1
+    if due:
+        sess.uebung_ziel = uebungsziel(k, p, sess, lernstoff, heute)
+    system = k.prompt.system_blocks(
+        modus=sess.modus,
+        ortsliste=cfg.get("ortsliste") or [],
+        lernstand=p.lernstand.get(),
+        restminuten=zeit.restminuten(k, p, sess),
+        vorfilter=vorfilter,
+        uebung_faellig=due,
+        uebung_auswerten=auswerten,
+        # "I don't know" outside an exercise: a real change of topic (prompt section 4).
+        ratlos=child_turn and not auswerten and bool(RATLOS.search(user_text)),
+        charakter=p.charakter.get(),
+        lernstoff=lernstoff,
+        wort_einzeln=kcfg.get("wort_einzeln", True),
+        wortfrage=frage,
+        lehrplan=lehrplan_text(k, sess, lehrplan),
+        reise=format_reise(lehrplan["klasse"]),
+        # Rhythm of three: exercise (2nd, 5th, 8th child turn), its evaluation (3rd, 6th ...), then back to
+        # today's course topic (4th, 7th, 10th ...; prompt section 14).
+        lehrplan_lenken=(lehrplan["aktiv"] and child_turn and sess.child_turns >= 3
+                         and (sess.child_turns + 1) % 3 == 1),
+        schutz_pruefen=treffer,
+        schutz_folge=sess.schutz_folge and not treffer,
+        heute=heute,
+        einstieg=not child_turn,
+        uebung_ziel=sess.uebung_ziel if (due or not sess.exercise_scored) else None,
+        vokabelbuch=[] if sess.demo else p.wiederholung.buch_aktiv(),
+        extratour=bool(lehrplan["aktiv"] and lehrplan.get("extratour") and not lehrplan.get("wiederholung")),
+    )
+    if due:
+        sess.turns_since_exercise = 0
+        sess.exercises_given += 1
+        sess.exercise_scored = False
+    # The greeting call is itself a runtime message; repeating hints next to it made the model talk about it.
+    aufgabe = aufgabe_fuer_diese_antwort(system) if child_turn else ""
+    aktuell = f"{user_text}\n\n{aufgabe}" if aufgabe else user_text  # only for this call, not the history
+    messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": aktuell}]
+    if messages[0]["role"] != "user":
+        messages = messages[1:]
+    lang = max(s.max_tokens, SCHUTZ_MAX_TOKENS)
+    try:
+        # A protective answer (help number, adult) must not be cut off by the short answer limit.
+        result = await (llm_client.complete(system, messages, max_tokens=lang) if schutz
+                        else llm_client.complete(system, messages))
+        # Safety net: a protective answer that the pre-filter did not expect and the short limit cut off
+        # (prompt: "META: SCHUTZ" is the first line) is asked again with enough room.
+        if (not schutz and result.stop_reason == "max_tokens"
+                and re.search(r"^\s*META:\s*SCHUTZ", result.text, re.M)):
+            log.info("chat schutz_nachfrage")
+            result = await llm_client.complete(system, messages, max_tokens=lang)
+    except LLMError:
+        return FALLBACK_LINES["error"]
+
+    if result.stop_reason == "refusal":
+        log.info("chat api_ms=%d stop=refusal", result.api_ms)
+        return FALLBACK_LINES["refusal"]
+
+    cut_off = result.stop_reason == "max_tokens"
+    # Known word pairs: a German meaning inside an EN line goes to the German voice (parser).
+    paare = tuple((w["en"], w["de"]) for w in sess.woerter)
+    paare += tuple((v["en"], v["de"]) for v in p.wiederholung.buch_aktiv(20))
+    paare += tuple((v["en"], v["de"]) for v in lernstoff.get("vokabeln", []) if v.get("de"))
+    if sess.uebung_ziel and sess.uebung_ziel.get("de"):
+        paare += ((sess.uebung_ziel["inhalt"], sess.uebung_ziel["de"]),)
+    parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off, paare=paare)
+    if "schutz" not in parsed.meta:  # only a protective answer may be longer than usual
+        parsed = parse_reply(result.text, s.max_visible_lines, cut_off=cut_off, paare=paare)
+    elif child_turn:  # a "META: SCHUTZ" in the greeting is a slip of the model: the child said nothing yet
+        sess.schutz_folge = True
+    if frage and not parsed.woerter:
+        # The child asked for a word but the model left out the WORT line (prompt section 13).
+        paar = answer_word(parsed.lines, frage)
+        if paar:
+            parsed.woerter.append(paar)
+    if frage and parsed.woerter and not sess.demo and "schutz" not in parsed.meta:
+        ins_vokabelbuch(k, p, frage, parsed.woerter)
+    log.info(
+        "chat api_ms=%d stop=%s in_tok=%d out_tok=%d lines=%d meta=%d uebung=%d woerter=%d",
+        result.api_ms, result.stop_reason, result.input_tokens, result.output_tokens,
+        len(parsed.lines), len(parsed.meta), len(parsed.uebungen), len(parsed.woerter),
+    )
+    # The model sometimes reports "META: UEBUNG ..." without any exercise. Only the child's answer to an
+    # exercise the app asked for counts (1 or 2 turns later), and only once per exercise.
+    uebungen = parsed.uebungen[:1] if (not sess.exercise_scored and 1 <= sess.turns_since_exercise <= 2) else []
+    if uebungen:
+        sess.exercise_scored = True
+    if not sess.demo:
+        # Protective answers are deliberately not counted for the parents: the worry may concern them.
+        p.counters.add(parsed.meta - {"schutz"})
+        p.uebungen.add(uebungen)
+        if not sess.frei:
+            p.lehrplan.uebung(uebungen, k.uhr.heute(), sess.uebung_ziel)
+        ziel = sess.uebung_ziel
+        if uebungen and ziel:
+            p.wiederholung.ergebnis(ziel["art"], ziel["inhalt"], uebungen[0][1], de=ziel.get("de", ""))
+            if uebungen[0][1] == "falsch":  # may come again later in this session (spacing within a unit)
+                sess.geuebt.discard(WiederholStore._key(ziel["art"], ziel["inhalt"]))
+    woerter_merken(k, sess, parsed.woerter)
+    if not parsed.lines:
+        return FALLBACK_LINES["empty"]
+    # History holds the visible, marked lines only (no META, no thinking blocks).
+    assistant_text = "\n".join(f"{ln.lang.upper()}: {ln.text}" for ln in parsed.lines)
+    sess.history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": assistant_text}]
+    return parsed.lines
+
+
+async def zug(k: Kontext, p: Profil, sess: Session, text: str, gesprochen: bool = False) -> tuple[str, dict]:
+    """One child message -> Emily's reply. Caller holds sess.lock and has checked limits."""
+    if not sess.demo:
+        p.sprechen.add(gesprochen)  # numbers only: spoken or typed
+    vorfilter = looks_like_manipulation(text)
+    schutz = braucht_schutzpruefung(text)
+    safe_text = filter_text(text, k.sperrliste())
+    # Only the app may speak as "[Laufzeitumgebung: ...]" (system prompt, before section 0).
+    safe_text = re.sub(r"\[\s*laufzeit\w*", "(Laufzeit", safe_text, flags=re.IGNORECASE)
+    lines = await frage_emily(k, p, sess, safe_text, vorfilter, schutz)
+    sess.child_turns += 1
+    reply = antwort_merken(sess, lines)
+    sess.display.append({"wer": "kind", "text": safe_text})
+    sess.display.append({x: v for x, v in reply.items() if x != "ton"})
+    return safe_text, reply

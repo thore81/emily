@@ -3,8 +3,15 @@ next stage at most one school year ahead, Extratour at the limit, blocks done ea
 import json
 from datetime import date
 
-from emily.lehrplan import (EINGEBAUT, Katalog, LehrplanStore, format_lehrplan, heute_dran, pruefe_katalog,
-                            rueckblick_stand)
+from emily.lehrplan import (
+    EINGEBAUT,
+    Katalog,
+    LehrplanStore,
+    format_lehrplan,
+    heute_dran,
+    pruefe_katalog,
+    rueckblick_stand,
+)
 from emily.reise import karte
 
 from .conftest import eltern, start
@@ -124,14 +131,14 @@ def test_older_course_files_get_school_grade_and_lead(tmp_path):
 
 def test_earlier_stage_on_the_map_starts_one_repetition(env):
     client, fake, app = env
-    app.state.lehrplan.setze(True, "gymnasium", 7, 3)
+    app.state.kontext.kinder.standard().lehrplan.setze(True, "gymnasium", 7, 3)
     k = client.get("/api/karte").json()
     assert [e["klasse"] for e in k["frueher"]] == [6, 5]
     assert client.post("/api/start", json={"station": 99, "etappe": 5}).status_code == 422
     assert client.post("/api/start", json={"station": 1, "etappe": 5}).status_code == 200
     system = fake.calls[-1][0][0]["text"]
     assert "WIEDERHOLUNG aus einer früheren Etappe (Klasse 5)" in system and KAT.klassen[5][1]["titel"] in system
-    store = app.state.lehrplan
+    store = app.state.kontext.kinder.standard().lehrplan
     for _ in range(4):
         store.weiter(HEUTE)
     pos = store.get()
@@ -141,7 +148,7 @@ def test_earlier_stage_on_the_map_starts_one_repetition(env):
 
 def test_stage_check_exercises_recall_the_whole_stage(env):
     client, fake, app = env
-    store = app.state.lehrplan
+    store = app.state.kontext.kinder.standard().lehrplan
     _am_ende(store)
     store.weiter(HEUTE)
     start(client)
@@ -157,7 +164,7 @@ def test_stage_check_exercises_recall_the_whole_stage(env):
 
 def test_arrival_is_shown_once_and_the_parents_see_the_journey(env):
     client, fake, app = env
-    store = app.state.lehrplan
+    store = app.state.kontext.kinder.standard().lehrplan
     _am_ende(store)
     store.weiter(HEUTE)
     _check_bestehen(store)
@@ -213,8 +220,8 @@ def test_invalid_places_are_rejected():
 def test_look_back_counts_the_words_of_the_vocabulary_book(env):
     """'Wörter in deiner Sammlung' on the map is the same number the child sees in its Vokabelbuch."""
     client, _, app = env
-    app.state.wiederholung.buch_aufnehmen("yesterday", "gestern")
-    app.state.wiederholung.buch_aufnehmen("grandma", "Oma")
+    app.state.kontext.kinder.standard().wiederholung.buch_aufnehmen("yesterday", "gestern")
+    app.state.kontext.kinder.standard().wiederholung.buch_aufnehmen("grandma", "Oma")
     assert client.get("/api/karte").json()["rueckblick"]["woerter"] == 2
 
 
@@ -225,9 +232,9 @@ def test_parents_choose_one_class_only(env):
     wahl = {"aktiv": True, "schulform": "gymnasium", "klasse": 6, "baustein": 0, "vorsprung": True}
     d = client.post("/api/eltern/lehrplan", json=wahl).json()
     assert d["klasse"] == 6 and d["schulklasse"] == 6
-    pos = app.state.lehrplan.get()
+    pos = app.state.kontext.kinder.standard().lehrplan.get()
     pos.update(klasse=7, angekommen=6)  # moved on by itself after the look back
-    app.state.lehrplan.save(pos)
+    app.state.kontext.kinder.standard().lehrplan.save(pos)
     d = client.post("/api/eltern/lehrplan", json={**wahl, "klasse": 7}).json()
     assert d["klasse"] == 7 and d["schulklasse"] == 6  # saving the same class keeps the base: no second step
     d = client.post("/api/eltern/lehrplan", json={**wahl, "klasse": 8}).json()

@@ -47,12 +47,12 @@ def test_course_switched_off_shows_only_free_practice():
 
 def test_map_api_and_choosing_an_old_station_starts_a_repetition(env):
     client, fake, app = env
-    app.state.lehrplan.setze(True, "gymnasium", 5, 2)
+    app.state.kontext.kinder.standard().lehrplan.setze(True, "gymnasium", 5, 2)
     k = client.get("/api/karte").json()
     assert k["stationen"][2]["status"] == "aktuell"
     assert client.post("/api/start", json={"station": 4}).status_code == 422  # ahead: not on offer
     assert client.post("/api/start", json={"station": 0}).status_code == 200
-    assert app.state.lehrplan.get()["wiederholung"]["baustein"] == 0
+    assert app.state.kontext.kinder.standard().lehrplan.get()["wiederholung"]["baustein"] == 0
     assert f"WIEDERHOLUNG von Baustein 1: {KAT.klassen[5][0]['titel']}" in fake.calls[-1][0][0]["text"]
 
 
@@ -71,15 +71,15 @@ def test_free_practice_has_no_course_and_does_not_move_it(env):
             break
         time.sleep(0.02)
     assert fake.finished  # the Lernstand is written ...
-    assert app.state.lehrplan.get()["schritt"] == 0  # ... but the course stays where it was
+    assert app.state.kontext.kinder.standard().lehrplan.get()["schritt"] == 0  # ... but the course stays where it was
 
 
 def test_back_to_the_map_ends_the_session(env):
     client, fake, app = env
     start(client)
-    assert app.state.sessions._s
+    assert app.state.kontext.sessions._s
     r = client.post("/api/sitzung/ende", json={})
-    assert r.status_code == 200 and not app.state.sessions._s
+    assert r.status_code == 200 and not app.state.kontext.sessions._s
     assert client.get("/api/status").json()["verlauf"] == []
 
 
@@ -88,7 +88,7 @@ def test_choice_only_counts_before_the_greeting(env):
     start(client)
     n = len(fake.calls)
     client.post("/api/start", json={"frei": True})  # reload of a running conversation
-    assert len(fake.calls) == n and not next(iter(app.state.sessions._s.values())).frei
+    assert len(fake.calls) == n and not next(iter(app.state.kontext.sessions._s.values())).frei
 
 
 def test_child_page_has_the_map_without_the_figures_name():
@@ -130,7 +130,7 @@ def test_spoken_choice_on_the_map():
 
 def test_map_sentences_are_plain_and_nameless(env):
     client, fake, app = env
-    for satz, zeilen in KARTE_SAETZE.items():
+    for zeilen in KARTE_SAETZE.values():
         for lang, text in zeilen:
             assert lang in ("en", "de") and "Emily" not in text and "vermisst" not in text
     k = client.get("/api/karte").json()  # the map brings the sentence it says when it opens
@@ -139,27 +139,27 @@ def test_map_sentences_are_plain_and_nameless(env):
 
 def test_map_speech_api(env):
     client, fake, app = env
-    app.state.lehrplan.setze(True, "gymnasium", 5, 2)
-    app.state.speech.transcript = "weiter"
+    app.state.kontext.kinder.standard().lehrplan.setze(True, "gymnasium", 5, 2)
+    app.state.kontext.speech.transcript = "weiter"
     r = client.post("/api/karte/sprache", content=b"\x1a\x45audio", headers={"Content-Type": "audio/webm"})
     assert r.status_code == 200
     d = r.json()
     assert d["satz"] == "los" and d["wahl"] == {"station": 2} and d["gehoert"] == "weiter"
     assert fake.calls == []  # no Claude on the map
-    app.state.speech.transcript = "Banane"
+    app.state.kontext.speech.transcript = "Banane"
     d = client.post("/api/karte/sprache", content=b"x" * 10, headers={"Content-Type": "audio/webm"}).json()
     assert d["wahl"] is None and d["zeilen"][0]["lang"] == "en"
     # the fixed sentences are spoken in the figure's voice and kept
     assert client.get("/api/karte/ton/begruessung/0").status_code == 200
     assert client.get("/api/karte/ton/begruessung/0").status_code == 200
-    assert app.state.speech.spoken == [("en", KARTE_SAETZE["begruessung"][0][1])]
+    assert app.state.kontext.speech.spoken == [("en", KARTE_SAETZE["begruessung"][0][1])]
     assert client.get("/api/karte/ton/gibtsnicht/0").status_code == 404
     assert client.get("/api/karte/ton/los/5").status_code == 404
 
 
 def test_map_speech_respects_the_daily_limit(env):
     client, fake, app = env
-    app.state.usage.add(60 * 60)
+    app.state.kontext.kinder.standard().usage.add(60 * 60)
     r = client.post("/api/karte/sprache", content=b"x" * 10, headers={"Content-Type": "audio/webm"})
     assert r.status_code == 403 and r.json()["ende"]
 
@@ -167,7 +167,7 @@ def test_map_speech_respects_the_daily_limit(env):
 def test_going_back_and_returning_to_the_current_station(env):
     """After a repetition was chosen, the map still shows the journey, and the current station ends it."""
     client, fake, app = env
-    app.state.lehrplan.setze(True, "gymnasium", 5, 2)
+    app.state.kontext.kinder.standard().lehrplan.setze(True, "gymnasium", 5, 2)
     assert client.post("/api/start", json={"station": 0}).status_code == 200
     k = client.get("/api/karte").json()
     assert k["stationen"][2]["status"] == "aktuell" and k["stationen"][2]["waehlbar"]
@@ -178,5 +178,5 @@ def test_going_back_and_returning_to_the_current_station(env):
             break
         time.sleep(0.02)
     assert client.post("/api/start", json={"station": 2}).status_code == 200
-    pos = app.state.lehrplan.get()
+    pos = app.state.kontext.kinder.standard().lehrplan.get()
     assert pos["wiederholung"] is None and pos["baustein"] == 2

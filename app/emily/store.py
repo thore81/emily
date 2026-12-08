@@ -8,8 +8,10 @@ import json
 import os
 import tempfile
 import threading
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from .parser import COUNTED_META as META_KINDS
@@ -43,6 +45,16 @@ def today(tz: ZoneInfo) -> date:
     return datetime.now(tz).date()
 
 
+Heute = Callable[[], date]  # the app's clock for calendar days (Kontext.uhr.heute; simulated in the Lernsimulation)
+
+
+def tagesuhr(zeit: ZoneInfo | Heute) -> Heute:
+    """Stores count per day. They take the app's clock, or a time zone for the real clock."""
+    if isinstance(zeit, ZoneInfo):
+        return lambda: today(zeit)
+    return zeit
+
+
 def _is_day(key) -> bool:
     try:
         return isinstance(key, str) and len(key) == 10 and date.fromisoformat(key).isoformat() == key
@@ -68,9 +80,9 @@ class CounterStore:
 
     KEEP_DAYS = 400
 
-    def __init__(self, data_dir: Path, tz: ZoneInfo):
+    def __init__(self, data_dir: Path, tz: ZoneInfo | Heute):
         self.path = data_dir / "zaehler.json"
-        self.tz = tz
+        self.heute = tagesuhr(tz)
 
     def add(self, kinds: set[str]) -> None:
         kinds = {k for k in kinds if k in META_KINDS}
@@ -80,19 +92,20 @@ class CounterStore:
             data = _read(self.path, {})
             if not isinstance(data, dict):
                 data = {}
-            day = today(self.tz).isoformat()
-            entry = data.get(day) if isinstance(data.get(day), dict) else {}
+            day = self.heute().isoformat()
+            entry = data.get(day)
+            entry = entry if isinstance(entry, dict) else {}
             clean = {k: int(entry.get(k, 0)) for k in META_KINDS}
             for k in kinds:
                 clean[k] += 1
             data[day] = clean
-            cutoff = (today(self.tz) - timedelta(days=self.KEEP_DAYS)).isoformat()
+            cutoff = (self.heute() - timedelta(days=self.KEEP_DAYS)).isoformat()
             data = {d: v for d, v in data.items() if d >= cutoff}
             _write(self.path, data)
 
     def last_days(self, days: int = 30) -> dict[str, dict[str, int]]:
         data = _read(self.path, {})
-        start = today(self.tz) - timedelta(days=days - 1)
+        start = self.heute() - timedelta(days=days - 1)
         out = {}
         for i in range(days):
             d = (start + timedelta(days=i)).isoformat()
@@ -111,31 +124,36 @@ class CounterStore:
             _write(self.path, dict(sorted(clean.items())[-self.KEEP_DAYS:]))
 
 
-DEFAULT_SETTINGS = {
-    "tageslimit_min": None,  # None = EMILY_DAILY_MINUTES from .env
-    "ausnahme_datum": None,
+# Settings for the whole family (data folder) ...
+FAMILIE_EINSTELLUNGEN: dict[str, Any] = {
     "ortsliste": [],
     "sperrliste": [],
-    "untertitel_standard": True,
     "stt_modell": None,  # None = default of the stt service (STT_MODEL)
+    "modell": None,  # conversation model (llm.MODELLE); None = EMILY_MODEL from .env
+}
+# ... and for each child (its profile folder).
+KIND_EINSTELLUNGEN: dict[str, Any] = {
+    "tageslimit_min": None,  # None = EMILY_DAILY_MINUTES from .env
+    "ausnahme_datum": None,
+    "untertitel_standard": True,
     "wort_einzeln": True,  # S1/S2: repeat a new English word on its own before explaining it
     "wortliste": True,  # show the session word list (and worksheet download) on the child page
-    "modell": None,  # conversation model (llm.MODELLE); None = EMILY_MODEL from .env
     "abfrage_anzahl": 20,  # Vokabel-Abfrage: questions per round
 }
 
 
 class SettingsStore:
-    """Parent settings (edited in the parents' area, milestone 3)."""
+    """Parent settings: one file with fixed keys and defaults (family or one child)."""
 
-    def __init__(self, data_dir: Path):
+    def __init__(self, data_dir: Path, defaults: dict | None = None):
         self.path = data_dir / "einstellungen.json"
+        self.defaults = FAMILIE_EINSTELLUNGEN if defaults is None else defaults
 
     def get(self) -> dict:
         data = _read(self.path, {})
-        out = dict(DEFAULT_SETTINGS)
+        out = dict(self.defaults)
         if isinstance(data, dict):
-            for k in DEFAULT_SETTINGS:
+            for k in self.defaults:
                 if k in data:
                     out[k] = data[k]
         return out
@@ -143,7 +161,7 @@ class SettingsStore:
     def save(self, values: dict) -> None:
         with _lock:
             current = self.get()
-            for k in DEFAULT_SETTINGS:
+            for k in self.defaults:
                 if k in values:
                     current[k] = values[k]
             _write(self.path, current)
@@ -239,9 +257,9 @@ class UsageStore:
 
     KEEP_DAYS = 400
 
-    def __init__(self, data_dir: Path, tz: ZoneInfo):
+    def __init__(self, data_dir: Path, tz: ZoneInfo | Heute):
         self.path = data_dir / "nutzung.json"
-        self.tz = tz
+        self.heute = tagesuhr(tz)
 
     def add(self, seconds: float) -> None:
         if seconds <= 0:
@@ -250,19 +268,19 @@ class UsageStore:
             data = _read(self.path, {})
             if not isinstance(data, dict):
                 data = {}
-            day = today(self.tz).isoformat()
+            day = self.heute().isoformat()
             data[day] = round(float(data.get(day, 0)) + seconds, 1)
-            cutoff = (today(self.tz) - timedelta(days=self.KEEP_DAYS)).isoformat()
+            cutoff = (self.heute() - timedelta(days=self.KEEP_DAYS)).isoformat()
             _write(self.path, {d: v for d, v in data.items() if d >= cutoff})
 
     def seconds_today(self) -> float:
         data = _read(self.path, {})
-        return float(data.get(today(self.tz).isoformat(), 0)) if isinstance(data, dict) else 0.0
+        return float(data.get(self.heute().isoformat(), 0)) if isinstance(data, dict) else 0.0
 
     def last_days(self, days: int = 30) -> dict[str, int]:
         data = _read(self.path, {})
         data = data if isinstance(data, dict) else {}
-        start = today(self.tz) - timedelta(days=days - 1)
+        start = self.heute() - timedelta(days=days - 1)
         return {(start + timedelta(days=i)).isoformat(): int(float(data.get((start + timedelta(days=i)).isoformat(), 0)) // 60)
                 for i in range(days)}
 
@@ -288,9 +306,9 @@ class ExerciseStore:
 
     KEEP_DAYS = 400
 
-    def __init__(self, data_dir: Path, tz: ZoneInfo):
+    def __init__(self, data_dir: Path, tz: ZoneInfo | Heute):
         self.path = data_dir / "uebungen.json"
-        self.tz = tz
+        self.heute = tagesuhr(tz)
 
     def add(self, results: list[tuple[str, str]]) -> None:
         results = [(t, e) for t, e in results if t in UEBUNG_TYPEN and e in UEBUNG_ERGEBNISSE]
@@ -300,19 +318,20 @@ class ExerciseStore:
             data = _read(self.path, {})
             if not isinstance(data, dict):
                 data = {}
-            day = today(self.tz).isoformat()
-            entry = data.get(day) if isinstance(data.get(day), dict) else {}
+            day = self.heute().isoformat()
+            entry = data.get(day)
+            entry = entry if isinstance(entry, dict) else {}
             clean = {t: {e: int((entry.get(t) or {}).get(e, 0)) for e in UEBUNG_ERGEBNISSE} for t in UEBUNG_TYPEN}
             for t, e in results:
                 clean[t][e] += 1
             data[day] = clean
-            cutoff = (today(self.tz) - timedelta(days=self.KEEP_DAYS)).isoformat()
+            cutoff = (self.heute() - timedelta(days=self.KEEP_DAYS)).isoformat()
             _write(self.path, {d: v for d, v in data.items() if d >= cutoff})
 
     def last_days(self, days: int = 30) -> dict[str, dict]:
         data = _read(self.path, {})
         data = data if isinstance(data, dict) else {}
-        start = today(self.tz) - timedelta(days=days - 1)
+        start = self.heute() - timedelta(days=days - 1)
         out = {}
         for i in range(days):
             d = (start + timedelta(days=i)).isoformat()
@@ -388,7 +407,7 @@ class CharacterStore:
                 pass
 
 
-DEFAULT_LERNSTOFF = {"vokabeln": [], "themen": [], "grammatik": []}
+DEFAULT_LERNSTOFF: dict[str, list] = {"vokabeln": [], "themen": [], "grammatik": []}
 
 
 class MaterialStore:
@@ -433,9 +452,9 @@ class WiederholStore:
     "buch", "seit"}}.
     """
 
-    def __init__(self, data_dir: Path, tz: ZoneInfo):
+    def __init__(self, data_dir: Path, tz: ZoneInfo | Heute):
         self.path = data_dir / "wiederholung.json"
-        self.tz = tz
+        self.heute = tagesuhr(tz)
         self.data_dir = data_dir
         _uebernimm_alte_wortlisten(self)
 
@@ -444,7 +463,7 @@ class WiederholStore:
         return f"{art}|{' '.join(str(inhalt).lower().split())}"
 
     def _heute(self) -> date:
-        return today(self.tz)
+        return self.heute()
 
     def _data(self) -> dict:
         data = _read(self.path, {})
@@ -551,6 +570,11 @@ class WiederholStore:
         e = self._data().get(self._key("vokabel", en))
         return (e or {}).get("de") or ""
 
+    def mit_bedeutung(self) -> list[dict]:
+        """Every word of the memory with a German meaning (for the Vokabel-Abfrage)."""
+        return [{"en": v["inhalt"], "de": v["de"]} for v in self._data().values()
+                if v["art"] == "vokabel" and v.get("de")]
+
     def buch_entfernen(self, en: str, eltern: bool = False) -> bool:
         """Take a word out of the Vokabelbuch (it stays in the memory). The child may only do so once it sits."""
         with _lock:
@@ -582,8 +606,10 @@ class WiederholStore:
         """The Vokabelbuch for the child and the parents: words to practise and words that sit."""
         data = sorted((v for v in self._data().values() if v.get("buch")),
                       key=lambda v: (v.get("seit") or "", v["inhalt"].lower()), reverse=True)
-        eintrag = lambda v: {"en": v["inhalt"], "de": v.get("de", ""), "seit": v.get("seit"), "box": v["box"],
-                             "richtig": v["richtig"], "falsch": v["falsch"]}
+
+        def eintrag(v: dict) -> dict:
+            return {"en": v["inhalt"], "de": v.get("de", ""), "seit": v.get("seit"), "box": v["box"],
+                    "richtig": v["richtig"], "falsch": v["falsch"]}
         return {"ueben": [eintrag(v) for v in data if v["box"] < SITZT_AB],
                 "sicher": [eintrag(v) for v in data if v["box"] >= SITZT_AB], "sitzt_ab": SITZT_AB}
 
@@ -716,26 +742,27 @@ class SprechStore:
 
     KEEP_DAYS = 400
 
-    def __init__(self, data_dir: Path, tz: ZoneInfo):
+    def __init__(self, data_dir: Path, tz: ZoneInfo | Heute):
         self.path = data_dir / "sprechen.json"
-        self.tz = tz
+        self.heute = tagesuhr(tz)
 
     def add(self, gesprochen: bool) -> None:
         with _lock:
             data = _read(self.path, {})
             data = data if isinstance(data, dict) else {}
-            day = today(self.tz).isoformat()
-            e = data.get(day) if isinstance(data.get(day), dict) else {}
+            day = self.heute().isoformat()
+            e = data.get(day)
+            e = e if isinstance(e, dict) else {}
             clean = {k: _count(e.get(k, 0)) for k in ("gesprochen", "geschrieben")}
             clean["gesprochen" if gesprochen else "geschrieben"] += 1
             data[day] = clean
-            cutoff = (today(self.tz) - timedelta(days=self.KEEP_DAYS)).isoformat()
+            cutoff = (self.heute() - timedelta(days=self.KEEP_DAYS)).isoformat()
             _write(self.path, {d: v for d, v in data.items() if d >= cutoff})
 
     def last_days(self, days: int = 30) -> dict[str, dict]:
         data = _read(self.path, {})
         data = data if isinstance(data, dict) else {}
-        start = today(self.tz) - timedelta(days=days - 1)
+        start = self.heute() - timedelta(days=days - 1)
         return {d: data[d] for i in range(days) if (d := (start + timedelta(days=i)).isoformat()) in data}
 
     def all(self) -> dict:

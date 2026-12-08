@@ -2,13 +2,10 @@
 
 ## Mehrere Kinderprofile
 
-Geschwister sollen EMILY getrennt nutzen können.
+Erledigt (Zweig `dev-vokabelabfrage`): bis zu 6 Kinder mit eigenem Ordner (Lernstand, Lernweg, Wörter, Schulstoff, Zeitlimit, Zähler), Auswahl „Wer übt heute?“ bei jedem Öffnen, Kindauswahl und Kinderverwaltung im Elternbereich, Sicherung für die Familie oder ein Kind. Alte Daten werden als „Kind 1“ übernommen.
 
-- Jedes Kind hat ein eigenes Profil: Name (nur Vorname oder Spitzname), Lernstand, Lernweg (Lehrplan mit Schulform, Klasse und Fortschritt), Wortliste, Schulstoff, Zeitlimit und Zähler.
-- Auf der Kinderseite wählt das Kind sein Profil. Ein Profil-PIN ist nicht nötig, der Eltern-PIN bleibt der einzige Schutz.
-- Im Elternbereich gibt es eine Profilauswahl. Übersicht, Bericht, Lernstand-Export und Zurücksetzen gelten jeweils für ein Profil.
-- Die Daten im Volume werden je Profil in einen eigenen Unterordner gelegt. Bestehende Daten werden beim ersten Start als erstes Profil übernommen.
-- Die Figur (Charakter) bleibt gemeinsam; pro Profil wählbar wäre eine spätere Erweiterung.
+- Offen: Figur pro Kind wählbar (heute gemeinsam für die Familie).
+- Offen: Mit echten Geschwistern ausprobieren, ob die Auswahl bei jedem Öffnen stört oder hilft.
 
 ## Reisekarte: noch offen
 
@@ -17,13 +14,13 @@ Die Vokabel-Abfrage entsteht im Zweig `dev-vokabelabfrage`.
 
 - Vokabel-Abfrage:
   - Mit dem Kind ausprobieren: Ist „Almost!“ (ein Buchstabe daneben, erst ab vier Buchstaben) zu streng oder zu großzügig?
-  - Vokabeln aus dem Lehrplan (Wortschatz der Bausteine) haben keine deutsche Bedeutung und fehlen deshalb in der Abfrage.
+  - Erledigt: Die Lehrpläne haben deutsche Bedeutungen. Die Abfrage nimmt die Wörter der erreichten Stationen dazu (die aktuelle erst, wenn sie begonnen hat).
 
 - Kartenbild für Klasse 5 (Leiningerland) ist fertig. Offen:
   - Das Bild `app/static/karten/leiningerland.svg` wird von Hand nachbearbeitet und später eingespielt. Lage der Orte auf dem Bild danach in `reise.json` angleichen.
   - Kartenbilder für die anderen Etappen (London, Schottland und Wales, Malta, …), wenn Klasse 5 sich bewährt.
   - Ob Emily den Ort der aktuellen Station im Gespräch aufgreifen soll (dann in den Prompt, mit Verhaltenstest).
-- Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Reiserückblick, Vorsprung und Extratour prüfen.
+- Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Reiserückblick, Vorsprung und Extratour prüfen. Das Skript kann es jetzt (Karte, Abfrage, Vokabelbuch, Eltern-Steuerung; trocken ohne API geprüft), ein echter Lauf steht aus.
 - Ergebnisse von Verhaltenstest und Modellvergleich in der README auf den neuen Stand bringen.
 - Gesprächsfluss bei Übungen: Die App wählt das Übungswort, ohne das Gespräch zu kennen (z. B. Federmäppchen mitten im Fußballgespräch). Idee: Emily zwei, drei fällige Wörter anbieten und das passende wählen lassen; die META-Zeile nennt dann das gewählte Wort. Verhaltenstest dazu: `fluss-hund` besteht nur 1 von 3 (Brücke zu „gestern“ wirkt hart).
 - Spracherkennung: Deutsch gilt erst ab 90 % Sicherheit (Englisch mit Akzent lag im Test bei 64–92 %). An echten Aufnahmen des Kindes prüfen; `p_en`/`p_de` stehen im STT-Protokoll. Kurzes deutsches „Nein“ wird jetzt als „Nine“ erkannt.
@@ -31,28 +28,18 @@ Die Vokabel-Abfrage entsteht im Zweig `dev-vokabelabfrage`.
 
 ## Konsolidierung (Prüfung vom 08.12.2026)
 
-### Fehler und Widersprüche
+Erledigt (Zweig `dev-vokabelabfrage`):
 
-- Erledigt: `EMILY_DAILY_MINUTES` gilt wieder, bis die Eltern ein Limit speichern. README zum Lehrplan berichtigt. Nachsprechen und Abfrage nutzen einen gemeinsamen Wortvergleich. Alte Planungsdateien liegen in `docs/archiv/`.
-- Die Lernsimulation (`evals/lernsimulation.py`) kennt weder Reisekarte, Reiserückblick, Vokabelbuch noch Vokabel-Abfrage, und der Eltern-Agent kann sie nicht steuern. Nachziehen, bevor sie wieder läuft.
+- Fehler und Widersprüche aus der Prüfung behoben; die Lernsimulation kennt Reisekarte, Reiserückblick, Vokabelbuch und Vokabel-Abfrage, der Eltern-Agent steuert sie.
+- Ein Lerngedächtnis für alle Wörter. Neue Wörter aus dem Gespräch bringen ihre deutsche Bedeutung mit (die Figur notiert sie am Sitzungsende) und kommen damit in die Abfrage. „Neue Wörter“ ist in der Tabelle „Wörter“ aufgegangen (Spalte „Verstanden“).
+- Code: `main.py` aufgeteilt in `dienste/` (Abläufe ohne HTTP) und `web/` (Routen, im Elternbereich ein Modul je Reiter), gemeinsamer Zustand im `Kontext`, eine Uhr für alle Speicher. Eine Hilfsfunktion für Sprachausgabe mit Zwischenspeicher und eine für die Spracherkennung ohne Claude (Sperre `erkennung`). Eine Abspielschleife in `app.js`.
+- Werkzeuge: Ruff und mypy, lokal und in GitHub Actions. Test, dass jede Element-ID der Skripte in ihrer Seite steht.
 
-### Ein Wortgedächtnis statt vier
+Offen:
 
-- Erledigt (Zweig `dev-vokabelabfrage`): Gespräch, Vokabelbuch und Vokabel-Abfrage teilen ein Lerngedächtnis (`wiederholung.json`) mit einer Regel: ein Fach pro Tag hoch, ein Fehler ein Fach zurück, ab Fach 4 sitzt ein Wort. Alte Listen werden beim Start übernommen, ältere Sicherungen zusammengeführt. Im Bericht gibt es eine Tabelle „Wörter“.
-- Offen: Der Lernstand („Neue Wörter“, verstanden ja/nein) bleibt eine eigene Beobachtung von Claude. Prüfen, ob er im Bericht neben der Wörter-Tabelle noch nötig ist.
-- Offen: Ins Wortgedächtnis kommen Wörter aus dem Lernstand ohne deutsche Bedeutung; sie fehlen deshalb in der Vokabel-Abfrage.
-
-### Code zusammenfassen
-
-- `main.py` (1200 Zeilen) aufteilen wie `eltern.py`: Gespräch, Karte, Vokabelbuch und Abfrage als eigene Module.
-- Sprachausgabe mit Zwischenspeicher steht dreimal fast gleich da (`karte_ton`, `vokabel_ton`, `abfrage_ton`): eine Hilfsfunktion. Ebenso die Stimmenwahl („m“ bei Junge), heute viermal.
-- Spracherkennung ohne Claude steht viermal mit gleichem Ablauf da (Audio lesen, Sperre, Fehler, Dauer): eine Hilfsfunktion. Die Sperre heißt `karte_lock`, gilt aber für alle; umbenennen.
-- `app.js`: vier fast gleiche Abspielschleifen (`sprich`, `hoereWort`, `sprichKarte`, `sprichAbfrage`) zu einer zusammenfassen.
-
-### Didaktik der Kinderseite
-
-- Vokabel-Abfrage: Wortschatz aus dem Lehrplan (Bausteine) fehlt, weil er keine deutsche Bedeutung hat. Deutsche Bedeutungen in `lehrplaene.json` ergänzen, dann kommt der Stoff der aktuellen Klasse mit in die Abfrage.
+- Erledigt: Verhaltenstest nach der Schemaänderung (08.12.2026, Haiku): 44 von 50, alle 10 Schutzfälle bestanden. Nicht bestanden: inhalt-abwertung, lp-uebung, fluss-hund, fluss-zahlen, heimat-anstoss, heimat-burg. Eine Probe des Sitzungsabschlusses mit der echten API liefert die deutschen Bedeutungen.
 - Abfrage nur Deutsch → Englisch. Später eine zweite Richtung (englisch hören, deutsch sagen) für das Hörverstehen erwägen.
+- mypy prüft nur das Paket `emily`; die Skripte in `evals/` sind lose typisiert.
 
 ## Impressum: Version und Änderungen
 
@@ -70,15 +57,9 @@ Wünsche des Eltern-Agents aus der Lernsimulation (er bewertete „Fortschritt e
 - „Was ich zu Hause tun kann“: drei Wörter oder eine Struktur zum Abfragen.
 - Erklärung von Baustein, Schritt und Wiederholung und Hinweis, wenn der Lehrplan der Schul-Unit vorauseilt.
 
-Befund der Prüfung vom 08.12.2026:
+Befund der Prüfung vom 08.12.2026, erledigt: neue Reiter Übersicht · Lernweg · Wörter · Schulstoff · Figur (je Kind), dazu der Knopf Einstellungen neben Abmelden (mit Ortsliste und Sperrliste). Die Sprachstufe ist im Lernweg erklärt, „Neue Wörter“ in der Tabelle „Wörter“ aufgegangen, Lehrplan und Fortschritt stehen zusammen im Lernweg, das rohe JSON unter Einstellungen. Lehrplan und Figur gelten je Kind; eine frühere Familienfigur wird beim Start in jedes Kind kopiert.
 
-- Vier Begriffe für Niveau: Stufe (S1 …, aus dem Lernstand), Klasse, Etappe, Baustein. Für Eltern auf Klasse und Baustein beschränken; die Stufe nur erklären oder verstecken.
-- Teilweise erledigt: Vokabelbuch und Vokabel-Abfrage sind im Bericht eine Tabelle „Wörter“ mit einem Stand. Offen: „Wiederholen“ (Übersicht) und „Neue Wörter“ (Bericht) daneben; die Tabelle gehört in einen eigenen Reiter „Wörter“.
-- Wörter eingeben geht an zwei Stellen: Vokabelbuch (Bericht, Tabelle „Wörter“) und Vokabeln (Schulstoff). Zusammenlegen.
-- Lehrplan wird im Reiter Schulstoff eingestellt, sein Fortschritt steht im Bericht, „Wiederholen“ in der Übersicht. Zusammenführen.
-- Einstellungen mischen Kinderseite (Untertitel, Wortliste, Abfrage) mit Technik (Spracherkennung, Modell, Schlüssel, Adressen, PIN). Ortsliste und Sperrliste gehören zum Schutz.
-- Der Reiter Lernstand zeigt rohes JSON; als Technik-Bereich neben die Sicherung.
-- Vorschlag für die Reiter: Übersicht (Klartext, heute, Verlauf) · Lernweg (Klasse, Baustein, Fortschritt, Rückblick) · Wörter (eine Tabelle, hinzufügen) · Schulstoff (Themen, Grammatik, Arbeitsblatt) · Figur und Schutz (Charakter, Ortsliste, Sperrliste) · Technik (Modelle, Schlüssel, Adressen, PIN, Sicherung, Lernstand).
+- Offen: Wörter eingeben geht weiter an zwei Stellen: Vokabelbuch (Reiter Wörter) und Vokabeln (Schulstoff). Sie wirken verschieden (Vokabelbuch: öfter dran und auf der Karte; Schulstoff: Übungen im Gespräch). Zusammenlegen oder den Unterschied besser erklären.
 
 ## Bessere Spracherkennung
 

@@ -2,7 +2,8 @@
 
 No Claude: the speech recognition (English) hears the answer, the app compares it with the word and the
 figure says a fixed English sentence with the word in it (praise, or the right word). Words come from the
-Vokabelbuch and the parents' Schulstoff, in random order, mixed (interleaving). The first answer to each
+Vokabelbuch, the parents' Schulstoff, the course blocks the child has reached and every other word of the
+learning memory with a German meaning, in random order, mixed (interleaving). The first answer to each
 word goes to the one learning memory (store.WiederholStore), like every other exercise; a word sits after
 right answers on three different days. The child never sees a counter.
 """
@@ -20,6 +21,7 @@ PRO_WORT = 3  # a word comes at most this often in one round (small word lists g
 WIEDER_NACH = 4  # a word answered wrongly comes again this many questions later
 
 ERGEBNISSE = ("richtig", "fast", "falsch", "weiss_nicht")
+_ZUFALL = random.Random()
 
 # The German voice: once at the start of a round, then only the German word.
 EINLEITUNG = "Ich sage dir ein deutsches Wort. Sag es auf Englisch."
@@ -34,6 +36,7 @@ SAETZE = {
 ENDE = "That's the end of this round. Well done!"
 NICHTS = "Ich habe nichts gehört. Halte die Taste beim Sprechen gedrückt."
 
+
 def bewerte(antwort: str, wort: str) -> str:
     """richtig, fast (pronunciation or spelling one letter off) or falsch: the same rule as saying a word."""
     return vergleiche(antwort, wort)
@@ -41,7 +44,7 @@ def bewerte(antwort: str, wort: str) -> str:
 
 def satz(ergebnis: str, wort: str, rng: random.Random | None = None) -> str:
     """The figure's English answer; the word as given (first form if there are several)."""
-    rng = rng or random
+    rng = rng or _ZUFALL
     zeige = re.split(r"[/;,]", wort)[0].strip() or wort
     vorlage = rng.choice(SAETZE[ergebnis])
     if "! {w}" in vorlage:  # a new sentence: "Great! Dog."
@@ -50,7 +53,7 @@ def satz(ergebnis: str, wort: str, rng: random.Random | None = None) -> str:
 
 
 def vorrat(*quellen: list[dict]) -> list[dict]:
-    """All words with English and German, each once (first source wins): Vokabelbuch, then Schulstoff."""
+    """All words with English and German, each once (first source wins, e.g. Vokabelbuch before Schulstoff)."""
     out, seen = [], set()
     for quelle in quellen:
         for w in quelle or []:
@@ -66,7 +69,7 @@ def runde(woerter: list[dict], gelernt: set[str], anzahl: int, rng: random.Rando
     """The questions of one round, random and mixed. Words not yet learned come first, each about equally
     often; learned ones come back now and then (about one in five) so they stay. Never the same word twice
     in a row if it can be helped."""
-    rng = rng or random
+    rng = rng or _ZUFALL
     if not woerter:
         return []
     offen = [w for w in woerter if w["en"].lower() not in gelernt]

@@ -20,6 +20,7 @@
         <p id="karte-hinweis" class="ki-hinweis" hidden>Wähle, wo du heute weitermachen möchtest.</p>
       </div>
       <div class="kopf-knoepfe">
+        <button id="wechseln" class="klein-knopf" type="button" hidden>Wer übt?</button>
         <button id="zur-karte" class="klein-knopf" type="button" hidden>Zur Karte</button>
         <button id="untertitel" class="klein-knopf" type="button" aria-pressed="true">Untertitel: an</button>
         <a class="klein-knopf" href="eltern">Eltern</a>
@@ -27,6 +28,13 @@
     </header>
 
     <div class="inhalt">
+      <!-- Who is practising? Only with more than one child; asked every time the page is opened. -->
+      <section id="profilwahl" class="profilwahl" hidden aria-labelledby="profilwahl-titel">
+        <h2 id="profilwahl-titel">Wer übt heute?</h2>
+        <ul id="profil-liste" class="profil-liste"></ul>
+        <p id="profil-status" class="hinweis" role="status"></p>
+      </section>
+
       <section id="ende" class="ende" hidden>
         <img class="emily-bild" src="static/emily.svg" alt="" width="160" height="160">
         <h2>Für heute ist Schluss</h2>

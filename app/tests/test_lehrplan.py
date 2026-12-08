@@ -6,8 +6,16 @@ from datetime import date
 
 import pytest
 
-from emily.lehrplan import (ANLAESSE_PRO_SITZUNG, EINGEBAUT, Katalog, LehrplanStore, format_lehrplan, heute_dran,
-                            lade_katalog, pruefe_katalog)
+from emily.lehrplan import (
+    ANLAESSE_PRO_SITZUNG,
+    EINGEBAUT,
+    Katalog,
+    LehrplanStore,
+    format_lehrplan,
+    heute_dran,
+    lade_katalog,
+    pruefe_katalog,
+)
 
 from .conftest import eltern, start
 
@@ -150,22 +158,22 @@ def test_course_goes_into_the_cached_prompt(env):
 def test_finished_session_moves_on_and_counts_exercises(env):
     client, fake, app = env
     fake.replies = ["EN: Hi!", "EN: Cool!", "EN: How do you say Hund?", "EN: Great!\nMETA: UEBUNG vokabel richtig"]
-    app.state.lernstoff.save({"vokabeln": [{"en": "dog", "de": "Hund"}], "themen": [], "grammatik": []})
+    app.state.kontext.kinder.standard().lernstoff.save({"vokabeln": [{"en": "dog", "de": "Hund"}], "themen": [], "grammatik": []})
     start(client)
     for t in ["hi", "I like cats", "dog", "ok", "ok"]:  # a real unit: at least LEHRPLAN_MIN_ZUEGE turns
         client.post("/api/chat", json={"text": t})
-    for sess in app.state.sessions._s.values():
+    for sess in app.state.kontext.sessions._s.values():
         sess.last_active -= 3600
     client.get("/api/status")  # cleanup of idle sessions runs on the next request
     for _ in range(50):
-        if app.state.lehrplan.get()["schritt"]:
+        if app.state.kontext.kinder.standard().lehrplan.get()["schritt"]:
             break
         time.sleep(0.02)
-    pos = app.state.lehrplan.get()
+    pos = app.state.kontext.kinder.standard().lehrplan.get()
     assert pos["schritt"] == ANLAESSE_PRO_SITZUNG
     e = pos["fortschritt"]["5"][KAT.klassen[5][0]["titel"]]
     assert e["sitzungen"] == 1
-    w = app.state.wiederholung.all()["vokabel|dog"]  # the exercise moved "dog" up one box
+    w = app.state.kontext.kinder.standard().wiederholung.all()["vokabel|dog"]  # the exercise moved "dog" up one box
     assert w["box"] == 2 and w["richtig"] == 1
 
 
@@ -174,11 +182,11 @@ def test_short_unit_does_not_move_the_course(env):
     start(client)
     for t in ["hi", "ok"]:
         client.post("/api/chat", json={"text": t})
-    for sess in app.state.sessions._s.values():
+    for sess in app.state.kontext.sessions._s.values():
         sess.last_active -= 3600
     client.get("/api/status")
     time.sleep(0.3)
-    assert app.state.lehrplan.get()["schritt"] == 0
+    assert app.state.kontext.kinder.standard().lehrplan.get()["schritt"] == 0
 
 
 def test_exercises_with_course_but_without_school_material(env):
@@ -201,7 +209,7 @@ def test_emily_steers_back_to_the_course(env):
     # 4th and 7th child turn: after an exercise (2nd, 5th, 8th) and its evaluation (3rd, 6th).
     assert hints == [False, False, False, True, False, False, True, False]
     assert "UEBUNG_FAELLIG" in fake.calls[-1][0][1]["text"]
-    app.state.lehrplan.setze(False, "gymnasium", 5, 0)
+    app.state.kontext.kinder.standard().lehrplan.setze(False, "gymnasium", 5, 0)
     client.post("/api/chat", json={"text": "hi"})
     assert "LEHRPLAN_ZURUECK" not in fake.calls[-1][0][1]["text"]
 
@@ -212,7 +220,7 @@ def test_exercise_result_counts_for_the_block(env):
     start(client)
     for t in ["hi", "x", "y", "dog"]:
         client.post("/api/chat", json={"text": t})
-    e = app.state.lehrplan.get()["fortschritt"]["5"][KAT.klassen[5][0]["titel"]]
+    e = app.state.kontext.kinder.standard().lehrplan.get()["fortschritt"]["5"][KAT.klassen[5][0]["titel"]]
     assert e["uebungen"]["richtig"] == 1
 
 
@@ -234,7 +242,7 @@ def test_parents_choose_and_repeat(env):
     r = client.post("/api/eltern/lehrplan/wiederholung", json={"baustein": 0})
     assert r.status_code == 200 and r.json()["wiederholung"] == {"klasse": 9, "baustein": 0, "schritt": 0}
     assert client.post("/api/eltern/lehrplan/wiederholung", json={"baustein": 2}).status_code == 422
-    app.state.sessions.drop_all()
+    app.state.kontext.sessions.drop_all()
     start(client)
     assert "WIEDERHOLUNG von Baustein 1" in fake.calls[-1][0][0]["text"]
     r = client.post("/api/eltern/lehrplan/wiederholung", json={"baustein": None})
@@ -249,7 +257,7 @@ def test_feedback_button_only_after_twelve_months(env):
     assert fb["mail"] == ""
     alt = copy.deepcopy(ROH)
     alt["stand"] = "2020-01-01"
-    app.state.katalog = Katalog(pruefe_katalog(alt), "eingebaut")
+    app.state.kontext.katalog = Katalog(pruefe_katalog(alt), "eingebaut")
     fb = client.get("/api/eltern/lehrplan").json()["feedback"]
     assert fb["aktiv"] is True and fb["alter_tage"] > 365
 
@@ -283,7 +291,7 @@ def test_worksheet_per_block_is_made_once_and_cached(env):
 def test_worksheet_without_api_key(env):
     client, fake, app = env
     eltern(client)
-    app.state.llm = None
+    app.state.kontext.llm = None
     r = client.get("/api/eltern/lehrplan/blatt", params={"klasse": 5, "baustein": 0})
     assert r.status_code == 503 and "API-Schlüssel" in r.json()["fehler"]
 
@@ -295,18 +303,18 @@ def test_update_check_and_take_over(env):
     neu["stand"] = "2099-01-01"
     neu["klassen"]["5"].append({"titel": "Ganz neu", "anlaesse": ["a", "b"], "wortschatz": ["w"],
                                 "grammatik": ["g"], "redemittel": []})
-    app.state.hole_lehrplan = lambda url: pruefe_katalog(copy.deepcopy(neu))
+    app.state.kontext.hole_lehrplan = lambda url: pruefe_katalog(copy.deepcopy(neu))
     r = client.get("/api/eltern/lehrplan/update").json()
     assert r["neuer"] is True and r["stand_online"] == "2099-01-01"
     assert any("Ganz neu" in z for z in r["aenderungen"])
-    assert app.state.katalog.stand == ROH["stand"]  # checking changes nothing
+    assert app.state.kontext.katalog.stand == ROH["stand"]  # checking changes nothing
     assert client.post("/api/eltern/lehrplan/update", json={"stand": "2098-01-01"}).status_code == 409
     r = client.post("/api/eltern/lehrplan/update", json={"stand": "2099-01-01"})
     assert r.status_code == 200 and r.json()["stand"] == "2099-01-01" and r.json()["quelle"] == "aktualisiert"
-    assert (app.state.settings.data_dir / "lehrplaene.json").exists()
-    assert app.state.lehrplan.katalog is app.state.katalog
+    assert (app.state.kontext.settings.data_dir / "lehrplaene.json").exists()
+    assert app.state.kontext.kinder.standard().lehrplan.katalog is app.state.kontext.katalog
     assert client.get("/api/eltern/lehrplan/update").json()["neuer"] is False
-    app.state.hole_lehrplan = lambda url: "Die Lehrpläne konnten gerade nicht abgerufen werden."
+    app.state.kontext.hole_lehrplan = lambda url: "Die Lehrpläne konnten gerade nicht abgerufen werden."
     assert client.get("/api/eltern/lehrplan/update").status_code == 502
 
 
@@ -314,19 +322,20 @@ def test_backup_keeps_course_progress(env):
     client, fake, app = env
     eltern(client)
     client.post("/api/eltern/lehrplan", json={"aktiv": True, "schulform": "realschule", "klasse": 6, "baustein": 4})
-    app.state.lehrplan.weiter(HEUTE)
-    app.state.lehrplan.wiederholen(1)
+    app.state.kontext.kinder.standard().lehrplan.weiter(HEUTE)
+    app.state.kontext.kinder.standard().lehrplan.wiederholen(1)
     data = client.get("/api/eltern/sicherung").json()
-    assert data["lehrplan"]["klasse"] == 6 and data["lehrplan"]["wiederholung"] == {"klasse": 6, "baustein": 1, "schritt": 0}
-    app.state.lehrplan.setze(False, "gymnasium", 5, 0)
+    lp = data["kinder"][0]["lehrplan"]
+    assert lp["klasse"] == 6 and lp["wiederholung"] == {"klasse": 6, "baustein": 1, "schritt": 0}
+    app.state.kontext.kinder.standard().lehrplan.setze(False, "gymnasium", 5, 0)
     r = client.post("/api/eltern/sicherung", content=json.dumps(data).encode(),
                     headers={"Content-Type": "application/json"})
     assert r.status_code == 200
-    pos = app.state.lehrplan.get()
+    pos = app.state.kontext.kinder.standard().lehrplan.get()
     assert (pos["schulform"], pos["klasse"], pos["baustein"]) == ("realschule", 6, 4)
     assert pos["wiederholung"] == {"klasse": 6, "baustein": 1, "schritt": 0}
     assert pos["fortschritt"]["6"][KAT.klassen[6][4]["titel"]]["sitzungen"] == 1
-    del data["lehrplan"]  # older backups without a course
+    del data["kinder"][0]["lehrplan"]  # older backups without a course
     assert client.post("/api/eltern/sicherung", content=json.dumps(data).encode(),
                        headers={"Content-Type": "application/json"}).status_code == 200
 
@@ -339,13 +348,13 @@ def test_answer_to_an_exercise_is_scored(env):
         client.post("/api/chat", json={"text": "hi"})
     assert "UEBUNG_AUSWERTEN" in fake.calls[-1][0][1]["text"]
     titel = KAT.klassen[5][0]["titel"]
-    assert app.state.lehrplan.get()["fortschritt"]["5"][titel]["uebungen"]["richtig"] == 1
+    assert app.state.kontext.kinder.standard().lehrplan.get()["fortschritt"]["5"][titel]["uebungen"]["richtig"] == 1
 
 
 def test_hints_name_todays_occasion_and_words(env):
     client, fake, app = env
     start(client)
-    heute = heute_dran(app.state.lehrplan.get(), app.state.katalog)
+    heute = heute_dran(app.state.kontext.kinder.standard().lehrplan.get(), app.state.kontext.katalog)
     anlass = heute["anlaesse"][0]
     assert "EINSTIEG" in fake.calls[-1][0][1]["text"] and anlass in fake.calls[-1][0][1]["text"]
     texte = []
@@ -393,10 +402,35 @@ def test_i_dont_know_asks_for_a_new_topic_but_not_as_an_exercise_answer(env):
     start(client)
     client.post("/api/chat", json={"text": "I don't know what to say"})
     system, letzte = fake.calls[-1][0][1]["text"], fake.calls[-1][1][-1]["content"]
-    anlass = heute_dran(app.state.lehrplan.get(), app.state.katalog)["anlaesse"][0]
+    anlass = heute_dran(app.state.kontext.kinder.standard().lehrplan.get(), app.state.kontext.katalog)["anlaesse"][0]
     assert "THEMA_WECHSELN" in system and anlass in system
     assert "[Laufzeitumgebung: THEMA_WECHSELN:" in letzte  # repeated next to the message
     client.post("/api/chat", json={"text": "hi"})  # 2nd child turn: exercise
     client.post("/api/chat", json={"text": "Ich weiß nicht"})  # the answer to the exercise
     system = fake.calls[-1][0][1]["text"]
     assert "UEBUNG_AUSWERTEN" in system and "THEMA_WECHSELN" not in system
+
+
+# ---------- German meanings of the curriculum words ----------
+
+def test_every_word_of_the_built_in_curriculum_has_a_meaning(tmp_path):
+    katalog = lade_katalog(tmp_path)
+    for bausteine in katalog.klassen.values():
+        for b in bausteine:
+            assert set(b["bedeutungen"]) == set(b["wortschatz"]), b["titel"]
+            assert all(de.strip() for de in b["bedeutungen"].values()), b["titel"]
+
+
+def test_the_quiz_asks_only_curriculum_words_the_child_has_met(tmp_path):
+    from emily.lehrplan import gelernte_bedeutungen
+    katalog = lade_katalog(tmp_path)
+    bausteine = katalog.bausteine(5)
+    woerter = lambda bis: {w for b in bausteine[:bis] for w in b["wortschatz"]}  # noqa: E731
+    pos = {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 0, "schritt": 0}
+    assert gelernte_bedeutungen(pos, katalog) == []                                    # a new child: nothing yet
+    assert {w["en"] for w in gelernte_bedeutungen({**pos, "schritt": 1}, katalog)} == woerter(1)  # block started
+    assert {w["en"] for w in gelernte_bedeutungen({**pos, "baustein": 2}, katalog)} == woerter(2)  # earlier blocks
+    assert {w["en"] for w in gelernte_bedeutungen({**pos, "baustein": 2, "check": {}}, katalog)} == woerter(99)
+    assert gelernte_bedeutungen({**pos, "aktiv": False, "baustein": 3}, katalog) == []  # Lehrplan off
+    hello = gelernte_bedeutungen({**pos, "schritt": 1}, katalog)
+    assert {"en": "spell", "de": "buchstabieren"} in hello

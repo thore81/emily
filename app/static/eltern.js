@@ -4,13 +4,24 @@
 const $ = (id) => document.getElementById(id);
 const meldung = $("meldung");
 
+// The child the parents look at. Every request of the parents' area carries it (?kind=<id>); the server
+// ignores it where a setting belongs to the whole family. Remembered for this browser tab only.
+const KIND_KEY = "emily-eltern-kind";
+let aktivesKind = sessionStorage.getItem(KIND_KEY);
+let kinder = [];
+
+function mitKind(url) {
+  if (!aktivesKind || !url.startsWith("api/eltern/")) return url;
+  return `${url}${url.includes("?") ? "&" : "?"}kind=${encodeURIComponent(aktivesKind)}`;
+}
+
 async function api(method, url, body, headers) {
   const opt = { method, credentials: "same-origin", headers: headers || {} };
   if (body !== undefined) {
     if (body instanceof Blob) opt.body = body;
     else { opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
   }
-  const r = await fetch(url, opt);
+  const r = await fetch(mitKind(url), opt);
   let data = {};
   try { data = await r.json(); } catch (_) { /* no JSON */ }
   if (r.status === 401 && !url.endsWith("/login")) zeigeAnmeldung();
@@ -36,6 +47,7 @@ const PANELE = ["einrichtung", "anmeldung", "zuruecksetzen", "code-anzeige", "be
 function zeigePanel(id) {
   PANELE.forEach((p) => { $(p).hidden = p !== id; });
   $("abmelden").hidden = id !== "bereich";
+  $("einstellungen-knopf").hidden = id !== "bereich";
 }
 
 function zeigeAnmeldung() {
@@ -51,8 +63,8 @@ async function zeigeBereich() {
     ? "Es gibt noch keinen Wiederherstellungscode. Ändere die PIN einmal (sie darf auch gleich bleiben), dann bekommst du einen."
     : "Danach musst du dich auf allen Geräten neu anmelden.";
   $("pin-hinweis").classList.toggle("warnung", ohneCode);
-  await ladeUebersicht();
-  await ladeLehrplan();
+  await ladeKinder();
+  await zeigeReiter(aktiverReiter);
 }
 
 // Shows the recovery code once; "weiter" opens the parents' area.
@@ -139,18 +151,116 @@ $("abmelden").addEventListener("click", async () => {
 
 // ---------- Reiter ----------
 
-const laden = { uebersicht: ladeUebersicht, bericht: ladeBericht, schulstoff: ladeSchulstoff, charakter: ladeCharakter,
-  einstellungen: ladeUebersicht, lernstand: ladeUebersicht };
+// Übersicht, Lernweg, Wörter, Schulstoff and Figur show the chosen child; Einstellungen the family.
+const laden = { uebersicht: ladeUebersicht, lernweg: ladeLernweg, woerter: ladeWoerter, schulstoff: ladeSchulstoff,
+  figur: ladeCharakter, einstellungen: ladeEinstellungen };
+let aktiverReiter = "uebersicht";
+
+async function zeigeReiter(ziel) {
+  aktiverReiter = ziel;
+  document.querySelectorAll("[data-reiter]").forEach((k) => k.classList.toggle("aktiv", k.dataset.reiter === ziel));
+  document.querySelectorAll(".reiter-inhalt").forEach((s) => { s.hidden = s.id !== ziel; });
+  meldung.textContent = "";
+  await laden[ziel]();
+  if (ziel !== "lernweg") await ladeLehrplan();  // the Lernweg on the side shows the chosen child
+}
 
 document.querySelectorAll("[data-reiter]").forEach((knopf) => {
-  knopf.addEventListener("click", async () => {
-    const ziel = knopf.dataset.reiter;
-    document.querySelectorAll("[data-reiter]").forEach((k) => k.classList.toggle("aktiv", k === knopf));
-    document.querySelectorAll(".reiter-inhalt").forEach((s) => { s.hidden = s.id !== ziel; });
-    meldung.textContent = "";
-    await laden[ziel]();
-  });
+  knopf.addEventListener("click", () => zeigeReiter(knopf.dataset.reiter));
 });
+
+// ---------- Kinder ----------
+
+const kindName = () => (kinder.find((k) => k.id === aktivesKind) || {}).name || "";
+
+function waehleKind(id) {
+  aktivesKind = id;
+  sessionStorage.setItem(KIND_KEY, id);
+  rmGewaehlt = null;
+  const name = kindName();
+  $("heute-titel").textContent = kinder.length > 1 ? `Heute: ${name}` : "Heute";
+  $("sk-name").textContent = name;
+  $("ls-titel").textContent = kinder.length > 1 ? `Lernstand: ${name}` : "Lernstand";
+  $("lp-titel").textContent = kinder.length > 1 ? `Lehrplan: ${name}` : "Lehrplan";
+  $("fig-titel").textContent = kinder.length > 1 ? `Figur von ${name}` : "Standardfigur";
+  // download links of this child
+  document.querySelectorAll("a.kind-link").forEach((a) => { a.href = mitKind(a.dataset.href); });
+}
+
+function zeigeKinder(d) {
+  kinder = d.kinder;
+  if (!kinder.some((k) => k.id === aktivesKind)) aktivesKind = kinder.length ? kinder[0].id : null;
+  const sel = $("kind-wahl");
+  sel.replaceChildren(...kinder.map((k) => new Option(k.name, k.id)));
+  sel.value = aktivesKind;
+  $("kind-leiste").hidden = kinder.length < 2;
+  $("kinder-max").textContent = String(d.max);
+  $("kind-neu-form").hidden = kinder.length >= d.max;
+  const ul = $("kinder-liste");
+  ul.replaceChildren(...kinder.map((k) => {
+    const li = document.createElement("li");
+    const feld = document.createElement("input");
+    feld.type = "text"; feld.maxLength = 20; feld.value = k.name;
+    feld.setAttribute("aria-label", `Name von ${k.name}`);
+    const umbenennen = document.createElement("button");
+    umbenennen.type = "button"; umbenennen.className = "leise"; umbenennen.textContent = "Umbenennen";
+    umbenennen.addEventListener("click", () => kindUmbenennen(k, feld.value.trim()));
+    li.append(feld, umbenennen);
+    if (kinder.length > 1) {
+      const weg = document.createElement("button");
+      weg.type = "button"; weg.className = "gefahr"; weg.textContent = "Löschen";
+      weg.addEventListener("click", () => kindLoeschen(k));
+      li.append(weg);
+    }
+    return li;
+  }));
+  waehleKind(aktivesKind);
+}
+
+async function ladeKinder() {
+  const r = await api("GET", "api/eltern/kinder");
+  if (r.ok) zeigeKinder(r.data);
+}
+
+$("kind-wahl").addEventListener("change", async () => {
+  waehleKind($("kind-wahl").value);
+  await zeigeReiter(aktiverReiter);
+});
+
+$("kind-neu-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  $("kinder-fehler").textContent = "";
+  const name = $("kind-neu").value.trim();
+  if (!name) { $("kinder-fehler").textContent = "Bitte einen Namen eingeben."; return; }
+  const r = await api("POST", "api/eltern/kinder", { name });
+  if (!r.ok) { $("kinder-fehler").textContent = fehlerText(r); return; }
+  $("kind-neu").value = "";
+  zeigeKinder(r.data);
+  waehleKind(r.data.neu);
+  $("kind-wahl").value = r.data.neu;
+  melde(`${name} ist angelegt. Lege jetzt Lernweg und Zeitlimit für ${name} fest.`);
+  await zeigeReiter(aktiverReiter);
+});
+
+async function kindUmbenennen(k, name) {
+  $("kinder-fehler").textContent = "";
+  if (name === k.name) return;
+  const r = await api("POST", `api/eltern/kinder/${k.id}/name`, { name });
+  if (!r.ok) { $("kinder-fehler").textContent = fehlerText(r); return; }
+  zeigeKinder(r.data);
+  melde("Name geändert.");
+}
+
+async function kindLoeschen(k) {
+  $("kinder-fehler").textContent = "";
+  if (!window.confirm(`${k.name} wirklich löschen? Lernstand, Lernweg, Wörter, Schulstoff und Nutzungszahlen von `
+    + `${k.name} werden endgültig gelöscht. Das lässt sich nur mit einer Sicherung rückgängig machen.`)) return;
+  const r = await api("POST", `api/eltern/kinder/${k.id}/loeschen`, {});
+  if (!r.ok) { $("kinder-fehler").textContent = fehlerText(r); return; }
+  zeigeKinder(r.data);
+  melde(`${k.name} ist gelöscht.`);
+  await zeigeReiter(aktiverReiter);
+}
 
 // ---------- Übersicht, Einstellungen, Lernstand ----------
 
@@ -180,11 +290,14 @@ function zeigeVersion(v) {
   p.replaceChildren(document.createTextNode(vorne), nr, document.createTextNode(hinten));
 }
 
-async function ladeUebersicht() {
+async function holeUebersicht() {
   const r = await api("GET", "api/eltern/uebersicht");
-  if (!r.ok) return;
-  const d = r.data;
-  zeigeVersion(d.version);
+  return r.ok ? r.data : null;
+}
+
+async function ladeUebersicht() {
+  const d = await holeUebersicht();
+  if (!d) return;
   const limit = d.limit_heute === null ? "kein Limit (Ausnahme)" : `${d.limit_heute} Minuten`;
   $("heute-text").textContent = `Heute genutzt: ${d.minuten_heute} Minuten. Tageslimit: ${limit}.`;
   $("ausnahme").checked = d.ausnahme_heute;
@@ -223,15 +336,29 @@ async function ladeUebersicht() {
   const e = d.einstellungen;
   $("limit").value = e.tageslimit_min;
   $("untertitel").checked = !!e.untertitel_standard;
-  $("stt-modell").value = e.stt_modell || "small";
-  $("modell-standard").textContent = `Standard aus .env (${e.modell_standard || "–"})`;
-  $("modell").value = e.modell || "";
   $("wort-einzeln").checked = e.wort_einzeln !== false;
   $("wortliste").checked = e.wortliste !== false;
   $("abfrage-anzahl").value = e.abfrage_anzahl || 20;
-  $("orte").value = (e.ortsliste || []).join("\n");
-  $("sperre").value = (e.sperrliste || []).join("\n");
 
+  const b = await api("GET", "api/eltern/bericht");
+  if (!b.ok) return;
+  punkte($("b-hilfe"), b.data.hilfe.map((h) => (h.mal > 1 ? `${h.bereich} (${h.mal}×)` : h.bereich)));
+  $("b-fehler").textContent = b.data.wiederkehrende_fehler.length ? b.data.wiederkehrende_fehler.join(", ") : "–";
+  const ts = $("b-sitzungen");
+  ts.replaceChildren();
+  b.data.sitzungen.forEach((x) => zeile(ts, [datumKurz(x.datum), String(x.dauer_min ?? "–"), (x.themen || []).join(", "),
+    x.verstaendnis || "–", x.antwortlaenge || "–", x.deutschanteil || "–", x.selbstkorrektur || "–"]));
+}
+
+async function ladeEinstellungen() {
+  await ladeKinder();
+  const d = await holeUebersicht();
+  if (!d) return;
+  zeigeVersion(d.version);
+  const e = d.einstellungen;
+  $("stt-modell").value = e.stt_modell || "small";
+  $("modell-standard").textContent = `Standard aus .env (${e.modell_standard || "–"})`;
+  $("modell").value = e.modell || "";
   const ul = $("adressen");
   ul.replaceChildren();
   (d.adressen || []).forEach((url) => {
@@ -241,7 +368,8 @@ async function ladeUebersicht() {
     li.appendChild(a); ul.appendChild(li);
   });
   await ladeSchluessel();
-
+  $("orte").value = (e.ortsliste || []).join("\n");
+  $("sperre").value = (e.sperrliste || []).join("\n");
   $("stufe").textContent = d.stufe || "noch keine";
   $("lernstand-json").textContent = d.lernstand ? JSON.stringify(d.lernstand, null, 2) : "Noch kein Lernstand gespeichert.";
 }
@@ -260,26 +388,35 @@ $("demo").addEventListener("click", async () => {
 
 const zeilenListe = (text) => text.split("\n").map((s) => s.trim()).filter(Boolean);
 
-$("einstellungen-speichern").addEventListener("click", async () => {
-  const r = await api("POST", "api/eltern/einstellungen", {
-    tageslimit_min: Number($("limit").value),
-    untertitel_standard: $("untertitel").checked,
-    stt_modell: $("stt-modell").value,
-    modell: $("modell").value || null,
-    wort_einzeln: $("wort-einzeln").checked,
-    wortliste: $("wortliste").checked,
-    abfrage_anzahl: Number($("abfrage-anzahl").value),
-    ortsliste: zeilenListe($("orte").value),
-    sperrliste: zeilenListe($("sperre").value),
-  });
-  if (r.ok) { melde("Einstellungen gespeichert."); await ladeUebersicht(); }
-  else melde(r.status === 422 ? "Tageslimit 1 bis 30 Minuten, Abfrage 5 bis 50 Wörter, höchstens 30 Orte und 50 Namen." : fehlerText(r), true);
-});
+// Each card sends only its own fields: child fields go to the chosen child, the others to the family.
+async function speichereEinstellungen(werte, fehler422, nachher) {
+  const r = await api("POST", "api/eltern/einstellungen", werte);
+  if (r.ok) { melde("Gespeichert."); await nachher(); }
+  else melde(r.status === 422 ? fehler422 : fehlerText(r), true);
+}
+
+$("kind-einstellungen-speichern").addEventListener("click", () => speichereEinstellungen({
+  tageslimit_min: Number($("limit").value),
+  untertitel_standard: $("untertitel").checked,
+  wort_einzeln: $("wort-einzeln").checked,
+  wortliste: $("wortliste").checked,
+  abfrage_anzahl: Number($("abfrage-anzahl").value),
+}, "Tageslimit 1 bis 30 Minuten, Abfrage 5 bis 50 Wörter.", ladeUebersicht));
+
+$("schutz-speichern").addEventListener("click", () => speichereEinstellungen({
+  ortsliste: zeilenListe($("orte").value),
+  sperrliste: zeilenListe($("sperre").value),
+}, "Höchstens 30 Orte und 50 Namen.", ladeEinstellungen));
+
+$("einstellungen-speichern").addEventListener("click", () => speichereEinstellungen({
+  stt_modell: $("stt-modell").value,
+  modell: $("modell").value || null,
+}, "Bitte die Auswahl prüfen.", ladeEinstellungen));
 
 $("lernstand-loeschen").addEventListener("click", async () => {
   if (!window.confirm("Lernstand wirklich löschen? Das lässt sich nicht rückgängig machen.")) return;
   const r = await api("POST", "api/eltern/lernstand/loeschen", {});
-  if (r.ok) { melde("Lernstand gelöscht."); await ladeUebersicht(); }
+  if (r.ok) { melde("Lernstand gelöscht."); await ladeEinstellungen(); }
   else melde(fehlerText(r), true);
 });
 
@@ -302,7 +439,7 @@ $("ls-import").addEventListener("click", async () => {
     $("ls-import").disabled = true;
     $("ls-fehler").textContent = "";
     melde(`Lernstand eingespielt: ${r.data.sitzungen} Sitzungen. Das Gespräch auf der Kinderseite beginnt neu.`);
-    await ladeUebersicht();
+    await ladeEinstellungen();
   } else {
     $("ls-fehler").textContent = fehlerText(r);
   }
@@ -356,19 +493,50 @@ $("sicherung-einspielen").addEventListener("click", async () => {
   const datei = $("sicherung-datei").files[0];
   if (!datei) return;
   if (datei.size > 2 * 1024 * 1024) { $("sicherung-fehler").textContent = "Die Datei ist zu groß (höchstens 2 MB)."; return; }
-  if (!window.confirm("Sicherung einspielen? Einstellungen, Charakter, Schulstoff und Lernstand werden durch die Datei ersetzt.")) return;
+  if (!window.confirm("Familiensicherung einspielen? Alle Kinder mit ihren Daten, die Einstellungen und die Figur werden durch die Datei ersetzt.")) return;
   const r = await api("POST", "api/eltern/sicherung", datei, { "Content-Type": "application/json" });
   if (r.ok) {
     $("sicherung-datei").value = "";
     $("sicherung-name").textContent = "Keine Datei ausgewählt";
     $("sicherung-einspielen").disabled = true;
     $("sicherung-fehler").textContent = "";
-    melde(`Sicherung eingespielt: ${r.data.name}, ${r.data.sitzungen} Sitzungen im Lernstand.`);
+    melde(`Sicherung eingespielt: ${r.data.name}, ${r.data.kinder.length} ${r.data.kinder.length === 1 ? "Kind" : "Kinder"}, `
+      + `${r.data.sitzungen} Sitzungen im Lernstand.`);
     await zeigeBereich();
   } else {
     $("sicherung-fehler").textContent = fehlerText(r);
   }
 });
+
+$("sk-datei").addEventListener("change", () => {
+  const f = $("sk-datei").files[0];
+  $("sk-datei-name").textContent = f ? f.name : "Keine Datei ausgewählt";
+  $("sk-ersetzen").disabled = !f;
+  $("sk-neu").disabled = !f || kinder.length >= Number($("kinder-max").textContent);
+  $("sk-fehler").textContent = "";
+});
+
+async function kindEinspielen(ziel) {
+  const datei = $("sk-datei").files[0];
+  if (!datei) return;
+  if (datei.size > 2 * 1024 * 1024) { $("sk-fehler").textContent = "Die Datei ist zu groß (höchstens 2 MB)."; return; }
+  if (ziel === "ersetzen" && !window.confirm(`Daten von ${kindName()} ersetzen? Lernstand, Lernweg, Wörter, Schulstoff `
+    + "und Nutzungszahlen werden durch die Datei ersetzt. Der Name bleibt.")) return;
+  const r = await api("POST", `api/eltern/sicherung/kind?ziel=${ziel}`, datei, { "Content-Type": "application/json" });
+  if (!r.ok) { $("sk-fehler").textContent = fehlerText(r); return; }
+  $("sk-datei").value = "";
+  $("sk-datei-name").textContent = "Keine Datei ausgewählt";
+  $("sk-ersetzen").disabled = true;
+  $("sk-neu").disabled = true;
+  $("sk-fehler").textContent = "";
+  zeigeKinder({ kinder: r.data.kinder, max: Number($("kinder-max").textContent) });
+  waehleKind(r.data.kind.id);
+  $("kind-wahl").value = r.data.kind.id;
+  melde(`Eingespielt für ${r.data.kind.name}: ${r.data.sitzungen} Sitzungen im Lernstand.`);
+  await zeigeReiter(aktiverReiter);
+}
+$("sk-ersetzen").addEventListener("click", () => kindEinspielen("ersetzen"));
+$("sk-neu").addEventListener("click", () => kindEinspielen("neu"));
 
 // ---------- Bericht ----------
 
@@ -403,7 +571,7 @@ function zeigeWoerterTabelle(d) {
   for (const w of d.woerter) {
     const tr = document.createElement("tr");
     const herkunft = [w.buch ? "Vokabelbuch" : "", w.schulstoff ? "Schulstoff" : ""].filter(Boolean).join(", ") || "Gespräch";
-    for (const t of [w.en, w.de || "–", herkunft, wortStand(w, d.sitzt_ab)]) {
+    for (const t of [w.en, w.de || "–", herkunft, wortStand(w, d.sitzt_ab), w.verstanden || "–"]) {
       const td = document.createElement("td"); td.textContent = t; tr.appendChild(td);
     }
     const td = document.createElement("td");
@@ -442,9 +610,14 @@ $("vb-form").addEventListener("submit", async (ev) => {
   if (await wortAktion("aufnehmen", en, de)) { $("vb-en").value = ""; $("vb-de").value = ""; melde("Wort ins Vokabelbuch aufgenommen."); }
 });
 
-async function ladeBericht() {
-  await ladeLehrplan();
+async function ladeWoerter() {
   await ladeWoerterTabelle();
+  const r = await api("GET", "api/eltern/bericht");
+  if (r.ok) $("b-wiederholen").textContent = r.data.wiederholen.length ? r.data.wiederholen.join(", ") : "–";
+}
+
+async function ladeLernweg() {
+  await ladeLehrplan();
   const r = await api("GET", "api/eltern/bericht");
   if (!r.ok) return;
   const d = r.data;
@@ -460,20 +633,6 @@ async function ladeBericht() {
   tu.replaceChildren();
   d.uebungen.forEach((u) => zeile(tu, [datumKurz(u.datum), u.art === "vokabel" ? "Vokabel" : "Grammatik", u.inhalt, ERGEBNIS[u.ergebnis] || u.ergebnis]));
   $("b-keine-uebungen").hidden = d.uebungen.length > 0;
-
-  const tw = $("b-woerter");
-  tw.replaceChildren();
-  d.neue_woerter.forEach((w) => zeile(tw, [w.wort, w.verstanden, String(w.mal), datumKurz(w.zuletzt)]));
-  $("b-keine-woerter").hidden = d.neue_woerter.length > 0;
-  $("b-wiederholen").textContent = d.wiederholen.length ? d.wiederholen.join(", ") : "–";
-
-  punkte($("b-hilfe"), d.hilfe.map((h) => (h.mal > 1 ? `${h.bereich} (${h.mal}×)` : h.bereich)));
-  $("b-fehler").textContent = d.wiederkehrende_fehler.length ? d.wiederkehrende_fehler.join(", ") : "–";
-
-  const ts = $("b-sitzungen");
-  ts.replaceChildren();
-  d.sitzungen.forEach((s) => zeile(ts, [datumKurz(s.datum), String(s.dauer_min ?? "–"), (s.themen || []).join(", "),
-    s.verstaendnis || "–", s.antwortlaenge || "–", s.deutschanteil || "–", s.selbstkorrektur || "–"]));
 }
 
 // ---------- Schulstoff ----------
@@ -687,7 +846,7 @@ async function ladeBlatt(i, neu, knopf) {
   knopf.disabled = true;
   knopf.textContent = neu || !lehrplan.klassen[lehrplan.klasse][i].blatt ? "Wird erstellt …" : "Wird geladen …";
   try {
-    const r = await fetch(`api/eltern/lehrplan/blatt?klasse=${lehrplan.klasse}&baustein=${i}${neu ? "&neu=1" : ""}`, { credentials: "same-origin" });
+    const r = await fetch(mitKind(`api/eltern/lehrplan/blatt?klasse=${lehrplan.klasse}&baustein=${i}${neu ? "&neu=1" : ""}`), { credentials: "same-origin" });
     if (r.status === 401) { zeigeAnmeldung(); return; }
     if (!r.ok || r.headers.get("content-type") !== "application/pdf") {
       let text = "Das Übungsblatt ging gerade nicht.";
@@ -849,7 +1008,6 @@ $("lp-uebernehmen").addEventListener("click", async () => {
 });
 
 async function ladeSchulstoff() {
-  await ladeLehrplan();
   const r = await api("GET", "api/eltern/lernstoff");
   if (!r.ok) return;
   setzeZeilen("vokabeln", r.data.vokabeln.map((v) => (v.de ? `${v.en} = ${v.de}` : v.en)));
@@ -1045,14 +1203,13 @@ $("rs-los").addEventListener("click", async () => {
   const name = (vorlagen[id] || {}).name || id;
   const mitLs = $("rs-lernstand").checked;
   const frage = `${name} als Figur neu beginnen?` + (mitLs
-    ? " Die gemeinsame Historie (Lernstand) wird gelöscht. Das lässt sich nur mit einer exportierten Datei rückgängig machen."
+    ? " Die gemeinsame Historie (Lernstand dieses Kindes) wird gelöscht. Das lässt sich nur mit einer Sicherung rückgängig machen."
     : " Der Lernstand bleibt.");
   if (!window.confirm(frage)) return;
   const r = await api("POST", "api/eltern/figur/zuruecksetzen", { vorlage: id, lernstand: mitLs });
   if (r.ok) {
     melde(`Zurückgesetzt: ${name}${mitLs ? " ohne gemeinsame Historie" : ""}. Das Gespräch auf der Kinderseite beginnt neu.`);
     await ladeCharakter();
-    await ladeUebersicht();
   } else melde(fehlerText(r), true);
 });
 

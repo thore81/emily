@@ -24,6 +24,8 @@ body.eltern { font-size: 1rem; }
 .reiter { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .reiter button { background: transparent; color: var(--text); border: 1px solid var(--rand); }
 .reiter button.aktiv { background: var(--akzent); color: #fff; border-color: var(--akzent); }
+.kopf-knoepfe { display: flex; gap: 0.4rem; }
+.kopf-knoepfe button.aktiv { background: var(--akzent); color: #fff; border-color: var(--akzent); }
 .reiter-inhalt { display: flex; flex-direction: column; gap: 1rem; }
 /* "hidden" must always win, also over the button and .karte display rules above. */
 .eltern [hidden] { display: none !important; }
@@ -122,3 +124,10 @@ body.eltern .eltern-seite { max-width: 80rem; }
 .info-seite li { margin-bottom: 0.4rem; }
 .hinweis-kasten { background: #fff6dc; border: 1px solid #e8d48a; border-radius: 0.5rem; padding: 0.75rem 1rem; }
 .fuss .knopf + .knopf { margin-left: 0.5rem; }
+/* Which child the parents look at; the list of children in "Einstellungen". */
+.kind-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+.kind-leiste[hidden] { display: none; }
+.kind-leiste select { width: auto; min-width: 10rem; font-weight: 600; }
+.kinder-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.kinder-liste li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.kinder-liste input[type="text"] { width: auto; flex: 1 1 10rem; max-width: 16rem; }

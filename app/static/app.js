@@ -142,8 +142,8 @@ function stoppeWiedergabe() {
   player.pause();
 }
 
-async function holeTon(tonId, n) {
-  const r = await fetch(`api/ton/${tonId}/${n}`, { credentials: "same-origin" });
+async function ladeTon(adresse) {
+  const r = await holen(adresse);
   if (!r.ok) throw new Error("ton");
   return URL.createObjectURL(await r.blob());
 }
@@ -163,28 +163,45 @@ function spiele(url) {
   });
 }
 
-async function sprich(tonId, anzahl) {
+// The one playback loop of the page (conversation, map, Vokabelbuch, Vokabel-Abfrage): plays the sound
+// files one after the other, fetches the next while one plays, and stops as soon as a newer playback starts.
+async function spieleFolge(adressen) {
   stoppeWiedergabe();
   const meine = wiedergabe;
-  let naechste = holeTon(tonId, 0);
-  for (let n = 0; n < anzahl; n += 1) {
+  const verwirf = (p) => p.then((url) => URL.revokeObjectURL(url), () => {});
+  let naechste = adressen.length ? ladeTon(adressen[0]) : null;
+  for (let n = 0; n < adressen.length; n += 1) {
     let url;
     try { url = await naechste; } catch (_) { return; }
-    if (meine !== wiedergabe) { URL.revokeObjectURL(url); return; }
-    if (n + 1 < anzahl) naechste = holeTon(tonId, n + 1); // fetch the next line while this one plays
-    try { await spiele(url); } catch (_) { URL.revokeObjectURL(url); return; }
+    naechste = n + 1 < adressen.length ? ladeTon(adressen[n + 1]) : null;
+    const weiter = meine === wiedergabe && await spiele(url).then(() => true, () => false);
     URL.revokeObjectURL(url);
-    if (meine !== wiedergabe) return;
+    if (!weiter || meine !== wiedergabe) { if (naechste) verwirf(naechste); return; }
   }
+}
+
+function sprich(tonId, anzahl) {
+  return spieleFolge(Array.from({ length: anzahl }, (_, n) => `api/ton/${tonId}/${n}`));
 }
 
 // ---------- Server ----------
 
+// Every request of the page. If the server no longer knows which child is practising (409 with
+// "profilwahl", e.g. the child was renamed away or deleted in the parents' area), the choice comes back.
+async function holen(url, optionen = {}) {
+  const r = await fetch(url, { credentials: "same-origin", ...optionen });
+  if (r.status === 409) {
+    let d = {};
+    try { d = await r.clone().json(); } catch (_) { /* not ours */ }
+    if (d.profilwahl) zeigeProfilwahl();
+  }
+  return r;
+}
+
 async function post(url, body) {
-  const r = await fetch(url, {
+  const r = await holen(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    credentials: "same-origin",
     body: JSON.stringify(body || {}),
   });
   let data = {};
@@ -284,7 +301,7 @@ function zeigeWoerter(liste) {
 async function uebungsblatt() {
   let r;
   try {
-    r = await fetch("api/uebungsblatt");
+    r = await holen("api/uebungsblatt");
   } catch {
     hinweis.textContent = "Das Übungsblatt ging gerade nicht. Versuch es gleich nochmal.";
     return;
@@ -482,7 +499,7 @@ async function sendeAufnahme() {
   messung.start = performance.now();
   setzeBeschaeftigt(true, `${NAME} denkt nach …`);
   try {
-    const r = await fetch("api/sprache", {
+    const r = await holen("api/sprache", {
       method: "POST",
       headers: { "Content-Type": typ.split(";")[0] },
       credentials: "same-origin",
@@ -627,7 +644,7 @@ async function ladeKarte() {
   ansicht("karte");
   let d;
   try {
-    const r = await fetch("api/karte", { credentials: "same-origin" });
+    const r = await holen("api/karte", { credentials: "same-origin" });
     d = await r.json();
   } catch (_) {
     document.getElementById("rueckblick").textContent = "Keine Verbindung.";
@@ -755,17 +772,8 @@ function wortUeben(en) {
   return [hoeren, mikro, zeile];
 }
 
-async function hoereWort(en) {
-  stoppeWiedergabe();
-  const meine = wiedergabe;
-  let url;
-  try {
-    const r = await fetch(`api/vokabel/ton?en=${encodeURIComponent(en)}`, { credentials: "same-origin" });
-    if (!r.ok) return;
-    url = URL.createObjectURL(await r.blob());
-  } catch (_) { return; }
-  if (meine === wiedergabe) { try { await spiele(url); } catch (_) { /* nothing to hear */ } }
-  URL.revokeObjectURL(url);
+function hoereWort(en) {
+  return spieleFolge([`api/vokabel/ton?en=${encodeURIComponent(en)}`]);
 }
 
 async function sendeVokabel(taste, blob, typ) {
@@ -773,7 +781,7 @@ async function sendeVokabel(taste, blob, typ) {
   taste.disabled = true;
   let r, data = {};
   try {
-    r = await fetch(`api/vokabel/sprechen?en=${encodeURIComponent(taste.dataset.wort)}`, {
+    r = await holen(`api/vokabel/sprechen?en=${encodeURIComponent(taste.dataset.wort)}`, {
       method: "POST", headers: { "Content-Type": typ.split(";")[0] }, credentials: "same-origin", body: blob,
     });
     try { data = await r.json(); } catch (_) { /* ignore */ }
@@ -827,7 +835,7 @@ function zeigeVokabelbuch(vb) {
 
 async function ladeVokabelbuch() {
   try {
-    const r = await fetch("api/vokabelbuch", { credentials: "same-origin" });
+    const r = await holen("api/vokabelbuch", { credentials: "same-origin" });
     if (r.ok) zeigeVokabelbuch(await r.json());
   } catch (_) { /* the map works without it */ }
 }
@@ -847,21 +855,8 @@ function zeigeKartenSatz(zeilen) {
   }));
 }
 
-async function sprichKarte(satz, anzahl) {
-  stoppeWiedergabe();
-  const meine = wiedergabe;
-  for (let n = 0; n < anzahl; n += 1) {
-    let url;
-    try {
-      const r = await fetch(`api/karte/ton/${satz}/${n}`, { credentials: "same-origin" });
-      if (!r.ok) return;
-      url = URL.createObjectURL(await r.blob());
-    } catch (_) { return; }
-    if (meine !== wiedergabe) { URL.revokeObjectURL(url); return; }
-    try { await spiele(url); } catch (_) { URL.revokeObjectURL(url); return; }
-    URL.revokeObjectURL(url);
-    if (meine !== wiedergabe) return;
-  }
+function sprichKarte(satz, anzahl) {
+  return spieleFolge(Array.from({ length: anzahl }, (_, n) => `api/karte/ton/${satz}/${n}`));
 }
 
 async function sendeKarte(blob, typ) {
@@ -869,7 +864,7 @@ async function sendeKarte(blob, typ) {
   karteTaste.disabled = true;
   let r, data = {};
   try {
-    r = await fetch("api/karte/sprache", {
+    r = await holen("api/karte/sprache", {
       method: "POST", headers: { "Content-Type": typ.split(";")[0] }, credentials: "same-origin", body: blob,
     });
     try { data = await r.json(); } catch (_) { /* ignore */ }
@@ -930,22 +925,9 @@ function abfSperren(an) {
 }
 
 // Speech of the round, one after the other: "einleitung", "frage" (German), "antwort", "ende" (English).
-async function sprichAbfrage(teile) {
-  stoppeWiedergabe();
-  const meine = wiedergabe;
-  const id = abf && abf.id;
-  for (const was of teile) {
-    let url;
-    try {
-      const r = await fetch(`api/abfrage/ton?id=${encodeURIComponent(id)}&was=${was}`, { credentials: "same-origin" });
-      if (!r.ok) return;
-      url = URL.createObjectURL(await r.blob());
-    } catch (_) { return; }
-    if (meine !== wiedergabe) { URL.revokeObjectURL(url); return; }
-    try { await spiele(url); } catch (_) { URL.revokeObjectURL(url); return; }
-    URL.revokeObjectURL(url);
-    if (meine !== wiedergabe) return;
-  }
+function sprichAbfrage(teile) {
+  const id = encodeURIComponent(abf && abf.id);
+  return spieleFolge(teile.map((was) => `api/abfrage/ton?id=${id}&was=${was}`));
 }
 
 function zeigeFrage() {
@@ -1020,13 +1002,13 @@ async function abfrageAntwort(antwort) {
 }
 
 function sendeAbfrage(blob, typ) {
-  return abfrageAntwort(() => fetch(`api/abfrage/antwort?id=${encodeURIComponent(abf.id)}`, {
+  return abfrageAntwort(() => holen(`api/abfrage/antwort?id=${encodeURIComponent(abf.id)}`, {
     method: "POST", headers: { "Content-Type": typ.split(";")[0] }, credentials: "same-origin", body: blob,
   }));
 }
 
 function textAbfrage(body) {
-  return abfrageAntwort(() => fetch(`api/abfrage/text?id=${encodeURIComponent(abf.id)}`, {
+  return abfrageAntwort(() => holen(`api/abfrage/text?id=${encodeURIComponent(abf.id)}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
     body: JSON.stringify(body),
   }));
@@ -1067,16 +1049,75 @@ document.getElementById("demo-ende").addEventListener("click", async () => {
   window.location.href = "eltern";
 });
 
+// ---------- Wer übt? ----------
+// With more than one child the page asks every time it is opened. The choice is a cookie of this
+// browser; after choosing, the page loads again so that nothing of the previous child stays on screen.
+const profilwahl = document.getElementById("profilwahl");
+const wechseln = document.getElementById("wechseln");
+const GEWAEHLT_KEY = "emily-kind-gewaehlt";
+
+async function holeStatus() {
+  try {
+    const r = await holen("api/status");
+    return await r.json();
+  } catch (_) { return {}; }
+}
+
+async function zeigeProfilwahl(st) {
+  if (!profilwahl.hidden) return;
+  stoppeWiedergabe();
+  st = st || await holeStatus();
+  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte", "ki-hinweis", "karte-hinweis"]) {
+    document.getElementById(id).hidden = true;
+  }
+  untertitelKnopf.hidden = true;
+  wechseln.hidden = true;
+  if (st.name) setzeName(st.name, st.geschlecht);  // the heading shows the figure; the question stands below
+  document.title = NAME;
+  document.getElementById("profil-liste").replaceChildren(...(st.kinder || []).map((k) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = k.name;
+    b.addEventListener("click", () => waehleKind(k.id));
+    li.append(b);
+    return li;
+  }));
+  profilwahl.hidden = false;
+}
+
+async function waehleKind(id) {
+  const r = await post("api/kind", { id });
+  if (!r.ok) {
+    document.getElementById("profil-status").textContent = r.data.fehler || "Das hat nicht geklappt.";
+    profilwahl.hidden = true;  // shown again with the current names
+    await zeigeProfilwahl();
+    return;
+  }
+  sessionStorage.setItem(GEWAEHLT_KEY, "1");
+  window.location.reload();
+}
+
+wechseln.addEventListener("click", () => zeigeProfilwahl());
+
 async function init() {
   aktualisiereZaehler();
-  let st = {};
-  try {
-    const r = await fetch("api/status", { credentials: "same-origin" });
-    st = await r.json();
-  } catch (_) { /* defaults */ }
+  const st = await holeStatus();
+  const kinder = st.kinder || [];
+  const gerade = sessionStorage.getItem(GEWAEHLT_KEY) === "1";
+  sessionStorage.removeItem(GEWAEHLT_KEY);
+  if (!st.demo && (kinder.length > 1 && !gerade || !st.kind)) {
+    await zeigeProfilwahl(st);
+    return;
+  }
   setzeName(st.name, st.geschlecht);
   document.getElementById("demo-leiste").hidden = !st.demo;
   document.body.classList.toggle("demo", Boolean(st.demo));
+  const ich = kinder.find((k) => k.id === st.kind);
+  if (!st.demo && kinder.length > 1 && ich) {
+    wechseln.hidden = false;
+    wechseln.textContent = `${ich.name} · wechseln`;
+  }
   const gemerkt = sessionStorage.getItem("untertitel");
   setzeUntertitel(gemerkt === null ? st.untertitel !== false : gemerkt === "1");
   if (st.wortliste === false) {

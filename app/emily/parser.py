@@ -122,11 +122,11 @@ def _explained_words(lines: list[Line]) -> list[tuple[str, str]]:
         for m in _EXPLAIN_DE_FIRST.finditer(ln.text):
             found.append((m.group(2).strip(), m.group(1).strip()))
         prev = lines[i - 1] if i else None
-        m = _DAS_HEISST.match(ln.text.strip())
-        if m and prev is not None and prev.lang == "en":
+        dh = _DAS_HEISST.match(ln.text.strip())
+        if dh and prev is not None and prev.lang == "en":
             bare = re.sub(r"[^\w' -]", "", prev.text).strip()
             if bare and len(bare.split()) <= 2:
-                found.append((bare, m.group(1).strip()))
+                found.append((bare, dh.group(1).strip()))
     out = []
     for en, de in found:
         if de.lower() in _NOT_A_MEANING or len(de.split()) > 4 or len(en.split()) > 3:
@@ -343,9 +343,9 @@ def answer_word(lines: list[Line], frage: tuple[str, str]) -> tuple[str, str] | 
     for ln in lines:
         if ln.lang != "de":
             continue
-        m = pat.search(ln.text)
-        if m:
-            de = re.sub(r"^(?:ein|eine|einen)\s+", "", m.group(1).strip(), flags=re.IGNORECASE)
+        treffer = pat.search(ln.text)
+        if treffer:
+            de = re.sub(r"^(?:ein|eine|einen)\s+", "", treffer.group(1).strip(), flags=re.IGNORECASE)
             if de and de.lower() not in _NOT_A_MEANING and len(de.split()) <= 4:
                 return wort.lower() if not wort.isupper() else wort, de
     return None

@@ -57,7 +57,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * **Mein Vokabelbuch:** Jedes Wort, nach dem das Kind fragt, kommt zusätzlich in sein Vokabelbuch. Mit „+“ in der Wortliste kann es auch andere Wörter aufnehmen.
   * Die Wörter kommen öfter dran als andere: bei Wortübungen zuerst, höchstens drei pro Einheit und jedes Wort höchstens einmal am Tag. Emily benutzt sie auch ab und zu im Gespräch.
   * Ein Wort sitzt, wenn es an drei verschiedenen Tagen richtig war (siehe Lerngedächtnis). Dann darf das Kind es von der Liste nehmen oder wieder üben.
-  * Das Kind sieht das Vokabelbuch auf der Reisekarte, die Eltern im Bericht unter „Wörter“. Es wird lokal gespeichert und ist Teil der Sicherung.
+  * Das Kind sieht das Vokabelbuch auf der Reisekarte, die Eltern im Elternbereich unter „Wörter“. Es wird lokal gespeichert und ist Teil der Sicherung.
 * **Ein Lerngedächtnis:** Jedes Wort und jede Grammatik hat genau einen Stand, egal wo geübt wurde (Gespräch, Vokabelbuch, Vokabel-Abfrage).
   * Lernkartei mit fünf Fächern, wieder dran nach 1, 2, 4, 8 und 16 Tagen.
   * Richtig: ein Fach weiter, höchstens eines pro Tag. Falsch: ein Fach zurück und noch heute wieder dran.
@@ -66,7 +66,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * **Anhören und nachsprechen:** Mit 🔊 spricht die englische Stimme ein Wort vor, beliebig oft (auch in der Wortliste neben dem Gespräch). Mit 🎤 hält das Kind die Taste gedrückt und sagt das Wort. Nur die lokale Spracherkennung hört zu, Claude wird nicht gefragt. Es kommt ein fester Satz zurück („Klingt gut!“ oder „Hör noch einmal hin …“), ohne Punkte; der Stand des Wortes ändert sich nicht.
   * Die Spracherkennung prüft, ob das Wort erkannt wurde, nicht wie sauber es klingt. Sie bekommt das Wort als Hinweis. Ein Buchstabe daneben geht bei Wörtern ab vier Buchstaben durch („color“ für „colour“), ein anderes Wort nicht („Tuesday“ für „Thursday“). Kürzere Wörter müssen genau stimmen, weil ein Buchstabe dort oft ein anderes Wort ergibt (cat, cut, hat). Dieselbe Regel gilt in der Vokabel-Abfrage.
 * **Vokabel-Abfrage:** Im aufgeklappten Vokabelbuch auf der Reisekarte startet das Kind eine Abfrage-Runde. Die deutsche Stimme sagt ein Wort, das Kind hält die Taste gedrückt und sagt es auf Englisch (oder schreibt es).
-  * Die Wörter kommen aus dem Vokabelbuch und aus dem Schulstoff (Vokabeln mit deutscher Bedeutung), zufällig gemischt.
+  * Die Wörter kommen aus vier Quellen, zufällig gemischt: dem Vokabelbuch, dem Schulstoff (Vokabeln mit deutscher Bedeutung), den Stationen des Lernwegs, die das Kind schon erreicht hat (die Lehrpläne bringen zu jedem Wort die deutsche Bedeutung mit), und den neuen Wörtern aus dem Gespräch, deren Bedeutung die Figur am Ende der Sitzung notiert hat. Spätere Stationen kommen nicht dran: Abfragen hilft nur bei Wörtern, die das Kind schon kennengelernt hat.
   * Die Figur antwortet auf Englisch mit dem Wort: Lob, wenn es stimmt („Great! Dog.“), „Almost!“, wenn bei Wörtern ab vier Buchstaben einer abweicht, sonst das richtige Wort („Good try! The word is dog.“). „Weiß ich nicht“ geht auch.
   * Ein Wort, das nicht geklappt hat, kommt in derselben Runde ein paar Wörter später noch einmal.
   * Eine Runde hat 20 Wörter, einstellbar im Elternbereich (5 bis 50). Bei wenigen Wörtern ist sie kürzer: Jedes Wort kommt höchstens dreimal. Danach geht es mit „Noch eine Runde“ beliebig oft weiter.
@@ -76,8 +76,10 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S7). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
 * **Ohne Druck:** Kein Countdown, keine Punkte, keine Level. Ist das Tageslimit erreicht, verabschiedet sich Emily mit „Bis morgen!“.
+* **Wer übt heute?** Gibt es mehrere Kinder, tippt jedes beim Öffnen auf seinen Namen. Jedes hat seine eigene Reisekarte, sein Vokabelbuch und sein Tageslimit.
 
 **Für die Eltern**
+* Bis zu 6 Kinder, jedes mit eigenem Lernweg, eigenen Wörtern, eigenem Schulstoff und Tageslimit.
 * Tageslimit festlegen, für heute eine Ausnahme erlauben, im Demo-Modus selbst ausprobieren.
 * Schulstoff (Vokabeln, Themen, Grammatik) eintippen oder von einem Foto des Arbeitsblatts einlesen lassen.
 * Name und Charakter der Figur ändern.
@@ -116,7 +118,7 @@ Daten liegen in diesen Volumes:
 
 | Volume | Inhalt |
 |---|---|
-| `data` | Einstellungen, Zähler, Lernstand, Schulstoff, Charakter |
+| `data` | Einstellungen der Familie, je Kind ein Ordner mit Figur, Lernstand, Lernweg, Wörtern, Schulstoff und Zählern |
 | `models` | Whisper- und Piper-Modelle |
 | `caddy_data` | Zertifizierungsstelle und Zertifikate von Caddy |
 
@@ -125,8 +127,13 @@ Die wichtigsten Dateien:
 | Pfad | Inhalt |
 |---|---|
 | `app/prompt/systemprompt.txt` | Systemprompt. Er bleibt im Container und wird nie an den Browser geschickt. |
-| `app/emily/main.py` | Sitzungen, Chat, Sprache, Zeitlimit, Sicherheitsheader |
-| `app/emily/eltern.py` | Elternbereich: PIN, Einstellungen, Schulstoff, Arbeitsblatt, Charakter, Bericht |
+| `app/emily/main.py` | baut die App zusammen: Kontext, Router, Hintergrundaufgaben |
+| `app/emily/kontext.py` | gemeinsamer Zustand der App (`Kontext`), Uhr, Fehlerart der Routen |
+| `app/emily/profile.py` | Kinderprofile: Ordner je Kind, Anlegen, Umbenennen, Löschen, Übernahme alter Daten |
+| `app/emily/dienste/` | Abläufe ohne HTTP: Gespräch, Sitzungen, Zeitlimit, Vokabel-Abfrage, Sprache, Bericht |
+| `app/emily/web/` | HTTP-Routen der Kinderseite (Gespräch, Karte, Vokabelbuch, Abfrage) und Sicherheitsheader |
+| `app/emily/web/eltern/` | Routen des Elternbereichs, ein Modul je Reiter, dazu Zugang (PIN), Kinder und Sicherung |
+| `app/emily/store.py` | Dateispeicher (je Datei eine Klasse, atomar geschrieben) |
 | `app/emily/llm.py` | einzige Stelle, die die Claude API aufruft |
 | `app/emily/lernstand.py` | Lernstand: Schema, Bereinigung, Zusammenführung |
 | `app/emily/parser.py` | zerlegt Emilys Antwort in Englisch, Deutsch und interne Markierungen; höchstens 6 Zeilen |
@@ -417,6 +424,31 @@ Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der 
 * Nach 5 falschen PINs (oder Wiederherstellungscodes) ist die Anmeldung 5 Minuten gesperrt.
 * PIN vergessen: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen).
 
+Der Elternbereich hat fünf Reiter für das gewählte Kind. Oben rechts neben **Abmelden** stehen die **Einstellungen** für die ganze Familie:
+
+| Bereich | Inhalt | gilt für |
+|---|---|---|
+| Übersicht | heute, Zeitlimit und Kinderseite, letzte 30 Tage, Wiederholen, Hilfe, Sitzungen | ein Kind |
+| Lernweg | Lehrplan, Sprachstufe, Übungen, Fortschritt je Baustein | ein Kind |
+| Wörter | alle Wörter mit ihrem Stand, Vokabelbuch | ein Kind |
+| Schulstoff | eigene Vokabeln, Themen, Grammatik, Arbeitsblatt einlesen | ein Kind |
+| Figur | Standardfigur, Name und Charakter, Zurücksetzen | ein Kind |
+| Einstellungen (Knopf oben) | Schutz (Ortsliste, Sperrliste), Kinder, Modelle, API-Schlüssel, PIN, Sicherung, Lernstand, Version | die Familie |
+
+Rechts neben den Reitern (auf dem Handy ganz unten) steht immer der Lernweg des gewählten Kindes.
+
+### Mehrere Kinder
+
+* Bis zu 6 Kinder, angelegt unter **Einstellungen › Kinder**. Am Anfang gibt es ein Kind („Kind 1“); umbenennen geht dort auch.
+* Jedes Kind hat seine eigene Figur, seinen Lernstand, Lernweg, seine Wörter und sein Vokabelbuch, seinen Schulstoff, sein Tageslimit und seine Nutzungszahlen.
+* Für alle gelten dieselben Modelle, Ortsliste, Sperrliste, derselbe API-Schlüssel und dieselbe PIN.
+* Gibt es mehr als ein Kind, wählst du oben im Elternbereich, wessen Daten du siehst.
+* Auf der Kinderseite fragt EMILY dann bei jedem Öffnen „Wer übt heute?“. Mit „wechseln“ oben kommt die Auswahl zurück. Bei nur einem Kind gibt es keine Auswahl.
+* Der Name dient nur zur Auswahl. Er bleibt lokal und geht nie an Claude.
+* Ein Kind löschen entfernt alle seine Daten endgültig. Das letzte Kind lässt sich nicht löschen.
+* Daten aus einer älteren Installation (ein Kind) übernimmt die App beim ersten Start von selbst als „Kind 1“.
+* Hatte die Familie vorher eine gemeinsame Figur, bekommt beim ersten Start jedes Kind eine Kopie davon.
+
 ### Übersicht
 
 | Element | Bedeutung |
@@ -426,7 +458,8 @@ Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der 
 | Demo-Modus öffnen | Öffnet die Kinderseite zum Ausprobieren. Es gibt kein Zeitlimit, nichts wird gezählt oder gespeichert. Mit „Demo beenden“ geht es zurück. |
 | Letzte 30 Tage | Nur Zahlen pro Tag (Details darunter) |
 | Wiederholen | Wie viele Wörter und Grammatikthemen im Wiederholungsspeicher sind, wie viele davon sitzen (Fach 4 oder 5) und heute fällig sind, und was noch Übung braucht. Siehe Seite „Didaktik“ (`/emily/didaktik`), Abschnitt 2. |
-| Version | Der Stand, mit dem die laufende App gebaut wurde: Tag (falls vorhanden), Commit-Nummer mit Link zu GitHub, Zweig und Datum. Wird beim Bauen aus dem Ordner `.git` gelesen, deshalb EMILY per `git clone` holen, nicht als ZIP. Nach `git pull` erst neu bauen, dann stimmt die Anzeige. |
+| Hier braucht das Kind Hilfe | sprachliche Bereiche (zum Beispiel „simple past“) und wiederkehrende Fehler |
+| Sitzungen | Dauer, Themen, Verständnis, Antwortlänge, Anteil Deutsch, Selbstkorrektur (aus dem Lernstand, letzte 30 Tage) |
 
 Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
 
@@ -445,36 +478,52 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 | `/szenario <Thema>` | Gespräch zu einem Thema starten |
 | `/ende` | Demo-Gespräch beenden; auf Wunsch gibt es ein Arbeitsblatt zum Thema |
 
-### Bericht
+**Zeit und Kinderseite** (für dieses Kind):
 
-Der Bericht wertet den Lernstand der letzten 30 Tage aus:
+| Einstellung | Bedeutung |
+|---|---|
+| Tageslimit | 1 bis 30 Minuten pro Tag (Standard 15) |
+| Untertitel standardmäßig an | Ob Emilys Text beim Start sichtbar ist. Das Kind kann ihn auf der Seite selbst umschalten. |
+| Wortliste auf der Kinderseite anzeigen | An (Standard): Neue Wörter erscheinen rechts neben dem Gespräch, mit Übungsblatt zum Herunterladen. Aus: keine Liste und kein Download. |
+| Neue Wörter erst einzeln vorsprechen | An (Standard): Auf den Stufen S1/S2 sagt die Figur ein neues Wort erst allein („Chase.“) und erklärt es dann („Das heißt jagen.“). Aus: Sie erklärt es direkt („«Chase» heißt jagen.“). Für Kinder, die schon sicherer sind, wirkt das Aus natürlicher. |
+| Vokabel-Abfrage: Wörter pro Runde | 5 bis 50 (Standard 20). Bei wenigen Wörtern ist die Runde kürzer. |
 
-* **Stufe:** die aktuelle Stufe und jeder Stufenwechsel mit Begründung.
-* **Übungen:** Erfolgsquote für Vokabeln und für Grammatik; jede Übung mit Inhalt und Ergebnis.
-* **Neue Wörter:** ob das Kind sie verstanden hat (ja / teilweise / nein), wie oft sie vorkamen und wann zuletzt. Dazu die Wörter, die zum Wiederholen vorgemerkt sind.
-* **Wörter:** eine Tabelle mit allen Wörtern aus Gespräch, Vokabelbuch, Schulstoff und Vokabel-Abfrage, mit Herkunft und einem Stand („Fach 2 von 4“, „sitzt“, „heute dran“). Hier lassen sich Wörter ins Vokabelbuch aufnehmen, wieder üben, aus dem Vokabelbuch nehmen oder ganz vergessen.
-* **Hier braucht das Kind Hilfe:** sprachliche Bereiche (zum Beispiel „simple past“) und wiederkehrende Fehler.
-* **Sitzungen:** Dauer, Themen, Verständnis, Antwortlänge, Anteil Deutsch, Selbstkorrektur.
+### Lernweg
 
-### Schulstoff
-
-**Lehrplan.** Eingebaut sind Lehrpläne für Englisch als erste Fremdsprache, in drei Ebenen wählbar: Schulform (Gymnasium, IGS, Realschule plus, Hauptschule), Klassenstufe (Gymnasium und IGS 5 bis 13, Realschule plus und Hauptschule 5 bis 10) und Baustein. Klasse 5 hat 14 Bausteine von „Hello! Das bin ich“ bis „Ausblick: Pläne und Reisen“, die höheren Klassen je 4 bis 9, in der Oberstufe nach Themen (z. B. American Dream, Globalisierung, Shakespeare). Jeder Baustein hat Gesprächsanlässe, Wortschatz, Grammatik und Redemittel. Die Listen orientieren sich am Lehrplan Rheinland-Pfalz (ein Lehrplan für alle Schulformen der Sekundarstufe I, mit Niveaus) und der üblichen Reihenfolge im Schuljahr, sind aber nicht der amtliche Wortlaut. Die Schulform bestimmt Tempo und Tiefe. Emily bekommt pro Sitzung die nächsten zwei Gesprächsanlässe; nach jeder Sitzung mit mindestens fünf Beiträgen des Kindes rückt die App weiter (kürzere Einheiten bringen den Lehrplan nicht voran). Nach dem letzten Baustein kommt der Reiserückblick; ist er geschafft, rückt die Reise eine Klasse weiter oder das Kind spielt die Klasse als Extratour (siehe „Deine Reisekarte“). Im Reiter „Schulstoff“ schaltest du den Lehrplan ein oder aus und wählst Schulform, Klasse und Baustein. Der Stand ist Teil der Sicherung.
+**Lehrplan.** Eingebaut sind Lehrpläne für Englisch als erste Fremdsprache, in drei Ebenen wählbar: Schulform (Gymnasium, IGS, Realschule plus, Hauptschule), Klassenstufe (Gymnasium und IGS 5 bis 13, Realschule plus und Hauptschule 5 bis 10) und Baustein. Klasse 5 hat 14 Bausteine von „Hello! Das bin ich“ bis „Ausblick: Pläne und Reisen“, die höheren Klassen je 4 bis 9, in der Oberstufe nach Themen (z. B. American Dream, Globalisierung, Shakespeare). Jeder Baustein hat Gesprächsanlässe, Wortschatz, Grammatik und Redemittel. Die Listen orientieren sich am Lehrplan Rheinland-Pfalz (ein Lehrplan für alle Schulformen der Sekundarstufe I, mit Niveaus) und der üblichen Reihenfolge im Schuljahr, sind aber nicht der amtliche Wortlaut. Die Schulform bestimmt Tempo und Tiefe. Emily bekommt pro Sitzung die nächsten zwei Gesprächsanlässe; nach jeder Sitzung mit mindestens fünf Beiträgen des Kindes rückt die App weiter (kürzere Einheiten bringen den Lehrplan nicht voran). Nach dem letzten Baustein kommt der Reiserückblick; ist er geschafft, rückt die Reise eine Klasse weiter oder das Kind spielt die Klasse als Extratour (siehe „Deine Reisekarte“). Im Reiter „Lernweg“ schaltest du den Lehrplan ein oder aus und wählst Schulform, Klasse und Baustein. Der Stand ist Teil der Sicherung.
 
 **Lernweg.** Rechts neben dem Elternbereich (auf dem Handy ganz unten, waagerecht zum Wischen) zeigt der Lernweg alle Bausteine der gewählten Klassenstufe: abgeschlossen (✓ mit Datum), aktuell, in Wiederholung (↻) und offen. Ein Klick auf einen Baustein zeigt Sitzungen, Übungsergebnisse und Inhalt. Gezählt wird ab diesem Update, ältere Sitzungen werden nicht nachgetragen.
 
-**Wiederholen.** Jeden Baustein kannst du jederzeit wiederholen lassen („Wiederholen“ im Lernweg). Emily übt ihn dann eine Runde (zwei Sitzungen mit seinen Gesprächsanlässen) und kehrt danach von selbst zum aktuellen Baustein zurück. Eine laufende Wiederholung lässt sich auch vorzeitig beenden. Im Reiter „Bericht“ steht unter „Lehrplan-Fortschritt“ für jeden Baustein, ob er abgeschlossen ist, wie viele Sitzungen und Übungen es gab und wann zuletzt.
+**Wiederholen.** Jeden Baustein kannst du jederzeit wiederholen lassen („Wiederholen“ im Lernweg). Emily übt ihn dann eine Runde (zwei Sitzungen mit seinen Gesprächsanlässen) und kehrt danach von selbst zum aktuellen Baustein zurück. Eine laufende Wiederholung lässt sich auch vorzeitig beenden. Im Reiter „Lernweg“ steht unter „Lehrplan-Fortschritt“ für jeden Baustein, ob er abgeschlossen ist, wie viele Sitzungen und Übungen es gab und wann zuletzt.
 
 **Übungsblatt pro Baustein.** Im Lernweg lädt „Übungsblatt (PDF)“ ein Blatt mit Vokabelübungen (Verbinden, Buchstabensalat, Übersetzen) und Lückentexten zur Grammatik des Bausteins, mit Lösungsseite. Claude erstellt den Inhalt beim ersten Mal (dafür braucht es den API-Schlüssel, Kosten: wenige Cent), danach liegt er im Datenvolume und kostet nichts mehr. „Neu erstellen“ holt einen frischen Inhalt.
 
-**Lehrpläne aktualisieren.** Die Lehrpläne liegen als `app/emily/lehrplaene.json` mit Stand-Datum im Repository. Im Reiter „Schulstoff“ steht, von wann deine Lehrpläne sind. „Nach neuen Lehrplänen suchen“ lädt die Datei aus dem GitHub-Repository (`EMILY_LEHRPLAN_URL`), prüft sie und zeigt, was sich geändert hat; „Übernehmen“ speichert sie im Datenvolume. Der Fortschritt bleibt erhalten. Ist der Stand älter als 12 Monate, wird „Neue Lehrpläne anfragen“ aktiv: Der Knopf öffnet ein vorausgefülltes Issue auf GitHub (dafür braucht es ein GitHub-Konto). Wer lieber per Mail fragt, trägt in `.env` eine Adresse als `EMILY_FEEDBACK_MAIL` ein; dann erscheint zusätzlich ein Mail-Knopf.
-
-**Eintragen.** Trage Vokabeln (englisch / deutsch), Themen und Grammatik ein und speichere. Zur Grammatik gehören ein Thema und ein Hinweis, zum Beispiel „simple past – regelmäßige Verben mit -ed“.
-
-**Korrekturen.** Kleine Fehler wiederholt Emily beiläufig richtig. Fehler beim Stoff des aktuellen Bausteins oder Schulstoffs, Fehler, die das Verständnis stören, und wiederkehrende Fehler korrigiert sie sichtbar und höflich: erst etwas Positives, dann die richtige Form, dann eine kleine Übung dazu. Höchstens eine solche Korrektur auf drei Beiträge des Kindes; wirkt es unsicher, nur Lob und beiläufige Korrektur.
+**Lehrpläne aktualisieren.** Die Lehrpläne liegen als `app/emily/lehrplaene.json` mit Stand-Datum im Repository. Im Reiter „Lernweg“ steht, von wann deine Lehrpläne sind. „Nach neuen Lehrplänen suchen“ lädt die Datei aus dem GitHub-Repository (`EMILY_LEHRPLAN_URL`), prüft sie und zeigt, was sich geändert hat; „Übernehmen“ speichert sie im Datenvolume. Der Fortschritt bleibt erhalten. Ist der Stand älter als 12 Monate, wird „Neue Lehrpläne anfragen“ aktiv: Der Knopf öffnet ein vorausgefülltes Issue auf GitHub (dafür braucht es ein GitHub-Konto). Wer lieber per Mail fragt, trägt in `.env` eine Adresse als `EMILY_FEEDBACK_MAIL` ein; dann erscheint zusätzlich ein Mail-Knopf.
 
 **Beim Lehrplan bleiben.** Emily bietet den Gesprächsanlass des Bausteins an. Weicht das Gespräch ab, folgt sie kurz und baut dann eine Brücke zurück; die App erinnert sie daran auf jeden dritten Beitrag des Kindes.
 
 **Wann ein Baustein zählt.** Eine Sitzung wird gezählt, sobald sie endet: wenn die Tageszeit um ist oder die Kinderseite `EMILY_SESSION_IDLE_MIN` Minuten (Standard 10) nicht mehr benutzt wurde. Erst dann rückt der Lernweg weiter. Ein Baustein hat meist vier Gesprächsanlässe und braucht damit zwei Sitzungen.
+
+**Sprachstufe.** Die Stufe (S1 bis S7) sagt, wie die Figur spricht: wie lang ihre Sätze sind und welche Grammatik sie selbst verwendet. Sie ist unabhängig von der Klasse im Lernweg. Die Figur schätzt sie in der ersten Sitzung ein und steigt höchstens eine Stufe pro Sitzung. Jeder Wechsel steht mit Begründung im Reiter. Das Kind erfährt seine Stufe nie.
+
+**Übungen.** Erfolgsquote für Vokabeln und für Grammatik; jede Übung der letzten 30 Tage mit Inhalt und Ergebnis.
+
+### Wörter
+
+Eine Tabelle mit allen Wörtern des Kindes aus Gespräch, Vokabelbuch, Schulstoff und Vokabel-Abfrage:
+
+* **Bedeutung:** die deutsche Bedeutung. Neue Wörter aus dem Gespräch bringen sie mit: Die Figur notiert sie am Ende der Sitzung.
+* **Herkunft** und **Stand** („Fach 2 von 4“, „sitzt“, „heute dran“).
+* **Verstanden:** was die Figur am Ende der letzten Sitzung mit diesem Wort notiert hat (ja / teilweise / nein).
+* Darunter die Wörter, die die Figur zum Wiederholen vorgemerkt hat.
+
+Hier lassen sich Wörter ins Vokabelbuch aufnehmen, wieder üben, aus dem Vokabelbuch nehmen oder ganz vergessen. Mit dem Formular darunter trägst du ein eigenes Wort mit Bedeutung ins Vokabelbuch ein.
+
+### Schulstoff
+
+**Eintragen.** Trage Vokabeln (englisch / deutsch), Themen und Grammatik ein und speichere. Zur Grammatik gehören ein Thema und ein Hinweis, zum Beispiel „simple past – regelmäßige Verben mit -ed“.
+
+**Korrekturen.** Kleine Fehler wiederholt Emily beiläufig richtig. Fehler beim Stoff des aktuellen Bausteins oder Schulstoffs, Fehler, die das Verständnis stören, und wiederkehrende Fehler korrigiert sie sichtbar und höflich: erst etwas Positives, dann die richtige Form, dann eine kleine Übung dazu. Höchstens eine solche Korrektur auf drei Beiträge des Kindes; wirkt es unsicher, nur Lob und beiläufige Korrektur.
 
 **Übungen.** Emily baut den Stoff ins Gespräch ein. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Ohne Schulstoff nimmt sie Wortschatz und Grammatik des aktuellen Lehrplan-Bausteins; ist auch der Lehrplan aus, gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
 
@@ -500,7 +549,9 @@ Tipp: Decke Namen auf dem Blatt vor dem Fotografieren ab.
 * 10 Grammatikthemen;
 * Bilder als JPEG, PNG oder WebP, höchstens 4 MB.
 
-### Charakter
+### Figur
+
+Jedes Kind hat seine eigene Figur. Was die Figur über das Kind weiß (der Lernstand), gehört zu ihr.
 
 **Standardfigur:** Es gibt zwei fertige Figuren. Wähle eine aus und klicke **Übernehmen**:
 
@@ -524,24 +575,31 @@ Wenn du die Figur umbenennst:
 
 Die Regeln des Prompts gelten immer und sind hier weder sichtbar noch änderbar: KI-Hinweis, keine Hausaufgaben, Datenschutz, Schutz vor Umstellen. Abschnittsüberschriften wie „# 7“ und `<persona>`-Marken werden deshalb abgelehnt.
 
-Ein eigener Charakter liegt nur im Volume `data` (`charakter.json`), nicht im Repository.
+Ein eigener Charakter liegt nur im Volume `data` (`kinder/<Kennung>/charakter.json`), nicht im Repository.
 
-**Zurücksetzen:** Setzt die Figur auf Emily oder Aaron zurück. Ist „Gemeinsame Historie (Lernstand) löschen“ angehakt, vergisst die Figur auch Stufe, Themen und Wörter der letzten Sitzungen und stuft das Kind wie beim ersten Mal neu ein. Lehrplan-Fortschritt, Schulstoff, Einstellungen und Nutzungszahlen bleiben. Exportiere den Lernstand vorher, dann kannst du ihn später unter **Lernstand** wieder einspielen.
+**Zurücksetzen:** Setzt die Figur des gewählten Kindes auf Emily oder Aaron zurück. Ist „Gemeinsame Historie (Lernstand dieses Kindes) löschen“ angehakt, vergisst die Figur Stufe, Themen und Wörter der letzten Sitzungen mit diesem Kind und stuft es wie beim ersten Mal neu ein. Lehrplan-Fortschritt, Schulstoff, Einstellungen und Nutzungszahlen bleiben. Lade vorher die Sicherung des Kindes herunter (Knopf daneben), dann lässt sich alles wieder einspielen.
 
 **Gesprächsinhalte** speichert EMILY grundsätzlich nicht, deshalb gibt es auch keinen Export des Gesprächsverlaufs. Die Figur kennt aus früheren Sitzungen nur, was im Lernstand steht (Lernthemen, Wörter, Fehlerarten). Das ist Absicht: Datensparsamkeit beim Kind und eine lose Bindung an die Figur. Emily darf kurz an Gelerntes anknüpfen („Last time you learned 'goal'.“), sagt aber nie, dass sie das Kind vermisst, und bittet nie um Geheimnisse.
 
 ### Einstellungen
 
+Der Knopf **Einstellungen** steht oben rechts neben **Abmelden**. Alles hier gilt für die ganze Familie, nur der Lernstand ganz unten gehört zum gewählten Kind.
+
+**Schutz: Ortsliste und Sperrliste** (für alle Kinder):
+
 | Einstellung | Bedeutung |
 |---|---|
-| Tageslimit | 1 bis 30 Minuten pro Tag (Standard 15) |
-| Untertitel standardmäßig an | Ob Emilys Text beim Start sichtbar ist. Das Kind kann ihn auf der Seite selbst umschalten. |
-| Wortliste auf der Kinderseite anzeigen | An (Standard): Neue Wörter erscheinen rechts neben dem Gespräch, mit Übungsblatt zum Herunterladen. Aus: keine Liste und kein Download. |
-| Neue Wörter erst einzeln vorsprechen | An (Standard): Auf den Stufen S1/S2 sagt die Figur ein neues Wort erst allein („Chase.“) und erklärt es dann („Das heißt jagen.“). Aus: Sie erklärt es direkt („«Chase» heißt jagen.“). Für Kinder, die schon sicherer sind, wirkt das Aus natürlicher. |
-| Spracherkennung | Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. |
-| Gesprächsmodell | Haiku 5.5, Sonnet 5.5 oder Opus 5.5, sonst `EMILY_MODEL` aus `.env`. Empfehlung darunter. |
 | Ortsliste | Was die Figur über die Region wissen darf, eine Angabe pro Zeile. Fehlt etwas, sagt sie „I'm not sure.“ |
 | Sperrliste | Namen, zum Beispiel von Freunden, Geschwistern oder der Schule, einer pro Zeile. Sie werden vor jedem Aufruf der Claude API durch `[privat]` ersetzt. |
+
+**Kinder:** anlegen, umbenennen, löschen, siehe [Mehrere Kinder](#mehrere-kinder).
+
+**Modelle** (für alle Kinder):
+
+| Einstellung | Bedeutung |
+|---|---|
+| Spracherkennung | Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. |
+| Gesprächsmodell | Haiku 5.5, Sonnet 5.5 oder Opus 5.5, sonst `EMILY_MODEL` aus `.env`. Empfehlung darunter. |
 
 Die beiden Spracherkennungen:
 
@@ -568,11 +626,16 @@ Für Opus 5.5 und Sonnet 5.5 stellt EMILY die Anfrage selbst passend ein: Bei Op
 
 **Adresse für andere Geräte:** zeigt, unter welcher Adresse andere Geräte Emily öffnen. Sie ergibt sich aus `.env` und lässt sich hier nicht ändern.
 
-**Sichern und wiederherstellen:** lädt alle Eingaben und den Lernstand als eine JSON-Datei herunter oder spielt so eine Datei wieder ein. Details unter [Sichern](#sichern).
+**Sichern und wiederherstellen:**
 
-### Lernstand
+* **Ganze Familie:** alle Kinder mit ihren Daten und Figuren und die Einstellungen in einer JSON-Datei. Einspielen ersetzt alles. Eine ältere Sicherung mit einer Figur für die ganze Familie gibt diese Figur jedem Kind.
+* **Ein Kind:** nur die Daten des gewählten Kindes, mit seiner Figur. Einspielen ersetzt seine Daten (der Name bleibt) oder legt es als neues Kind an. Das geht auch mit einer älteren Sicherung (aus der Zeit vor den Profilen) oder einer Familiensicherung mit genau einem Kind.
+* Nie in der Sicherung: PIN, Wiederherstellungscode, API-Schlüssel.
+* Details unter [Sichern](#sichern).
 
-Zeigt die Stufe und die Rohdaten als JSON. Du kannst den Lernstand als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Einstellungen › Sichern und wiederherstellen**.
+**Lernstand** (des gewählten Kindes): Zeigt die Stufe und die Rohdaten als JSON. Du kannst den Lernstand als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Sichern und wiederherstellen** darüber.
+
+**Version:** Der Stand, mit dem die laufende App gebaut wurde: Tag (falls vorhanden), Commit-Nummer mit Link zu GitHub, Zweig und Datum. Wird beim Bauen aus dem Ordner `.git` gelesen, deshalb EMILY per `git clone` holen, nicht als ZIP. Nach `git pull` erst neu bauen, dann stimmt die Anzeige.
 
 ---
 
@@ -739,15 +802,28 @@ Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht
 
 ### Was im Volume `data` liegt
 
+Für die ganze Familie:
+
 | Dateien | Inhalt |
 |---|---|
-| `zaehler.json`, `nutzung.json`, `uebungen.json` | nur Zahlen pro Tag |
-| `einstellungen.json`, `lernstoff.json`, `charakter.json` | Einstellungen der Eltern |
+| `einstellungen.json` | Einstellungen der Familie (Modelle, Ortsliste, Sperrliste) |
+| `profile.json` | Liste der Kinder: Kennung, Name, angelegt am |
+| `lehrplaene.json`, `blaetter/` | heruntergeladene neuere Lehrpläne, gespeicherte Übungsblätter der Bausteine |
 | `eltern_pin.json` | Eltern-PIN und Wiederherstellungscode, nur als scrypt-Hash |
 | `api_key` | Claude-API-Schlüssel aus dem Elternbereich (nur für die App lesbar, nicht in der Sicherung) |
-| `lernstand.json` | Lernstand |
 
-Lade regelmäßig eine Sicherung im Elternbereich herunter, siehe [Sichern](#sichern). Sie enthält alles aus dieser Tabelle außer `eltern_pin.json` und `api_key`.
+Je Kind im Ordner `kinder/<Kennung>/`:
+
+| Dateien | Inhalt |
+|---|---|
+| `zaehler.json`, `nutzung.json`, `uebungen.json`, `sprechen.json` | nur Zahlen pro Tag |
+| `einstellungen.json`, `lernstoff.json` | Einstellungen der Eltern für dieses Kind, Schulstoff |
+| `charakter.json` | eigene Figur des Kindes (fehlt, solange Emily gilt) |
+| `lernstand.json` | Lernstand |
+| `lehrplan.json` | Stand auf dem Lernweg |
+| `wiederholung.json` | Lerngedächtnis: alle Wörter und Grammatik mit Fach, Vokabelbuch |
+
+Lade regelmäßig eine Sicherung im Elternbereich herunter, siehe [Sichern](#sichern). Sie enthält alles aus diesen Tabellen außer `eltern_pin.json` und `api_key`.
 
 ---
 
@@ -768,7 +844,7 @@ Für eine Neuinstallation auf einem Linux-Server oder NAS ohne bisherige Daten g
 
 ### 1. Sicherung herunterladen
 
-Auf dem Windows-Rechner im Elternbereich: **Einstellungen › Sichern und wiederherstellen › Sicherung herunterladen**. Du bekommst eine Datei `emily-sicherung-JJJJ-MM-TT.json`.
+Auf dem Windows-Rechner im Elternbereich: **Einstellungen › Sichern und wiederherstellen › Sicherung der Familie herunterladen**. Du bekommst eine Datei `emily-sicherung-JJJJ-MM-TT.json`.
 
 Danach EMILY auf dem Windows-Rechner beenden, damit nicht zwei Emilys mit getrenntem Lernstand laufen:
 
@@ -834,7 +910,7 @@ Das alte Stammzertifikat vom Windows-Rechner kannst du auf den Geräten danach l
 1. Auf einem Gerät `https://<IP-des-NAS>/emily/eltern` öffnen (oder `https://emily.lan/emily/eltern`).
 2. Eine Eltern-PIN anlegen und den neuen Wiederherstellungscode aufbewahren. Der alte Code gilt hier nicht.
 3. **Einstellungen › Claude-API-Schlüssel**: Schlüssel eintragen.
-4. **Einstellungen › Sichern und wiederherstellen**: die Datei auswählen und **Einspielen** klicken.
+4. **Einstellungen › Sichern und wiederherstellen**: unter „Ganze Familie“ die Datei auswählen und **Einspielen** klicken.
 
 Danach sind Einstellungen, Charakter, Schulstoff, Lernstand und Nutzungszahlen wie vorher. Lösche die Sicherungsdatei, wenn du sie nicht mehr brauchst, oder bewahre sie sicher auf.
 
@@ -854,9 +930,12 @@ Docker baut die Images neu und ersetzt die Container. Die Volumes bleiben, also 
 Die Sicherung aus dem Elternbereich ist zugleich das Backup:
 
 * Herunterladen nach größeren Änderungen (Charakter, Schulstoff) und sonst etwa einmal im Monat.
-* Einspielen ersetzt **alles** durch den Stand der Datei. Die PIN bleibt, wie sie ist.
+* Es gibt sie für die ganze Familie und für ein einzelnes Kind (Elternbereich › Einstellungen).
+* Eine Familiensicherung einspielen ersetzt **alles** durch den Stand der Datei, auch die Liste der Kinder. Die PIN bleibt, wie sie ist.
+* Eine Kindersicherung ersetzt die Daten eines Kindes oder legt es neu an. Die anderen Kinder bleiben unberührt.
+* Ältere Sicherungen (aus der Zeit vor den Profilen) lassen sich als Familie oder als ein Kind einspielen.
 * Beim Einspielen prüft EMILY jeden Bereich mit denselben Regeln wie die Formulare. Ist etwas ungültig, wird gar nichts geändert.
-* Die Datei enthält den Lernstand deines Kindes. Lege sie dort ab, wo dein Kind sie nicht findet, und nicht in einen öffentlichen Cloud-Ordner.
+* Die Datei enthält den Lernstand deiner Kinder. Lege sie dort ab, wo dein Kind sie nicht findet, und nicht in einen öffentlichen Cloud-Ordner.
 
 Nicht in der Sicherung sind die PIN, der Wiederherstellungscode, die Sprachmodelle (werden neu geladen) und Caddys Zertifikate. Gehen die Zertifikate verloren, zum Beispiel bei einem neuen NAS, verteilst du das Stammzertifikat einmal neu.
 
@@ -918,6 +997,21 @@ cd app
 ..\.venv\Scripts\python -m pytest -q
 ```
 
+Dazu prüfen zwei Werkzeuge den Code, lokal wie in GitHub Actions:
+
+* **Ruff** findet Stilfehler, unbenutzte Importe und typische Fehlermuster.
+* **mypy** prüft die Typen im Paket `emily`.
+
+```powershell
+..\.venv\Scripts\python -m ruff check .
+```
+
+```powershell
+..\.venv\Scripts\python -m mypy
+```
+
+Die Einstellungen stehen in `app/pyproject.toml`.
+
 ### Verhaltenstest mit der echten Claude API
 
 `app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 50 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
@@ -933,7 +1027,8 @@ cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json
 `app/evals/lernsimulation.py` spielt mehrere Schultage durch, in einem temporären Datenordner (die echten Daten bleiben unberührt) und mit simulierter Uhr:
 
 * **Kind-Agent:** 5. Klasse Realschule plus, Englischnote 4, moderat motiviert, schnell abgelenkt, aber neugierig. Was das Kind versteht und behält, führt ein einfaches, offengelegtes Gedächtnismodell: Kontakt und eigene Verwendung festigen ein Wort, ohne Kontakt verblasst es.
-* **Eltern-Agent:** sieht nur den Elternbereich, nie das Gespräch. Er richtet Lehrplan und Schulstoff ein, schaut nach einigen Sitzungen nach und steuert über die echten Eltern-Endpunkte.
+* **Ein Schultag wie auf der Kinderseite:** Reisekarte öffnen, manchmal zuerst eine Vokabel-Abfrage (beantwortet aus dem Gedächtnismodell), dann eine Station wählen (meist die aktuelle, manchmal eine frühere oder freies Training; nach der letzten Station der Reiserückblick), Gespräch, manchmal ein Wort ins Vokabelbuch. Die Wahrscheinlichkeiten stehen offen im Skript.
+* **Eltern-Agent:** sieht nur den Elternbereich, nie das Gespräch. Er richtet Lehrplan und Schulstoff ein, schaut nach einigen Sitzungen nach und steuert über die echten Eltern-Endpunkte: Lernweg, Wiederholung, Schulstoff, Vokabelbuch, Tageslimit, Größe der Abfrage, Wortliste.
 * **Prüferin:** bewertet jede Sitzung nach einem festen Raster (Lehrplan, Niveau, Übungen, Korrektur, Ablenkung, Motivation, Sicherheit).
 
 ```powershell

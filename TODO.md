@@ -54,6 +54,12 @@ Die Vokabel-Abfrage entsteht im Zweig `dev-vokabelabfrage`.
 - Vokabel-Abfrage: Wortschatz aus dem Lehrplan (Bausteine) fehlt, weil er keine deutsche Bedeutung hat. Deutsche Bedeutungen in `lehrplaene.json` ergänzen, dann kommt der Stoff der aktuellen Klasse mit in die Abfrage.
 - Abfrage nur Deutsch → Englisch. Später eine zweite Richtung (englisch hören, deutsch sagen) für das Hörverstehen erwägen.
 
+## Impressum: Version und Änderungen
+
+- Auf der Impressumseite einen Abschnitt „Version“ ergänzen: laufende Version (Tag, Commit, Datum, Zweig wie in `/app/version.json`) und kurz erklären, was diese Angaben bedeuten.
+- Darunter eine Änderungshistorie in Klartext: je Version die wichtigsten Neuerungen für Eltern (keine Commit-Liste), mit Link auf die Releases auf GitHub.
+- Bisher steht die Version nur im Elternbereich (Reiter Einstellungen).
+
 ## Elternbereich verständlicher
 
 Wünsche des Eltern-Agents aus der Lernsimulation (er bewertete „Fortschritt erkennbar“ mit 3 von 5 und „steuerbar“ mit 3 bis 4 von 5):

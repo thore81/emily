@@ -80,7 +80,7 @@ def test_no_words_no_round(env):
 
 def test_a_round_with_german_voice_and_the_figures_answer(env):
     client, fake, app = env
-    app.state.vokabelbuch.aufnehmen("dog", "Hund")
+    app.state.wiederholung.buch_aufnehmen("dog", "Hund")
     app.state.lernstoff.save({"vokabeln": [{"en": "cat", "de": "Katze"}], "themen": [], "grammatik": []})
     d = _start(client)
     assert d["anzahl"] == 2 * abfrage.PRO_WORT and d["einleitung"] == abfrage.EINLEITUNG
@@ -100,46 +100,53 @@ def test_a_round_with_german_voice_and_the_figures_answer(env):
     assert all(not s["fertig"] for s in schritte[:-1])
     assert client.post("/api/abfrage/text", params={"id": d["id"]}, json={"text": "dog"}).status_code == 404
     assert not fake.calls  # Claude is not asked
-    assert app.state.vokabelbuch.liste()["ueben"][0]["tage"] == 0  # the Vokabelbuch keeps its own rule
+    w = {x["en"]: x for x in app.state.wiederholung.woerter()}
+    assert w["dog"]["box"] == 2 and w["cat"]["box"] == 2 and w["dog"]["richtig"] == 1  # first answers count
+    assert w["cat"]["de"] == "Katze"  # Schulstoff words enter the one memory with their meaning
 
 
-def test_learned_after_three_right_answers_in_different_rounds(env):
+def test_a_word_sits_after_right_answers_on_three_days_not_three_rounds(env, monkeypatch):
+    import emily.store as store_mod
+    from datetime import date, timedelta
+    tag = {"d": date(2026, 12, 7)}
+    monkeypatch.setattr(store_mod, "today", lambda tz: tag["d"])
     client, _, app = env
-    app.state.vokabelbuch.aufnehmen("dog", "Hund")
-    for runde_nr in range(3):
+    app.state.wiederholung.buch_aufnehmen("dog", "Hund")
+
+    def runde():
         d = _start(client)
         frage = d["frage"]
-        while frage:  # one word: it comes 3 times per round, but counts once
-            s = _antwort(client, d, "dog")
-            frage = s["frage"]
-        stand = {w["en"]: w for w in app.state.abfrage.liste()}["dog"]
-        assert stand["richtig"] == runde_nr + 1
-        assert stand["gelernt"] == (runde_nr == 2)
-    eltern(client)
-    d = client.get("/api/eltern/abfrage").json()
-    assert d["woerter"][0]["gelernt"] and d["gelernt_ab"] == abfrage.GELERNT
-    d = client.post("/api/eltern/abfrage/zuruecksetzen", json={"en": "dog"}).json()
-    assert d["woerter"] == [] and app.state.abfrage.gelernt() == set()
+        while frage:  # one word: it comes 3 times per round, only the first answer counts
+            frage = _antwort(client, d, "dog")["frage"]
+        return {w["en"]: w for w in app.state.wiederholung.woerter()}["dog"]
+
+    for _ in range(3):  # three rounds on one day: one step only
+        stand = runde()
+    assert stand["box"] == 2 and stand["richtig"] == 3 and not stand["sitzt"]
+    for _ in range(2):
+        tag["d"] += timedelta(days=5)
+        stand = runde()
+    assert stand["sitzt"] and "dog" in app.state.wiederholung.sitzt()
 
 
 def test_wrong_and_dont_know_answers_name_the_word(env):
     client, _, app = env
-    app.state.vokabelbuch.aufnehmen("dog", "Hund")
-    app.state.vokabelbuch.aufnehmen("cat", "Katze")
+    app.state.wiederholung.buch_aufnehmen("dog", "Hund")
+    app.state.wiederholung.buch_aufnehmen("cat", "Katze")
     d = _start(client)
     s = _antwort(client, d, "banana")
     assert s["ergebnis"] == "falsch" and s["en"] in s["satz"].lower() and s["gehoert"] == "banana"
     s = client.post("/api/abfrage/text", params={"id": d["id"]}, json={"weiss_nicht": True}).json()
     assert s["ergebnis"] == "weiss_nicht" and s["en"] in s["satz"].lower() and s["gehoert"] == ""
-    assert all(w["falsch"] == 1 and not w["gelernt"] for w in app.state.abfrage.liste())
+    assert all(w["falsch"] == 1 and w["box"] == 1 for w in app.state.wiederholung.woerter())
     r = client.post("/api/abfrage/text", params={"id": d["id"]}, json={"text": " "})
     assert r.status_code == 422
 
 
 def test_spoken_answer_english_with_all_words_of_the_round_as_hint(env):
     client, _, app = env
-    app.state.vokabelbuch.aufnehmen("dog", "Hund")
-    app.state.vokabelbuch.aufnehmen("cat", "Katze")
+    app.state.wiederholung.buch_aufnehmen("dog", "Hund")
+    app.state.wiederholung.buch_aufnehmen("cat", "Katze")
     d = _start(client)
     ziel = "dog" if d["frage"]["de"] == "Hund" else "cat"
     app.state.speech.transcript = f"{ziel.capitalize()}."
@@ -165,7 +172,7 @@ def test_parents_set_the_number_of_questions(env):
 
 def test_time_counts_and_the_limit_ends_the_quiz(env):
     client, _, app = env
-    app.state.vokabelbuch.aufnehmen("dog", "Hund")
+    app.state.wiederholung.buch_aufnehmen("dog", "Hund")
     d = _start(client)
     app.state.abfragen[d["id"]].last_tick -= 20
     _antwort(client, d, "dog")
@@ -178,22 +185,10 @@ def test_time_counts_and_the_limit_ends_the_quiz(env):
 
 def test_speech_only_of_the_round(env):
     client, _, app = env
-    app.state.vokabelbuch.aufnehmen("dog", "Hund")
+    app.state.wiederholung.buch_aufnehmen("dog", "Hund")
     d = _start(client)
     assert client.get("/api/abfrage/ton", params={"id": d["id"], "was": "antwort"}).status_code == 404  # none yet
     assert client.get("/api/abfrage/ton", params={"id": d["id"], "was": "etwas"}).status_code == 404
     assert client.get("/api/abfrage/ton", params={"id": "x", "was": "frage"}).status_code == 404
     client.get("/api/abfrage/ton", params={"id": d["id"], "was": "einleitung"})
     assert app.state.speech.spoken[-1] == ("de", abfrage.EINLEITUNG)
-
-
-def test_backup_carries_the_quiz(env):
-    client, _, app = env
-    app.state.abfrage.ergebnis("dog", "Hund", True, abfrage.GELERNT)
-    eltern(client)
-    data = client.get("/api/eltern/sicherung").json()
-    assert data["abfrage"]["dog"]["richtig"] == 1
-    app.state.abfrage.zuruecksetzen("dog")
-    r = client.post("/api/eltern/sicherung", json=data)
-    assert r.status_code == 200, r.text
-    assert app.state.abfrage.liste()[0]["richtig"] == 1

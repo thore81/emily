@@ -23,9 +23,11 @@ def test_leitner_boxes_and_intervals(tmp_path, monkeypatch):
     assert w.faellig()[0]["inhalt"] == "aunt"
     w.ergebnis("vokabel", "aunt", "richtig")
     assert w.all()["vokabel|aunt"]["faellig"] == "2026-12-13"  # box 3: 4 days
-    w.ergebnis("vokabel", "Aunt ", "falsch")  # same item, back to box 1, due again today
+    w.ergebnis("vokabel", "aunt", "richtig")  # the same day: no second step
+    assert w.all()["vokabel|aunt"]["box"] == 3
+    w.ergebnis("vokabel", "Aunt ", "falsch")  # same item, one box back, due again today
     e = w.all()["vokabel|aunt"]
-    assert e["box"] == 1 and e["faellig"] == "2026-12-09" and e["falsch"] == 1
+    assert e["box"] == 2 and e["faellig"] == "2026-12-09" and e["falsch"] == 1
     w.neu("grammatik", "have got / has got")
     assert [x["inhalt"] for x in w.faellig()] == ["aunt"]  # new item: due tomorrow
     tag["d"] += timedelta(days=1)

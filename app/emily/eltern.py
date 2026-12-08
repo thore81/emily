@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from .config import Settings
-from . import abfrage as abfrage_mod
+from . import store as store_mod
 from . import llm as llm_mod
 from .llm import LLMError
 from .pin import hash_pin, new_recovery_code, normalize_code, verify_pin
@@ -568,48 +568,55 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             return JSONResponse({"fehler": str(e)}, status_code=422)
         return {"ok": True, **_lehrplan_antwort()}
 
-    @app.get("/api/eltern/vokabelbuch")
-    async def vokabelbuch(request: Request):
-        if not authorised(request):
-            return denied()
-        return app.state.vokabelbuch.liste()
+    def _woerter_antwort() -> dict:
+        """All words of the learning memory; Schulstoff words not practised yet are listed too."""
+        gd = app.state.wiederholung
+        woerter = gd.woerter()
+        bekannt = {w["en"].lower() for w in woerter}
+        schulstoff = {v["en"].lower() for v in app.state.lernstoff.get().get("vokabeln", [])}
+        for w in woerter:
+            w["schulstoff"] = w["en"].lower() in schulstoff
+        noch_nicht = [{"en": v["en"], "de": v.get("de", ""), "box": 0, "sitzt": False, "buch": False,
+                       "richtig": 0, "falsch": 0, "faellig": False, "zuletzt": None, "schulstoff": True}
+                      for v in app.state.lernstoff.get().get("vokabeln", []) if v["en"].lower() not in bekannt]
+        return {"woerter": woerter + noch_nicht, "sitzt_ab": store_mod.SITZT_AB}
 
-    @app.post("/api/eltern/vokabelbuch/aufnehmen")
-    async def vokabelbuch_aufnehmen(body: VokabelElternIn, request: Request):
-        """Add a word, or put a secure word back on the list."""
+    @app.get("/api/eltern/woerter")
+    async def woerter(request: Request):
+        """One table of words: Vokabelbuch, Schulstoff, exercises and the Vokabel-Abfrage share one state."""
         if not authorised(request):
             return denied()
-        vb = app.state.vokabelbuch
-        if not vb.wieder(body.en):
-            sperre = app.state.config.get().get("sperrliste") or []
-            en, de = filter_text(body.en, sperre), filter_text(body.de, sperre)
-            if not de.strip() or "[privat]" in en or "[privat]" in de or not vb.aufnehmen(en, de):
-                return JSONResponse({"fehler": "Bitte das englische Wort und die deutsche Bedeutung eingeben."},
-                                    status_code=422)
-        return vb.liste()
+        return _woerter_antwort()
 
-    @app.post("/api/eltern/vokabelbuch/entfernen")
-    async def vokabelbuch_entfernen(body: VokabelElternIn, request: Request):
-        """Parents may take any word off the list."""
+    @app.post("/api/eltern/woerter/aufnehmen")
+    async def woerter_aufnehmen(body: VokabelElternIn, request: Request):
+        """Put a word in the child's Vokabelbuch: a new one (with meaning), a known one (its state stays), or a
+        word that sits (practised again from the start)."""
         if not authorised(request):
             return denied()
-        app.state.vokabelbuch.entfernen(body.en, eltern=True)
-        return app.state.vokabelbuch.liste()
+        gd = app.state.wiederholung
+        sperre = app.state.config.get().get("sperrliste") or []
+        en, de = filter_text(body.en, sperre), filter_text(body.de or gd.bedeutung(body.en), sperre)
+        if not de.strip() or "[privat]" in en or "[privat]" in de or not gd.buch_aufnehmen(en, de):
+            return JSONResponse({"fehler": "Bitte das englische Wort und die deutsche Bedeutung eingeben."},
+                                status_code=422)
+        return _woerter_antwort()
 
-    @app.get("/api/eltern/abfrage")
-    async def abfrage(request: Request):
-        """Vokabel-Abfrage: every word asked so far, with right and wrong answers and whether it is learned."""
+    @app.post("/api/eltern/woerter/aus-dem-buch")
+    async def woerter_aus_dem_buch(body: VokabelElternIn, request: Request):
+        """Take a word out of the Vokabelbuch; its state stays in the memory."""
         if not authorised(request):
             return denied()
-        return {"woerter": app.state.abfrage.liste(), "gelernt_ab": abfrage_mod.GELERNT}
+        app.state.wiederholung.buch_entfernen(body.en, eltern=True)
+        return _woerter_antwort()
 
-    @app.post("/api/eltern/abfrage/zuruecksetzen")
-    async def abfrage_zuruecksetzen(body: VokabelElternIn, request: Request):
-        """Start a word afresh in the Vokabel-Abfrage (it counts as not learned again)."""
+    @app.post("/api/eltern/woerter/vergessen")
+    async def woerter_vergessen(body: VokabelElternIn, request: Request):
+        """Remove a word from the memory completely (it starts afresh if it comes again)."""
         if not authorised(request):
             return denied()
-        app.state.abfrage.zuruecksetzen(body.en)
-        return {"woerter": app.state.abfrage.liste(), "gelernt_ab": abfrage_mod.GELERNT}
+        app.state.wiederholung.vergessen("vokabel", body.en)
+        return _woerter_antwort()
 
     @app.get("/api/eltern/lehrplan/blatt")
     async def lehrplan_blatt(request: Request, klasse: int, baustein: int, neu: int = 0):
@@ -819,9 +826,7 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
             "zaehler": app.state.counters.all(),
             "uebungen": app.state.uebungen.all(),
             "sprechen": app.state.sprechen.all(),
-            "wiederholung": app.state.wiederholung.all(),
-            "vokabelbuch": app.state.vokabelbuch.all(),
-            "abfrage": app.state.abfrage.all(),
+            "wiederholung": app.state.wiederholung.all(),  # all words and grammar, Vokabelbuch included
         }
         log.info("sicherung exportiert")
         return Response(
@@ -855,9 +860,8 @@ def register_eltern(app: FastAPI, s: Settings, *, set_child_cookie, usage_today,
         app.state.counters.replace(werte["zaehler"])
         app.state.uebungen.replace(werte["uebungen"])
         app.state.sprechen.replace(werte["sprechen"])  # older backups: empty
-        app.state.wiederholung.replace(werte["wiederholung"])
-        app.state.vokabelbuch.replace(werte["vokabelbuch"])  # older backups: empty
-        app.state.abfrage.replace(werte["abfrage"])  # older backups: empty
+        # older backups bring the Vokabelbuch and the Vokabel-Abfrage separately: merged into the memory
+        app.state.wiederholung.replace(werte["wiederholung"], werte["vokabelbuch"], werte["abfrage"])
         app.state.sessions.drop_all()  # running conversations use the old character and settings
         log.info("sicherung importiert")
         return {"ok": True, "name": werte["charakter"]["name"],

@@ -56,8 +56,13 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * **Wort antippen:** Englische Wörter in Emilys Sprechblasen (in deutschen Sätzen die «markierten») lassen sich antippen. Sie sehen aus wie normaler Text und leuchten beim Antippen kurz auf; unter der ersten Antwort steht einmalig ein Hinweis, der nach dem ersten Tipp in diesem Browser verschwindet. Ein Tipp schickt „Was heißt «wort»?“ als normale Nachricht: Emily erklärt das Wort, und es landet in der Wortliste und damit im Übungsblatt. Jeder Tipp ist eine Nachricht an Claude und zählt zur Tageszeit; solange Emily antwortet, ist Antippen gesperrt.
 * **Mein Vokabelbuch:** Jedes Wort, nach dem das Kind fragt, kommt zusätzlich in sein Vokabelbuch. Mit „+“ in der Wortliste kann es auch andere Wörter aufnehmen.
   * Die Wörter kommen öfter dran als andere: bei Wortübungen zuerst, höchstens drei pro Einheit und jedes Wort höchstens einmal am Tag. Emily benutzt sie auch ab und zu im Gespräch.
-  * Ein Wort sitzt, wenn es an drei verschiedenen Tagen richtig war und auch beim letzten Mal. Ein Fehler setzt nichts zurück. Dann darf das Kind es von der Liste nehmen oder wieder üben.
-  * Das Kind sieht das Vokabelbuch auf der Reisekarte, die Eltern im Bericht. Es wird lokal gespeichert und ist Teil der Sicherung.
+  * Ein Wort sitzt, wenn es an drei verschiedenen Tagen richtig war (siehe Lerngedächtnis). Dann darf das Kind es von der Liste nehmen oder wieder üben.
+  * Das Kind sieht das Vokabelbuch auf der Reisekarte, die Eltern im Bericht unter „Wörter“. Es wird lokal gespeichert und ist Teil der Sicherung.
+* **Ein Lerngedächtnis:** Jedes Wort und jede Grammatik hat genau einen Stand, egal wo geübt wurde (Gespräch, Vokabelbuch, Vokabel-Abfrage).
+  * Lernkartei mit fünf Fächern, wieder dran nach 1, 2, 4, 8 und 16 Tagen.
+  * Richtig: ein Fach weiter, höchstens eines pro Tag. Falsch: ein Fach zurück und noch heute wieder dran.
+  * Ab Fach 4 sitzt ein Wort, also nach richtigen Antworten an drei verschiedenen Tagen.
+  * Ältere Daten (`vokabelbuch.json`, `abfrage.json`) übernimmt die App beim ersten Start von selbst; die alten Dateien bleiben als `*.alt.json` liegen. Ältere Sicherungen lassen sich weiter einspielen.
   * **Anhören und nachsprechen:** Mit 🔊 spricht die englische Stimme ein Wort vor, beliebig oft (auch in der Wortliste neben dem Gespräch). Mit 🎤 hält das Kind die Taste gedrückt und sagt das Wort. Nur die lokale Spracherkennung hört zu, Claude wird nicht gefragt. Es kommt ein fester Satz zurück („Klingt gut!“ oder „Hör noch einmal hin …“), ohne Punkte; der Stand des Wortes ändert sich nicht.
   * Die Spracherkennung prüft, ob das Wort erkannt wurde, nicht wie sauber es klingt. Sie bekommt das Wort als Hinweis. Ein Buchstabe daneben geht bei Wörtern ab vier Buchstaben durch („color“ für „colour“), ein anderes Wort nicht („Tuesday“ für „Thursday“). Kürzere Wörter müssen genau stimmen, weil ein Buchstabe dort oft ein anderes Wort ergibt (cat, cut, hat). Dieselbe Regel gilt in der Vokabel-Abfrage.
 * **Vokabel-Abfrage:** Im aufgeklappten Vokabelbuch auf der Reisekarte startet das Kind eine Abfrage-Runde. Die deutsche Stimme sagt ein Wort, das Kind hält die Taste gedrückt und sagt es auf Englisch (oder schreibt es).
@@ -65,7 +70,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Die Figur antwortet auf Englisch mit dem Wort: Lob, wenn es stimmt („Great! Dog.“), „Almost!“, wenn bei Wörtern ab vier Buchstaben einer abweicht, sonst das richtige Wort („Good try! The word is dog.“). „Weiß ich nicht“ geht auch.
   * Ein Wort, das nicht geklappt hat, kommt in derselben Runde ein paar Wörter später noch einmal.
   * Eine Runde hat 20 Wörter, einstellbar im Elternbereich (5 bis 50). Bei wenigen Wörtern ist sie kürzer: Jedes Wort kommt höchstens dreimal. Danach geht es mit „Noch eine Runde“ beliebig oft weiter.
-  * Ein Wort gilt als gelernt, wenn es in drei verschiedenen Runden richtig war. Gelernte Wörter kommen seltener, aber weiter ab und zu. Das Kind sieht keine Zähler.
+  * Die erste Antwort zu jedem Wort einer Runde zählt im Lerngedächtnis („Almost!“ wie halb richtig). Wörter, die sitzen, kommen seltener, aber weiter ab und zu. Das Kind sieht keine Zähler.
   * Nur die lokale Spracherkennung hört zu (Englisch, mit allen Wörtern der Runde als Hinweis, nicht nur dem richtigen). Claude wird nicht gefragt. Die Zeit zählt zum Tageslimit.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
@@ -420,7 +425,7 @@ Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der 
 | Ausnahme heute | Das Zeitlimit gilt heute nicht. Ab morgen gilt es automatisch wieder. |
 | Demo-Modus öffnen | Öffnet die Kinderseite zum Ausprobieren. Es gibt kein Zeitlimit, nichts wird gezählt oder gespeichert. Mit „Demo beenden“ geht es zurück. |
 | Letzte 30 Tage | Nur Zahlen pro Tag (Details darunter) |
-| Wiederholen | Wie viele Wörter und Grammatikthemen im Wiederholungsspeicher sind, wie viele davon gefestigt (mehrmals hintereinander richtig) und heute fällig sind, und was noch Übung braucht. Siehe Seite „Didaktik“ (`/emily/didaktik`), Abschnitt 2. |
+| Wiederholen | Wie viele Wörter und Grammatikthemen im Wiederholungsspeicher sind, wie viele davon sitzen (Fach 4 oder 5) und heute fällig sind, und was noch Übung braucht. Siehe Seite „Didaktik“ (`/emily/didaktik`), Abschnitt 2. |
 | Version | Der Stand, mit dem die laufende App gebaut wurde: Tag (falls vorhanden), Commit-Nummer mit Link zu GitHub, Zweig und Datum. Wird beim Bauen aus dem Ordner `.git` gelesen, deshalb EMILY per `git clone` holen, nicht als ZIP. Nach `git pull` erst neu bauen, dann stimmt die Anzeige. |
 
 Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
@@ -447,8 +452,7 @@ Der Bericht wertet den Lernstand der letzten 30 Tage aus:
 * **Stufe:** die aktuelle Stufe und jeder Stufenwechsel mit Begründung.
 * **Übungen:** Erfolgsquote für Vokabeln und für Grammatik; jede Übung mit Inhalt und Ergebnis.
 * **Neue Wörter:** ob das Kind sie verstanden hat (ja / teilweise / nein), wie oft sie vorkamen und wann zuletzt. Dazu die Wörter, die zum Wiederholen vorgemerkt sind.
-* **Vokabelbuch:** die Wörter, nach denen das Kind gefragt hat, mit Stand („an 2 von 3 Tagen richtig“ oder „sitzt“). Hier lassen sich Wörter hinzufügen, wieder zum Üben setzen und entfernen.
-* **Vokabel-Abfrage:** jedes abgefragte Wort mit Stand („2 von 3 richtig“ oder „gelernt“) und wie oft es nicht gewusst wurde. Mit „neu beginnen“ zählt ein Wort wieder als nicht gelernt.
+* **Wörter:** eine Tabelle mit allen Wörtern aus Gespräch, Vokabelbuch, Schulstoff und Vokabel-Abfrage, mit Herkunft und einem Stand („Fach 2 von 4“, „sitzt“, „heute dran“). Hier lassen sich Wörter ins Vokabelbuch aufnehmen, wieder üben, aus dem Vokabelbuch nehmen oder ganz vergessen.
 * **Hier braucht das Kind Hilfe:** sprachliche Bereiche (zum Beispiel „simple past“) und wiederkehrende Fehler.
 * **Sitzungen:** Dauer, Themen, Verständnis, Antwortlänge, Anteil Deutsch, Selbstkorrektur.
 

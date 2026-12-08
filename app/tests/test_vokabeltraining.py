@@ -23,7 +23,7 @@ def test_saying_and_quiz_judge_alike():
 
 def test_listen_only_to_words_of_the_vokabelbuch(env):
     client, fake, app = env
-    app.state.vokabelbuch.aufnehmen("yesterday", "gestern")
+    app.state.wiederholung.buch_aufnehmen("yesterday", "gestern")
     r = client.get("/api/vokabel/ton", params={"en": "Yesterday"})
     assert r.status_code == 200 and r.headers["content-type"] == "audio/wav"
     assert app.state.speech.spoken[-1] == ("en", "yesterday")
@@ -33,8 +33,8 @@ def test_listen_only_to_words_of_the_vokabelbuch(env):
 
 def test_say_a_word_gets_a_friendly_fixed_sentence(env):
     client, fake, app = env
-    app.state.vokabelbuch.aufnehmen("yesterday", "gestern")
-    vorher = app.state.vokabelbuch.liste()
+    app.state.wiederholung.buch_aufnehmen("yesterday", "gestern")
+    vorher = app.state.wiederholung.buch()
     app.state.speech.transcript = "Yesterday."
     r = client.post("/api/vokabel/sprechen", params={"en": "yesterday"}, content=b"x", headers=WEBM)
     assert r.status_code == 200 and r.json()["gut"] and r.json()["satz"] == GUT
@@ -43,7 +43,7 @@ def test_say_a_word_gets_a_friendly_fixed_sentence(env):
     app.state.speech.transcript = "Yes, the day."
     d = client.post("/api/vokabel/sprechen", params={"en": "yesterday"}, content=b"x", headers=WEBM).json()
     assert not d["gut"] and d["satz"] == NOCHMAL and d["gehoert"] == "Yes, the day."
-    assert app.state.vokabelbuch.liste() == vorher  # no points, the word's progress does not change
+    assert app.state.wiederholung.buch() == vorher  # no points, the word's progress does not change
     assert not fake.calls  # Claude is not asked
 
 

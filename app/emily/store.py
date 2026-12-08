@@ -415,66 +415,96 @@ class MaterialStore:
 # gap. Retrieval at growing intervals is one of the best-proven learning methods (testing and spacing effect).
 WIEDERHOL_ABSTAND = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}  # box -> days until due again
 WIEDERHOL_MAX = 400
+SITZT_AB = 4  # a word sits from this box on: right on three different days (one box up per day)
 
 
 class WiederholStore:
-    """Words and grammar topics to practise again, with Leitner box and due date (wiederholung.json).
+    """The learning memory (wiederholung.json): every word and grammar topic with its Leitner box and due date.
 
-    Items come from exercises the app asked for (Lehrplan, Schulstoff, earlier items) and from new words in the
-    Lernstand, never from free chat text. {"vokabel|aunt": {"art", "inhalt", "box", "faellig", "richtig", "falsch",
-    "zuletzt"}}.
+    One memory for all ways of practising: exercises in the conversation, the Vokabelbuch and the
+    Vokabel-Abfrage all report here, so a word has one state everywhere. Rules:
+    * right: one box up, at most once a day (spacing: a word sits only after different days);
+    * partly right: stays, due tomorrow;
+    * wrong: one box down (a mistake costs a step, not everything) and due again today.
+    A word sits from box SITZT_AB. Words carry their German meaning when known ("de"). "buch" marks the
+    child's Vokabelbuch (words it asked about, or put there by the parents): they come up more often.
+    Items come from exercises, the Vokabelbuch and new words of the Lernstand, never from free chat text.
+    {"vokabel|aunt": {"art", "inhalt", "box", "faellig", "richtig", "falsch", "zuletzt", "hoch_am", "de",
+    "buch", "seit"}}.
     """
 
     def __init__(self, data_dir: Path, tz: ZoneInfo):
         self.path = data_dir / "wiederholung.json"
         self.tz = tz
+        self.data_dir = data_dir
+        _uebernimm_alte_wortlisten(self)
 
     @staticmethod
     def _key(art: str, inhalt: str) -> str:
-        return f"{art}|{' '.join(inhalt.lower().split())}"
+        return f"{art}|{' '.join(str(inhalt).lower().split())}"
+
+    def _heute(self) -> date:
+        return today(self.tz)
 
     def _data(self) -> dict:
         data = _read(self.path, {})
         return data if isinstance(data, dict) else {}
 
     def _save(self, data: dict) -> None:
-        if len(data) > WIEDERHOL_MAX:  # forget the oldest well-known items first
-            alt = sorted(data, key=lambda k: (-data[k]["box"], data[k].get("zuletzt") or ""))
+        if len(data) > WIEDERHOL_MAX:  # forget the best-known items outside the Vokabelbuch first
+            alt = sorted(data, key=lambda k: (bool(data[k].get("buch")), -data[k]["box"], data[k].get("zuletzt") or ""))
             for k in alt[: len(data) - WIEDERHOL_MAX]:
                 data.pop(k)
         _write(self.path, data)
 
-    def neu(self, art: str, inhalt: str, sofort: bool = False) -> None:
+    @staticmethod
+    def _sauber(text) -> str:
+        return " ".join(str(text or "").split())[:60]
+
+    def _eintrag(self, data: dict, art: str, inhalt: str, faellig: str | None) -> dict:
+        e = data.setdefault(self._key(art, inhalt), {
+            "art": art, "inhalt": inhalt, "box": 1, "richtig": 0, "falsch": 0, "zuletzt": None, "faellig": faellig})
+        if art == "vokabel":
+            e.setdefault("de", "")
+            e.setdefault("buch", False)
+            e.setdefault("seit", None)
+        e.setdefault("hoch_am", None)
+        return e
+
+    def neu(self, art: str, inhalt: str, sofort: bool = False, de: str = "") -> None:
         """A new item (box 1), due tomorrow, or today if the child did not understand it yet."""
-        inhalt = inhalt.strip()[:60]
+        inhalt = self._sauber(inhalt)
         if art not in UEBUNG_TYPEN or not inhalt:
             return
-        heute = today(self.tz)
+        heute = self._heute()
         with _lock:
             data = self._data()
-            data.setdefault(self._key(art, inhalt), {
-                "art": art, "inhalt": inhalt, "box": 1, "richtig": 0, "falsch": 0, "zuletzt": None,
-                "faellig": (heute if sofort else heute + timedelta(days=1)).isoformat()})
+            e = self._eintrag(data, art, inhalt, (heute if sofort else heute + timedelta(days=1)).isoformat())
+            if art == "vokabel" and de and not e.get("de"):
+                e["de"] = self._sauber(de)
             self._save(data)
 
-    def ergebnis(self, art: str, inhalt: str, ergebnis: str) -> None:
-        """Exercise result: right moves up a box, partly stays, wrong goes back to box 1 (due again today)."""
-        inhalt = inhalt.strip()[:60]
+    def ergebnis(self, art: str, inhalt: str, ergebnis: str, de: str = "") -> None:
+        """Result of practising an item (conversation exercise, Vokabel-Abfrage)."""
+        inhalt = self._sauber(inhalt)
         if art not in UEBUNG_TYPEN or ergebnis not in UEBUNG_ERGEBNISSE or not inhalt:
             return
-        heute = today(self.tz)
+        heute = self._heute()
         with _lock:
             data = self._data()
-            e = data.setdefault(self._key(art, inhalt), {"art": art, "inhalt": inhalt, "box": 1, "richtig": 0,
-                                                          "falsch": 0, "zuletzt": None, "faellig": None})
+            e = self._eintrag(data, art, inhalt, None)
+            if art == "vokabel" and de and not e.get("de"):
+                e["de"] = self._sauber(de)
             if ergebnis == "richtig":
-                e["box"] = min(5, e["box"] + 1)
                 e["richtig"] += 1
+                if e.get("hoch_am") != heute.isoformat():  # one box a day: a word sits only after different days
+                    e["box"] = min(5, e["box"] + 1)
+                    e["hoch_am"] = heute.isoformat()
                 e["faellig"] = (heute + timedelta(days=WIEDERHOL_ABSTAND[e["box"]])).isoformat()
             elif ergebnis == "teilweise":
                 e["faellig"] = (heute + timedelta(days=1)).isoformat()
             else:
-                e["box"] = 1
+                e["box"] = max(1, e["box"] - 1)
                 e["falsch"] += 1
                 e["faellig"] = heute.isoformat()  # another short unit later today may try again
             e["zuletzt"] = heute.isoformat()
@@ -485,23 +515,108 @@ class WiederholStore:
 
     def faellig(self, art: str | None = None, ausser: set[str] | None = None, n: int = 3) -> list[dict]:
         """Due items, weakest first; ausser = keys already practised in this session."""
-        heute = today(self.tz).isoformat()
+        heute = self._heute().isoformat()
         ausser = ausser or set()
         items = [(k, v) for k, v in self._data().items()
                  if (v.get("faellig") or "") <= heute and k not in ausser and (art is None or v["art"] == art)]
         items.sort(key=lambda kv: (kv[1]["box"], kv[1].get("faellig") or ""))
         return [{"art": v["art"], "inhalt": v["inhalt"], "box": v["box"]} for _, v in items[:n]]
 
+    def sitzt(self) -> set[str]:
+        """Words (lower case) that sit."""
+        return {v["inhalt"].lower() for v in self._data().values() if v["art"] == "vokabel" and v["box"] >= SITZT_AB}
+
+    # ---- the Vokabelbuch: a view on the memory ----
+
+    def buch_aufnehmen(self, en: str, de: str) -> bool:
+        """Put a word in the Vokabelbuch (asked for, or by the parents). Asking again for a word that sits puts
+        it back to practise: the child evidently is not sure any more."""
+        en, de = self._sauber(en), self._sauber(de)
+        if not en or not de:
+            return False
+        heute = self._heute().isoformat()
+        with _lock:
+            data = self._data()
+            e = self._eintrag(data, "vokabel", en, heute)
+            e["de"] = e.get("de") or de
+            if not e.get("buch"):
+                e.update(buch=True, seit=heute)
+            if e["box"] >= SITZT_AB:
+                e.update(box=1, faellig=heute)
+            self._save(data)
+        return True
+
+    def bedeutung(self, en: str) -> str:
+        """The German meaning of a word in the memory, if known."""
+        e = self._data().get(self._key("vokabel", en))
+        return (e or {}).get("de") or ""
+
+    def buch_entfernen(self, en: str, eltern: bool = False) -> bool:
+        """Take a word out of the Vokabelbuch (it stays in the memory). The child may only do so once it sits."""
+        with _lock:
+            data = self._data()
+            e = data.get(self._key("vokabel", en))
+            if e is None or not e.get("buch") or not (eltern or e["box"] >= SITZT_AB):
+                return False
+            e["buch"] = False
+            self._save(data)
+        return True
+
+    def buch_dran(self, ausser: set[str] | None = None) -> dict | None:
+        """The next Vokabelbuch word for an exercise: not sitting, due, weakest first. ausser = words (lower
+        case) already practised in this session."""
+        heute = self._heute().isoformat()
+        ausser = ausser or set()
+        offen = [v for v in self._data().values() if v.get("buch") and v["box"] < SITZT_AB
+                 and v["inhalt"].lower() not in ausser and (v.get("faellig") or "") <= heute]
+        offen.sort(key=lambda v: (v["box"], v.get("faellig") or "", v.get("seit") or ""))
+        return {"en": offen[0]["inhalt"], "de": offen[0]["de"]} if offen else None
+
+    def buch_aktiv(self, n: int = 6) -> list[dict]:
+        """Vokabelbuch words still to practise, newest first (for weaving them into the conversation)."""
+        offen = [v for v in self._data().values() if v.get("buch") and v["box"] < SITZT_AB]
+        offen.sort(key=lambda v: v.get("seit") or "", reverse=True)
+        return [{"en": v["inhalt"], "de": v["de"]} for v in offen[:n]]
+
+    def buch(self) -> dict:
+        """The Vokabelbuch for the child and the parents: words to practise and words that sit."""
+        data = sorted((v for v in self._data().values() if v.get("buch")),
+                      key=lambda v: (v.get("seit") or "", v["inhalt"].lower()), reverse=True)
+        eintrag = lambda v: {"en": v["inhalt"], "de": v.get("de", ""), "seit": v.get("seit"), "box": v["box"],
+                             "richtig": v["richtig"], "falsch": v["falsch"]}
+        return {"ueben": [eintrag(v) for v in data if v["box"] < SITZT_AB],
+                "sicher": [eintrag(v) for v in data if v["box"] >= SITZT_AB], "sitzt_ab": SITZT_AB}
+
+    # ---- for the parents ----
+
+    def woerter(self) -> list[dict]:
+        """Every word in the memory with its state, words to practise first."""
+        heute = self._heute().isoformat()
+        data = [v for v in self._data().values() if v["art"] == "vokabel"]
+        data.sort(key=lambda v: (v["box"] >= SITZT_AB, v["box"], v["inhalt"].lower()))
+        return [{"en": v["inhalt"], "de": v.get("de", ""), "box": v["box"], "sitzt": v["box"] >= SITZT_AB,
+                 "buch": bool(v.get("buch")), "richtig": v["richtig"], "falsch": v["falsch"],
+                 "faellig": (v.get("faellig") or "") <= heute, "zuletzt": v.get("zuletzt")} for v in data]
+
+    def vergessen(self, art: str, inhalt: str) -> bool:
+        """The parents take an item out of the memory completely."""
+        with _lock:
+            data = self._data()
+            if data.pop(self._key(art, inhalt), None) is None:
+                return False
+            self._save(data)
+        return True
+
     def uebersicht(self) -> dict:
         """For the parents: how many items, how many due today, how many well known, the weakest ones."""
         data = self._data()
-        heute = today(self.tz).isoformat()
+        heute = self._heute().isoformat()
         schwach = sorted((v for v in data.values() if v["box"] <= 2 and v["falsch"]),
                          key=lambda v: (-v["falsch"], v["box"]))
         return {
             "gesamt": len(data),
             "faellig": sum(1 for v in data.values() if (v.get("faellig") or "") <= heute),
-            "gefestigt": sum(1 for v in data.values() if v["box"] >= 4),
+            "gefestigt": sum(1 for v in data.values() if v["box"] >= SITZT_AB),
             "boxen": {str(b): sum(1 for v in data.values() if v["box"] == b) for b in range(1, 6)},
             "schwach": [{"art": v["art"], "inhalt": v["inhalt"]} for v in schwach[:8]],
         }
@@ -509,20 +624,88 @@ class WiederholStore:
     def all(self) -> dict:
         return self._data()
 
-    def replace(self, data: dict) -> None:
-        """Import from a backup: only well-formed items."""
+    def replace(self, data: dict, vokabelbuch: dict | None = None, abfrage: dict | None = None) -> None:
+        """Import from a backup: only well-formed items. Older backups bring the Vokabelbuch and the
+        Vokabel-Abfrage separately; they are merged in."""
         clean = {}
         for v in (data or {}).values() if isinstance(data, dict) else []:
             if not isinstance(v, dict) or v.get("art") not in UEBUNG_TYPEN or not isinstance(v.get("inhalt"), str):
                 continue
+            inhalt = self._sauber(v["inhalt"])
+            if not inhalt:
+                continue
             box = v.get("box") if v.get("box") in WIEDERHOL_ABSTAND else 1
-            f = v.get("faellig") if _is_day(v.get("faellig")) else None
-            clean[self._key(v["art"], v["inhalt"])] = {
-                "art": v["art"], "inhalt": v["inhalt"].strip()[:60], "box": box, "faellig": f,
-                "richtig": _count(v.get("richtig", 0)), "falsch": _count(v.get("falsch", 0)),
-                "zuletzt": v.get("zuletzt") if _is_day(v.get("zuletzt")) else None}
+            e = {"art": v["art"], "inhalt": inhalt, "box": box,
+                 "faellig": v.get("faellig") if _is_day(v.get("faellig")) else None,
+                 "richtig": _count(v.get("richtig", 0)), "falsch": _count(v.get("falsch", 0)),
+                 "zuletzt": v.get("zuletzt") if _is_day(v.get("zuletzt")) else None,
+                 "hoch_am": v.get("hoch_am") if _is_day(v.get("hoch_am")) else None}
+            if v["art"] == "vokabel":
+                e.update(de=self._sauber(v.get("de")), buch=bool(v.get("buch")) and bool(self._sauber(v.get("de"))),
+                         seit=v.get("seit") if _is_day(v.get("seit")) else None)
+            clean[self._key(v["art"], inhalt)] = e
+        _mische_alte_wortlisten(clean, vokabelbuch, abfrage, self._heute())
         with _lock:
             self._save(clean)
+
+
+def _mische_alte_wortlisten(data: dict, vokabelbuch: dict | None, abfrage: dict | None, heute: date) -> None:
+    """Merge the former separate lists into the memory (before 0.6: vokabelbuch.json counted days, abfrage.json
+    counted rounds). The higher state wins; counts are added. Nothing of the child's progress is lost."""
+    def eintrag(en: str) -> dict:
+        en = " ".join(str(en).split())[:60]
+        return data.setdefault(WiederholStore._key("vokabel", en), {
+            "art": "vokabel", "inhalt": en, "box": 1, "richtig": 0, "falsch": 0, "zuletzt": None,
+            "faellig": heute.isoformat(), "hoch_am": None, "de": "", "buch": False, "seit": None})
+
+    for v in (vokabelbuch or {}).values() if isinstance(vokabelbuch, dict) else []:
+        if not isinstance(v, dict) or not str(v.get("en") or "").strip() or not str(v.get("de") or "").strip():
+            continue
+        e = eintrag(v["en"])
+        tage = min(_count(_alt(dict(v)).get("tage", 0)), 3)
+        box = SITZT_AB if v.get("sicher") else 1 + tage
+        e.update(de=e.get("de") or " ".join(str(v["de"]).split())[:60], buch=True,
+                 seit=e.get("seit") or (v.get("seit") if _is_day(v.get("seit")) else None))
+        e["box"] = max(e["box"], min(5, box))
+        e["richtig"] += _count(v.get("richtig", 0))
+        e["falsch"] += _count(v.get("falsch", 0))
+        if _is_day(v.get("zuletzt")) and (v["zuletzt"] > (e.get("zuletzt") or "")):
+            e["zuletzt"] = v["zuletzt"]
+    for v in (abfrage or {}).values() if isinstance(abfrage, dict) else []:
+        if not isinstance(v, dict) or not str(v.get("en") or "").strip():
+            continue
+        e = eintrag(v["en"])
+        e["de"] = e.get("de") or " ".join(str(v.get("de") or "").split())[:60]
+        box = SITZT_AB if v.get("gelernt") else 1 + min(_count(v.get("richtig", 0)), 2)
+        e["box"] = max(e["box"], box)
+        e["richtig"] += _count(v.get("richtig", 0))
+        e["falsch"] += _count(v.get("falsch", 0))
+        if _is_day(v.get("zuletzt")) and (v["zuletzt"] > (e.get("zuletzt") or "")):
+            e["zuletzt"] = v["zuletzt"]
+    for e in data.values():  # a state from the old lists needs a due date that fits its box
+        if e["art"] == "vokabel" and not _is_day(e.get("faellig")):
+            e["faellig"] = heute.isoformat()
+
+
+def _uebernimm_alte_wortlisten(store: WiederholStore) -> None:
+    """Once, at start: move vokabelbuch.json and abfrage.json into the memory and keep the old files as
+    *.alt.json (local only, like all data)."""
+    alt = {name: store.data_dir / f"{name}.json" for name in ("vokabelbuch", "abfrage")}
+    if not any(p.exists() for p in alt.values()):
+        return
+    werte = {name: _read(p, {}) if p.exists() else {} for name, p in alt.items()}
+    with _lock:
+        data = store._data()
+        for e in data.values():
+            if e.get("art") == "vokabel":
+                e.setdefault("de", "")
+                e.setdefault("buch", False)
+                e.setdefault("seit", None)
+        _mische_alte_wortlisten(data, werte["vokabelbuch"], werte["abfrage"], store._heute())
+        store._save(data)
+        for p in alt.values():
+            if p.exists():
+                p.replace(p.with_name(p.stem + ".alt.json"))
 
 
 class SprechStore:
@@ -565,8 +748,7 @@ class SprechStore:
             _write(self.path, dict(sorted(clean.items())[-self.KEEP_DAYS:]))
 
 
-VOKABELBUCH_TAGE = 3  # a word sits securely when it was right on this many different days (and the last time)
-VOKABELBUCH_MAX = 150
+VOKABELBUCH_TAGE = 3  # before 0.6: a Vokabelbuch word sat after this many different days (see _alt)
 
 
 def _alt(e: dict) -> dict:
@@ -577,229 +759,3 @@ def _alt(e: dict) -> dict:
         e["richtig_am"] = e.get("zuletzt") if e.get("letztes") == "richtig" else None
     e["tage"] = _count(e.get("tage", 0))
     return e
-
-
-class VokabelbuchStore:
-    """"Mein Vokabelbuch": words the child asked about (vokabelbuch.json).
-
-    They are checked more often than other words, at most once a day each (spacing), until they sit securely:
-    right on VOKABELBUCH_TAGE different days and right the last time. A wrong answer resets nothing (no pressure):
-    the word only comes again. A secure word may be taken off the list; any word may be put back at any time.
-    Only learning content, never conversation content. {"aunt": {"en", "de", "seit", "tage", "richtig_am",
-    "richtig", "falsch", "sicher", "zuletzt", "letztes"}}.
-    """
-
-    def __init__(self, data_dir: Path, tz: ZoneInfo):
-        self.path = data_dir / "vokabelbuch.json"
-        self.tz = tz
-
-    @staticmethod
-    def _key(en: str) -> str:
-        return " ".join(str(en).lower().split())
-
-    def _data(self) -> dict:
-        data = _read(self.path, {})
-        return data if isinstance(data, dict) else {}
-
-    def _save(self, data: dict) -> None:
-        if len(data) > VOKABELBUCH_MAX:  # secure words go first, then the oldest
-            alt = sorted(data, key=lambda k: (not data[k].get("sicher"), data[k].get("seit") or ""))
-            for k in alt[: len(data) - VOKABELBUCH_MAX]:
-                data.pop(k)
-        _write(self.path, data)
-
-    @staticmethod
-    def _sauber(text) -> str:
-        return " ".join(str(text or "").split())[:60]
-
-    def aufnehmen(self, en: str, de: str) -> bool:
-        """Put a word on the list (asked for, or put back). Asking again for a secure word puts it back too:
-        the child evidently is not sure any more."""
-        en, de = self._sauber(en), self._sauber(de)
-        if not en or not de:
-            return False
-        heute = today(self.tz).isoformat()
-        with _lock:
-            data = self._data()
-            e = data.get(self._key(en))
-            if e is None:
-                data[self._key(en)] = {"en": en, "de": de, "seit": heute, "tage": 0, "richtig_am": None,
-                                       "richtig": 0, "falsch": 0, "sicher": False, "zuletzt": None, "letztes": None}
-            else:
-                e.update({"de": e.get("de") or de, "sicher": False, "tage": 0} if e.get("sicher") else
-                         {"de": e.get("de") or de})
-            self._save(data)
-        return True
-
-    def wieder(self, en: str) -> bool:
-        """Put a secure word back on the list of words to practise."""
-        with _lock:
-            data = self._data()
-            e = data.get(self._key(en))
-            if e is None:
-                return False
-            e.update(sicher=False, tage=0)
-            self._save(data)
-        return True
-
-    def entfernen(self, en: str, eltern: bool = False) -> bool:
-        """Take a word off. The child may only do so once it sits securely; the parents always may."""
-        with _lock:
-            data = self._data()
-            e = data.get(self._key(en))
-            if e is None or not (eltern or e.get("sicher")):
-                return False
-            data.pop(self._key(en))
-            self._save(data)
-        return True
-
-    def ergebnis(self, en: str, ergebnis: str) -> None:
-        """Result of a check of a word on the list (other words are ignored)."""
-        with _lock:
-            data = self._data()
-            e = data.get(self._key(en))
-            if e is None or ergebnis not in UEBUNG_ERGEBNISSE:
-                return
-            heute = today(self.tz).isoformat()
-            _alt(e)
-            if ergebnis == "richtig":
-                e["richtig"] += 1
-                if e.get("richtig_am") != heute:  # one day counts once
-                    e["tage"] += 1
-                    e["richtig_am"] = heute
-                if e["tage"] >= VOKABELBUCH_TAGE:
-                    e["sicher"] = True
-            elif ergebnis == "falsch":
-                e["falsch"] += 1  # nothing is reset: the word simply comes again
-            e["zuletzt"] = heute
-            e["letztes"] = ergebnis
-            self._save(data)
-
-    def dran(self, ausser: set[str] | None = None) -> dict | None:
-        """The next word to check: not secure, not yet checked today (unless the last try was wrong: it may come
-        again later today), fewest right answers first. ausser = words already practised in this session."""
-        heute = today(self.tz).isoformat()
-        ausser = ausser or set()
-        offen = [v for k, v in self._data().items() if not v.get("sicher") and k not in ausser
-                 and (v.get("zuletzt") != heute or v.get("letztes") == "falsch")]
-        offen.sort(key=lambda v: (_alt(v)["tage"], v.get("zuletzt") or "", v.get("seit") or ""))
-        return {"en": offen[0]["en"], "de": offen[0]["de"]} if offen else None
-
-    def aktiv(self, n: int = 6) -> list[dict]:
-        """Words still to practise, newest first (for weaving them into the conversation)."""
-        offen = [v for v in self._data().values() if not v.get("sicher")]
-        offen.sort(key=lambda v: v.get("seit") or "", reverse=True)
-        return [{"en": v["en"], "de": v["de"]} for v in offen[:n]]
-
-    def liste(self) -> dict:
-        """For the child and the parents: words to practise and words that sit securely."""
-        data = sorted(self._data().values(), key=lambda v: (v.get("seit") or "", v["en"].lower()), reverse=True)
-        eintrag = lambda v: {"en": v["en"], "de": v["de"], "seit": v.get("seit"), "tage": _alt(v)["tage"],
-                             "richtig": v.get("richtig", 0), "falsch": v.get("falsch", 0)}
-        return {"ueben": [eintrag(v) for v in data if not v.get("sicher")],
-                "sicher": [eintrag(v) for v in data if v.get("sicher")],
-                "noetig": VOKABELBUCH_TAGE}
-
-    def all(self) -> dict:
-        return self._data()
-
-    def replace(self, data: dict) -> None:
-        """Import from a backup: only well-formed entries."""
-        clean = {}
-        for v in (data or {}).values() if isinstance(data, dict) else []:
-            if not isinstance(v, dict):
-                continue
-            en, de = self._sauber(v.get("en")), self._sauber(v.get("de"))
-            if not en or not de:
-                continue
-            tage = min(_alt(dict(v))["tage"], VOKABELBUCH_TAGE)
-            clean[self._key(en)] = {
-                "en": en, "de": de, "seit": v.get("seit") if _is_day(v.get("seit")) else None,
-                "tage": tage, "richtig_am": v.get("richtig_am") if _is_day(v.get("richtig_am")) else None,
-                "richtig": _count(v.get("richtig", 0)), "falsch": _count(v.get("falsch", 0)),
-                "sicher": bool(v.get("sicher")) or tage >= VOKABELBUCH_TAGE,
-                "zuletzt": v.get("zuletzt") if _is_day(v.get("zuletzt")) else None,
-                "letztes": v.get("letztes") if v.get("letztes") in UEBUNG_ERGEBNISSE else None}
-        with _lock:
-            self._save(clean)
-
-
-ABFRAGE_MAX = 400
-
-
-class AbfrageStore:
-    """Vokabel-Abfrage: right and wrong answers per word (abfrage.json). A word is learned after
-    abfrage.GELERNT right answers. Only learning content, never what the child said.
-    {"dog": {"en", "de", "richtig", "falsch", "gelernt", "zuletzt"}}.
-    """
-
-    def __init__(self, data_dir: Path, tz: ZoneInfo):
-        self.path = data_dir / "abfrage.json"
-        self.tz = tz
-
-    @staticmethod
-    def _key(en: str) -> str:
-        return " ".join(str(en).lower().split())
-
-    def _data(self) -> dict:
-        data = _read(self.path, {})
-        return data if isinstance(data, dict) else {}
-
-    def gelernt(self) -> set[str]:
-        return {k for k, v in self._data().items() if isinstance(v, dict) and v.get("gelernt")}
-
-    def ergebnis(self, en: str, de: str, richtig: bool, gelernt_ab: int) -> None:
-        en, de = " ".join(str(en).split())[:60], " ".join(str(de).split())[:60]
-        if not en:
-            return
-        with _lock:
-            data = self._data()
-            e = data.setdefault(self._key(en), {"en": en, "de": de, "richtig": 0, "falsch": 0,
-                                                "gelernt": False, "zuletzt": None})
-            e["de"] = de or e.get("de", "")
-            if richtig:
-                e["richtig"] = _count(e.get("richtig", 0)) + 1
-                e["gelernt"] = e["richtig"] >= gelernt_ab
-            else:
-                e["falsch"] = _count(e.get("falsch", 0)) + 1
-            e["zuletzt"] = today(self.tz).isoformat()
-            if len(data) > ABFRAGE_MAX:  # learned words go first, then the oldest
-                alt = sorted(data, key=lambda k: (not data[k].get("gelernt"), data[k].get("zuletzt") or ""))
-                for k in alt[: len(data) - ABFRAGE_MAX]:
-                    data.pop(k)
-            _write(self.path, data)
-
-    def liste(self) -> list[dict]:
-        """For the parents: every word asked so far, words still open first."""
-        data = [v for v in self._data().values() if isinstance(v, dict) and v.get("en")]
-        data.sort(key=lambda v: (bool(v.get("gelernt")), v["en"].lower()))
-        return [{"en": v["en"], "de": v.get("de", ""), "richtig": _count(v.get("richtig", 0)),
-                 "falsch": _count(v.get("falsch", 0)), "gelernt": bool(v.get("gelernt")),
-                 "zuletzt": v.get("zuletzt")} for v in data]
-
-    def zuruecksetzen(self, en: str) -> bool:
-        """The parents put a learned word back into the quiz."""
-        with _lock:
-            data = self._data()
-            if data.pop(self._key(en), None) is None:
-                return False
-            _write(self.path, data)
-        return True
-
-    def all(self) -> dict:
-        return self._data()
-
-    def replace(self, data: dict) -> None:
-        """Import from a backup: only well-formed entries."""
-        clean = {}
-        for v in (data or {}).values() if isinstance(data, dict) else []:
-            if not isinstance(v, dict):
-                continue
-            en, de = " ".join(str(v.get("en") or "").split())[:60], " ".join(str(v.get("de") or "").split())[:60]
-            if not en:
-                continue
-            clean[self._key(en)] = {"en": en, "de": de, "richtig": _count(v.get("richtig", 0)),
-                                    "falsch": _count(v.get("falsch", 0)), "gelernt": bool(v.get("gelernt")),
-                                    "zuletzt": v.get("zuletzt") if _is_day(v.get("zuletzt")) else None}
-        with _lock:
-            _write(self.path, dict(list(clean.items())[:ABFRAGE_MAX]))

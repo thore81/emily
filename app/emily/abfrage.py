@@ -2,8 +2,9 @@
 
 No Claude: the speech recognition (English) hears the answer, the app compares it with the word and the
 figure says a fixed English sentence with the word in it (praise, or the right word). Words come from the
-Vokabelbuch and the parents' Schulstoff, in random order, mixed (interleaving). A word counts as learned
-after GELERNT right answers, at most one per round (a little spacing); the child never sees a counter.
+Vokabelbuch and the parents' Schulstoff, in random order, mixed (interleaving). The first answer to each
+word goes to the one learning memory (store.WiederholStore), like every other exercise; a word sits after
+right answers on three different days. The child never sees a counter.
 """
 from __future__ import annotations
 
@@ -12,7 +13,8 @@ import re
 
 from .aussprache import vergleiche
 
-GELERNT = 3  # right answers (in different rounds) after which a word counts as learned
+# What an answer means for the learning memory (store.WiederholStore): almost right counts as partly right.
+FUERS_GEDAECHTNIS = {"richtig": "richtig", "fast": "teilweise", "falsch": "falsch", "weiss_nicht": "falsch"}
 ANZAHL_STANDARD = 20  # questions per round; the parents set 5 to 50
 PRO_WORT = 3  # a word comes at most this often in one round (small word lists give shorter rounds)
 WIEDER_NACH = 4  # a word answered wrongly comes again this many questions later

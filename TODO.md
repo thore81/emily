@@ -17,7 +17,6 @@ Die Vokabel-Abfrage entsteht im Zweig `dev-vokabelabfrage`.
 
 - Vokabel-Abfrage:
   - Mit dem Kind ausprobieren: Ist „Almost!“ (ein Buchstabe daneben, erst ab vier Buchstaben) zu streng oder zu großzügig?
-  - Ob „gelernt“ in der Abfrage auch im Vokabelbuch zählen soll (jetzt getrennt: Vokabelbuch nach Tagen, Abfrage nach Runden).
   - Vokabeln aus dem Lehrplan (Wortschatz der Bausteine) haben keine deutsche Bedeutung und fehlen deshalb in der Abfrage.
 
 - Kartenbild für Klasse 5 (Leiningerland) ist fertig. Offen:
@@ -39,19 +38,9 @@ Die Vokabel-Abfrage entsteht im Zweig `dev-vokabelabfrage`.
 
 ### Ein Wortgedächtnis statt vier
 
-Ob ein Wort sitzt, wird heute an vier Stellen getrennt und nach eigenen Regeln geführt:
-
-| Ort | Regel |
-|---|---|
-| Wiederholung (`wiederholung.json`) | Leitner-Fächer, 1–16 Tage |
-| Vokabelbuch | an 3 verschiedenen Tagen richtig |
-| Vokabel-Abfrage | in 3 Runden richtig |
-| Lernstand „Neue Wörter“ | verstanden ja / teilweise / nein |
-
-- Folge: Ein Wort, das in der Abfrage zehnmal richtig war, kommt im Gespräch trotzdem als „fällig“. Ein Wort, das im Vokabelbuch „sitzt“, gilt in der Abfrage als nicht gelernt.
-- Vorschlag: ein Wortspeicher mit Leitner-Fach je Wort. Gespräch, Nachsprechen und Abfrage melden ihre Ergebnisse dorthin. Vokabelbuch und Abfrage sind nur Ansichten darauf.
-- Dabei die Abfrage auf verteiltes Wiederholen umstellen: höchstens ein Treffer pro Tag statt pro Runde (heute ist ein Wort nach drei Runden am Stück in fünf Minuten „gelernt“).
-- Vorher die Sicherung so erweitern, dass alte Daten übernommen werden.
+- Erledigt (Zweig `dev-vokabelabfrage`): Gespräch, Vokabelbuch und Vokabel-Abfrage teilen ein Lerngedächtnis (`wiederholung.json`) mit einer Regel: ein Fach pro Tag hoch, ein Fehler ein Fach zurück, ab Fach 4 sitzt ein Wort. Alte Listen werden beim Start übernommen, ältere Sicherungen zusammengeführt. Im Bericht gibt es eine Tabelle „Wörter“.
+- Offen: Der Lernstand („Neue Wörter“, verstanden ja/nein) bleibt eine eigene Beobachtung von Claude. Prüfen, ob er im Bericht neben der Wörter-Tabelle noch nötig ist.
+- Offen: Ins Wortgedächtnis kommen Wörter aus dem Lernstand ohne deutsche Bedeutung; sie fehlen deshalb in der Vokabel-Abfrage.
 
 ### Code zusammenfassen
 
@@ -59,7 +48,6 @@ Ob ein Wort sitzt, wird heute an vier Stellen getrennt und nach eigenen Regeln g
 - Sprachausgabe mit Zwischenspeicher steht dreimal fast gleich da (`karte_ton`, `vokabel_ton`, `abfrage_ton`): eine Hilfsfunktion. Ebenso die Stimmenwahl („m“ bei Junge), heute viermal.
 - Spracherkennung ohne Claude steht viermal mit gleichem Ablauf da (Audio lesen, Sperre, Fehler, Dauer): eine Hilfsfunktion. Die Sperre heißt `karte_lock`, gilt aber für alle; umbenennen.
 - `app.js`: vier fast gleiche Abspielschleifen (`sprich`, `hoereWort`, `sprichKarte`, `sprichAbfrage`) zu einer zusammenfassen.
-- `VokabelbuchStore` und `AbfrageStore` sind fast gleich gebaut; erledigt sich mit dem gemeinsamen Wortspeicher.
 
 ### Didaktik der Kinderseite
 
@@ -79,8 +67,8 @@ Wünsche des Eltern-Agents aus der Lernsimulation (er bewertete „Fortschritt e
 Befund der Prüfung vom 08.12.2026:
 
 - Vier Begriffe für Niveau: Stufe (S1 …, aus dem Lernstand), Klasse, Etappe, Baustein. Für Eltern auf Klasse und Baustein beschränken; die Stufe nur erklären oder verstecken.
-- Wörter stehen an vier Stellen (Übersicht „Wiederholen“, Bericht „Neue Wörter“, „Vokabelbuch“, „Vokabel-Abfrage“) mit verschiedenen Maßstäben. Eine Tabelle „Wörter“ mit Herkunft und einem Stand.
-- Wörter eingeben geht an zwei Stellen: Vokabelbuch (Bericht) und Vokabeln (Schulstoff). Zusammenlegen.
+- Teilweise erledigt: Vokabelbuch und Vokabel-Abfrage sind im Bericht eine Tabelle „Wörter“ mit einem Stand. Offen: „Wiederholen“ (Übersicht) und „Neue Wörter“ (Bericht) daneben; die Tabelle gehört in einen eigenen Reiter „Wörter“.
+- Wörter eingeben geht an zwei Stellen: Vokabelbuch (Bericht, Tabelle „Wörter“) und Vokabeln (Schulstoff). Zusammenlegen.
 - Lehrplan wird im Reiter Schulstoff eingestellt, sein Fortschritt steht im Bericht, „Wiederholen“ in der Übersicht. Zusammenführen.
 - Einstellungen mischen Kinderseite (Untertitel, Wortliste, Abfrage) mit Technik (Spracherkennung, Modell, Schlüssel, Adressen, PIN). Ortsliste und Sperrliste gehören zum Schutz.
 - Der Reiter Lernstand zeigt rohes JSON; als Technik-Bereich neben die Sicherung.

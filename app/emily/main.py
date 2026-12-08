@@ -26,8 +26,7 @@ from .privacy import braucht_schutzpruefung, filter_text, looks_like_manipulatio
 from .reise import KARTE_SAETZE, format_reise, karte, karte_wahl
 from .speech import HttpSpeech, SpeechClient, SpeechError, join_wavs
 from .store import (ApiKeyStore, CharacterStore, CounterStore, ExerciseStore, LernstandStore, MaterialStore,
-                    SettingsStore, SprechStore, UsageStore, VokabelbuchStore,
-                    AbfrageStore, WiederholStore, today)
+                    SettingsStore, SprechStore, UsageStore, WiederholStore, today)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("emily")
@@ -131,7 +130,7 @@ class AbfrageRunde:
     demo: bool = False  # parents trying it out: nothing is stored, no time counted
     nr: int = 0  # current question
     satz: str = ""  # the figure's last answer (for its voice)
-    gezaehlt: set = field(default_factory=set)  # words already counted right in this round
+    gezaehlt: set = field(default_factory=set)  # words whose first answer of this round went to the memory
     last_tick: float = field(default_factory=time.time)
 
 
@@ -248,8 +247,6 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     app.state.usage = UsageStore(s.data_dir, s.tz)
     app.state.uebungen = ExerciseStore(s.data_dir, s.tz)
     app.state.wiederholung = WiederholStore(s.data_dir, s.tz)
-    app.state.vokabelbuch = VokabelbuchStore(s.data_dir, s.tz)
-    app.state.abfrage = AbfrageStore(s.data_dir, s.tz)
     app.state.abfragen = {}  # round id -> AbfrageRunde
     app.state.karte_lock = asyncio.Lock()  # speech on the map: one recognition at a time
     app.state.karte_toene = {}  # (sentence, line, voice) -> WAV; the sentences are fixed
@@ -428,7 +425,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
                 sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
             return ziel
         if art == "vokabel" and sess.vokabelbuch_n < VOKABELBUCH_PRO_SITZUNG:
-            v = app.state.vokabelbuch.dran({k.split("|", 1)[1] for k in sess.geuebt if k.startswith("vokabel|")})
+            v = store.buch_dran({k.split("|", 1)[1] for k in sess.geuebt if k.startswith("vokabel|")})
             if v:
                 ziel = {"art": "vokabel", "inhalt": v["en"], "de": v["de"], "quelle": "vokabelbuch"}
                 sess.vokabelbuch_n += 1
@@ -445,6 +442,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
                                  and not store.bekannt(a, x)), None)
                 if kandidat:
                     ziel = {"art": a, "inhalt": kandidat, "quelle": "neu"}
+                    de = next((v.get("de") for v in lernstoff.get("vokabeln", []) if v["en"] == kandidat), "")
+                    if a == "vokabel" and de:
+                        ziel["de"] = de
                     break
         if ziel:
             sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
@@ -497,7 +497,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             heute=heute,
             einstieg=not child_turn,
             uebung_ziel=sess.uebung_ziel if (due or not sess.exercise_scored) else None,
-            vokabelbuch=[] if sess.modus == "DEMO" else app.state.vokabelbuch.aktiv(),
+            vokabelbuch=[] if sess.modus == "DEMO" else app.state.wiederholung.buch_aktiv(),
             extratour=bool(lehrplan["aktiv"] and lehrplan.get("extratour") and not lehrplan.get("wiederholung")),
         )
         if due:
@@ -529,7 +529,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         cut_off = result.stop_reason == "max_tokens"
         # Known word pairs: a German meaning inside an EN line goes to the German voice (parser).
         paare = tuple((w["en"], w["de"]) for w in sess.woerter)
-        paare += tuple((v["en"], v["de"]) for v in app.state.vokabelbuch.aktiv(20))
+        paare += tuple((v["en"], v["de"]) for v in app.state.wiederholung.buch_aktiv(20))
         paare += tuple((v["en"], v["de"]) for v in lernstoff.get("vokabeln", []) if v.get("de"))
         if sess.uebung_ziel and sess.uebung_ziel.get("de"):
             paare += ((sess.uebung_ziel["inhalt"], sess.uebung_ziel["de"]),)
@@ -563,9 +563,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
                 app.state.lehrplan.uebung(uebungen, today(s.tz), sess.uebung_ziel)
             ziel = sess.uebung_ziel
             if uebungen and ziel:
-                app.state.wiederholung.ergebnis(ziel["art"], ziel["inhalt"], uebungen[0][1])
-                if ziel["art"] == "vokabel":
-                    app.state.vokabelbuch.ergebnis(ziel["inhalt"], uebungen[0][1])
+                app.state.wiederholung.ergebnis(ziel["art"], ziel["inhalt"], uebungen[0][1], de=ziel.get("de", ""))
                 if uebungen[0][1] == "falsch":  # may come again later in this session (spacing within a unit)
                     sess.geuebt.discard(WiederholStore._key(ziel["art"], ziel["inhalt"]))
         _add_words(sess, parsed.woerter)
@@ -583,7 +581,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         sperre = app.state.config.get().get("sperrliste") or []
         en, de = filter_text(paar[0], sperre), filter_text(paar[1], sperre)
         if "[privat]" not in en and "[privat]" not in de:
-            app.state.vokabelbuch.aufnehmen(en, de)
+            app.state.wiederholung.buch_aufnehmen(en, de)
 
     def _wortliste_an() -> bool:
         return bool(app.state.config.get().get("wortliste", True))
@@ -597,7 +595,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             woerter.append(sess.uebung_ziel["inhalt"])
         woerter += [w["en"] for w in sess.woerter[-5:]]
         if sess.modus != "DEMO":
-            woerter += [v["en"] for v in app.state.vokabelbuch.aktiv(5)]
+            woerter += [v["en"] for v in app.state.wiederholung.buch_aktiv(5)]
         woerter = list(dict.fromkeys(w for w in woerter if w and len(w) <= 40))[:8]
         teile = [satz] if satz else []
         if woerter:
@@ -721,7 +719,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     async def karte_api():
         """The child's map: stage of the grade, stations and a short look back (learning content only)."""
         # "Wörter in deiner Sammlung" = the child's Vokabelbuch, the same words it sees there
-        buch = app.state.vokabelbuch.liste()
+        buch = app.state.wiederholung.buch()
         k = karte(app.state.lehrplan.get(), app.state.katalog, len(buch["ueben"]) + len(buch["sicher"]))
         satz = "angekommen" if k["angekommen"] else "begruessung"  # what the map says when it opens
         return {**k, "satz": satz, "zeilen": [{"lang": lang, "text": t} for lang, t in KARTE_SAETZE[satz]]}
@@ -729,26 +727,27 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     @app.get("/api/vokabelbuch")
     async def vokabelbuch():
         """The child's Vokabelbuch: words to practise and words that sit securely (learning content only)."""
-        return app.state.vokabelbuch.liste()
+        return app.state.wiederholung.buch()
 
     @app.post("/api/vokabelbuch/aufnehmen")
     async def vokabelbuch_aufnehmen(body: VokabelIn, request: Request):
-        """Put a word back on the list: a word of the Vokabelbuch or of this session's word list."""
-        vb: VokabelbuchStore = app.state.vokabelbuch
+        """Put a word (back) in the Vokabelbuch: a word that sits, or a word of this session's word list."""
+        gd: WiederholStore = app.state.wiederholung
         sess = _session(request)
-        if vb.wieder(body.en):
-            return vb.liste()
+        if any(w["en"].lower() == body.en.strip().lower() for w in gd.buch()["sicher"]):
+            gd.buch_aufnehmen(body.en, gd.bedeutung(body.en))  # a word that sits: practise it again
+            return gd.buch()
         paar = next((w for w in (sess.woerter if sess else []) if w["en"].lower() == body.en.strip().lower()), None)
         if paar is None or sess.modus == "DEMO":
             return JSONResponse({"fehler": "Dieses Wort kenne ich nicht."}, status_code=404)
-        vb.aufnehmen(paar["en"], paar["de"])
-        return vb.liste()
+        gd.buch_aufnehmen(paar["en"], paar["de"])
+        return gd.buch()
 
     def _bekanntes_wort(request: Request, en: str) -> str | None:
         """Only words the child has (Vokabelbuch or this session's word list) can be heard and said: the
         speech output never reads arbitrary text."""
         en = (en or "").strip().lower()
-        buch = app.state.vokabelbuch.liste()
+        buch = app.state.wiederholung.buch()
         sess = _session(request)
         for w in buch["ueben"] + buch["sicher"] + (sess.woerter if sess else []):
             if w["en"].lower() == en:
@@ -814,9 +813,9 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
     @app.post("/api/vokabelbuch/entfernen")
     async def vokabelbuch_entfernen(body: VokabelIn):
         """The child may take a word off once it sits securely."""
-        if not app.state.vokabelbuch.entfernen(body.en):
+        if not app.state.wiederholung.buch_entfernen(body.en):
             return JSONResponse({"fehler": "Dieses Wort übst du noch."}, status_code=409)
-        return app.state.vokabelbuch.liste()
+        return app.state.wiederholung.buch()
 
     # ---------- Vokabel-Abfrage ----------
     # The German voice gives a word, the child says it in English, the figure answers with a fixed sentence.
@@ -838,7 +837,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
         demo = sess is not None and sess.modus == "DEMO"
         if _restminuten(sess) == 0:
             return JSONResponse({"ende": True, "fehler": ENDE_TEXT}, status_code=403)
-        buch = app.state.vokabelbuch.liste()
+        buch = app.state.wiederholung.buch()
         woerter = abfrage.vorrat(buch["ueben"] + buch["sicher"], app.state.lernstoff.get().get("vokabeln", []))
         if not woerter:
             return JSONResponse({"fehler": "Noch keine Wörter da. Frag im Gespräch nach Wörtern, dann kommen "
@@ -848,7 +847,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
             anzahl = max(5, min(50, int(app.state.config.get().get("abfrage_anzahl") or abfrage.ANZAHL_STANDARD)))
         except (TypeError, ValueError):
             anzahl = abfrage.ANZAHL_STANDARD
-        fragen = abfrage.runde(woerter, app.state.abfrage.gelernt(), anzahl)
+        fragen = abfrage.runde(woerter, app.state.wiederholung.sitzt(), anzahl)
         hinweis = list({f["en"]: 1 for f in fragen})
         secrets.SystemRandom().shuffle(hinweis)
         r = AbfrageRunde(fragen=fragen, woerter=hinweis, demo=demo)
@@ -886,18 +885,18 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None,
 
     def _abfrage_schritt(r: AbfrageRunde, ergebnis: str, gehoert: str) -> dict:
         """Score the current question, answer in English, move on. A word that was not right comes again
-        later in the round. Right answers count at most once per word and round."""
+        later in the round. Only the first answer to a word in a round goes to the memory: it is the real
+        retrieval, a second try right after the correction is practice."""
         jetzt = time.time()
         if not r.demo:
             app.state.usage.add(min(jetzt - r.last_tick, MAX_TICK_SECONDS))
         r.last_tick = jetzt
         wort = r.fragen[r.nr]
         if not r.demo:
-            if ergebnis == "richtig" and wort["en"] not in r.gezaehlt:
+            if wort["en"] not in r.gezaehlt:
                 r.gezaehlt.add(wort["en"])
-                app.state.abfrage.ergebnis(wort["en"], wort["de"], True, abfrage.GELERNT)
-            elif ergebnis != "richtig":
-                app.state.abfrage.ergebnis(wort["en"], wort["de"], False, abfrage.GELERNT)
+                app.state.wiederholung.ergebnis("vokabel", wort["en"], abfrage.FUERS_GEDAECHTNIS[ergebnis],
+                                                de=wort["de"])
         if ergebnis != "richtig":
             r.fragen = abfrage.nochmal(r.fragen, r.nr, wort)
         r.satz = abfrage.satz(ergebnis, wort["en"])

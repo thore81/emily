@@ -213,8 +213,8 @@ def test_invalid_places_are_rejected():
 def test_look_back_counts_the_words_of_the_vocabulary_book(env):
     """'Wörter in deiner Sammlung' on the map is the same number the child sees in its Vokabelbuch."""
     client, _, app = env
-    app.state.vokabelbuch.aufnehmen("yesterday", "gestern")
-    app.state.vokabelbuch.aufnehmen("grandma", "Oma")
+    app.state.wiederholung.buch_aufnehmen("yesterday", "gestern")
+    app.state.wiederholung.buch_aufnehmen("grandma", "Oma")
     assert client.get("/api/karte").json()["rueckblick"]["woerter"] == 2
 
 

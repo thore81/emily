@@ -162,31 +162,22 @@
           <p class="leise-text">Zum Wiederholen vorgemerkt: <span id="b-wiederholen">–</span></p>
         </div>
         <div class="karte">
-          <h2>Vokabelbuch</h2>
-          <p class="leise-text">Wörter, nach denen dein Kind gefragt hat. Sie kommen öfter dran als andere, höchstens
-            einmal am Tag. Ein Wort sitzt, wenn es an 3 verschiedenen Tagen richtig war und auch beim letzten Mal. Ein
-            Fehler setzt nichts zurück. Dann darf es von
-            der Liste; es kann jederzeit wieder darauf. Dein Kind sieht dieselbe Liste auf seiner Reisekarte.</p>
+          <h2>Wörter</h2>
+          <p class="leise-text">Alle Wörter, die dein Kind übt, mit einem gemeinsamen Stand: Übungen im Gespräch, das
+            Vokabelbuch und die Vokabel-Abfrage zählen zusammen. Ein richtiges Wort rückt ein Fach weiter, höchstens
+            einmal am Tag; ein Fehler kostet ein Fach. Ab Fach 4 sitzt ein Wort, also nach richtigen Antworten an drei
+            verschiedenen Tagen. Danach kommt es seltener, aber weiter ab und zu. Dein Kind sieht keine Fächer.</p>
+          <p class="leise-text">Vokabelbuch: Wörter, nach denen dein Kind gefragt hat oder die du einträgst. Sie
+            kommen öfter dran, und dein Kind sieht sie auf seiner Reisekarte.</p>
           <div class="tabelle-rahmen">
-            <table><thead><tr><th>Wort</th><th>Bedeutung</th><th>Stand</th><th></th></tr></thead><tbody id="vb-tabelle"></tbody></table>
+            <table><thead><tr><th>Wort</th><th>Bedeutung</th><th>Herkunft</th><th>Stand</th><th></th></tr></thead><tbody id="w-tabelle"></tbody></table>
           </div>
-          <p id="vb-leer" class="leise-text" hidden>Noch keine Wörter im Vokabelbuch.</p>
+          <p id="w-leer" class="leise-text" hidden>Noch keine Wörter.</p>
           <form id="vb-form" class="zeile" autocomplete="off">
             <input id="vb-en" type="text" maxlength="60" placeholder="englisches Wort" aria-label="Englisches Wort">
             <input id="vb-de" type="text" maxlength="60" placeholder="deutsche Bedeutung" aria-label="Deutsche Bedeutung">
-            <button type="submit">Hinzufügen</button>
+            <button type="submit">Ins Vokabelbuch</button>
           </form>
-        </div>
-        <div class="karte">
-          <h2>Vokabel-Abfrage</h2>
-          <p class="leise-text">Im Vokabelbuch auf der Reisekarte: Die deutsche Stimme sagt ein Wort, dein Kind sagt es auf Englisch,
-            die Figur lobt oder nennt das richtige Wort. Die Wörter kommen aus dem Vokabelbuch und aus dem Schulstoff
-            (Vokabeln mit deutscher Bedeutung). Ein Wort gilt als gelernt, wenn es in 3 verschiedenen Runden richtig
-            war. Gelernte Wörter kommen seltener, aber weiter ab und zu. Dein Kind sieht keine Zähler.</p>
-          <div class="tabelle-rahmen">
-            <table><thead><tr><th>Wort</th><th>Bedeutung</th><th>Stand</th><th></th></tr></thead><tbody id="abf-tabelle"></tbody></table>
-          </div>
-          <p id="abf-leer" class="leise-text" hidden>Noch keine Abfrage gemacht.</p>
         </div>
         <div class="karte">
           <h2>Lehrplan-Fortschritt</h2>

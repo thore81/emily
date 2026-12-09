@@ -249,19 +249,103 @@ def test_parents_set_the_ollama_address_and_get_the_model_list(env, monkeypatch)
 
     monkeypatch.setattr(llm_mod, "liste_modelle", liste)
     r = client.get("/api/eltern/sprachmodelle?anbieter=ollama").json()
-    assert r == {"modelle": ["gemma3:12b"], "fehler": None} and abgefragt[-1][1] == "http://nas:11434/v1"
-    # a typed but not yet saved address is checked as it is
-    r = client.get("/api/eltern/sprachmodelle", params={"anbieter": "ollama", "url": "http://aus:11434"}).json()
-    assert r["modelle"] == [] and "nicht erreichbar" in r["fehler"]
+    assert r == {"modelle": ["gemma3:12b"], "hinweis": None} and abgefragt[-1][1] == "http://nas:11434/v1"
+    # a typed but not yet saved address is checked as it is; errors are real errors
+    r = client.get("/api/eltern/sprachmodelle", params={"anbieter": "ollama", "url": "http://aus:11434"})
+    assert r.status_code == 502 and "nicht erreichbar" in r.json()["fehler"]
     assert client.get("/api/eltern/sprachmodelle", params={"anbieter": "ollama", "url": "gopher://x"}).status_code == 422
     assert client.get("/api/eltern/sprachmodelle?anbieter=gemini").status_code == 422
     # OpenAI needs a key first, and the key never goes into the answer
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    assert "Schlüssel" in client.get("/api/eltern/sprachmodelle?anbieter=openai").json()["fehler"]
+    r = client.get("/api/eltern/sprachmodelle?anbieter=openai")
+    assert r.status_code == 409 and "Schlüssel" in r.json()["fehler"]
     k.openai_key.save("sk-" + "c" * 30)
     r = client.get("/api/eltern/sprachmodelle?anbieter=openai")
-    assert r.json()["fehler"] is None and abgefragt[-1] == ("openai", k.settings.openai_url, "sk-" + "c" * 30)
+    assert r.status_code == 200 and abgefragt[-1] == ("openai", k.settings.openai_url, "sk-" + "c" * 30)
     assert "c" * 30 not in r.text
     # without the PIN there is no list
     client.cookies.clear()
     assert client.get("/api/eltern/sprachmodelle?anbieter=ollama").status_code == 401
+
+
+
+def test_model_lists_are_limited_per_minute(env, monkeypatch):
+    """Any address can be asked: at most MAX_MODELLABFRAGEN requests a minute (no scanning of the home network)."""
+    from emily.web.eltern.einstellungen import MAX_MODELLABFRAGEN
+
+    client, _, app = env
+    eltern(client)
+
+    async def liste(anbieter, url, key=""):
+        return ["gemma3:12b"]
+
+    monkeypatch.setattr(llm_mod, "liste_modelle", liste)
+    for _ in range(MAX_MODELLABFRAGEN):
+        assert client.get("/api/eltern/sprachmodelle?anbieter=ollama").status_code == 200
+    assert client.get("/api/eltern/sprachmodelle?anbieter=ollama").status_code == 429
+    app.state.kontext.eltern.modellabfragen = [t - 61 for t in app.state.kontext.eltern.modellabfragen]
+    assert client.get("/api/eltern/sprachmodelle?anbieter=ollama").status_code == 200
+
+
+def test_ollama_status_does_not_claim_ready(env):
+    client, _, app = env
+    eltern(client)
+    assert client.get("/api/eltern/apikey").json()["geprueft"] is True  # Claude: checked through its key
+    client.post("/api/eltern/einstellungen", json={**EINST, "anbieter": "ollama"})
+    assert client.get("/api/eltern/apikey").json()["geprueft"] is False
+
+
+def test_the_ollama_address_stays_with_the_installation(env):
+    """Docker and Windows reach Ollama differently: the address is not in the backup and survives an import."""
+    client, _, app = env
+    eltern(client)
+    client.post("/api/eltern/einstellungen", json={**EINST, "anbieter": "ollama", "ollama_url": "http://nas:11434"})
+    sicherung = client.get("/api/eltern/sicherung").json()
+    assert "ollama_url" not in sicherung["einstellungen"] and sicherung["einstellungen"]["anbieter"] == "ollama"
+    app.state.kontext.config.save({"ollama_url": "http://localhost:11434/v1"})
+    sicherung["einstellungen"]["ollama_url"] = "http://host.docker.internal:11434/v1"  # e.g. from a Docker install
+    assert client.post("/api/eltern/sicherung", json=sicherung).status_code == 200
+    assert app.state.kontext.config.get()["ollama_url"] == "http://localhost:11434/v1"
+
+
+def test_openai_reasoning_models_think_little_and_others_get_no_setting(env):
+    _, _, app = env
+    s = app.state.kontext.settings
+    llm, gesendet = client_mit(s, "openai", [antwort("EN: Hi!"), antwort("EN: Hi!")], wahl=lambda: "gpt-4o")
+    asyncio.run(llm.complete(SYSTEM, [{"role": "user", "content": "Hello"}]))
+    assert "reasoning_effort" not in json.loads(gesendet[0].content)
+    llm.wahl = lambda: "gpt-5-mini"
+    asyncio.run(llm.complete(SYSTEM, [{"role": "user", "content": "Hello"}]))
+    assert json.loads(gesendet[1].content)["reasoning_effort"] == "low"
+    # a model that rejects the setting: once more without it
+    llm, gesendet = client_mit(s, "openai", [400, antwort("EN: Hi!")], wahl=lambda: "o9-neu")
+    r = asyncio.run(llm.complete(SYSTEM, [{"role": "user", "content": "Hello"}]))
+    assert r.text == "EN: Hi!" and "reasoning_effort" not in json.loads(gesendet[1].content)
+    # Ollama never gets it
+    llm, gesendet = client_mit(s, "ollama", [antwort("EN: Hi!")], wahl=lambda: "gpt-5-oss")
+    asyncio.run(llm.complete(SYSTEM, [{"role": "user", "content": "Hello"}]))
+    assert "reasoning_effort" not in json.loads(gesendet[0].content)
+
+
+def test_the_old_client_is_closed_after_a_switch(env, monkeypatch):
+    from emily.web.eltern import einstellungen as einst_mod
+
+    _, _, app = env
+    k = app.state.kontext
+    geschlossen: list = []
+
+    class Alt:
+        async def aclose(self):
+            geschlossen.append(True)
+
+    monkeypatch.setattr(einst_mod, "SCHLIESSEN_NACH_S", 0)
+
+    async def wechsel():
+        k.llm, k.llm_managed = Alt(), True
+        k.config.save({"anbieter": "ollama"})
+        einst_mod.llm_neu(k)
+        assert isinstance(k.llm, OpenAIKompatibelLLM)
+        await asyncio.gather(*k.background)
+
+    asyncio.run(wechsel())
+    assert geschlossen == [True]

@@ -634,7 +634,7 @@ Für Opus 5.5 und Sonnet 5.5 stellt EMILY die Anfrage selbst passend ein: Bei Op
 
 Emily ist für Claude gebaut und nur mit Claude geprüft. Claude bleibt der Standard. Wer einen anderen Anbieter ausprobieren möchte:
 
-* **OpenAI:** Einen Schlüssel von platform.openai.com unter **Einstellungen › Sprachmodell** eintragen (oder `OPENAI_API_KEY` in `.env`). Der Gesprächstext geht dann an OpenAI statt an Anthropic.
+* **OpenAI:** Einen Schlüssel von platform.openai.com unter **Einstellungen › Sprachmodell** eintragen (oder `OPENAI_API_KEY` in `.env`). Der Gesprächstext geht dann an OpenAI statt an Anthropic. Modelle, die vor der Antwort nachdenken (gpt-5, o-Reihe), bekommen den niedrigen Denkaufwand, damit das Kind nicht lange wartet.
 * **Ollama:** läuft lokal, ohne Schlüssel. Der Gesprächstext bleibt im Heimnetz. Ohne Grafikkarte antworten lokale Modelle meist zu langsam für ein Gespräch. So wird es eingerichtet:
   1. Ollama auf einem Rechner im Heimnetz installieren und ein Modell laden: `ollama pull gemma3:12b`. Für Arbeitsblatt-Fotos braucht es ein Modell, das Bilder lesen kann.
   2. Ollama nimmt sonst nur Anfragen vom eigenen Rechner an. Läuft EMILY in Docker oder auf einem anderen Gerät, auf dem Ollama-Rechner `OLLAMA_HOST=0.0.0.0` setzen und Ollama neu starten.
@@ -656,7 +656,7 @@ Was nicht geprüft ist: ob das Modell die Regeln so zuverlässig einhält wie Cl
 
 * **Ganze Familie:** alle Kinder mit ihren Daten und Figuren und die Einstellungen in einer JSON-Datei. Einspielen ersetzt alles. Eine ältere Sicherung mit einer Figur für die ganze Familie gibt diese Figur jedem Kind.
 * **Ein Kind:** das Kind wählst du direkt in der Karte aus. Die Sicherung enthält nur seine Daten, mit seiner Figur. Einspielen ersetzt seine Daten (der Name bleibt) oder legt es als neues Kind an. Das geht auch mit einer älteren Sicherung (aus der Zeit vor den Profilen) oder einer Familiensicherung mit genau einem Kind.
-* Nie in der Sicherung: PIN, Wiederherstellungscode, API-Schlüssel.
+* Nie in der Sicherung: PIN, Wiederherstellungscode, API-Schlüssel und die Ollama-Adresse. Die Adresse gehört zur Installation, denn Docker und Windows erreichen Ollama verschieden. Beim Einspielen bleibt die bisherige.
 * Details unter [Sichern](#sichern).
 
 **Version:** Der Stand, mit dem die laufende App gebaut wurde: Tag (falls vorhanden), Commit-Nummer mit Link zu GitHub, Zweig und Datum. Wird beim Bauen aus dem Ordner `.git` gelesen, deshalb EMILY per `git clone` holen, nicht als ZIP. Nach `git pull` erst neu bauen, dann stimmt die Anzeige.
@@ -972,7 +972,7 @@ Die Sicherung aus dem Elternbereich ist zugleich das Backup:
 * Beim Einspielen prüft EMILY jeden Bereich mit denselben Regeln wie die Formulare. Ist etwas ungültig, wird gar nichts geändert.
 * Die Datei enthält den Lernstand deiner Kinder. Lege sie dort ab, wo dein Kind sie nicht findet, und nicht in einen öffentlichen Cloud-Ordner.
 
-Nicht in der Sicherung sind die PIN, der Wiederherstellungscode, die Sprachmodelle (werden neu geladen) und Caddys Zertifikate. Gehen die Zertifikate verloren, zum Beispiel bei einem neuen NAS, verteilst du das Stammzertifikat einmal neu.
+Nicht in der Sicherung sind die PIN, der Wiederherstellungscode, die Ollama-Adresse, die Sprachmodelle (werden neu geladen) und Caddys Zertifikate. Gehen die Zertifikate verloren, zum Beispiel bei einem neuen NAS, verteilst du das Stammzertifikat einmal neu.
 
 ### Alternative: Compose-Oberfläche von OMV
 

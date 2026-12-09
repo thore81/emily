@@ -58,6 +58,7 @@ class ElternZugang:
     sitzungen: dict[str, float] = field(default_factory=dict)
     fehlversuche: int = 0
     gesperrt_bis: float = 0.0
+    modellabfragen: list[float] = field(default_factory=list)  # times of model list requests (rate limit)
     pin_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 

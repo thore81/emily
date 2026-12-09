@@ -61,7 +61,7 @@ def test_export_contains_inputs_but_never_the_pin(tmp_path):
     assert "emily-sicherung-" in r.headers["content-disposition"]
     data = r.json()
     assert data["format"] == "emily-sicherung" and data["version"] == 3 and data["art"] == "familie"
-    assert data["einstellungen"] == FAMILIE
+    assert data["einstellungen"] == {x: v for x, v in FAMILIE.items() if x != "ollama_url"}  # address stays local
     assert "charakter" not in data  # the figure belongs to each child
     [kind] = data["kinder"]
     assert kind["charakter"]["name"] == "Nora"

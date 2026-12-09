@@ -433,6 +433,9 @@ class AnthropicLLM:
         gewaehlt = self.wahl() if self.wahl else None
         return gewaehlt if gewaehlt in MODELLE else self.s.model
 
+    async def aclose(self) -> None:
+        await self.client.close()
+
     async def complete(self, system: list[dict], messages: list[dict], max_tokens: int | None = None) -> LLMResult:
         params = dict(
             **modell_params(self.modell(), max_tokens or self.s.max_tokens, self.s.thinking == "off"),
@@ -611,6 +614,8 @@ async def check_openai_key(api_key: str, basis_url: str) -> str:
 OLLAMA_URL_RE = r"^https?://(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.\-]{1,253})(:[0-9]{1,5})?(/[A-Za-z0-9._\-/]{0,100})?$"
 # OpenAI lists every model; only chat models fit Emily.
 _OPENAI_CHAT = re.compile(r"^(gpt-|chatgpt-|o[0-9])")
+# OpenAI models that reason before answering (gpt-5 family, o-series): little reasoning, a child is waiting.
+_OPENAI_DENKT = re.compile(r"^(gpt-5|o[0-9])")
 _OPENAI_NICHT = re.compile(r"(audio|realtime|tts|transcribe|image|search|embedding|instruct|moderation|codex)")
 
 
@@ -662,6 +667,9 @@ class OpenAIKompatibelLLM:
         gewaehlt = self.wahl() if self.wahl else None
         return gewaehlt if gewaehlt and re.match(FREMDMODELL_RE, gewaehlt) else self.standard_modell
 
+    async def aclose(self) -> None:
+        await self.client.aclose()
+
     async def _chat(self, system: list[dict] | str, messages: list[dict], max_tokens: int, art: str,
                     schema: dict | None = None, modell: str | None = None) -> tuple[dict, int]:
         nachrichten = [{"role": "system", "content": _systemtext(system)}]
@@ -672,6 +680,8 @@ class OpenAIKompatibelLLM:
         if self.anbieter == "openai":
             # OpenAI's newer models reason before the answer and count it against the limit: extra room.
             body["max_completion_tokens"] = max_tokens + DENKRAUM
+            if _OPENAI_DENKT.match(body["model"]):
+                body["reasoning_effort"] = "low"
         else:
             # A local model on a small computer: the short limit also keeps the waiting time short.
             body["max_tokens"] = max_tokens
@@ -681,6 +691,9 @@ class OpenAIKompatibelLLM:
         t0 = time.perf_counter()
         try:
             r = await self.client.post(self.url, json=body)
+            if r.status_code == 400 and body.pop("reasoning_effort", None):
+                # a model that does not know the setting: once more without it
+                r = await self.client.post(self.url, json=body)
         except Exception as e:  # connection errors, timeouts: type only, no message
             log.warning("%s_error anbieter=%s type=%s", art, self.anbieter, type(e).__name__)
             raise LLMError() from None

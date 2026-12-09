@@ -377,7 +377,10 @@ async function ladeEinstellungen() {
   modellWahl.ollama = { gespeichert: e.ollama_modell || "", standard: e.ollama_modell_standard || "–", liste: null };
   $("ollama-url").value = e.ollama_url || "";
   $("ollama-url").placeholder = `Standard aus .env: ${e.ollama_url_standard || "–"}`;
-  zeigeAnbieter(e.anbieter_standard);
+  // fresh lists: the saved choice applies again, not one left over in the select
+  $("openai-modell").replaceChildren();
+  $("ollama-modell").replaceChildren();
+  zeigeAnbieter();
   const ul = $("adressen");
   ul.replaceChildren();
   (d.adressen || []).forEach((url) => {
@@ -461,18 +464,23 @@ async function ladeModelle(anbieter) {
   const url = anbieter === "ollama" ? $("ollama-url").value.trim() : "";
   const r = await api("GET", `api/eltern/sprachmodelle?anbieter=${anbieter}` + (url ? `&url=${encodeURIComponent(url)}` : ""));
   if (nr !== modellAnfrage[anbieter]) return;
-  const fehler = r.ok ? r.data.fehler : (r.status === 422 ? "Die Adresse sieht nicht richtig aus, z. B. http://rechner:11434" : fehlerText(r));
-  modellWahl[anbieter].liste = r.ok && !r.data.fehler ? r.data.modelle : null;
+  const fehler = r.ok ? null
+    : (r.status === 422 && !(r.data && r.data.fehler) ? "Die Adresse sieht nicht richtig aus, z. B. http://rechner:11434" : fehlerText(r));
+  modellWahl[anbieter].liste = r.ok ? r.data.modelle : null;
   fuelleModelle(anbieter);
-  info.textContent = fehler || `${r.data.modelle.length} Modelle gefunden.`;
-  info.classList.toggle("warnung", Boolean(fehler));
+  const hinweis = fehler || (r.ok && r.data.hinweis);
+  info.textContent = hinweis || `${r.data.modelle.length} Modelle gefunden.`;
+  info.classList.toggle("warnung", Boolean(hinweis));
 }
 
 $("ollama-pruefen").addEventListener("click", () => ladeModelle("ollama"));
 
 // The provider's own fields only; the note for providers other than Claude says what leaves the house.
-function zeigeAnbieter(standard) {
-  const a = $("anbieter").value || standard || "claude";
+// The provider in the select (unsaved choice included), "" meaning the one from .env.
+const gewaehlterAnbieter = () => $("anbieter").value || $("anbieter-standard").dataset.standard || "claude";
+
+function zeigeAnbieter() {
+  const a = gewaehlterAnbieter();
   $("claude-wahl").hidden = a !== "claude";
   $("openai-wahl").hidden = a !== "openai";
   $("ollama-wahl").hidden = a !== "ollama";
@@ -488,7 +496,7 @@ function zeigeAnbieter(standard) {
     ? "Der Gesprächstext geht dann für jede Antwort an OpenAI statt an Anthropic. Dazu brauchst du unten einen OpenAI-Schlüssel."
     : "Der Gesprächstext bleibt dann im Heimnetz: Er geht nur an den Rechner, auf dem Ollama läuft.";
 }
-$("anbieter").addEventListener("change", () => zeigeAnbieter($("anbieter-standard").dataset.standard));
+$("anbieter").addEventListener("change", () => zeigeAnbieter());
 
 $("stt-speichern").addEventListener("click", () => speichereEinstellungen({
   stt_modell: $("stt-modell").value,
@@ -539,7 +547,8 @@ $("ls-import").addEventListener("click", async () => {
 function zeigeSchluessel(d) {
   const quellen = { elternbereich: "im Elternbereich gespeichert", env: "aus der Datei .env" };
   const name = { claude: "Claude", openai: "OpenAI", ollama: "Ollama" }[d.anbieter] || "Claude";
-  $("anbieter-status").textContent = `Aktiv: ${name}.` + (d.bereit ? " Bereit."
+  // Without a key to check, "ready" would only guess: for Ollama the model list below shows the connection.
+  $("anbieter-status").textContent = `Aktiv: ${name}.` + (d.bereit ? (d.geprueft ? " Bereit." : " Ob es erreichbar ist, zeigt die Modellliste unten.")
     : d.anbieter === "ollama" ? " Die Verbindung ist nicht bereit."
     : " Ohne passenden Schlüssel kann Emily nicht antworten.");
   $("anbieter-status").classList.toggle("warnung", !d.bereit);
@@ -590,7 +599,7 @@ $("okey-form").addEventListener("submit", async (ev) => {
   $("okey-fehler").textContent = "";
   if (r.ok) {
     $("okey-neu").value = ""; zeigeSchluessel(r.data); melde("Schlüssel geprüft und gespeichert.");
-    if (modellWahl.openai && $("anbieter").value === "openai") ladeModelle("openai");
+    if (modellWahl.openai && gewaehlterAnbieter() === "openai") ladeModelle("openai");
   }
   else $("okey-fehler").textContent = fehlerText(r);
 });

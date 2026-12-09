@@ -2,6 +2,7 @@
 version, and the Lernstand file of one child (export, import, delete)."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -23,6 +24,7 @@ log = logging.getLogger("emily.eltern")
 router = APIRouter(dependencies=ELTERN)
 
 MAX_IMPORT_BYTES = 2 * 1024 * 1024
+MAX_MODELLABFRAGEN = 20  # model list requests per minute
 
 
 def adressen(base_path: str) -> list[str]:
@@ -105,10 +107,31 @@ def make_llm(k: Kontext) -> llm_mod.LLMClient | None:
         return None
 
 
+# Longest time a running request may still use the old client (OpenAIKompatibelLLM waits up to 120 s).
+SCHLIESSEN_NACH_S = 150
+
+
+async def _spaeter_schliessen(alt) -> None:
+    await asyncio.sleep(SCHLIESSEN_NACH_S)
+    try:
+        await alt.aclose()
+    except Exception as e:  # nothing to do about it; type only
+        log.warning("llm_close type=%s", type(e).__name__)
+
+
 def llm_neu(k: Kontext) -> None:
-    """After a new key or another provider: the next answer uses the new client (not for injected test clients)."""
-    if k.llm_managed:
-        k.llm = make_llm(k)
+    """After a new key or another provider: the next answer uses the new client (not for injected test clients).
+    The old client is closed once running requests are done."""
+    if not k.llm_managed:
+        return
+    alt, k.llm = k.llm, make_llm(k)
+    if alt is not None and hasattr(alt, "aclose"):
+        try:
+            task = asyncio.get_running_loop().create_task(_spaeter_schliessen(alt))
+        except RuntimeError:  # no running loop
+            return
+        k.background.add(task)
+        task.add_done_callback(k.background.discard)
 
 
 def _key_status(k: Kontext) -> dict:
@@ -120,27 +143,35 @@ def _key_status(k: Kontext) -> dict:
 
     return {**quelle(k.api_key.get(), "ANTHROPIC_API_KEY"),
             "openai": quelle(k.openai_key.get(), "OPENAI_API_KEY"),
-            "anbieter": aktiver_anbieter(k), "bereit": k.llm is not None}
+            "anbieter": aktiver_anbieter(k), "bereit": k.llm is not None,
+            # Ollama has no key: whether it is reachable shows only a request (the model list)
+            "geprueft": aktiver_anbieter(k) != "ollama"}
 
 
 @router.get("/api/eltern/sprachmodelle")
 async def sprachmodelle(request: Request, anbieter: str = Query(pattern="^(openai|ollama)$"),
                         url: str | None = Query(default=None, max_length=200, pattern=llm_mod.OLLAMA_URL_RE)):
     """Models the provider offers, for the parents' choice. Ollama: at the given (not yet saved) address,
-    otherwise the stored one. OpenAI needs a key."""
+    otherwise the stored one. OpenAI needs a key. Limited per minute: the address is free to choose."""
     k = kontext(request)
+    jetzt = k.uhr.jetzt()
+    k.eltern.modellabfragen = [t for t in k.eltern.modellabfragen if jetzt - t < 60]
+    if len(k.eltern.modellabfragen) >= MAX_MODELLABFRAGEN:
+        raise Fehler(429, "Zu viele Abfragen in kurzer Zeit. Bitte eine Minute warten.")
+    k.eltern.modellabfragen.append(jetzt)
     if anbieter == "openai":
         key = _openai_schluessel(k)
         if not key:
-            return {"modelle": [], "fehler": "Für die Liste der OpenAI-Modelle wird zuerst ein Schlüssel gebraucht."}
+            raise Fehler(409, "Für die Liste der OpenAI-Modelle wird zuerst ein Schlüssel gebraucht.")
         modelle = await llm_mod.liste_modelle("openai", k.settings.openai_url, key)
-        return {"modelle": modelle or [], "fehler": None if modelle is not None
-                else "OpenAI ist nicht erreichbar oder lehnt den Schlüssel ab."}
+        if modelle is None:
+            raise Fehler(502, "OpenAI ist nicht erreichbar oder lehnt den Schlüssel ab.")
+        return {"modelle": modelle, "hinweis": None}
     adresse = llm_mod.ollama_basis(url) if url else ollama_adresse(k)
     modelle = await llm_mod.liste_modelle("ollama", adresse)
     if modelle is None:
-        return {"modelle": [], "fehler": f"Ollama ist unter {adresse} nicht erreichbar."}
-    return {"modelle": modelle, "fehler": None if modelle else
+        raise Fehler(502, f"Ollama ist unter {adresse} nicht erreichbar.")
+    return {"modelle": modelle, "hinweis": None if modelle else
             "Ollama ist erreichbar, hat aber noch kein Modell. Lade eines mit „ollama pull“."}
 
 

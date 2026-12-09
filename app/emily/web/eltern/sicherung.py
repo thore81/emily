@@ -72,7 +72,9 @@ async def sicherung_export(request: Request):
     k = kontext(request)
     cfg = k.config.get()
     data = {**_kopf(k, "familie"),
-            "einstellungen": {**{x: cfg[x] for x in FamilieEinstellungenIn.model_fields if x != "stt_modell"},
+            # the Ollama address belongs to this installation (Docker and Windows reach Ollama differently)
+            "einstellungen": {**{x: cfg[x] for x in FamilieEinstellungenIn.model_fields
+                                 if x not in ("stt_modell", "ollama_url")},
                               "stt_modell": cfg.get("stt_modell") or k.settings.stt_default},
             "kinder": [kind_daten(k, p) for p in k.kinder.alle()]}
     log.info("sicherung exportiert art=familie")
@@ -207,7 +209,8 @@ async def sicherung_import(request: Request):
     for p in k.kinder.alle():
         k.sessions.verwerfe_profil(p.id)
     k.sessions.drop_all()  # running conversations use the old figures and settings
-    k.config.save(werte["einstellungen"])
+    # The Ollama address stays the one of this installation (Docker and Windows reach Ollama differently).
+    k.config.save({**werte["einstellungen"], "ollama_url": k.config.get().get("ollama_url")})
     llm_neu(k)  # the backup may choose another provider
     for p, kind in zip(k.kinder.ersetze_alle(namen), werte["kinder"], strict=True):
         schreibe_kind(p, kind)

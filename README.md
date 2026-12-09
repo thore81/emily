@@ -40,7 +40,6 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 
 **Für das Kind**
 * **Deine Reisekarte:** Die Startseite zeigt die Etappe der Klasse (Klasse 5: Leiningerland, dann London, Schottland und Wales, Malta, USA und Kanada, Südafrika, Australien und Indien) mit ihren Stationen.
-  * Klasse 5 hat eine gezeichnete Karte des Leiningerlands: Jede Station ist ein Ort, von Bockenheim über Grünstadt zu den Burgen am Leininger Sporn, dann den Eckbach entlang und über Freinsheim bis Bad Dürkheim. Zur aktuellen Station steht ein kurzer Satz über den Ort. Die Stationenliste bleibt darunter.
   * Erledigte Stationen lassen sich noch einmal üben, die aktuelle startet wie gewohnt, spätere sind nur zu sehen.
   * „Freies Training“ gehört nicht zur Reise: Der Lernweg rückt dabei nicht weiter.
   * Eine Station mit mindestens 8 Übungen, alle richtig, ist vorzeitig fertig.

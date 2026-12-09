@@ -20,15 +20,15 @@ Erledigt (Zweig `dev-vokabelabfrage`): bis zu 6 Kinder mit eigenem Ordner (Lerns
 
 ## Reisekarte: noch offen
 
-Karte, Kartenbild Klasse 5, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etappen, Vokabelbuch (mit Anhören und Nachsprechen), Sprechen auf der Karte und Wiederholungen ohne Verlust der Reiseposition sind fertig (Zweig `dev-reisekarte`).
+Karte, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etappen, Vokabelbuch (mit Anhören und Nachsprechen), Sprechen auf der Karte und Wiederholungen ohne Verlust der Reiseposition sind fertig (Zweig `dev-reisekarte`).
 Die Vokabel-Abfrage entsteht im Zweig `dev-vokabelabfrage`.
 
 - Vokabel-Abfrage:
   - Mit dem Kind ausprobieren: Ist „Almost!“ (ein Buchstabe daneben, erst ab vier Buchstaben) zu streng oder zu großzügig?
   - Erledigt: Die Lehrpläne haben deutsche Bedeutungen. Die Abfrage nimmt die Wörter der erreichten Stationen dazu (die aktuelle erst, wenn sie begonnen hat).
 
-- Kartenbild für Klasse 5 (Leiningerland) ist fertig. Offen:
-  - Das Bild `app/static/karten/leiningerland.svg` wird von Hand nachbearbeitet und später eingespielt. Lage der Orte auf dem Bild danach in `reise.json` angleichen.
+- Kartenbild für Klasse 5 (Leiningerland) ist vorerst herausgenommen; Etappe 1 zeigt wie die anderen nur die Stationenliste. Der Code für Kartenbilder bleibt (`reise.py`, `app.js`), ebenso die Bilder in `app/static/karten/`. Offen:
+  - Bild fertig nachbearbeiten, dann in `reise.json` bei Etappe 5 wieder `bild`, `orte` und `rueckblick_ort` eintragen. Die bisherigen Orte mit Sätzen und Lage stehen in Commit `7268497` (`git show 7268497:app/emily/reise.json`).
   - Kartenbilder für die anderen Etappen (London, Schottland und Wales, Malta, …), wenn Klasse 5 sich bewährt.
   - Ob Emily den Ort der aktuellen Station im Gespräch aufgreifen soll (dann in den Prompt, mit Verhaltenstest).
 - Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Reiserückblick, Vorsprung und Extratour prüfen. Das Skript kann es jetzt (Karte, Abfrage, Vokabelbuch, Eltern-Steuerung; trocken ohne API geprüft), ein echter Lauf steht aus.

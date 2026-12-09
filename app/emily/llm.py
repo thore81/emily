@@ -607,6 +607,41 @@ async def check_openai_key(api_key: str, basis_url: str) -> str:
     return "ok" if r.status_code == 200 else "fehler"
 
 
+# An Ollama server address: http(s), host (name, IPv4 or [IPv6]), optional port and path.
+OLLAMA_URL_RE = r"^https?://(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9.\-]{1,253})(:[0-9]{1,5})?(/[A-Za-z0-9._\-/]{0,100})?$"
+# OpenAI lists every model; only chat models fit Emily.
+_OPENAI_CHAT = re.compile(r"^(gpt-|chatgpt-|o[0-9])")
+_OPENAI_NICHT = re.compile(r"(audio|realtime|tts|transcribe|image|search|embedding|instruct|moderation|codex)")
+
+
+def ollama_basis(url: str) -> str:
+    """The OpenAI-compatible base of an Ollama address: "http://nas:11434" becomes "http://nas:11434/v1"."""
+    url = url.strip().rstrip("/")
+    return url if url.endswith("/v1") else url + "/v1"
+
+
+async def liste_modelle(anbieter: str, basis_url: str, api_key: str = "",
+                        transport: httpx2.AsyncBaseTransport | None = None) -> list[str] | None:
+    """Model names the provider offers (Ollama: the models pulled there). None when it cannot be reached.
+    Never logs the key or the address."""
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    async with httpx2.AsyncClient(timeout=httpx2.Timeout(10.0, connect=5.0), transport=transport) as client:
+        try:
+            r = await client.get(f"{basis_url.rstrip('/')}/models", headers=headers)
+            daten = r.json() if r.status_code == 200 else None
+        except Exception as e:
+            log.warning("modelle_liste anbieter=%s type=%s", anbieter, type(e).__name__)
+            return None
+    if not isinstance(daten, dict) or not isinstance(daten.get("data"), list):
+        log.warning("modelle_liste anbieter=%s status=%s", anbieter, r.status_code)
+        return None
+    ids = [m.get("id") for m in daten["data"] if isinstance(m, dict)]
+    namen = {n for n in ids if isinstance(n, str) and re.match(FREMDMODELL_RE, n)}
+    if anbieter == "openai":
+        namen = {n for n in namen if _OPENAI_CHAT.match(n) and not _OPENAI_NICHT.search(n)}
+    return sorted(namen)
+
+
 class OpenAIKompatibelLLM:
     """OpenAI or a local Ollama through the OpenAI-compatible chat endpoint. Same methods as AnthropicLLM."""
 

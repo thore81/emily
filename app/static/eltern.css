@@ -137,4 +137,9 @@ body.eltern .eltern-seite { max-width: 80rem; }
 
 /* Provider choice: model names and the note for providers other than Claude */
 #openai-modell, #ollama-modell { min-width: 16rem; }
+#ollama-url { min-width: 22rem; }
 #fremd-hinweis p { margin: 0.3rem 0; }
+.modell-hinweis summary { cursor: pointer; margin: 0.4rem 0; }
+.schluessel { border-top: 1px solid var(--rand); margin-top: 0.8rem; padding-top: 0.4rem; display: flex; flex-direction: column; gap: 0.6rem; }
+/* Action buttons sit at their text width, also as direct children of a card (a flex column). */
+.karte > button { align-self: flex-start; }

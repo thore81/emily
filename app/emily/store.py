@@ -133,6 +133,7 @@ FAMILIE_EINSTELLUNGEN: dict[str, Any] = {
     "anbieter": None,  # llm.ANBIETER; None = EMILY_ANBIETER from .env (default claude)
     "openai_modell": None,  # None = EMILY_OPENAI_MODEL from .env
     "ollama_modell": None,  # None = EMILY_OLLAMA_MODEL from .env
+    "ollama_url": None,  # None = EMILY_OLLAMA_URL from .env
 }
 # ... and for each child (its profile folder).
 KIND_EINSTELLUNGEN: dict[str, Any] = {

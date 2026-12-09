@@ -144,7 +144,7 @@ def test_parents_choose_provider_and_models(env):
     assert r.status_code == 200
     e = client.get("/api/eltern/uebersicht").json()["einstellungen"]
     assert e["anbieter"] == "ollama" and e["ollama_modell"] == "gemma3:12b" and e["anbieter_standard"] == "claude"
-    assert e["openai_modell_standard"] == app.state.kontext.settings.openai_model and e["ollama_url"]
+    assert e["openai_modell_standard"] == app.state.kontext.settings.openai_model and e["ollama_url_standard"]
     assert client.post("/api/eltern/einstellungen", json={**EINST, "anbieter": "gemini"}).status_code == 422
     assert client.post("/api/eltern/einstellungen",
                        json={**EINST, "ollama_modell": "rm -rf /; x"}).status_code == 422
@@ -195,3 +195,73 @@ def test_backup_keeps_the_provider(env):
     del data["einstellungen"]["anbieter"]
     client.post("/api/eltern/sicherung", content=json.dumps(data), headers={"Content-Type": "application/json"})
     assert app.state.kontext.config.get()["anbieter"] is None
+
+
+def _modelle_transport(status: int, ids: list[str], gesehen: list | None = None) -> httpx2.MockTransport:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if gesehen is not None:
+            gesehen.append(request)
+        return httpx2.Response(status, json={"object": "list", "data": [{"id": i} for i in ids]})
+    return httpx2.MockTransport(handler)
+
+
+def test_model_lists_of_the_providers():
+    ids = ["gpt-5-mini", "gpt-5", "o4-mini", "gpt-4o-audio-preview", "text-embedding-3-small", "dall-e-3",
+           "gpt-realtime", "whisper-1", "gpt-image-1"]
+    gesehen: list = []
+    openai = asyncio.run(llm_mod.liste_modelle("openai", "https://api.test/v1", "sk-x",
+                                               transport=_modelle_transport(200, ids, gesehen)))
+    assert openai == ["gpt-5", "gpt-5-mini", "o4-mini"]  # only chat models
+    assert str(gesehen[0].url) == "https://api.test/v1/models" and gesehen[0].headers["authorization"] == "Bearer sk-x"
+    ollama = asyncio.run(llm_mod.liste_modelle("ollama", "http://nas:11434/v1",
+                                               transport=_modelle_transport(200, ["gemma3:12b", "llama3.2:3b", "x y"])))
+    assert ollama == ["gemma3:12b", "llama3.2:3b"]  # names that are no valid model name are dropped
+    assert asyncio.run(llm_mod.liste_modelle("openai", "https://api.test/v1", "sk-x",
+                                             transport=_modelle_transport(401, []))) is None
+
+
+def test_ollama_address():
+    assert llm_mod.ollama_basis("http://nas:11434") == "http://nas:11434/v1"
+    assert llm_mod.ollama_basis(" http://nas:11434/v1/ ") == "http://nas:11434/v1"
+    import re
+    for gut in ("http://host.docker.internal:11434", "http://192.168.0.5:11434/v1", "https://[::1]:11434"):
+        assert re.match(llm_mod.OLLAMA_URL_RE, gut), gut
+    for schlecht in ("ftp://nas", "http://nas:11434/?x=1", "javascript:alert(1)", "http://a b"):
+        assert not re.match(llm_mod.OLLAMA_URL_RE, schlecht), schlecht
+
+
+def test_parents_set_the_ollama_address_and_get_the_model_list(env, monkeypatch):
+    client, _, app = env
+    eltern(client)
+    k = app.state.kontext
+    r = client.post("/api/eltern/einstellungen", json={**EINST, "anbieter": "ollama", "ollama_url": "http://nas:11434"})
+    assert r.status_code == 200 and k.config.get()["ollama_url"] == "http://nas:11434/v1"
+    assert client.get("/api/eltern/uebersicht").json()["einstellungen"]["ollama_url"] == "http://nas:11434/v1"
+    c = make_llm(k)
+    assert isinstance(c, OpenAIKompatibelLLM) and c.url == "http://nas:11434/v1/chat/completions"
+    assert client.post("/api/eltern/einstellungen", json={**EINST, "ollama_url": "file:///etc/passwd"}).status_code == 422
+
+    abgefragt: list = []
+
+    async def liste(anbieter, url, key=""):
+        abgefragt.append((anbieter, url, key))
+        return None if "aus" in url else ["gemma3:12b"]
+
+    monkeypatch.setattr(llm_mod, "liste_modelle", liste)
+    r = client.get("/api/eltern/sprachmodelle?anbieter=ollama").json()
+    assert r == {"modelle": ["gemma3:12b"], "fehler": None} and abgefragt[-1][1] == "http://nas:11434/v1"
+    # a typed but not yet saved address is checked as it is
+    r = client.get("/api/eltern/sprachmodelle", params={"anbieter": "ollama", "url": "http://aus:11434"}).json()
+    assert r["modelle"] == [] and "nicht erreichbar" in r["fehler"]
+    assert client.get("/api/eltern/sprachmodelle", params={"anbieter": "ollama", "url": "gopher://x"}).status_code == 422
+    assert client.get("/api/eltern/sprachmodelle?anbieter=gemini").status_code == 422
+    # OpenAI needs a key first, and the key never goes into the answer
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    assert "Schlüssel" in client.get("/api/eltern/sprachmodelle?anbieter=openai").json()["fehler"]
+    k.openai_key.save("sk-" + "c" * 30)
+    r = client.get("/api/eltern/sprachmodelle?anbieter=openai")
+    assert r.json()["fehler"] is None and abgefragt[-1] == ("openai", k.settings.openai_url, "sk-" + "c" * 30)
+    assert "c" * 30 not in r.text
+    # without the PIN there is no list
+    client.cookies.clear()
+    assert client.get("/api/eltern/sprachmodelle?anbieter=ollama").status_code == 401

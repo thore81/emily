@@ -28,7 +28,7 @@ def einstellungen_antwort(request: Request, p: Profil) -> dict:
             "anbieter": cfg.get("anbieter"), "anbieter_standard": s.anbieter if s.anbieter in ANBIETER else "claude",
             "openai_modell": cfg.get("openai_modell"), "openai_modell_standard": s.openai_model,
             "ollama_modell": cfg.get("ollama_modell"), "ollama_modell_standard": s.ollama_model,
-            "ollama_url": s.ollama_url}
+            "ollama_url": cfg.get("ollama_url"), "ollama_url_standard": s.ollama_url}
 
 
 @router.get("/api/eltern/uebersicht")
@@ -69,7 +69,7 @@ async def einstellungen(body: EinstellungenIn, request: Request, p: Profil = Dep
     familie, kind = einstellungen_werte(body)
     if familie:
         kontext(request).config.save(familie)
-        if "anbieter" in familie:
+        if familie.keys() & {"anbieter", "ollama_url"}:
             llm_neu(kontext(request))
     if kind:
         p.einstellungen.save(kind)

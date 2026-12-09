@@ -65,6 +65,7 @@ class EinstellungenIn(BaseModel):
     anbieter: str | None = Field(default=None, pattern=ANBIETER_RE)
     openai_modell: str | None = Field(default=None, pattern=llm_mod.FREMDMODELL_RE)
     ollama_modell: str | None = Field(default=None, pattern=llm_mod.FREMDMODELL_RE)
+    ollama_url: str | None = Field(default=None, max_length=200, pattern=llm_mod.OLLAMA_URL_RE)
 
 
 class FamilieEinstellungenIn(BaseModel):
@@ -77,6 +78,7 @@ class FamilieEinstellungenIn(BaseModel):
     anbieter: str | None = Field(default=None, pattern=ANBIETER_RE)
     openai_modell: str | None = Field(default=None, pattern=llm_mod.FREMDMODELL_RE)
     ollama_modell: str | None = Field(default=None, pattern=llm_mod.FREMDMODELL_RE)
+    ollama_url: str | None = Field(default=None, max_length=200, pattern=llm_mod.OLLAMA_URL_RE)
 
 
 class KindEinstellungenIn(BaseModel):
@@ -196,6 +198,8 @@ def einstellungen_werte(body: EinstellungenIn) -> tuple[dict, dict]:
             wert = clean_list(wert or [], 40)
         elif key == "modell":
             wert = wert if wert in llm_mod.MODELLE else None
+        elif key == "ollama_url":
+            wert = llm_mod.ollama_basis(wert) if wert else None
         elif key in ("anbieter", "openai_modell", "ollama_modell"):
             pass  # checked by the patterns; None = the value from .env
         elif wert is None:
@@ -208,7 +212,8 @@ def einstellungen_werte(body: EinstellungenIn) -> tuple[dict, dict]:
 def familie_werte(body: FamilieEinstellungenIn) -> dict:
     return {"ortsliste": clean_list(body.ortsliste, 160), "sperrliste": clean_list(body.sperrliste, 40),
             "stt_modell": body.stt_modell, "modell": body.modell if body.modell in llm_mod.MODELLE else None,
-            "anbieter": body.anbieter, "openai_modell": body.openai_modell, "ollama_modell": body.ollama_modell}
+            "anbieter": body.anbieter, "openai_modell": body.openai_modell, "ollama_modell": body.ollama_modell,
+            "ollama_url": llm_mod.ollama_basis(body.ollama_url) if body.ollama_url else None}
 
 
 def kind_werte(body: KindEinstellungenIn) -> dict:

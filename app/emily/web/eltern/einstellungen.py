@@ -6,7 +6,7 @@ import json
 import logging
 import os
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
 from ... import llm as llm_mod
@@ -71,6 +71,11 @@ def aktiver_anbieter(k: Kontext) -> str:
     return "claude"
 
 
+def ollama_adresse(k: Kontext) -> str:
+    """The Ollama address from the parents' area, otherwise EMILY_OLLAMA_URL from .env."""
+    return llm_mod.ollama_basis(k.config.get().get("ollama_url") or k.settings.ollama_url)
+
+
 def _openai_schluessel(k: Kontext) -> str:
     return k.openai_key.get() or os.environ.get("OPENAI_API_KEY", "").strip()
 
@@ -81,7 +86,7 @@ def make_llm(k: Kontext) -> llm_mod.LLMClient | None:
     anbieter = aktiver_anbieter(k)
     try:
         if anbieter == "ollama":
-            return llm_mod.OpenAIKompatibelLLM(k.settings, "ollama", k.settings.ollama_url, k.settings.ollama_model,
+            return llm_mod.OpenAIKompatibelLLM(k.settings, "ollama", ollama_adresse(k), k.settings.ollama_model,
                                                wahl=lambda: k.config.get().get("ollama_modell"))
         if anbieter == "openai":
             key = _openai_schluessel(k)
@@ -116,6 +121,27 @@ def _key_status(k: Kontext) -> dict:
     return {**quelle(k.api_key.get(), "ANTHROPIC_API_KEY"),
             "openai": quelle(k.openai_key.get(), "OPENAI_API_KEY"),
             "anbieter": aktiver_anbieter(k), "bereit": k.llm is not None}
+
+
+@router.get("/api/eltern/sprachmodelle")
+async def sprachmodelle(request: Request, anbieter: str = Query(pattern="^(openai|ollama)$"),
+                        url: str | None = Query(default=None, max_length=200, pattern=llm_mod.OLLAMA_URL_RE)):
+    """Models the provider offers, for the parents' choice. Ollama: at the given (not yet saved) address,
+    otherwise the stored one. OpenAI needs a key."""
+    k = kontext(request)
+    if anbieter == "openai":
+        key = _openai_schluessel(k)
+        if not key:
+            return {"modelle": [], "fehler": "Für die Liste der OpenAI-Modelle wird zuerst ein Schlüssel gebraucht."}
+        modelle = await llm_mod.liste_modelle("openai", k.settings.openai_url, key)
+        return {"modelle": modelle or [], "fehler": None if modelle is not None
+                else "OpenAI ist nicht erreichbar oder lehnt den Schlüssel ab."}
+    adresse = llm_mod.ollama_basis(url) if url else ollama_adresse(k)
+    modelle = await llm_mod.liste_modelle("ollama", adresse)
+    if modelle is None:
+        return {"modelle": [], "fehler": f"Ollama ist unter {adresse} nicht erreichbar."}
+    return {"modelle": modelle, "fehler": None if modelle else
+            "Ollama ist erreichbar, hat aber noch kein Modell. Lade eines mit „ollama pull“."}
 
 
 @router.get("/api/eltern/apikey")

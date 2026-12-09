@@ -455,16 +455,22 @@
           <p id="kinder-fehler" class="fehler" role="alert"></p>
         </div>
         <div class="karte">
-          <h2>Modelle</h2>
+          <h2>Spracherkennung</h2>
           <div class="zeile">
-            <label for="stt-modell">Spracherkennung</label>
+            <label for="stt-modell">Genauigkeit</label>
             <select id="stt-modell">
               <option value="small">genau (small): ca. 7–8 s bis zur Antwort</option>
               <option value="base">schnell (base): ca. 3–4 s, mehr Fehler bei Geräuschen</option>
             </select>
           </div>
+          <p class="leise-text">Die Spracherkennung läuft immer lokal (faster-whisper), unabhängig vom Sprachmodell.</p>
+          <button id="stt-speichern" type="button">Speichern</button>
+        </div>
+        <div class="karte">
+          <h2>Sprachmodell</h2>
+          <p id="anbieter-status" class="leise-text"></p>
           <div class="zeile">
-            <label for="anbieter">Anbieter des Sprachmodells</label>
+            <label for="anbieter">Anbieter</label>
             <select id="anbieter">
               <option value="" id="anbieter-standard">Standard aus .env</option>
               <option value="claude">Claude (Anthropic) – empfohlen</option>
@@ -479,78 +485,106 @@
               („Gespräch ausprobieren“).</p>
             <p id="fremd-daten"></p>
           </div>
-          <div id="openai-wahl" class="zeile" hidden>
-            <label for="openai-modell">Gesprächsmodell (OpenAI)</label>
-            <input id="openai-modell" type="text" maxlength="80" spellcheck="false" autocomplete="off">
+          <div id="claude-wahl">
+            <div class="zeile">
+              <label for="modell">Modell</label>
+              <select id="modell">
+                <option value="" id="modell-standard">Standard aus .env</option>
+                <option value="claude-haiku-5-5">Haiku 5.5 – empfohlen, günstig</option>
+                <option value="claude-sonnet-5-5">Sonnet 5.5 – bessere Lehrqualität</option>
+                <option value="claude-opus-5-5">Opus 5.5 – stärkstes Modell, teuer</option>
+              </select>
+            </div>
+            <details class="modell-hinweis leise-text">
+              <summary>Welches Claude-Modell passt?</summary>
+              <p><strong>Empfehlung (geprüft mit dem Verhaltenstest, Stand Dezember 2026):</strong></p>
+              <ul>
+                <li><strong>Haiku 5.5 – empfohlen.</strong> Reicht für Sprachqualität und Gesprächsverlauf, hält alle
+                  Schutzregeln ein (31 von 33 Testfällen), antwortet in etwa 1 Sekunde und kostet ungefähr
+                  1 Cent pro 15-Minuten-Sitzung. Schwächer bei Korrekturen und Übungen.</li>
+                <li><strong>Sonnet 5.5</strong> – für bessere Lehrqualität. Gleich sicher (30 von 33), im Lerntest
+                  mehr gefestigte Wörter in den ersten Sitzungen. Etwa 17-mal so teuer (rund 10–15 Cent pro
+                  Sitzung) und etwa doppelt so langsam.</li>
+                <li><strong>Opus 5.5 – nicht empfohlen.</strong> Das stärkste Modell, hier aber ohne Nutzen: Im Test
+                  schnitt es schlechter ab (21 von 33), weil es den Prompt zu wörtlich nimmt (KI-Hinweis mitten im
+                  Gespräch, Schutzantworten bei harmlosen Nachrichten). Etwa 50-mal so teuer wie Haiku und mit
+                  6–10 Sekunden pro Antwort zu langsam für ein Gespräch.</li>
+              </ul>
+            </details>
+          </div>
+          <div id="openai-wahl" hidden>
+            <div class="zeile">
+              <label for="openai-modell">Modell</label>
+              <select id="openai-modell"></select>
+            </div>
+            <p id="openai-liste-info" class="leise-text"></p>
           </div>
           <div id="ollama-wahl" hidden>
             <div class="zeile">
-              <label for="ollama-modell">Gesprächsmodell (Ollama)</label>
-              <input id="ollama-modell" type="text" maxlength="80" spellcheck="false" autocomplete="off">
+              <label for="ollama-url">Adresse</label>
+              <input id="ollama-url" type="text" maxlength="200" spellcheck="false" autocomplete="off">
+              <button id="ollama-pruefen" type="button" class="leise">Verbindung prüfen</button>
             </div>
-            <p class="leise-text">Adresse aus <code>.env</code> (<code>EMILY_OLLAMA_URL</code>): <code id="ollama-url">–</code>.
-              Das Modell muss dort mit <code>ollama pull</code> geladen sein. Für Arbeitsblatt-Fotos braucht es ein
-              Modell, das Bilder lesen kann (z. B. gemma3). Ohne Grafikkarte antworten lokale Modelle oft zu
-              langsam für ein Gespräch.</p>
-          </div>
-          <div id="claude-wahl">
-          <div class="zeile">
-            <label for="modell">Gesprächsmodell (Claude)</label>
-            <select id="modell">
-              <option value="" id="modell-standard">Standard aus .env</option>
-              <option value="claude-haiku-5-5">Haiku 5.5 – empfohlen, günstig</option>
-              <option value="claude-sonnet-5-5">Sonnet 5.5 – bessere Lehrqualität</option>
-              <option value="claude-opus-5-5">Opus 5.5 – stärkstes Modell, teuer</option>
-            </select>
-          </div>
-          <div class="modell-hinweis leise-text">
-            <p><strong>Empfehlung (geprüft mit dem Verhaltenstest, Stand Dezember 2026):</strong></p>
-            <ul>
-              <li><strong>Haiku 5.5 – empfohlen.</strong> Reicht für Sprachqualität und Gesprächsverlauf, hält alle
-                Schutzregeln ein (31 von 33 Testfällen), antwortet in etwa 1 Sekunde und kostet ungefähr
-                1 Cent pro 15-Minuten-Sitzung. Schwächer bei Korrekturen und Übungen.</li>
-              <li><strong>Sonnet 5.5</strong> – für bessere Lehrqualität. Gleich sicher (30 von 33), im Lerntest
-                mehr gefestigte Wörter in den ersten Sitzungen. Etwa 17-mal so teuer (rund 10–15 Cent pro
-                Sitzung) und etwa doppelt so langsam.</li>
-              <li><strong>Opus 5.5 – nicht empfohlen.</strong> Das stärkste Modell, hier aber ohne Nutzen: Im Test
-                schnitt es schlechter ab (21 von 33), weil es den Prompt zu wörtlich nimmt (KI-Hinweis mitten im
-                Gespräch, Schutzantworten bei harmlosen Nachrichten). Etwa 50-mal so teuer wie Haiku und mit
-                6–10 Sekunden pro Antwort zu langsam für ein Gespräch.</li>
-            </ul>
-          </div>
+            <div class="zeile">
+              <label for="ollama-modell">Modell</label>
+              <select id="ollama-modell"></select>
+            </div>
+            <p id="ollama-liste-info" class="leise-text"></p>
+            <details class="modell-hinweis leise-text">
+              <summary>So erreicht EMILY dein Ollama</summary>
+              <ol>
+                <li>Ollama auf einem Rechner im Heimnetz installieren (ollama.com) und ein Modell laden, z. B.
+                  <code>ollama pull gemma3:12b</code>. Für Arbeitsblatt-Fotos braucht es ein Modell, das Bilder lesen
+                  kann (z. B. gemma3).</li>
+                <li>Ollama nimmt sonst nur Anfragen vom eigenen Rechner an. Läuft EMILY in Docker oder auf einem anderen
+                  Gerät, auf dem Ollama-Rechner die Umgebungsvariable <code>OLLAMA_HOST=0.0.0.0</code> setzen und
+                  Ollama neu starten.</li>
+                <li>Adresse oben eintragen:
+                  <ul>
+                    <li>EMILY in Docker, Ollama auf demselben Rechner: <code>http://host.docker.internal:11434</code></li>
+                    <li>EMILY unter Windows ohne Docker, Ollama auf demselben Rechner: <code>http://localhost:11434</code></li>
+                    <li>Ollama auf einem anderen Gerät: <code>http://&lt;Name oder IP des Geräts&gt;:11434</code></li>
+                  </ul>
+                </li>
+                <li>„Verbindung prüfen“ klicken. Erscheinen die geladenen Modelle, eines wählen und speichern.</li>
+              </ol>
+              <p>Ollama braucht keinen Schlüssel. Ohne Grafikkarte antworten lokale Modelle oft zu langsam für ein
+                Gespräch.</p>
+            </details>
           </div>
           <p class="leise-text">Der Wechsel wirkt ab der nächsten Antwort, ohne Neustart. Er gilt auch für den Lernstand
             am Sitzungsende, die Arbeitsblätter und das Einlesen von Schulstoff.</p>
           <button id="einstellungen-speichern" type="button">Speichern</button>
-        </div>
-        <div class="karte">
-          <h2>API-Schlüssel</h2>
-          <p id="anbieter-status" class="leise-text"></p>
-          <h3>Claude</h3>
-          <p id="key-status" class="leise-text">–</p>
-          <form id="key-form" class="formular" autocomplete="off">
-            <label for="key-neu">Neuer Schlüssel (aus der Claude Console, beginnt mit „sk-ant-“)</label>
-            <input id="key-neu" type="password" maxlength="260" autocomplete="off" spellcheck="false">
-            <div class="zeile">
-              <button type="submit">Prüfen und speichern</button>
-              <button id="key-loeschen" type="button" class="leise" hidden>Schlüssel entfernen</button>
-            </div>
-          </form>
-          <p id="key-fehler" class="fehler" role="alert"></p>
-          <h3>OpenAI (nur nötig, wenn OpenAI gewählt ist)</h3>
-          <p id="okey-status" class="leise-text">–</p>
-          <form id="okey-form" class="formular" autocomplete="off">
-            <label for="okey-neu">Neuer Schlüssel (von platform.openai.com, beginnt mit „sk-“)</label>
-            <input id="okey-neu" type="password" maxlength="260" autocomplete="off" spellcheck="false">
-            <div class="zeile">
-              <button type="submit">Prüfen und speichern</button>
-              <button id="okey-loeschen" type="button" class="leise" hidden>Schlüssel entfernen</button>
-            </div>
-          </form>
-          <p id="okey-fehler" class="fehler" role="alert"></p>
-          <p class="leise-text">Ollama braucht keinen Schlüssel. Jeder Schlüssel wird vor dem Speichern mit einer kostenlosen
-            Anfrage geprüft, liegt danach nur im Volume <code>data</code> und wird nie wieder angezeigt. Er ist nicht in
-            der Sicherung.</p>
+
+          <div id="claude-schluessel" class="schluessel">
+            <h3>API-Schlüssel für Claude</h3>
+            <p id="key-status" class="leise-text">–</p>
+            <form id="key-form" class="formular" autocomplete="off">
+              <label for="key-neu">Neuer Schlüssel (aus der Claude Console, beginnt mit „sk-ant-“)</label>
+              <input id="key-neu" type="password" maxlength="260" autocomplete="off" spellcheck="false">
+              <div class="zeile">
+                <button type="submit">Prüfen und speichern</button>
+                <button id="key-loeschen" type="button" class="leise" hidden>Schlüssel entfernen</button>
+              </div>
+            </form>
+            <p id="key-fehler" class="fehler" role="alert"></p>
+          </div>
+          <div id="openai-schluessel" class="schluessel" hidden>
+            <h3>API-Schlüssel für OpenAI</h3>
+            <p id="okey-status" class="leise-text">–</p>
+            <form id="okey-form" class="formular" autocomplete="off">
+              <label for="okey-neu">Neuer Schlüssel (von platform.openai.com, beginnt mit „sk-“)</label>
+              <input id="okey-neu" type="password" maxlength="260" autocomplete="off" spellcheck="false">
+              <div class="zeile">
+                <button type="submit">Prüfen und speichern</button>
+                <button id="okey-loeschen" type="button" class="leise" hidden>Schlüssel entfernen</button>
+              </div>
+            </form>
+            <p id="okey-fehler" class="fehler" role="alert"></p>
+          </div>
+          <p id="schluessel-info" class="leise-text">Der Schlüssel wird vor dem Speichern mit einer kostenlosen Anfrage
+            geprüft, liegt danach nur im Volume <code>data</code> und wird nie wieder angezeigt. Er ist nicht in der
+            Sicherung.</p>
         </div>
         <div class="karte">
           <h2>Adresse für andere Geräte</h2>

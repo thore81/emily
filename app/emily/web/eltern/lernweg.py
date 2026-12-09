@@ -142,7 +142,7 @@ async def lehrplan_blatt(request: Request, klasse: int, baustein: int, neu: int 
         llm = k.llm
         if llm is None or not hasattr(llm, "baustein_blatt"):
             raise Fehler(503, "Für neue Übungsblätter wird ein Sprachmodell gebraucht: "
-                              "Einstellungen › Modelle und API-Schlüssel.")
+                              "Einstellungen › Sprachmodell (Anbieter und API-Schlüssel).")
         sf = kat.schulformen.get(p.lehrplan.get()["schulform"]) or next(iter(kat.schulformen.values()))
         try:
             inhalt = bereinige(await llm.baustein_blatt(auftrag(klasse, sf, b)))

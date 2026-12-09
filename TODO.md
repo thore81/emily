@@ -2,7 +2,7 @@
 
 ## Andere Anbieter: OpenAI und Ollama (Zweig `dev-anbieter`)
 
-Eingebaut: Im Elternbereich (Einstellungen › Modelle) lässt sich statt Claude OpenAI oder ein lokales Ollama wählen, beide über die OpenAI-kompatible Schnittstelle. Claude bleibt Standard und ist der einzige geprüfte Anbieter. Prompt, Vorfilter, Schutzmodus und Parser sind für alle gleich.
+Eingebaut: Im Elternbereich (Einstellungen › Sprachmodell) lässt sich statt Claude OpenAI oder ein lokales Ollama wählen, beide über die OpenAI-kompatible Schnittstelle. Claude bleibt Standard und ist der einzige geprüfte Anbieter. Prompt, Vorfilter, Schutzmodus und Parser sind für alle gleich.
 
 Offen, bevor der Zweig nach `main` kommt:
 

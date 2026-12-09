@@ -227,7 +227,7 @@ Beim ersten Öffnen des Elternbereichs legst du die **Eltern-PIN** an (4 bis 12 
 
 Lege die PIN gleich nach der Installation an: Solange es keine PIN gibt, kann sie jeder anlegen, der `/emily/eltern` öffnet.
 
-Danach unter **Einstellungen › API-Schlüssel** den Schlüssel einfügen und **Prüfen und speichern** klicken. EMILY prüft ihn mit einer kostenlosen Anfrage und speichert ihn nur, wenn die Claude API ihn annimmt. Er liegt danach in der Datei `api_key` im Volume `data`, nur für die App lesbar, und wird nie wieder angezeigt (nur die letzten 4 Zeichen). In der Sicherung ist er nicht. Ein Schlüssel aus dem Elternbereich hat Vorrang vor `ANTHROPIC_API_KEY` in `.env`; mit **Schlüssel entfernen** gilt wieder der aus `.env`.
+Danach unter **Einstellungen › Sprachmodell** den Schlüssel einfügen und **Prüfen und speichern** klicken. EMILY prüft ihn mit einer kostenlosen Anfrage und speichert ihn nur, wenn die Claude API ihn annimmt. Er liegt danach in der Datei `api_key` im Volume `data`, nur für die App lesbar, und wird nie wieder angezeigt (nur die letzten 4 Zeichen). In der Sicherung ist er nicht. Ein Schlüssel aus dem Elternbereich hat Vorrang vor `ANTHROPIC_API_KEY` in `.env`; mit **Schlüssel entfernen** gilt wieder der aus `.env`.
 
 **PIN vergessen?** Unter `/emily/eltern` auf „PIN vergessen?“ klicken, den Wiederherstellungscode eingeben (Groß-/Kleinschreibung und Bindestriche egal) und eine neue PIN wählen. Danach bekommst du einen neuen Code; der alte gilt nicht mehr. Falsche Codes zählen wie falsche PINs (nach 5 Versuchen 5 Minuten Sperre).
 
@@ -438,7 +438,7 @@ Oben rechts stehen drei Knöpfe: **Dashboard**, **Einstellungen** und **Abmelden
 | Wörter | alle Wörter mit ihrem Stand, Vokabelbuch | ein Kind |
 | Schulstoff | eigene Vokabeln, Themen, Grammatik, Arbeitsblatt einlesen | ein Kind |
 | Figur | Standardfigur, Name und Charakter, Zurücksetzen, Lernstand | ein Kind |
-| Einstellungen (Knopf oben) | Schutz (Ortsliste, Sperrliste), Kinder, Modelle, API-Schlüssel, Adresse, PIN, Sicherung, Version | die Familie |
+| Einstellungen (Knopf oben) | Schutz (Ortsliste, Sperrliste), Kinder, Spracherkennung, Sprachmodell mit API-Schlüssel, Adresse, PIN, Sicherung, Version | die Familie |
 
 Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der Lernweg des gewählten Kindes.
 
@@ -601,13 +601,16 @@ Der Knopf **Einstellungen** steht oben rechts zwischen **Dashboard** und **Abmel
 
 **Kinder:** anlegen, umbenennen, löschen, siehe [Mehrere Kinder](#mehrere-kinder).
 
-**Modelle** (für alle Kinder):
+**Spracherkennung** (für alle Kinder): Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. Sie läuft immer lokal, unabhängig vom Sprachmodell.
+
+**Sprachmodell** (für alle Kinder): Anbieter, Modell und der passende API-Schlüssel in einer Karte. Angezeigt wird nur, was zum gewählten Anbieter gehört.
 
 | Einstellung | Bedeutung |
 |---|---|
-| Spracherkennung | Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. |
-| Anbieter des Sprachmodells | Claude (Standard, empfohlen), OpenAI oder Ollama, sonst `EMILY_ANBIETER` aus `.env`. Details unter [Andere Anbieter](#andere-anbieter-openai-ollama). |
-| Gesprächsmodell | Bei Claude: Haiku 5.5, Sonnet 5.5 oder Opus 5.5, sonst `EMILY_MODEL` aus `.env`. Empfehlung darunter. Bei OpenAI und Ollama: der Name des Modells, sonst der Wert aus `.env`. |
+| Anbieter | Claude (Standard, empfohlen), OpenAI oder Ollama, sonst `EMILY_ANBIETER` aus `.env`. Details unter [Andere Anbieter](#andere-anbieter-openai-ollama). |
+| Modell | Bei Claude: Haiku 5.5, Sonnet 5.5 oder Opus 5.5, sonst `EMILY_MODEL` aus `.env`. Empfehlung darunter. Bei OpenAI und Ollama: Auswahlliste mit den Modellen, die der Anbieter meldet (OpenAI: nur Gesprächsmodelle, braucht den Schlüssel; Ollama: die dort geladenen), sonst der Wert aus `.env`. |
+| Ollama-Adresse | Nur bei Ollama: wo Ollama läuft, sonst `EMILY_OLLAMA_URL` aus `.env`. „Verbindung prüfen“ zeigt, ob EMILY es erreicht, und lädt die Modellliste. |
+| API-Schlüssel | Bei Claude und OpenAI: Schlüssel eintragen, prüfen lassen oder entfernen, siehe [Öffnen, Eltern-PIN anlegen, API-Schlüssel eintragen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen). Ollama braucht keinen. |
 
 Die beiden Spracherkennungen:
 
@@ -632,8 +635,12 @@ Für Opus 5.5 und Sonnet 5.5 stellt EMILY die Anfrage selbst passend ein: Bei Op
 
 Emily ist für Claude gebaut und nur mit Claude geprüft. Claude bleibt der Standard. Wer einen anderen Anbieter ausprobieren möchte:
 
-* **OpenAI:** Einen Schlüssel von platform.openai.com unter **Einstellungen › API-Schlüssel** eintragen (oder `OPENAI_API_KEY` in `.env`). Der Gesprächstext geht dann an OpenAI statt an Anthropic.
-* **Ollama:** läuft lokal, ohne Schlüssel. Der Gesprächstext bleibt im Heimnetz. Das Modell muss dort geladen sein (`ollama pull gemma3:12b`). Docker erreicht Ollama auf demselben Rechner oder NAS über `host.docker.internal`, Windows über `localhost`. Ohne Grafikkarte antworten lokale Modelle meist zu langsam für ein Gespräch.
+* **OpenAI:** Einen Schlüssel von platform.openai.com unter **Einstellungen › Sprachmodell** eintragen (oder `OPENAI_API_KEY` in `.env`). Der Gesprächstext geht dann an OpenAI statt an Anthropic.
+* **Ollama:** läuft lokal, ohne Schlüssel. Der Gesprächstext bleibt im Heimnetz. Ohne Grafikkarte antworten lokale Modelle meist zu langsam für ein Gespräch. So wird es eingerichtet:
+  1. Ollama auf einem Rechner im Heimnetz installieren und ein Modell laden: `ollama pull gemma3:12b`. Für Arbeitsblatt-Fotos braucht es ein Modell, das Bilder lesen kann.
+  2. Ollama nimmt sonst nur Anfragen vom eigenen Rechner an. Läuft EMILY in Docker oder auf einem anderen Gerät, auf dem Ollama-Rechner `OLLAMA_HOST=0.0.0.0` setzen und Ollama neu starten.
+  3. Im Elternbereich unter **Einstellungen › Sprachmodell** Ollama wählen und die Adresse eintragen: `http://host.docker.internal:11434` (Docker, Ollama auf demselben Rechner), `http://localhost:11434` (Windows ohne Docker) oder `http://<Gerät>:11434` (anderes Gerät).
+  4. **Verbindung prüfen** klicken, ein Modell aus der Liste wählen, speichern.
 
 Was gleich bleibt:
 
@@ -643,8 +650,6 @@ Was gleich bleibt:
 Was nicht geprüft ist: ob das Modell die Regeln so zuverlässig einhält wie Claude. Der Verhaltenstest ist für die anderen Anbieter noch nicht gelaufen. Probiere ein Modell deshalb zuerst selbst mit **Gespräch ausprobieren** aus.
 
 **PIN ändern:** bisherige PIN und zweimal die neue eingeben. Auf Wunsch gibt es dabei einen neuen Wiederherstellungscode. Danach musst du dich auf allen Geräten neu anmelden.
-
-**API-Schlüssel:** Claude- oder OpenAI-Schlüssel eintragen, prüfen lassen oder entfernen, siehe [Öffnen, Eltern-PIN anlegen, API-Schlüssel eintragen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen).
 
 **Adresse für andere Geräte:** zeigt, unter welcher Adresse andere Geräte Emily öffnen. Sie ergibt sich aus `.env` und lässt sich hier nicht ändern.
 
@@ -691,10 +696,10 @@ Andere Anbieter (siehe [Andere Anbieter](#andere-anbieter-openai-ollama)); die W
 |---|---|---|
 | `EMILY_ANBIETER` | `claude` | `claude`, `openai` oder `ollama`, solange im Elternbereich nichts anderes gewählt ist |
 | `OPENAI_API_KEY` | leer | OpenAI-Schlüssel. Ein Schlüssel aus dem Elternbereich hat Vorrang. |
-| `EMILY_OPENAI_MODEL` | `gpt-5-mini` | OpenAI-Modell für Gespräch, Lernstand und Elternbereich |
+| `EMILY_OPENAI_MODEL` | `gpt-5-mini` | OpenAI-Modell für Gespräch, Lernstand und Elternbereich. Im Elternbereich überschreibbar. |
 | `EMILY_OPENAI_URL` | `https://api.openai.com/v1` | Adresse der OpenAI-Schnittstelle |
-| `EMILY_OLLAMA_MODEL` | `gemma3:12b` | Ollama-Modell, muss dort geladen sein |
-| `EMILY_OLLAMA_URL` | Docker: `http://host.docker.internal:11434/v1`, Windows: `http://localhost:11434/v1` | OpenAI-kompatible Adresse von Ollama |
+| `EMILY_OLLAMA_MODEL` | `gemma3:12b` | Ollama-Modell, muss dort geladen sein. Im Elternbereich überschreibbar. |
+| `EMILY_OLLAMA_URL` | Docker: `http://host.docker.internal:11434/v1`, Windows: `http://localhost:11434/v1` | Adresse von Ollama. Im Elternbereich überschreibbar; `/v1` ergänzt EMILY selbst. |
 
 Zu `EMILY_THINKING`:
 
@@ -940,7 +945,7 @@ Das alte Stammzertifikat vom Windows-Rechner kannst du auf den Geräten danach l
 
 1. Auf einem Gerät `https://<IP-des-NAS>/emily/eltern` öffnen (oder `https://emily.lan/emily/eltern`).
 2. Eine Eltern-PIN anlegen und den neuen Wiederherstellungscode aufbewahren. Der alte Code gilt hier nicht.
-3. **Einstellungen › API-Schlüssel**: Schlüssel eintragen.
+3. **Einstellungen › Sprachmodell**: Schlüssel eintragen.
 4. **Einstellungen › Sichern und wiederherstellen**: unter „Ganze Familie“ die Datei auswählen und **Einspielen** klicken.
 
 Danach sind Einstellungen, Charakter, Schulstoff, Lernstand und Nutzungszahlen wie vorher. Lösche die Sicherungsdatei, wenn du sie nicht mehr brauchst, oder bewahre sie sicher auf.
@@ -1143,7 +1148,7 @@ EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen la
 |---|---|
 | `caddy` startet nicht, „port is already allocated“ | Port 80 oder 443 ist belegt, siehe [Ports](#ports). |
 | Port 8080 belegt | `APP_PORT` in `.env` ändern, dann `docker compose up -d app` |
-| „Emily ist gerade nicht erreichbar“ | Elternbereich › Einstellungen › API-Schlüssel: Ist einer hinterlegt? `docker compose logs app` zeigt die Art des Fehlers (nie den Schlüssel). |
+| „Emily ist gerade nicht erreichbar“ | Elternbereich › Einstellungen › Sprachmodell: Ist einer hinterlegt? `docker compose logs app` zeigt die Art des Fehlers (nie den Schlüssel). |
 | „Die Spracherkennung ist gerade nicht bereit“ | `docker compose ps`: `stt` muss `healthy` sein. Beim ersten Start auf `modelle-stt` warten. |
 | Browser bietet kein Mikrofon an | Auf dem Rechner selbst `http://localhost/emily/`, auf anderen Geräten `https://<IP>/emily/` öffnen. Mikrofon in den Browser-Einstellungen erlauben. |
 | Erkennung ungenau | Im Elternbereich „genau (small)“ wählen. Nah am Mikrofon sprechen und die Taste erst nach dem Satz loslassen. |

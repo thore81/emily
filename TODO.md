@@ -1,5 +1,16 @@
 # Offene Ideen
 
+## Andere Anbieter: OpenAI und Ollama (Zweig `dev-anbieter`)
+
+Eingebaut: Im Elternbereich (Einstellungen › Modelle) lässt sich statt Claude OpenAI oder ein lokales Ollama wählen, beide über die OpenAI-kompatible Schnittstelle. Claude bleibt Standard und ist der einzige geprüfte Anbieter. Prompt, Vorfilter, Schutzmodus und Parser sind für alle gleich.
+
+Offen, bevor der Zweig nach `main` kommt:
+
+- Verhaltenstest und Lernsimulation mit OpenAI und mit Ollama. `app/evals/verhalten.py` kennt bisher nur Claude: den Anbieter wählbar machen (die Prüferin bleibt Claude). Alle Kinderschutz-Fälle müssen bestehen.
+- Mit echter OpenAI-Schnittstelle prüfen: Standardmodell `gpt-5-mini` (Name in `.env.example`), ob `max_completion_tokens` und das JSON-Schema mit `strict: false` angenommen werden, Bild-Analyse.
+- Mit echtem Ollama prüfen: Erreichbarkeit aus Docker (`host.docker.internal`) und unter Windows, Antwortzeit auf dem NAS, welches Modell Format und Schutzregeln hält, Bild-Analyse mit gemma3.
+- Nach den Tests: Empfehlung je Anbieter in README und Elternbereich; eventuell nur geprüfte Modelle zur Wahl stellen.
+
 ## Mehrere Kinderprofile
 
 Erledigt (Zweig `dev-vokabelabfrage`): bis zu 6 Kinder mit eigenem Ordner (Lernstand, Lernweg, Wörter, Schulstoff, Zeitlimit, Zähler), Auswahl „Wer übt heute?“ bei jedem Öffnen, Kindauswahl und Kinderverwaltung im Elternbereich, Sicherung für die Familie oder ein Kind. Alte Daten werden als „Kind 1“ übernommen.

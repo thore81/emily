@@ -70,7 +70,8 @@ class Kontext:
     llm: LLMClient | None
     llm_managed: bool  # only a client created by the app may be replaced when the parents enter a new key
     config: SettingsStore  # family settings
-    api_key: ApiKeyStore
+    api_key: ApiKeyStore  # Claude
+    openai_key: ApiKeyStore
     pins: PinStore
     katalog: Katalog
     kinder: ProfilVerwaltung

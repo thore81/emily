@@ -11,6 +11,7 @@ from ...store import FAMILIE_EINSTELLUNGEN, KIND_EINSTELLUNGEN, VORLAGEN
 NAME_RE = re.compile(r"^[A-Za-zÄÖÜäöüßÀ-ÿ][A-Za-zÄÖÜäöüßÀ-ÿ \-]{0,19}$")
 NewPin = Field(pattern=r"^[0-9]{4,12}$")
 Short = Field(min_length=1, max_length=80)
+ANBIETER_RE = "^(" + "|".join(llm_mod.ANBIETER) + ")$"
 
 
 class LoginIn(BaseModel):
@@ -41,6 +42,11 @@ class ApiKeyIn(BaseModel):
     key: str = Field(pattern=r"^sk-ant-[A-Za-z0-9_\-]{20,250}$")
 
 
+class OpenAIKeyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    key: str = Field(pattern=r"^sk-[A-Za-z0-9_\-]{20,250}$")
+
+
 class EinstellungenIn(BaseModel):
     """Settings form: every field optional, so each card of the page sends only its own fields. Family fields
     go to the family, child fields to the chosen child."""
@@ -56,6 +62,9 @@ class EinstellungenIn(BaseModel):
     sperrliste: list[str] | None = Field(default=None, max_length=50)
     stt_modell: str | None = Field(default=None, pattern="^(base|small)$")
     modell: str | None = Field(default=None, pattern=r"^claude-(haiku|sonnet|opus)-5-5$")
+    anbieter: str | None = Field(default=None, pattern=ANBIETER_RE)
+    openai_modell: str | None = Field(default=None, pattern=llm_mod.FREMDMODELL_RE)
+    ollama_modell: str | None = Field(default=None, pattern=llm_mod.FREMDMODELL_RE)
 
 
 class FamilieEinstellungenIn(BaseModel):
@@ -65,6 +74,9 @@ class FamilieEinstellungenIn(BaseModel):
     sperrliste: list[str] = Field(max_length=50)
     stt_modell: str = Field(default="small", pattern="^(base|small)$")
     modell: str | None = Field(default=None, pattern=r"^claude-(haiku|sonnet|opus)-5-5$")
+    anbieter: str | None = Field(default=None, pattern=ANBIETER_RE)
+    openai_modell: str | None = Field(default=None, pattern=llm_mod.FREMDMODELL_RE)
+    ollama_modell: str | None = Field(default=None, pattern=llm_mod.FREMDMODELL_RE)
 
 
 class KindEinstellungenIn(BaseModel):
@@ -184,6 +196,8 @@ def einstellungen_werte(body: EinstellungenIn) -> tuple[dict, dict]:
             wert = clean_list(wert or [], 40)
         elif key == "modell":
             wert = wert if wert in llm_mod.MODELLE else None
+        elif key in ("anbieter", "openai_modell", "ollama_modell"):
+            pass  # checked by the patterns; None = the value from .env
         elif wert is None:
             continue  # a child field sent empty: keep the value
         (familie if key in FAMILIE_EINSTELLUNGEN else kind)[key] = wert
@@ -193,7 +207,8 @@ def einstellungen_werte(body: EinstellungenIn) -> tuple[dict, dict]:
 
 def familie_werte(body: FamilieEinstellungenIn) -> dict:
     return {"ortsliste": clean_list(body.ortsliste, 160), "sperrliste": clean_list(body.sperrliste, 40),
-            "stt_modell": body.stt_modell, "modell": body.modell if body.modell in llm_mod.MODELLE else None}
+            "stt_modell": body.stt_modell, "modell": body.modell if body.modell in llm_mod.MODELLE else None,
+            "anbieter": body.anbieter, "openai_modell": body.openai_modell, "ollama_modell": body.ollama_modell}
 
 
 def kind_werte(body: KindEinstellungenIn) -> dict:

@@ -18,7 +18,7 @@ from ...lernstand import clean_file
 from ...profile import MAX_PROFILE, Profil, pruefe_name
 from ...store import VORLAGEN
 from ..abhaengig import kontext
-from .einstellungen import json_datei, lies_json
+from .einstellungen import json_datei, lies_json, llm_neu
 from .modelle import (
     CharakterIn,
     FamilieEinstellungenIn,
@@ -208,6 +208,7 @@ async def sicherung_import(request: Request):
         k.sessions.verwerfe_profil(p.id)
     k.sessions.drop_all()  # running conversations use the old figures and settings
     k.config.save(werte["einstellungen"])
+    llm_neu(k)  # the backup may choose another provider
     for p, kind in zip(k.kinder.ersetze_alle(namen), werte["kinder"], strict=True):
         schreibe_kind(p, kind)
     log.info("sicherung importiert art=familie kinder=%d", len(namen))

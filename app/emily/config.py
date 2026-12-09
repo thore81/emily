@@ -18,6 +18,11 @@ def _int(name: str, default: int, lo: int, hi: int) -> int:
     return max(lo, min(hi, value))
 
 
+def _text(name: str, default: str) -> str:
+    """A text setting; empty in .env means the default."""
+    return os.environ.get(name, "").strip() or default
+
+
 @dataclass(frozen=True)
 class Settings:
     model: str = field(default_factory=lambda: os.environ.get("EMILY_MODEL", "claude-haiku-5-5"))
@@ -31,6 +36,14 @@ class Settings:
     thinking: str = field(default_factory=lambda: os.environ.get("EMILY_THINKING", "off"))
     # "default" = server-side refusal fallback routing, "off" = disabled (not available for Haiku 5.5)
     fallbacks: str = field(default_factory=lambda: os.environ.get("EMILY_FALLBACKS", "off"))
+    # Language model provider: "claude" (default, EMILY is built and tested for it), "openai" or "ollama".
+    # The parents can switch it in the parents' area. EMILY_MODEL and the settings above are for Claude.
+    anbieter: str = field(default_factory=lambda: _text("EMILY_ANBIETER", "claude").lower())
+    openai_url: str = field(default_factory=lambda: _text("EMILY_OPENAI_URL", "https://api.openai.com/v1"))
+    openai_model: str = field(default_factory=lambda: _text("EMILY_OPENAI_MODEL", "gpt-5-mini"))
+    # Ollama's OpenAI-compatible endpoint. Docker: the host computer (docker-compose.yml); Windows: this computer.
+    ollama_url: str = field(default_factory=lambda: _text("EMILY_OLLAMA_URL", "http://localhost:11434/v1"))
+    ollama_model: str = field(default_factory=lambda: _text("EMILY_OLLAMA_MODEL", "gemma3:12b"))
     stt_url: str = field(default_factory=lambda: os.environ.get("EMILY_STT_URL", "http://stt:9000"))
     tts_url: str = field(default_factory=lambda: os.environ.get("EMILY_TTS_URL", "http://tts:9001"))
     stt_default: str = field(default_factory=lambda: os.environ.get("STT_MODEL", "small"))

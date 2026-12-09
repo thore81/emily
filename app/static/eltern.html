@@ -296,8 +296,8 @@
       <section id="schulstoff" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Arbeitsblatt oder Vokabelseite einlesen</h2>
-          <p class="leise-text">Foto oder Screenshot. Das Bild wird verkleinert, einmal an Claude geschickt und nicht gespeichert.
-            Claude liest Vokabeln, Themen und Grammatik aus und beschreibt bei Aufgaben das Lernziel, ohne sie zu lösen.
+          <p class="leise-text">Foto oder Screenshot. Das Bild wird verkleinert, einmal an das Sprachmodell (Standard: Claude) geschickt und nicht gespeichert.
+            Es liest Vokabeln, Themen und Grammatik aus und beschreibt bei Aufgaben das Lernziel, ohne sie zu lösen.
             Du prüfst das Ergebnis, bevor etwas übernommen wird. Tipp: Namen auf dem Blatt vorher abdecken.</p>
           <div class="zeile">
             <input id="kamera" class="datei-input" type="file" accept="image/*" capture="environment">
@@ -451,7 +451,7 @@
             <input id="kind-neu" type="text" maxlength="20" placeholder="Vorname oder Spitzname">
             <button type="submit">Kind hinzufügen</button>
           </form>
-          <p class="leise-text">Der Name erscheint nur auf der Kinderseite zur Auswahl und geht nie an Claude.</p>
+          <p class="leise-text">Der Name erscheint nur auf der Kinderseite zur Auswahl und geht nie an das Sprachmodell.</p>
           <p id="kinder-fehler" class="fehler" role="alert"></p>
         </div>
         <div class="karte">
@@ -463,6 +463,37 @@
               <option value="base">schnell (base): ca. 3–4 s, mehr Fehler bei Geräuschen</option>
             </select>
           </div>
+          <div class="zeile">
+            <label for="anbieter">Anbieter des Sprachmodells</label>
+            <select id="anbieter">
+              <option value="" id="anbieter-standard">Standard aus .env</option>
+              <option value="claude">Claude (Anthropic) – empfohlen</option>
+              <option value="openai">OpenAI</option>
+              <option value="ollama">Ollama (lokal im Heimnetz)</option>
+            </select>
+          </div>
+          <div id="fremd-hinweis" class="warnung" hidden>
+            <p><strong>Emily ist für Claude gebaut und nur mit Claude geprüft.</strong> Mit einem anderen Anbieter
+              gelten dieselben Regeln, derselbe Vorfilter und derselbe Schutzmodus. Ob das Modell die Regeln so
+              zuverlässig einhält, ist aber nicht mit dem Verhaltenstest geprüft. Probiere es zuerst selbst aus
+              („Gespräch ausprobieren“).</p>
+            <p id="fremd-daten"></p>
+          </div>
+          <div id="openai-wahl" class="zeile" hidden>
+            <label for="openai-modell">Gesprächsmodell (OpenAI)</label>
+            <input id="openai-modell" type="text" maxlength="80" spellcheck="false" autocomplete="off">
+          </div>
+          <div id="ollama-wahl" hidden>
+            <div class="zeile">
+              <label for="ollama-modell">Gesprächsmodell (Ollama)</label>
+              <input id="ollama-modell" type="text" maxlength="80" spellcheck="false" autocomplete="off">
+            </div>
+            <p class="leise-text">Adresse aus <code>.env</code> (<code>EMILY_OLLAMA_URL</code>): <code id="ollama-url">–</code>.
+              Das Modell muss dort mit <code>ollama pull</code> geladen sein. Für Arbeitsblatt-Fotos braucht es ein
+              Modell, das Bilder lesen kann (z. B. gemma3). Ohne Grafikkarte antworten lokale Modelle oft zu
+              langsam für ein Gespräch.</p>
+          </div>
+          <div id="claude-wahl">
           <div class="zeile">
             <label for="modell">Gesprächsmodell (Claude)</label>
             <select id="modell">
@@ -486,13 +517,16 @@
                 Gespräch, Schutzantworten bei harmlosen Nachrichten). Etwa 50-mal so teuer wie Haiku und mit
                 6–10 Sekunden pro Antwort zu langsam für ein Gespräch.</li>
             </ul>
-            <p>Der Wechsel wirkt ab der nächsten Antwort, ohne Neustart. Er gilt auch für den Lernstand am
-              Sitzungsende.</p>
           </div>
+          </div>
+          <p class="leise-text">Der Wechsel wirkt ab der nächsten Antwort, ohne Neustart. Er gilt auch für den Lernstand
+            am Sitzungsende, die Arbeitsblätter und das Einlesen von Schulstoff.</p>
           <button id="einstellungen-speichern" type="button">Speichern</button>
         </div>
         <div class="karte">
-          <h2>Claude-API-Schlüssel</h2>
+          <h2>API-Schlüssel</h2>
+          <p id="anbieter-status" class="leise-text"></p>
+          <h3>Claude</h3>
           <p id="key-status" class="leise-text">–</p>
           <form id="key-form" class="formular" autocomplete="off">
             <label for="key-neu">Neuer Schlüssel (aus der Claude Console, beginnt mit „sk-ant-“)</label>
@@ -503,8 +537,20 @@
             </div>
           </form>
           <p id="key-fehler" class="fehler" role="alert"></p>
-          <p class="leise-text">Der Schlüssel wird vor dem Speichern mit einer kostenlosen Anfrage geprüft, liegt danach
-            nur im Volume <code>data</code> und wird nie wieder angezeigt. Er ist nicht in der Sicherung.</p>
+          <h3>OpenAI (nur nötig, wenn OpenAI gewählt ist)</h3>
+          <p id="okey-status" class="leise-text">–</p>
+          <form id="okey-form" class="formular" autocomplete="off">
+            <label for="okey-neu">Neuer Schlüssel (von platform.openai.com, beginnt mit „sk-“)</label>
+            <input id="okey-neu" type="password" maxlength="260" autocomplete="off" spellcheck="false">
+            <div class="zeile">
+              <button type="submit">Prüfen und speichern</button>
+              <button id="okey-loeschen" type="button" class="leise" hidden>Schlüssel entfernen</button>
+            </div>
+          </form>
+          <p id="okey-fehler" class="fehler" role="alert"></p>
+          <p class="leise-text">Ollama braucht keinen Schlüssel. Jeder Schlüssel wird vor dem Speichern mit einer kostenlosen
+            Anfrage geprüft, liegt danach nur im Volume <code>data</code> und wird nie wieder angezeigt. Er ist nicht in
+            der Sicherung.</p>
         </div>
         <div class="karte">
           <h2>Adresse für andere Geräte</h2>

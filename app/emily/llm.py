@@ -1,4 +1,7 @@
-"""Claude API access. The only place that talks to the API; the key never leaves this module."""
+"""Language model access: Claude (default) and, optionally, OpenAI or a local Ollama.
+
+The only place that talks to a model API; keys never leave this module.
+"""
 from __future__ import annotations
 
 import json
@@ -11,6 +14,7 @@ from pathlib import Path
 from typing import Protocol
 
 import anthropic
+import httpx2
 
 from .config import Settings
 
@@ -560,3 +564,158 @@ class AnthropicLLM:
             cache_write_tokens=getattr(usage, "cache_creation_input_tokens", 0) or 0,
             model=getattr(resp, "model", "") or "",
         )
+
+
+# ---------- other providers ----------
+# EMILY is built and tested for Claude (the default). OpenAI and a local Ollama are reached through the same
+# OpenAI-compatible chat endpoint (/v1/chat/completions). Prompt, prefilter, protective mode and parser stay
+# the same; the behaviour test has not been run against these providers yet.
+
+ANBIETER = ("claude", "openai", "ollama")
+# Model names of the other providers: letters, digits and . _ : / - (e.g. "gpt-5-mini", "gemma3:12b").
+FREMDMODELL_RE = r"^[A-Za-z0-9][A-Za-z0-9._:/\-]{0,79}$"
+# Answer of the OpenAI-compatible endpoint -> Anthropic stop reasons (the conversation checks these).
+_STOP = {"stop": "end_turn", "length": "max_tokens", "content_filter": "refusal"}
+# Reasoning of local models (e.g. Qwen) that comes inside the text.
+_DENKEN = re.compile(r"<think>.*?(</think>|$)", re.DOTALL | re.IGNORECASE)
+
+
+def _systemtext(system: list[dict] | str) -> str:
+    """The system blocks of PromptBuilder as one text (the cache markers are Claude-only)."""
+    if isinstance(system, str):
+        return system
+    return "\n\n".join(b.get("text", "") for b in system if b.get("type") == "text")
+
+
+def _inhalt(content) -> str:
+    """A message content as text: a string, or a list of text blocks."""
+    if isinstance(content, str):
+        return content
+    return "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+
+
+async def check_openai_key(api_key: str, basis_url: str) -> str:
+    """Checks an OpenAI key with a free request (model list). "ok", "abgelehnt" or "fehler"; never logs the key."""
+    async with httpx2.AsyncClient(timeout=httpx2.Timeout(10.0, connect=5.0)) as client:
+        try:
+            r = await client.get(f"{basis_url.rstrip('/')}/models", headers={"Authorization": f"Bearer {api_key}"})
+        except Exception as e:
+            log.warning("api_key_check type=%s", type(e).__name__)
+            return "fehler"
+    if r.status_code in (401, 403):
+        return "abgelehnt"
+    return "ok" if r.status_code == 200 else "fehler"
+
+
+class OpenAIKompatibelLLM:
+    """OpenAI or a local Ollama through the OpenAI-compatible chat endpoint. Same methods as AnthropicLLM."""
+
+    def __init__(self, settings: Settings, anbieter: str, basis_url: str, standard_modell: str,
+                 api_key: str = "", wahl: Callable[[], str | None] | None = None,
+                 transport: httpx2.AsyncBaseTransport | None = None):
+        self.s = settings
+        self.anbieter = anbieter
+        self.url = basis_url.rstrip("/") + "/chat/completions"
+        self.standard_modell = standard_modell
+        self.wahl = wahl  # parents' model choice, read on every request
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}  # never logged
+        # A local model on a small computer can take a while; the conversation shows "Emily denkt nach".
+        self.client = httpx2.AsyncClient(headers=headers, transport=transport,
+                                         timeout=httpx2.Timeout(120.0, connect=5.0))
+
+    def modell(self) -> str:
+        gewaehlt = self.wahl() if self.wahl else None
+        return gewaehlt if gewaehlt and re.match(FREMDMODELL_RE, gewaehlt) else self.standard_modell
+
+    async def _chat(self, system: list[dict] | str, messages: list[dict], max_tokens: int, art: str,
+                    schema: dict | None = None, modell: str | None = None) -> tuple[dict, int]:
+        nachrichten = [{"role": "system", "content": _systemtext(system)}]
+        # Text messages as plain strings; only the worksheet image keeps its content blocks.
+        nachrichten += [m if art == "analyse" else {"role": m["role"], "content": _inhalt(m["content"])}
+                        for m in messages]
+        body: dict = {"model": modell or self.modell(), "messages": nachrichten}
+        if self.anbieter == "openai":
+            # OpenAI's newer models reason before the answer and count it against the limit: extra room.
+            body["max_completion_tokens"] = max_tokens + DENKRAUM
+        else:
+            # A local model on a small computer: the short limit also keeps the waiting time short.
+            body["max_tokens"] = max_tokens
+        if schema is not None:
+            body["response_format"] = {"type": "json_schema",
+                                       "json_schema": {"name": art, "schema": schema, "strict": False}}
+        t0 = time.perf_counter()
+        try:
+            r = await self.client.post(self.url, json=body)
+        except Exception as e:  # connection errors, timeouts: type only, no message
+            log.warning("%s_error anbieter=%s type=%s", art, self.anbieter, type(e).__name__)
+            raise LLMError() from None
+        api_ms = int((time.perf_counter() - t0) * 1000)
+        if r.status_code != 200:
+            log.warning("%s_error anbieter=%s status=%s", art, self.anbieter, r.status_code)
+            raise LLMError()
+        try:
+            data = r.json()
+            data["choices"][0]["message"]
+        except (ValueError, KeyError, IndexError, TypeError):
+            log.warning("%s_error anbieter=%s antwort_unlesbar", art, self.anbieter)
+            raise LLMError() from None
+        return data, api_ms
+
+    @staticmethod
+    def _text(data: dict) -> str:
+        return _DENKEN.sub("", data["choices"][0]["message"].get("content") or "").strip()
+
+    @staticmethod
+    def _stop(data: dict) -> str | None:
+        if data["choices"][0]["message"].get("refusal"):  # OpenAI declined: like a refusal of Claude
+            return "refusal"
+        grund = data["choices"][0].get("finish_reason")
+        return _STOP.get(grund, grund)
+
+    async def complete(self, system: list[dict], messages: list[dict], max_tokens: int | None = None) -> LLMResult:
+        data, api_ms = await self._chat(system, messages, max_tokens or self.s.max_tokens, "api")
+        usage = data.get("usage") or {}
+        return LLMResult(
+            text=self._text(data),
+            stop_reason=self._stop(data),
+            api_ms=api_ms,
+            input_tokens=usage.get("prompt_tokens", 0) or 0,
+            output_tokens=usage.get("completion_tokens", 0) or 0,
+            cache_read_tokens=(usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or 0,
+            model=data.get("model", "") or "",
+        )
+
+    async def _json(self, system: list[dict] | str, messages: list[dict], max_tokens: int, art: str,
+                    schema: dict) -> dict:
+        data, api_ms = await self._chat(system, messages, max_tokens, art, schema)
+        log.info("%s anbieter=%s api_ms=%d stop=%s", art, self.anbieter, api_ms, self._stop(data))
+        if self._stop(data) != "end_turn":
+            raise LLMError()
+        text = self._text(data)
+        # Some local models wrap the JSON in a code fence.
+        text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+        try:
+            out = json.loads(text)
+        except json.JSONDecodeError:
+            raise LLMError() from None
+        return out if isinstance(out, dict) else {}
+
+    async def finish_session(self, system: list[dict], messages: list[dict]) -> dict:
+        from .lernstand import END_SCHEMA_API
+
+        return await self._json(system, messages, 2000, "lernstand", END_SCHEMA_API)
+
+    async def baustein_blatt(self, auftrag: str) -> dict:
+        return await self._json(BLATT_SYSTEM, [{"role": "user", "content": auftrag}], 6000, "blatt", BLATT_SCHEMA)
+
+    async def analyse_image(self, image: bytes, media_type: str) -> dict:
+        """Needs a model that reads images (OpenAI's current models; on Ollama e.g. gemma3 or qwen2.5vl)."""
+        import base64
+
+        bild = f"data:{media_type};base64,{base64.standard_b64encode(image).decode()}"
+        inhalt = [{"type": "image_url", "image_url": {"url": bild}},
+                  {"type": "text", "text": "Erfasse den Schulstoff dieser Seite."}]
+        return await self._json(ANALYSE_SYSTEM, [{"role": "user", "content": inhalt}], 8000, "analyse",
+                                ANALYSE_SCHEMA)
+
+

@@ -39,7 +39,11 @@ services:
       EMILY_DATA_DIR: /data
       EMILY_STT_URL: http://stt:9000
       EMILY_TTS_URL: http://tts:9001
+      # Ollama (optional provider) on the computer or NAS that runs Docker; a value from .env wins.
+      EMILY_OLLAMA_URL: ${EMILY_OLLAMA_URL:-http://host.docker.internal:11434/v1}
       TZ: Europe/Berlin
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # Linux; Docker Desktop knows this name anyway
     ports:
       # Fallback directly to the app (http://localhost:8080/emily/), from this computer only.
       # Normal access goes through Caddy: http://localhost/emily/ and https://<host>/emily/.

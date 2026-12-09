@@ -80,7 +80,8 @@ def test_no_key_means_no_client(key_client):
     app, client, _ = key_client
     assert app.state.kontext.llm is None
     assert client.post("/api/eltern/einrichten", json={"pin": "2468"}).status_code == 200
-    assert client.get("/api/eltern/apikey").json() == {"quelle": None, "ende": "", "bereit": False}
+    assert client.get("/api/eltern/apikey").json() == {"quelle": None, "ende": "", "bereit": False, "anbieter": "claude",
+                                                    "openai": {"quelle": None, "ende": ""}}
 
 
 def test_key_is_checked_stored_and_never_returned(key_client, monkeypatch):
@@ -100,7 +101,8 @@ def test_key_is_checked_stored_and_never_returned(key_client, monkeypatch):
     monkeypatch.setattr(llm_mod, "check_api_key", ok)
     r = client.post("/api/eltern/apikey", json={"key": KEY})
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "quelle": "elternbereich", "ende": "wxyz", "bereit": True}
+    assert r.json() == {"ok": True, "quelle": "elternbereich", "ende": "wxyz", "bereit": True, "anbieter": "claude",
+                        "openai": {"quelle": None, "ende": ""}}
     assert KEY not in r.text
     assert (tmp_path / "api_key").read_text(encoding="utf-8") == KEY
     assert isinstance(app.state.kontext.llm, llm_mod.AnthropicLLM)

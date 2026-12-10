@@ -34,7 +34,7 @@ ABSCHIED = re.compile(r"\b(?:bye|goodbye|tsch(?:ü|ue)ss?|ciao|gute nacht|good n
                       r"(?:los|weg|gehen|aufhören|essen)|ich hör(?:e)? (?:jetzt )?auf)\b", re.IGNORECASE)
 FALLBACK_LINES = {
     "error": [Line("en", "Oh, I can't hear you right now."),
-              Line("de", "Emily ist gerade nicht erreichbar. Versuch es gleich noch einmal.")],
+              Line("de", "Gerade klappt die Verbindung nicht. Versuch es gleich noch einmal.")],
     "refusal": [Line("en", "Let's talk about something else. What do you like to do?")],
     "empty": [Line("en", "Sorry, can you say that again?")],
 }

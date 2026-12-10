@@ -124,13 +124,20 @@ function aktualisiereZaehler() {
 
 // ---------- Untertitel ----------
 
+// The parents' default applies. Only a tap on the button is remembered for this tab, and only for the same
+// child and the same default: if the parents change the default, it applies again.
+let untertitelKey = "untertitel";
+
 function setzeUntertitel(an) {
   document.body.classList.toggle("ohne-untertitel", !an);
   untertitelKnopf.setAttribute("aria-pressed", an ? "true" : "false");
   untertitelKnopf.textContent = an ? "Untertitel: an" : "Untertitel: aus";
-  sessionStorage.setItem("untertitel", an ? "1" : "0");
 }
-untertitelKnopf.addEventListener("click", () => setzeUntertitel(document.body.classList.contains("ohne-untertitel")));
+untertitelKnopf.addEventListener("click", () => {
+  const an = document.body.classList.contains("ohne-untertitel");
+  setzeUntertitel(an);
+  sessionStorage.setItem(untertitelKey, an ? "1" : "0");
+});
 
 // ---------- Sprachausgabe ----------
 
@@ -575,6 +582,8 @@ function setzeName(name, geschlecht) {
   document.getElementById("ki-hinweis").textContent = `${NAME} ist eine KI, kein echter Mensch.`;
   document.querySelectorAll(".emily-bild").forEach((img) => { img.alt = `Gezeichnete Figur ${NAME}`; });
   input.placeholder = `Schreib ${NAME} …`;
+  // Shown instead of the subtitles (style.css); the name only has letters, spaces and hyphens.
+  document.documentElement.style.setProperty("--spricht", JSON.stringify(`🔊 ${NAME} spricht`));
 }
 
 // ---------- Reisekarte ----------
@@ -1118,8 +1127,10 @@ async function init() {
     wechseln.hidden = false;
     wechseln.textContent = `${ich.name} · wechseln`;
   }
-  const gemerkt = sessionStorage.getItem("untertitel");
-  setzeUntertitel(gemerkt === null ? st.untertitel !== false : gemerkt === "1");
+  const standard = st.untertitel !== false;
+  untertitelKey = `untertitel:${st.kind}:${standard ? 1 : 0}`;
+  const gemerkt = sessionStorage.getItem(untertitelKey);
+  setzeUntertitel(gemerkt === null ? standard : gemerkt === "1");
   if (st.wortliste === false) {
     mitWortliste = false;
     woerterBox.hidden = true;

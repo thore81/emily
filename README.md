@@ -1120,7 +1120,7 @@ EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen la
 |---|---|
 | `caddy` startet nicht, „port is already allocated“ | Port 80 oder 443 ist belegt, siehe [Ports](#ports). |
 | Port 8080 belegt | `APP_PORT` in `.env` ändern, dann `docker compose up -d app` |
-| „Emily ist gerade nicht erreichbar“ | Elternbereich › Einstellungen › Sprachmodell: Ist einer hinterlegt? `docker compose logs app` zeigt die Art des Fehlers (nie den Schlüssel). |
+| „Gerade klappt die Verbindung nicht“ | Elternbereich › Einstellungen › Sprachmodell: Ist einer hinterlegt? `docker compose logs app` zeigt die Art des Fehlers (nie den Schlüssel). |
 | „Die Spracherkennung ist gerade nicht bereit“ | `docker compose ps`: `stt` muss `healthy` sein. Beim ersten Start auf `modelle-stt` warten. |
 | Browser bietet kein Mikrofon an | Auf dem Rechner selbst `http://localhost/emily/`, auf anderen Geräten `https://<IP>/emily/` öffnen. Mikrofon in den Browser-Einstellungen erlauben. |
 | Erkennung ungenau | Im Elternbereich „genau (small)“ wählen. Nah am Mikrofon sprechen und die Taste erst nach dem Satz loslassen. |

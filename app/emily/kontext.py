@@ -58,6 +58,7 @@ class ElternZugang:
     sitzungen: dict[str, float] = field(default_factory=dict)
     fehlversuche: int = 0
     gesperrt_bis: float = 0.0
+    modellabfragen: list[float] = field(default_factory=list)  # times of model list requests (rate limit)
     pin_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -70,7 +71,8 @@ class Kontext:
     llm: LLMClient | None
     llm_managed: bool  # only a client created by the app may be replaced when the parents enter a new key
     config: SettingsStore  # family settings
-    api_key: ApiKeyStore
+    api_key: ApiKeyStore  # Claude
+    openai_key: ApiKeyStore
     pins: PinStore
     katalog: Katalog
     kinder: ProfilVerwaltung

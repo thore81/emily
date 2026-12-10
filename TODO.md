@@ -1,5 +1,17 @@
 # Offene Ideen
 
+## Andere Anbieter: OpenAI und Ollama (vorbereitet, abgeschaltet)
+
+Vorbereitet in `main`: Adapter für die OpenAI-kompatible Schnittstelle (OpenAI und lokales Ollama), Einstellungen, Elternbereich mit Modelllisten, Ollama-Adresse mit „Verbindung prüfen“, OpenAI-Schlüssel, Tests. Abgeschaltet über `ANBIETER_FREI` in `app/emily/llm.py` (nur `claude`): Der Elternbereich zeigt dann keine Anbieterwahl, und die Endpunkte für OpenAI und Ollama sind gesperrt. Prompt, Vorfilter, Schutzmodus und Parser sind für alle gleich.
+
+Zum Freischalten (wenn gewünscht):
+
+- `ANBIETER_FREI` um `openai` und/oder `ollama` ergänzen. Dann die Doku wieder ergänzen: README (Abschnitt „Andere Anbieter“, Einstellungen-Tabelle, Umgebungsvariablen), `.env.example` (`EMILY_ANBIETER`, `OPENAI_API_KEY`, `EMILY_OPENAI_MODEL`, `EMILY_OLLAMA_MODEL`, `EMILY_OLLAMA_URL`), `regeln.html`, `impressum.html` und die Zeile zur Claude-API in `CLAUDE.md`. Der Stand mit vollständiger Doku liegt in Commit `12bab72`.
+- Verhaltenstest und Lernsimulation mit OpenAI und mit Ollama. `app/evals/verhalten.py` kennt bisher nur Claude: den Anbieter wählbar machen (die Prüferin bleibt Claude). Alle Kinderschutz-Fälle müssen bestehen.
+- Mit echter OpenAI-Schnittstelle prüfen: Standardmodell `gpt-5-mini`, ob `max_completion_tokens`, `reasoning_effort: low` und das JSON-Schema mit `strict: false` angenommen werden, Bild-Analyse.
+- Mit echtem Ollama prüfen: Erreichbarkeit aus Docker (`host.docker.internal`, dafür `OLLAMA_HOST=0.0.0.0`) und unter Windows, Antwortzeit auf dem NAS, welches Modell Format und Schutzregeln hält, Bild-Analyse mit gemma3.
+- Nach den Tests: Empfehlung je Anbieter in README und Elternbereich; eventuell nur geprüfte Modelle zur Wahl stellen.
+
 ## Mehrere Kinderprofile
 
 Erledigt (Zweig `dev-vokabelabfrage`): bis zu 6 Kinder mit eigenem Ordner (Lernstand, Lernweg, Wörter, Schulstoff, Zeitlimit, Zähler), Auswahl „Wer übt heute?“ bei jedem Öffnen, Kindauswahl und Kinderverwaltung im Elternbereich, Sicherung für die Familie oder ein Kind. Alte Daten werden als „Kind 1“ übernommen.
@@ -9,15 +21,15 @@ Erledigt (Zweig `dev-vokabelabfrage`): bis zu 6 Kinder mit eigenem Ordner (Lerns
 
 ## Reisekarte: noch offen
 
-Karte, Kartenbild Klasse 5, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etappen, Vokabelbuch (mit Anhören und Nachsprechen), Sprechen auf der Karte und Wiederholungen ohne Verlust der Reiseposition sind fertig (Zweig `dev-reisekarte`).
+Karte, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etappen, Vokabelbuch (mit Anhören und Nachsprechen), Sprechen auf der Karte und Wiederholungen ohne Verlust der Reiseposition sind fertig (Zweig `dev-reisekarte`).
 Die Vokabel-Abfrage entsteht im Zweig `dev-vokabelabfrage`.
 
 - Vokabel-Abfrage:
   - Mit dem Kind ausprobieren: Ist „Almost!“ (ein Buchstabe daneben, erst ab vier Buchstaben) zu streng oder zu großzügig?
   - Erledigt: Die Lehrpläne haben deutsche Bedeutungen. Die Abfrage nimmt die Wörter der erreichten Stationen dazu (die aktuelle erst, wenn sie begonnen hat).
 
-- Kartenbild für Klasse 5 (Leiningerland) ist fertig. Offen:
-  - Das Bild `app/static/karten/leiningerland.svg` wird von Hand nachbearbeitet und später eingespielt. Lage der Orte auf dem Bild danach in `reise.json` angleichen.
+- Kartenbild für Klasse 5 (Leiningerland) ist vorerst herausgenommen; Etappe 1 zeigt wie die anderen nur die Stationenliste. Der Code für Kartenbilder bleibt (`reise.py`, `app.js`), ebenso die Bilder in `app/static/karten/`. Offen:
+  - Bild fertig nachbearbeiten, dann in `reise.json` bei Etappe 5 wieder `bild`, `orte` und `rueckblick_ort` eintragen. Die bisherigen Orte mit Sätzen und Lage stehen in Commit `7268497` (`git show 7268497:app/emily/reise.json`).
   - Kartenbilder für die anderen Etappen (London, Schottland und Wales, Malta, …), wenn Klasse 5 sich bewährt.
   - Ob Emily den Ort der aktuellen Station im Gespräch aufgreifen soll (dann in den Prompt, mit Verhaltenstest).
 - Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Reiserückblick, Vorsprung und Extratour prüfen. Das Skript kann es jetzt (Karte, Abfrage, Vokabelbuch, Eltern-Steuerung; trocken ohne API geprüft), ein echter Lauf steht aus.

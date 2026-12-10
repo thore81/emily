@@ -183,30 +183,57 @@ def test_arrival_is_shown_once_and_the_parents_see_the_journey(env):
     assert client.get("/api/eltern/lehrplan").json()["geschafft"] == {"5": HEUTE.isoformat()}
 
 
-def test_stage_five_has_a_drawn_map_with_one_place_per_station(tmp_path):
-    """Leiningerland: every station and the look back have a place on the picture; the picture file exists."""
-    from pathlib import Path
+def _mit_karte(stationen: int) -> dict:
+    """reise.json with a drawn map for stage 5 (paused for now; the map code stays and is tested with this)."""
+    from emily.reise import DATEI
 
+    daten = json.loads(DATEI.read_text(encoding="utf-8"))
+
+    def ort(i: int) -> dict:
+        return {"name": f"Ort {i}", "x": 10 + i * 20, "y": 20 + i * 10, "schrift": "r", "text": f"Satz {i}."}
+
+    daten["etappen"]["5"].update(bild={"datei": "leiningerland.svg", "breite": 480, "hoehe": 540},
+                                 orte=[ort(i) for i in range(stationen)], rueckblick_ort=ort(stationen))
+    return daten
+
+
+def test_no_stage_has_a_drawn_map_for_now(tmp_path):
+    """The Leiningerland map is paused: stage 5 shows the plain list like all other stages."""
+    from emily.reise import lade_reise
+
+    assert all("bild" not in e for e in lade_reise()["etappen"].values())
     store = LehrplanStore(tmp_path, KAT)
     store.setze(True, "gymnasium", 5, 0, 5, True)
     k = karte(store.get(), KAT)
+    assert k["bild"] is None and all(s["ort"] is None for s in k["stationen"])
+
+
+def test_a_drawn_map_has_one_place_per_station(tmp_path):
+    """With a picture every station and the look back have a place on it; the picture file exists."""
+    from pathlib import Path
+
+    from emily.reise import pruefe_reise
+
+    store = LehrplanStore(tmp_path, KAT)
+    store.setze(True, "gymnasium", 5, 0, 5, True)
+    n = len(KAT.bausteine(5))
+    reise = pruefe_reise(_mit_karte(n))
+    assert isinstance(reise, dict)
+    k = karte(store.get(), KAT, reise=reise)
     assert k["bild"]["datei"] == "leiningerland.svg"
     assert (Path(__file__).resolve().parents[1] / "static" / "karten" / k["bild"]["datei"]).is_file()
     orte = [s["ort"] for s in k["stationen"]]
-    assert all(orte) and orte[-1]["name"] == "Bad Dürkheim" and orte[0]["name"] == "Bockenheim"
-    assert len({o["name"] for o in orte}) == len(orte)
-    for o in orte:
-        assert 0 <= o["x"] <= k["bild"]["breite"] and 0 <= o["y"] <= k["bild"]["hoehe"]
+    assert all(orte) and orte[-1]["name"] == f"Ort {n}" and orte[0]["name"] == "Ort 0"
     # stages without places keep the plain list
     store.setze(True, "gymnasium", 6, 0, 6, True)
-    k6 = karte(store.get(), KAT)
+    k6 = karte(store.get(), KAT, reise=reise)
     assert k6["bild"] is None and all(s["ort"] is None for s in k6["stationen"][:-1])
 
 
 def test_invalid_places_are_rejected():
-    from emily.reise import DATEI, pruefe_reise
+    from emily.reise import pruefe_reise
 
-    daten = json.loads(DATEI.read_text(encoding="utf-8"))
+    daten = _mit_karte(3)
     assert isinstance(pruefe_reise(daten), dict)
     for kaputt in ({"x": 9999}, {"name": ""}, {"schrift": "mitte"}, {"text": "x" * 301}):
         d = json.loads(json.dumps(daten))

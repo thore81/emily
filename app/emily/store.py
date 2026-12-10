@@ -130,6 +130,10 @@ FAMILIE_EINSTELLUNGEN: dict[str, Any] = {
     "sperrliste": [],
     "stt_modell": None,  # None = default of the stt service (STT_MODEL)
     "modell": None,  # conversation model (llm.MODELLE); None = EMILY_MODEL from .env
+    "anbieter": None,  # llm.ANBIETER; None = EMILY_ANBIETER from .env (default claude)
+    "openai_modell": None,  # None = EMILY_OPENAI_MODEL from .env
+    "ollama_modell": None,  # None = EMILY_OLLAMA_MODEL from .env
+    "ollama_url": None,  # None = EMILY_OLLAMA_URL from .env
 }
 # ... and for each child (its profile folder).
 KIND_EINSTELLUNGEN: dict[str, Any] = {
@@ -198,13 +202,14 @@ class PinStore:
 
 
 class ApiKeyStore:
-    """Claude API key entered in the parents' area (data/api_key, readable only by the app user).
+    """API key entered in the parents' area (data/api_key for Claude, data/openai_key for OpenAI), readable only
+    by the app user.
 
     Never part of the backup file and never sent back to the browser (only its last 4 characters).
     """
 
-    def __init__(self, data_dir: Path):
-        self.path = data_dir / "api_key"
+    def __init__(self, data_dir: Path, name: str = "api_key"):
+        self.path = data_dir / name
 
     def get(self) -> str:
         try:
@@ -215,7 +220,7 @@ class ApiKeyStore:
     def save(self, key: str) -> None:
         with _lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_name(".api_key.tmp")
+            tmp = self.path.with_name(f".{self.path.name}.tmp")
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(key)

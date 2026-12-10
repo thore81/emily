@@ -369,6 +369,22 @@ async function ladeEinstellungen() {
   $("stt-modell").value = e.stt_modell || "small";
   $("modell-standard").textContent = `Standard aus .env (${e.modell_standard || "–"})`;
   $("modell").value = e.modell || "";
+  const namen = { claude: "Claude", openai: "OpenAI", ollama: "Ollama" };
+  $("anbieter-standard").textContent = `Standard aus .env (${namen[e.anbieter_standard] || "Claude"})`;
+  $("anbieter-standard").dataset.standard = e.anbieter_standard || "claude";
+  // Only providers that are switched on can be chosen; with Claude alone there is nothing to choose.
+  const frei = e.anbieter_frei || ["claude"];
+  [...$("anbieter").options].forEach((o) => { o.hidden = o.disabled = Boolean(o.value) && !frei.includes(o.value); });
+  $("anbieter-zeile").hidden = frei.length < 2;
+  $("anbieter").value = frei.includes(e.anbieter) ? e.anbieter : "";
+  modellWahl.openai = { gespeichert: e.openai_modell || "", standard: e.openai_modell_standard || "–", liste: null };
+  modellWahl.ollama = { gespeichert: e.ollama_modell || "", standard: e.ollama_modell_standard || "–", liste: null };
+  $("ollama-url").value = e.ollama_url || "";
+  $("ollama-url").placeholder = `Standard aus .env: ${e.ollama_url_standard || "–"}`;
+  // fresh lists: the saved choice applies again, not one left over in the select
+  $("openai-modell").replaceChildren();
+  $("ollama-modell").replaceChildren();
+  zeigeAnbieter();
   const ul = $("adressen");
   ul.replaceChildren();
   (d.adressen || []).forEach((url) => {
@@ -429,10 +445,74 @@ $("schutz-speichern").addEventListener("click", () => speichereEinstellungen({
   sperrliste: zeilenListe($("sperre").value),
 }, "Höchstens 30 Orte und 50 Namen.", ladeEinstellungen));
 
-$("einstellungen-speichern").addEventListener("click", () => speichereEinstellungen({
+// Model lists of OpenAI and Ollama come from the provider itself (Ollama: the models pulled there).
+const modellWahl = { openai: null, ollama: null };
+const modellAnfrage = { openai: 0, ollama: 0 };  // only the latest request may fill the list
+
+function fuelleModelle(anbieter) {
+  const w = modellWahl[anbieter];
+  const sel = $(`${anbieter}-modell`);
+  const aktuell = sel.options.length ? sel.value : w.gespeichert;
+  const namen = [...(w.liste || [])];
+  if (w.gespeichert && !namen.includes(w.gespeichert)) namen.unshift(w.gespeichert);
+  sel.replaceChildren(new Option(`Standard aus .env (${w.standard})`, ""));
+  namen.forEach((n) => sel.add(new Option(w.liste && !w.liste.includes(n) ? `${n} (dort nicht gefunden)` : n, n)));
+  sel.value = namen.includes(aktuell) ? aktuell : "";
+}
+
+async function ladeModelle(anbieter) {
+  const info = $(`${anbieter}-liste-info`);
+  info.textContent = "Frage die verfügbaren Modelle ab …";
+  info.classList.remove("warnung");
+  const nr = ++modellAnfrage[anbieter];
+  const url = anbieter === "ollama" ? $("ollama-url").value.trim() : "";
+  const r = await api("GET", `api/eltern/sprachmodelle?anbieter=${anbieter}` + (url ? `&url=${encodeURIComponent(url)}` : ""));
+  if (nr !== modellAnfrage[anbieter]) return;
+  const fehler = r.ok ? null
+    : (r.status === 422 && !(r.data && r.data.fehler) ? "Die Adresse sieht nicht richtig aus, z. B. http://rechner:11434" : fehlerText(r));
+  modellWahl[anbieter].liste = r.ok ? r.data.modelle : null;
+  fuelleModelle(anbieter);
+  const hinweis = fehler || (r.ok && r.data.hinweis);
+  info.textContent = hinweis || `${r.data.modelle.length} Modelle gefunden.`;
+  info.classList.toggle("warnung", Boolean(hinweis));
+}
+
+$("ollama-pruefen").addEventListener("click", () => ladeModelle("ollama"));
+
+// The provider's own fields only; the note for providers other than Claude says what leaves the house.
+// The provider in the select (unsaved choice included), "" meaning the one from .env.
+const gewaehlterAnbieter = () => $("anbieter").value || $("anbieter-standard").dataset.standard || "claude";
+
+function zeigeAnbieter() {
+  const a = gewaehlterAnbieter();
+  $("claude-wahl").hidden = a !== "claude";
+  $("openai-wahl").hidden = a !== "openai";
+  $("ollama-wahl").hidden = a !== "ollama";
+  $("claude-schluessel").hidden = a !== "claude";
+  $("openai-schluessel").hidden = a !== "openai";
+  $("schluessel-info").hidden = a === "ollama";
+  $("fremd-hinweis").hidden = a === "claude";
+  if (a !== "claude" && modellWahl[a]) {
+    fuelleModelle(a);
+    if (modellWahl[a].liste === null) ladeModelle(a);
+  }
+  $("fremd-daten").textContent = a === "openai"
+    ? "Der Gesprächstext geht dann für jede Antwort an OpenAI statt an Anthropic. Dazu brauchst du unten einen OpenAI-Schlüssel."
+    : "Der Gesprächstext bleibt dann im Heimnetz: Er geht nur an den Rechner, auf dem Ollama läuft.";
+}
+$("anbieter").addEventListener("change", () => zeigeAnbieter());
+
+$("stt-speichern").addEventListener("click", () => speichereEinstellungen({
   stt_modell: $("stt-modell").value,
-  modell: $("modell").value || null,
 }, "Bitte die Auswahl prüfen.", ladeEinstellungen));
+
+$("einstellungen-speichern").addEventListener("click", () => speichereEinstellungen({
+  modell: $("modell").value || null,
+  anbieter: $("anbieter").value || null,
+  openai_modell: $("openai-modell").value || null,
+  ollama_modell: $("ollama-modell").value || null,
+  ollama_url: $("ollama-url").value.trim() || null,
+}, "Bitte die Auswahl prüfen. Die Ollama-Adresse sieht so aus: http://rechner:11434", ladeEinstellungen));
 
 $("lernstand-loeschen").addEventListener("click", async () => {
   if (!window.confirm("Lernstand wirklich löschen? Das lässt sich nicht rückgängig machen.")) return;
@@ -466,15 +546,27 @@ $("ls-import").addEventListener("click", async () => {
   }
 });
 
-// ---------- Claude-API-Schlüssel ----------
+// ---------- API-Schlüssel ----------
 
 function zeigeSchluessel(d) {
-  const quelle = { elternbereich: "im Elternbereich gespeichert", env: "aus der Datei .env" }[d.quelle];
+  const quellen = { elternbereich: "im Elternbereich gespeichert", env: "aus der Datei .env" };
+  const name = { claude: "Claude", openai: "OpenAI", ollama: "Ollama" }[d.anbieter] || "Claude";
+  // Without a key to check, "ready" would only guess: for Ollama the model list below shows the connection.
+  $("anbieter-status").textContent = `Aktiv: ${name}.` + (d.bereit ? (d.geprueft ? " Bereit." : " Ob es erreichbar ist, zeigt die Modellliste unten.")
+    : d.anbieter === "ollama" ? " Die Verbindung ist nicht bereit."
+    : " Ohne passenden Schlüssel kann Emily nicht antworten.");
+  $("anbieter-status").classList.toggle("warnung", !d.bereit);
   $("key-status").textContent = d.quelle
-    ? `Schlüssel …${d.ende}, ${quelle}.` + (d.bereit ? "" : " Die Verbindung zur Claude API ist nicht bereit.")
-    : "Es ist noch kein Schlüssel hinterlegt. Ohne Schlüssel kann Emily nicht antworten.";
-  $("key-status").classList.toggle("warnung", !d.quelle || !d.bereit);
+    ? `Schlüssel …${d.ende}, ${quellen[d.quelle]}.`
+    : "Es ist noch kein Claude-Schlüssel hinterlegt.";
+  $("key-status").classList.toggle("warnung", !d.quelle && d.anbieter === "claude");
   $("key-loeschen").hidden = d.quelle !== "elternbereich";
+  const o = d.openai || {};
+  $("okey-status").textContent = o.quelle
+    ? `Schlüssel …${o.ende}, ${quellen[o.quelle]}.`
+    : "Es ist kein OpenAI-Schlüssel hinterlegt.";
+  $("okey-status").classList.toggle("warnung", !o.quelle && d.anbieter === "openai");
+  $("okey-loeschen").hidden = o.quelle !== "elternbereich";
 }
 
 async function ladeSchluessel() {
@@ -497,6 +589,28 @@ $("key-form").addEventListener("submit", async (ev) => {
 $("key-loeschen").addEventListener("click", async () => {
   if (!window.confirm("Schlüssel aus dem Elternbereich entfernen? Danach gilt nur noch ein Schlüssel aus .env, falls vorhanden.")) return;
   const r = await api("POST", "api/eltern/apikey/loeschen", {});
+  if (r.ok) { zeigeSchluessel(r.data); melde("Schlüssel entfernt."); }
+  else melde(fehlerText(r), true);
+});
+
+$("okey-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const key = $("okey-neu").value.trim();
+  $("okey-fehler").textContent = "";
+  if (!/^sk-[A-Za-z0-9_-]{20,250}$/.test(key)) { $("okey-fehler").textContent = "Das sieht nicht wie ein OpenAI-Schlüssel aus."; return; }
+  $("okey-fehler").textContent = "Prüfe …";
+  const r = await api("POST", "api/eltern/openaikey", { key });
+  $("okey-fehler").textContent = "";
+  if (r.ok) {
+    $("okey-neu").value = ""; zeigeSchluessel(r.data); melde("Schlüssel geprüft und gespeichert.");
+    if (modellWahl.openai && gewaehlterAnbieter() === "openai") ladeModelle("openai");
+  }
+  else $("okey-fehler").textContent = fehlerText(r);
+});
+
+$("okey-loeschen").addEventListener("click", async () => {
+  if (!window.confirm("OpenAI-Schlüssel aus dem Elternbereich entfernen? Danach gilt nur noch ein Schlüssel aus .env, falls vorhanden.")) return;
+  const r = await api("POST", "api/eltern/openaikey/loeschen", {});
   if (r.ok) { zeigeSchluessel(r.data); melde("Schlüssel entfernt."); }
   else melde(fehlerText(r), true);
 });

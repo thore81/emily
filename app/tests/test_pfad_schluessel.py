@@ -10,7 +10,7 @@ from emily import llm as llm_mod
 from emily.config import load_settings
 from emily.main import create_app, with_prefix
 
-from .conftest import FakeLLM, FakeSpeech
+from .conftest import FakeLLM, FakeSpeech, eltern
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 KEY = "sk-ant-api03-" + "A" * 40 + "wxyz"
@@ -80,7 +80,8 @@ def test_no_key_means_no_client(key_client):
     app, client, _ = key_client
     assert app.state.kontext.llm is None
     assert client.post("/api/eltern/einrichten", json={"pin": "2468"}).status_code == 200
-    assert client.get("/api/eltern/apikey").json() == {"quelle": None, "ende": "", "bereit": False}
+    assert client.get("/api/eltern/apikey").json() == {"quelle": None, "ende": "", "bereit": False, "anbieter": "claude", "geprueft": True,
+                                                    "openai": {"quelle": None, "ende": ""}}
 
 
 def test_key_is_checked_stored_and_never_returned(key_client, monkeypatch):
@@ -100,7 +101,8 @@ def test_key_is_checked_stored_and_never_returned(key_client, monkeypatch):
     monkeypatch.setattr(llm_mod, "check_api_key", ok)
     r = client.post("/api/eltern/apikey", json={"key": KEY})
     assert r.status_code == 200
-    assert r.json() == {"ok": True, "quelle": "elternbereich", "ende": "wxyz", "bereit": True}
+    assert r.json() == {"ok": True, "quelle": "elternbereich", "ende": "wxyz", "bereit": True, "anbieter": "claude", "geprueft": True,
+                        "openai": {"quelle": None, "ende": ""}}
     assert KEY not in r.text
     assert (tmp_path / "api_key").read_text(encoding="utf-8") == KEY
     assert isinstance(app.state.kontext.llm, llm_mod.AnthropicLLM)
@@ -134,3 +136,23 @@ def test_test_client_is_never_replaced(tmp_path, monkeypatch):
         client.post("/api/eltern/einrichten", json={"pin": "2468"})
         assert client.post("/api/eltern/apikey", json={"key": KEY}).status_code == 200
         assert app.state.kontext.llm is fake
+
+
+def test_only_claude_can_be_chosen_for_now(env, monkeypatch):
+    """OpenAI and Ollama are prepared but switched off (llm.ANBIETER_FREI): no choice, no endpoints."""
+    from emily.web.eltern.einstellungen import aktiver_anbieter
+
+    client, _, app = env
+    eltern(client)
+    assert llm_mod.ANBIETER_FREI == ("claude",)
+    e = client.get("/api/eltern/uebersicht").json()["einstellungen"]
+    assert e["anbieter_frei"] == ["claude"] and e["anbieter_standard"] == "claude"
+    einst = {"tageslimit_min": 15, "untertitel_standard": True, "ortsliste": [], "sperrliste": []}
+    assert client.post("/api/eltern/einstellungen", json={**einst, "anbieter": "ollama"}).status_code == 422
+    assert client.get("/api/eltern/sprachmodelle?anbieter=ollama").status_code == 404
+    assert client.post("/api/eltern/openaikey", json={"key": "sk-" + "a" * 30}).status_code == 404
+    # a choice from .env or an old backup is ignored: Claude stays
+    k = app.state.kontext
+    k.config.save({"anbieter": "openai"})
+    monkeypatch.setattr(k, "settings", replace(k.settings, anbieter="ollama"))
+    assert aktiver_anbieter(k) == "claude"

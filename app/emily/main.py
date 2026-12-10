@@ -52,6 +52,7 @@ def baue_kontext(s: Settings, llm: LLMClient | None, speech: SpeechClient | None
         llm=llm, llm_managed=llm is None,
         config=SettingsStore(s.data_dir),
         api_key=ApiKeyStore(s.data_dir),
+        openai_key=ApiKeyStore(s.data_dir, "openai_key"),
         pins=PinStore(s.data_dir, s.pin_hash),
         katalog=katalog,
         kinder=ProfilVerwaltung(s.data_dir, lambda: uhr.heute(), lambda: k.katalog),  # stores follow the Uhr

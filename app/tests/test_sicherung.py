@@ -10,7 +10,8 @@ from emily.main import create_app
 
 from .conftest import FakeLLM, FakeSpeech
 
-FAMILIE = {"ortsliste": ["Grünstadt"], "sperrliste": ["Maxi"], "stt_modell": "base", "modell": "claude-sonnet-5-5"}
+FAMILIE = {"ortsliste": ["Grünstadt"], "sperrliste": ["Maxi"], "stt_modell": "base", "modell": "claude-sonnet-5-5",
+           "anbieter": None, "openai_modell": None, "ollama_modell": None, "ollama_url": None}
 KIND = {"tageslimit_min": 20, "untertitel_standard": False, "wort_einzeln": False, "wortliste": False,
         "abfrage_anzahl": 12}
 
@@ -60,7 +61,7 @@ def test_export_contains_inputs_but_never_the_pin(tmp_path):
     assert "emily-sicherung-" in r.headers["content-disposition"]
     data = r.json()
     assert data["format"] == "emily-sicherung" and data["version"] == 3 and data["art"] == "familie"
-    assert data["einstellungen"] == FAMILIE
+    assert data["einstellungen"] == {x: v for x, v in FAMILIE.items() if x != "ollama_url"}  # address stays local
     assert "charakter" not in data  # the figure belongs to each child
     [kind] = data["kinder"]
     assert kind["charakter"]["name"] == "Nora"
@@ -238,7 +239,8 @@ def test_old_backup_as_one_child(tmp_path):
     r = _post(client, "/api/eltern/sicherung/kind", _alte_sicherung(), ziel="ersetzen", kind=ben.id)
     assert r.status_code == 200, r.text
     assert app.state.kontext.profil(ben.id).lernstoff.get()["vokabeln"] == [{"en": "owl", "de": "Eule"}]
-    assert app.state.kontext.config.get() == {"ortsliste": [], "sperrliste": [], "stt_modell": None, "modell": None}
+    assert app.state.kontext.config.get() == {"ortsliste": [], "sperrliste": [], "stt_modell": None, "modell": None,
+                                              "anbieter": None, "openai_modell": None, "ollama_modell": None, "ollama_url": None}
     client.__exit__(None, None, None)
 
 

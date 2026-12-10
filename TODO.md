@@ -12,6 +12,17 @@ Zum Freischalten (wenn gewünscht):
 - Mit echtem Ollama prüfen: Erreichbarkeit aus Docker (`host.docker.internal`, dafür `OLLAMA_HOST=0.0.0.0`) und unter Windows, Antwortzeit auf dem NAS, welches Modell Format und Schutzregeln hält, Bild-Analyse mit gemma3.
 - Nach den Tests: Empfehlung je Anbieter in README und Elternbereich; eventuell nur geprüfte Modelle zur Wahl stellen.
 
+## Startpunkt und Oberstufe (Zweig `dev-einstufung`)
+
+Fertig: Station 0 („Startpunkt“) in jeder Etappe ordnet die Stufe grob ein; Startstufe nach Klasse und Schulform; Stufen S1 bis S8 mit Anspruch ab S5; Arbeitsblatt-Analyse kennt die Klasse. Offen:
+- Am Startpunkt schreibt Haiku bei einem neuen Kind manchmal „META: keine“ oder Gedankenzeilen mit „META“ in die Begrüßung (`ober-einordnung-start` 3 von 5). Der Parser filtert sie heraus; das Kind sieht sie nicht. Ursache noch unklar (nur bei leerer Lernstandsdatei beobachtet).
+- Diskussion ab S6: Bei B2 mit Fehlern korrigiert Haiku zuverlässig, sagt aber oft nur „I agree …“ ohne eigenes Argument (`ober-anspruch` 1 von 3). Bei C1 diskutiert es gut (`ober-c1` 3 von 3).
+- Entscheidung offen: Abschnitt 7a verbietet Politik als Diskussionsthema, der Lehrplan ab Klasse 10 hat aber politische Themen (Wählen mit 16, Demokratie, Politik und Gesellschaft). Ausnahme für Lehrplanthemen, sachlich und ohne Parteinahme?
+- Mit echten Schülern prüfen: Ist die erwartete Stufe je Klasse (`emily/stufen.py`) richtig, besonders für IGS, Realschule plus und Hauptschule?
+- Elternbereich: zeigen, wann der Startpunkt einer Etappe gespielt wurde, und ihn auf Wunsch neu anstoßen.
+- Lernsimulation mit einem Oberstufen-Kind (Klasse 11 bis 13).
+- Verhaltenstest unter Windows immer mit `cmd /c "docker compose exec -T app python - < app\evals\verhalten.py"` oder Git Bash starten: Eine PowerShell-Pipe verfälscht Umlaute im Skript.
+
 ## Mehrere Kinderprofile
 
 Erledigt (Zweig `dev-vokabelabfrage`): bis zu 6 Kinder mit eigenem Ordner (Lernstand, Lernweg, Wörter, Schulstoff, Zeitlimit, Zähler), Auswahl „Wer übt heute?“ bei jedem Öffnen, Kindauswahl und Kinderverwaltung im Elternbereich, Sicherung für die Familie oder ein Kind. Alte Daten werden als „Kind 1“ übernommen.

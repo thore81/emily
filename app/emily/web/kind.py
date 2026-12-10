@@ -47,7 +47,7 @@ class KindIn(BaseModel):
 class StartIn(BaseModel):
     """Choice on the map: a station (course block of the grade) or free practice. Empty: as before."""
     model_config = ConfigDict(extra="forbid")
-    station: int | None = None
+    station: int | None = Field(default=None, ge=-1)  # -1: station 0 (placement), then the course blocks
     etappe: int | None = Field(default=None, ge=1, le=13)  # an earlier stage of the journey (repetition)
     frei: bool = False
 
@@ -152,11 +152,12 @@ async def sitzung_ende(request: Request):
     return resp
 
 
-def _waehle_station(k: Kontext, p: Profil, wahl: StartIn) -> None:
-    """The child's choice on the map moves the course (a repetition, or back to the journey)."""
+def _waehle_station(k: Kontext, p: Profil, wahl: StartIn) -> bool:
+    """The child's choice on the map moves the course (a repetition, or back to the journey). True if the child
+    chose station 0 (placement): that leaves the course as it is."""
     pos = p.lehrplan.get()
     if wahl.station is None or wahl.frei or not pos["aktiv"]:
-        return
+        return False
     kk = karte(pos, k.katalog)
     if wahl.etappe is not None and wahl.etappe != pos["klasse"]:
         # a station of an earlier stage: one repetition, the journey stays where it is
@@ -164,14 +165,17 @@ def _waehle_station(k: Kontext, p: Profil, wahl: StartIn) -> None:
         if frueher is None or not 0 <= wahl.station < len(frueher["stationen"]):
             raise Fehler(422, "Diese Station gibt es gerade nicht.")
         p.lehrplan.wiederholen(wahl.station, klasse=wahl.etappe)
-        return
+        return False
     station = next((x for x in kk["stationen"] if x["nr"] == wahl.station and x["waehlbar"]), None)
     if station is None:
         raise Fehler(422, "Diese Station gibt es gerade nicht.")
+    if station.get("einordnung"):
+        return True
     if station["status"] == "erledigt":
         p.lehrplan.wiederholen(wahl.station)  # an old station: a repetition
     elif pos["wiederholung"]:
         p.lehrplan.wiederholen(None)  # back to the journey: the repetition ends
+    return False
 
 
 @router.post("/api/start")
@@ -188,7 +192,7 @@ async def start(request: Request, body: StartIn | None = None, p: Profil = Depen
         if not sess.display and sess.modus == "LERNEN":
             # The choice only counts before the greeting; a running conversation keeps its topic.
             sess.frei = wahl.frei
-            _waehle_station(k, p, wahl)
+            sess.einordnung = _waehle_station(k, p, wahl)
             if p.lehrplan.get()["aktiv"]:
                 p.lehrplan.angekommen_gesehen()
         if not sess.display:

@@ -16,6 +16,10 @@ last result counts: a mistake resets nothing, the item simply comes again, as of
 RUECKBLICK_QUOTE of the items were right the last time, the journey goes on to the next stage, at most one
 school year ahead (the parents may switch the lead off); at that limit the stage is played again on a higher
 level (Extratour). The child never sees numbers or rows; the parents do.
+
+Every stage starts with station 0 (Startpunkt, internally "einordnung"): a short conversation in which the figure
+places the child's language level roughly (stufen.py, prompt section 14). It does not move the course; once done
+it stays on the map and can be played again to adjust the level.
 """
 from __future__ import annotations
 
@@ -26,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from .store import _lock, _read, _write
+from .stufen import STUFEN, erwartete_stufe, mit_ger, naechste
 
 ANLAESSE_PRO_SITZUNG = 2
 FORMAT = "emily-lehrplaene"
@@ -267,6 +272,7 @@ class LehrplanStore:
     POSITION: dict[str, Any] = {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 0, "schritt": 0}
     REISE: dict[str, Any] = {
         "schulklasse": None, "vorsprung": True, "check": None, "extratour": False, "angekommen": None, "geschafft": {},
+        "eingeordnet": {},
     }
 
     def __init__(self, data_dir: Path, katalog: Katalog):
@@ -302,9 +308,8 @@ class LehrplanStore:
         out["extratour"] = data.get("extratour") is True and out["check"] is None
         an = data.get("angekommen")
         out["angekommen"] = an if an in kat.klassen and an < out["klasse"] else None
-        g = data.get("geschafft")
-        out["geschafft"] = {k: v for k, v in g.items() if isinstance(k, str) and k.isdigit() and 1 <= int(k) <= 13
-                            and _datum_oder_none(v)} if isinstance(g, dict) else {}
+        out["geschafft"] = _je_klasse(data.get("geschafft"))
+        out["eingeordnet"] = _je_klasse(data.get("eingeordnet"))
         w = data.get("wiederholung")
         out["wiederholung"] = None
         if isinstance(w, dict) and isinstance(w.get("baustein"), int):
@@ -384,6 +389,17 @@ class LehrplanStore:
     @staticmethod
     def im_check(pos: dict) -> bool:
         return pos.get("check") is not None and not pos.get("wiederholung")
+
+    @staticmethod
+    def einordnung_offen(pos: dict) -> bool:
+        """Station 0 of this stage was not played yet (a new stage, or data from before station 0)."""
+        return bool(pos.get("aktiv")) and str(pos.get("klasse")) not in (pos.get("eingeordnet") or {})
+
+    def eingeordnet_am(self, tag: date) -> None:
+        """Station 0 was played: the stage goes on with its first block (or where it was)."""
+        pos = self.get()
+        pos["eingeordnet"][str(pos["klasse"])] = tag.isoformat()
+        self.save(pos)
 
     def wiederholen(self, baustein: int | None, klasse: int | None = None) -> dict:
         """Play an old block again, of this or an earlier stage (None ends the repetition). The position stays."""
@@ -484,6 +500,55 @@ class LehrplanStore:
 
 # ---------------------------------------------------------------------------
 # Prompt text (section 14)
+
+def _je_klasse(g) -> dict:
+    """{"<grade>": "<date>"} for stages passed or placed."""
+    return {k: v for k, v in g.items() if isinstance(k, str) and k.isdigit() and 1 <= int(k) <= 13
+            and _datum_oder_none(v)} if isinstance(g, dict) else {}
+
+
+def einordnung_themen(pos: dict, katalog: Katalog) -> list[str]:
+    """Topics for station 0: the first conversation starter of the stage's first blocks."""
+    return [b["anlaesse"][0] for b in katalog.bausteine(pos.get("klasse", 5))][:3]
+
+
+def einordnung_heute(pos: dict, katalog: Katalog) -> dict:
+    """Station 0 for the runtime hints: its first topic opens the conversation (EINSTIEG), no exercise material."""
+    return {"anlaesse": einordnung_themen(pos, katalog)[:1], "woerter": [], "grammatik": [], "bedeutungen": {}}
+
+
+def format_einordnung(pos: dict, katalog: Katalog, stufe: str | None) -> str:
+    """Station 0 of a stage (prompt section 14): a rough placement of the child's level, in conversation."""
+    klasse = pos.get("klasse", 5)
+    form = katalog.schulformen.get(pos.get("schulform", "")) or next(iter(katalog.schulformen.values()))
+    erwartet = erwartete_stufe(klasse, pos.get("schulform", "gymnasium"))
+    bisher = stufe if stufe in STUFEN else None
+    # start one level below the expected one, or where the child already is if that is higher
+    start = naechste(erwartet, -1)
+    if bisher and STUFEN.index(bisher) > STUFEN.index(start):
+        start = bisher
+    liste = katalog.bausteine(klasse)
+    anlaesse = einordnung_themen(pos, katalog)
+    grammatik = [b["grammatik"][0] for b in liste if b["grammatik"]][:4]
+    return "\n".join([
+        f"Schulform: {form['name']}, Klasse {klasse}. {form['niveau']}".strip(),
+        "EINORDNUNG (Station 0 der Etappe, Startpunkt): Ein kurzes Gespräch, in dem du grob einordnest, wie gut "
+        f"das Kind gerade Englisch versteht und spricht. Üblich zu Beginn dieser Klasse: Stufe {mit_ger(erwartet)}. "
+        f"Bisherige Stufe: {mit_ger(bisher) if bisher else 'noch keine'}.",
+        f"So gehst du vor: Beginne auf Stufe {mit_ger(start)}. Jede deiner Fragen gehört zu einer Stufe, und du "
+        "sprichst selbst auf dieser Stufe (Abschnitt 5). Antwortet das Kind sicher, in ganzen Sätzen und mit wenigen "
+        "Fehlern, ist deine nächste Frage eine Stufe höher; tut es sich schwer (viel Deutsch, sehr kurz, versteht "
+        "nicht), eine Stufe tiefer. Mehrere Stufen nach oben oder unten sind erlaubt. Achte auf Wortschatz und "
+        "Grammatik der Klasse, Satzlänge und Zusammenhang, Zeiten, Nebensätze und typische Fehler.",
+        "Kein Druck: Sag nie Test, Prüfung, Einstufung, Stufe oder Niveau; für das Kind ist es ein Gespräch zum "
+        "Start der Etappe. Keine Übung mit Lösung, keine sichtbare Korrektur (nur Recast), Lob sparsam.",
+        "Am Ende der Sitzung (Lernstandsdatei, Abschnitt 10) ist aktuelle_stufe die höchste Stufe, auf der das Kind "
+        "sicher geantwortet hat, auch mehrere Stufen über oder unter der bisherigen; stufenwechsel_begruendung "
+        "nennt in einem Satz, was du beobachtet hast.",
+        "Gesprächsthemen zur Auswahl: " + " | ".join(anlaesse),
+        "Grammatik der Klasse (Beispiele): " + "; ".join(grammatik),
+    ])
+
 
 def _check_inhalt(pos: dict, katalog: Katalog) -> dict:
     """Look back: topics from all blocks of the stage (a different pair each session) and the items still open,

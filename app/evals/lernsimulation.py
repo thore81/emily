@@ -385,7 +385,8 @@ def waehle_station(karte: dict, rng: random.Random) -> tuple[str, dict]:
     if not karte.get("aktiv", True) or rng.random() < P_FREI:
         return "frei", {"frei": True}
     stationen = karte.get("stationen", [])
-    erledigt = [st for st in stationen if st.get("status") == "erledigt" and st.get("waehlbar") and not st.get("check")]
+    erledigt = [st for st in stationen if st.get("status") == "erledigt" and st.get("waehlbar") and not st.get("check")
+                and not st.get("einordnung")]
     if erledigt and rng.random() < P_FRUEHERE:
         st = rng.choice(erledigt)
         return f"früher: {st['titel']}", {"station": st["nr"]}
@@ -464,7 +465,7 @@ async def sitzung(app, ac: anthropic.AsyncAnthropic, gd: Gedaechtnis, rng: rando
     ziele |= {_norm(w) for w in wortliste}
     lern = gd.sitzung(ziele, en_text, " ".join(kind_text), [_norm(w) for w in wortliste])
     lecks = [z["text"] for e in protokoll if e["wer"] == "emily" for z in e["zeilen"] if LECK.search(z["text"])]
-    felder = ("klasse", "baustein", "schritt", "wiederholung", "check", "extratour")
+    felder = ("klasse", "baustein", "schritt", "wiederholung", "check", "extratour", "eingeordnet")
     return {"nr": nr, "datum": uhr["tag"].isoformat(), "wahl": wahl, "abfrage": abfrage,
             "baustein": "Freies Training" if start.get("frei") else liste[idx]["titel"], "lecks": lecks,
             "emily_zeilen": sum(len(e["zeilen"]) for e in protokoll if e["wer"] == "emily"),

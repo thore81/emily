@@ -40,6 +40,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 
 **Für das Kind**
 * **Deine Reisekarte:** Die Startseite zeigt die Etappe der Klasse (Klasse 5: Leiningerland, dann London, Schottland und Wales, Malta, USA und Kanada, Südafrika, Australien und Indien) mit ihren Stationen.
+  * Jede Etappe beginnt mit dem **Startpunkt** (Station 0): ein kurzes Gespräch, in dem Emily die Sprachstufe grob einordnet. Der Lernweg rückt dabei nicht weiter. Danach bleibt er auf der Karte und lässt sich wiederholen.
   * Erledigte Stationen lassen sich noch einmal üben, die aktuelle startet wie gewohnt, spätere sind nur zu sehen.
   * „Freies Training“ gehört nicht zur Reise: Der Lernweg rückt dabei nicht weiter.
   * Eine Station mit mindestens 8 Übungen, alle richtig, ist vorzeitig fertig.
@@ -73,7 +74,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Nur die lokale Spracherkennung hört zu (Englisch, mit allen Wörtern der Runde als Hinweis, nicht nur dem richtigen). Claude wird nicht gefragt. Die Zeit zählt zum Tageslimit.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
-* **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S7). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
+* **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S8, Pre-A1 bis C1). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
 * **Ohne Druck:** Kein Countdown, keine Punkte, keine Level. Ist das Tageslimit erreicht, verabschiedet sich Emily mit „Bis morgen!“.
 * **Wer übt heute?** Gibt es mehrere Kinder, tippt jedes beim Öffnen auf seinen Namen. Jedes hat seine eigene Reisekarte, sein Vokabelbuch und sein Tageslimit.
 
@@ -477,7 +478,7 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 
 | Befehl | Wirkung |
 |---|---|
-| `/stufe S1` bis `/stufe S7` | Sprachniveau festlegen |
+| `/stufe S1` bis `/stufe S8` | Sprachniveau festlegen |
 | `/erklaer` | Emily erklärt auf Deutsch ihre letzte didaktische Entscheidung und die Regel dahinter |
 | `/szenario <Thema>` | Gespräch zu einem Thema starten |
 | `/ende` | Demo-Gespräch beenden; auf Wunsch gibt es ein Arbeitsblatt zum Thema |
@@ -508,7 +509,14 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 
 **Wann ein Baustein zählt.** Eine Sitzung wird gezählt, sobald sie endet: wenn die Tageszeit um ist oder die Kinderseite `EMILY_SESSION_IDLE_MIN` Minuten (Standard 10) nicht mehr benutzt wurde. Erst dann rückt der Lernweg weiter. Ein Baustein hat meist vier Gesprächsanlässe und braucht damit zwei Sitzungen.
 
-**Sprachstufe.** Die Stufe (S1 bis S7) sagt, wie die Figur spricht: wie lang ihre Sätze sind und welche Grammatik sie selbst verwendet. Sie ist unabhängig von der Klasse im Lernweg. Die Figur schätzt sie in der ersten Sitzung ein und steigt höchstens eine Stufe pro Sitzung. Jeder Wechsel steht mit Begründung im Reiter. Das Kind erfährt seine Stufe nie.
+**Sprachstufe.** Die Stufe (S1 bis S8, Pre-A1 bis C1) sagt, wie die Figur spricht und was sie vom Kind verlangt.
+* Ein neues Kind beginnt auf der Stufe, die zu Klasse und Schulform passt (Gymnasium Klasse 5: S2, Klasse 10: S5, Klasse 13: S7; andere Schulformen ab Klasse 6 bis 8 eine Stufe tiefer).
+* Am Startpunkt jeder Etappe ordnet die Figur die Stufe im Gespräch neu ein, auch mehrere Stufen nach oben oder unten.
+* Sonst steigt sie nach Prüffragen höchstens eine Stufe pro Sitzung.
+* Ab S5 stellt sie Fragen, die begründete Antworten brauchen.
+* Ab S6 diskutiert sie mit: eigene Sicht mit Begründung, Zustimmung oder höflicher Widerspruch. Ab S7 spricht sie kaum Deutsch und korrigiert auch Wortwahl.
+* Die Antworten dürfen auf den oberen Stufen länger sein (S5 bis S8: 300 bis 650 Tokens, 7 bis 10 Zeilen statt 200 Tokens und 6 Zeilen).
+* Jeder Wechsel steht mit Begründung im Reiter. Das Kind erfährt seine Stufe nie.
 
 **Übungen.** Erfolgsquote für Vokabeln und für Grammatik; jede Übung der letzten 30 Tage mit Inhalt und Ergebnis.
 
@@ -1022,7 +1030,7 @@ Die Einstellungen stehen in `app/pyproject.toml`.
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 52 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 56 Fälle zu Kinderschutz, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

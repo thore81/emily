@@ -1,5 +1,6 @@
 """The child's map (start page): stations of the grade, choosing one, free practice, back to the map."""
 import time
+from datetime import date
 from pathlib import Path
 
 from emily.lehrplan import EINGEBAUT, Katalog, pruefe_katalog
@@ -13,13 +14,26 @@ STATIC = Path(__file__).resolve().parent.parent / "static"
 
 def _pos(**extra):
     return {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 2, "schritt": 0,
-            "wiederholung": None, "fortschritt": {}, **extra}
+            "wiederholung": None, "fortschritt": {}, "eingeordnet": {"5": "2026-12-01"}, **extra}
+
+
+def _kurs(k):
+    """The course stations of a map, without station 0 (placement)."""
+    return [s for s in k["stationen"] if not s.get("einordnung")]
+
+
+def _setze(app, *args):
+    """Course position of the child, station 0 of the stage already played."""
+    lp = app.state.kontext.kinder.standard().lehrplan
+    lp.setze(*args)
+    lp.eingeordnet_am(date(2026, 12, 1))
 
 
 def test_stations_done_current_and_coming():
     k = karte(_pos(fortschritt={"5": {KAT.klassen[5][1]["titel"]: {"zuletzt": "2026-12-05"}}}), KAT, woerter=7)
     assert k["etappe"] == {"klasse": 5, "ziel": "Leiningerland", "titel": "Zu Hause im Leiningerland", "reise": False}
-    st = k["stationen"]
+    assert k["stationen"][0]["einordnung"] and k["stationen"][0]["status"] == "erledigt"
+    st = _kurs(k)
     assert [s["status"] for s in st[:4]] == ["erledigt", "erledigt", "aktuell", "kommt"]
     assert [s["waehlbar"] for s in st[:4]] == [True, True, True, False]  # nothing ahead, no locks either
     assert k["rueckblick"] == {"zuletzt": KAT.klassen[5][1]["titel"], "woerter": 7}
@@ -27,7 +41,7 @@ def test_stations_done_current_and_coming():
 
 def test_repetition_keeps_the_journey_position():
     """Going back to an old station only marks it: the current station stays current and clickable."""
-    st = karte(_pos(wiederholung={"baustein": 0, "schritt": 0}), KAT)["stationen"]
+    st = _kurs(karte(_pos(wiederholung={"baustein": 0, "schritt": 0}), KAT))
     assert st[0]["status"] == "erledigt" and st[0]["wiederholung"] and st[0]["waehlbar"]
     assert st[1]["status"] == "erledigt" and not st[1]["wiederholung"]
     assert st[2]["status"] == "aktuell" and st[2]["waehlbar"] and not st[2]["wiederholung"]
@@ -35,7 +49,7 @@ def test_repetition_keeps_the_journey_position():
 
 def test_look_back_stays_clickable_during_a_repetition():
     check = {"inhalte": [], "bestanden": None, "sitzungen": 0}
-    st = karte(_pos(check=check, wiederholung={"baustein": 0, "schritt": 0}), KAT)["stationen"]
+    st = _kurs(karte(_pos(check=check, wiederholung={"baustein": 0, "schritt": 0}), KAT))
     assert st[-1]["check"] and st[-1]["status"] == "aktuell" and st[-1]["waehlbar"]
     assert all(s["waehlbar"] for s in st)
 
@@ -47,9 +61,9 @@ def test_course_switched_off_shows_only_free_practice():
 
 def test_map_api_and_choosing_an_old_station_starts_a_repetition(env):
     client, fake, app = env
-    app.state.kontext.kinder.standard().lehrplan.setze(True, "gymnasium", 5, 2)
+    _setze(app, True, "gymnasium", 5, 2)
     k = client.get("/api/karte").json()
-    assert k["stationen"][2]["status"] == "aktuell"
+    assert _kurs(k)[2]["status"] == "aktuell"
     assert client.post("/api/start", json={"station": 4}).status_code == 422  # ahead: not on offer
     assert client.post("/api/start", json={"station": 0}).status_code == 200
     assert app.state.kontext.kinder.standard().lehrplan.get()["wiederholung"]["baustein"] == 0
@@ -116,6 +130,7 @@ def test_spoken_choice_on_the_map():
     assert karte_wahl("Weiter!", k) == ("los", {"station": 2})
     assert karte_wahl("next please", k) == ("los", {"station": 2})
     assert karte_wahl("Station eins", k) == ("los", {"station": 0})
+    assert karte_wahl("Station null", k) == ("los", {"station": -1})  # station 0: the placement
     assert karte_wahl("number two", k) == ("los", {"station": 1})
     assert karte_wahl("3", k) == ("los", {"station": 2})
     assert karte_wahl("Freies Training", k) == ("frei", {"frei": True})
@@ -139,7 +154,7 @@ def test_map_sentences_are_plain_and_nameless(env):
 
 def test_map_speech_api(env):
     client, fake, app = env
-    app.state.kontext.kinder.standard().lehrplan.setze(True, "gymnasium", 5, 2)
+    _setze(app, True, "gymnasium", 5, 2)
     app.state.kontext.speech.transcript = "weiter"
     r = client.post("/api/karte/sprache", content=b"\x1a\x45audio", headers={"Content-Type": "audio/webm"})
     assert r.status_code == 200
@@ -167,11 +182,11 @@ def test_map_speech_respects_the_daily_limit(env):
 def test_going_back_and_returning_to_the_current_station(env):
     """After a repetition was chosen, the map still shows the journey, and the current station ends it."""
     client, fake, app = env
-    app.state.kontext.kinder.standard().lehrplan.setze(True, "gymnasium", 5, 2)
+    _setze(app, True, "gymnasium", 5, 2)
     assert client.post("/api/start", json={"station": 0}).status_code == 200
     k = client.get("/api/karte").json()
-    assert k["stationen"][2]["status"] == "aktuell" and k["stationen"][2]["waehlbar"]
-    assert k["stationen"][0]["wiederholung"]
+    assert _kurs(k)[2]["status"] == "aktuell" and _kurs(k)[2]["waehlbar"]
+    assert _kurs(k)[0]["wiederholung"]
     client.post("/api/sitzung/ende", json={})
     for _ in range(50):
         if fake.finished:

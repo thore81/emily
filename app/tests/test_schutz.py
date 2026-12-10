@@ -54,12 +54,13 @@ def test_warning_sign_gives_hint_room_and_no_exercise(env):
 
 
 def test_normal_answers_stay_short(env):
-    client, fake, _ = env
+    client, fake, app = env
     start(client)
     fake.replies = ["\n".join(f"EN: Line {i}." for i in range(9))]
     r = client.post("/api/chat", json={"text": "I like football"}).json()
     assert len(r["zeilen"]) == 6
-    assert "SCHUTZ_PRUEFEN" not in fake.calls[-1][0][1]["text"] and fake.max_tokens_calls[-1] is None
+    assert "SCHUTZ_PRUEFEN" not in fake.calls[-1][0][1]["text"]
+    assert fake.max_tokens_calls[-1] == app.state.kontext.settings.max_tokens  # the setting, below S5
 
 
 def test_rules_and_legal_pages_are_public_and_read_only(env):
@@ -104,10 +105,10 @@ def test_protective_mode_stays_on_for_the_rest_of_the_session(env):
 
 
 def test_cut_off_protective_answer_is_asked_again(env):
-    client, fake, _ = env
+    client, fake, app = env
     start(client)
     fake.stop_reason = "max_tokens"
     fake.replies = ["META: SCHUTZ\nDE: Danke, dass du mir das sagst.\nDE: Daran bist", "META: SCHUTZ\nDE: Danke."]
     n = len(fake.max_tokens_calls)
     client.post("/api/chat", json={"text": "Es ist was Schlimmes passiert"})  # pre-filter misses it
-    assert fake.max_tokens_calls[n] is None and fake.max_tokens_calls[n + 1] >= 500
+    assert fake.max_tokens_calls[n] == app.state.kontext.settings.max_tokens and fake.max_tokens_calls[n + 1] >= 500

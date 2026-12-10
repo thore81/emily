@@ -135,6 +135,7 @@ class LehrplanSicherungIn(LehrplanIn):
     extratour: bool = False
     angekommen: int | None = Field(default=None, ge=1, le=13)
     geschafft: dict = Field(default_factory=dict)
+    eingeordnet: dict = Field(default_factory=dict)  # station 0 played per stage (older backups: none)
 
 
 class WiederholungIn(BaseModel):

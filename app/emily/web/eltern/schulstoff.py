@@ -56,7 +56,7 @@ def _clean_analysis(raw: dict, sperrliste: list[str]) -> dict:
 
 
 @router.post("/api/eltern/arbeitsblatt")
-async def arbeitsblatt(request: Request):
+async def arbeitsblatt(request: Request, p: Profil = Depends(kind_fuer_eltern)):
     """Worksheet photo/screenshot -> suggested material. The image is not stored anywhere."""
     k = kontext(request)
     chunks, size = [], 0
@@ -74,7 +74,7 @@ async def arbeitsblatt(request: Request):
     if llm is None or not hasattr(llm, "analyse_image"):
         raise Fehler(503, "Die Analyse ist gerade nicht verfügbar.")
     try:
-        raw = await llm.analyse_image(image, ctype)
+        raw = await llm.analyse_image(image, ctype, p.lehrplan.get()["klasse"])  # grade of the course stage
     except LLMError:
         raise Fehler(502, "Das Bild konnte nicht ausgewertet werden. Bitte noch einmal versuchen.") from None
     finally:

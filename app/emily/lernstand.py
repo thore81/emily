@@ -13,9 +13,9 @@ from typing import Any
 import jsonschema
 
 from .privacy import filter_text
+from .stufen import STUFEN
 
 VERSION = 4
-STUFEN = ["S1", "S2", "S3", "S4", "S5", "S6", "S7"]
 MAX_SESSIONS = 60
 MAX_STR = 60
 

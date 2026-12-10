@@ -25,6 +25,7 @@ F = ("vokabel", "falsch")
 def _am_ende(store: LehrplanStore, klasse: int = 5, schulklasse: int = 5, vorsprung: bool = True) -> None:
     """The last block of the stage, last starters, enough right answers: the next session ends the stage."""
     store.setze(True, "gymnasium", klasse, len(KAT.klassen[klasse]) - 1, schulklasse, vorsprung)
+    store.eingeordnet_am(HEUTE)  # station 0 of the stage was played
     pos = store.get()
     b = KAT.klassen[klasse][-1]
     pos["schritt"] = len(b["anlaesse"]) - 2
@@ -56,7 +57,7 @@ def test_after_the_last_block_comes_the_stage_check(tmp_path):
     check = k["stationen"][-1]
     assert check["check"] and check["status"] == "aktuell" and check["waehlbar"] and check["titel"] == "Reiserückblick"
     assert "serie" not in check and "ziel" not in check  # no numbers for the child
-    assert all(s["status"] == "erledigt" for s in k["stationen"][:-1])
+    assert all(s["status"] == "erledigt" for s in k["stationen"][:-1])  # station 0 included
     text = format_lehrplan(pos, KAT)
     assert "REISERÜCKBLICK" in text and "zähle nie mit" in text and heute_dran(pos, KAT)["check"]
 
@@ -222,7 +223,8 @@ def test_a_drawn_map_has_one_place_per_station(tmp_path):
     k = karte(store.get(), KAT, reise=reise)
     assert k["bild"]["datei"] == "leiningerland.svg"
     assert (Path(__file__).resolve().parents[1] / "static" / "karten" / k["bild"]["datei"]).is_file()
-    orte = [s["ort"] for s in k["stationen"]]
+    assert k["stationen"][0]["einordnung"] and k["stationen"][0]["ort"] is None  # station 0 has no place
+    orte = [s["ort"] for s in k["stationen"][1:]]
     assert all(orte) and orte[-1]["name"] == f"Ort {n}" and orte[0]["name"] == "Ort 0"
     # stages without places keep the plain list
     store.setze(True, "gymnasium", 6, 0, 6, True)

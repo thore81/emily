@@ -40,7 +40,7 @@ class FakeLLM:
         self.finished.append((system, messages))
         return self.lernstand_result
 
-    async def analyse_image(self, image, media_type):
+    async def analyse_image(self, image, media_type, klasse=5):
         self.images.append(image)
         return self.analyse_result
 

@@ -627,7 +627,11 @@ function station(s) {
   const titel = document.createElement("span");
   titel.textContent = s.titel;
   const zusatz = document.createElement("small");
-  if (s.check) {
+  if (s.einordnung) {
+    // Station 0: a short talk at the start of the stage; the child never hears about levels or tests.
+    zusatz.textContent = s.status === "aktuell" ? "Wir reden kurz, bevor die Etappe losgeht."
+      : "Noch einmal zum Start reden";
+  } else if (s.check) {
     // The look back on the whole stage: no numbers or rows for the child (no pressure).
     zusatz.textContent = s.status === "aktuell"
       ? (s.bestanden ? "Geschafft! Nach dieser Einheit geht die Reise weiter."
@@ -637,7 +641,8 @@ function station(s) {
     // A repetition is only marked: the journey stays at the current station (it stays clickable).
     zusatz.textContent = s.wiederholung ? "Wiederholung, hier geht es los"
       : s.status === "aktuell" ? "Hier geht es weiter"
-      : s.status === "erledigt" ? "Noch einmal üben" : "Kommt noch";
+      : s.status === "erledigt" ? "Noch einmal üben"
+      : s.nach_start ? "Nach dem Startpunkt geht es hier weiter" : "Kommt noch";
   }
   if (s.ort) zusatz.textContent = `${s.ort.name} · ${zusatz.textContent}`;
   ziel.append(titel, zusatz);

@@ -33,6 +33,7 @@ class Session:
     display: list[dict] = field(default_factory=list)  # what the browser shows after a reload
     woerter: list[dict] = field(default_factory=list)  # new words of this session ({en, de}), memory only
     frei: bool = False  # free practice chosen on the map: no course, the course does not move on
+    einordnung: bool = False  # station 0 chosen on the map: placement of the level, the course does not move on
     vokabelbuch_n: int = 0  # exercises with words from the child's Vokabelbuch in this session
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 

@@ -127,6 +127,8 @@ def format_reise(klasse: int, reise: dict | None = None) -> str:
 
 
 CHECK_TITEL = "Reiserückblick"
+EINORDNUNG_TITEL = "Startpunkt"
+EINORDNUNG_NR = -1  # station 0 on the map ("Station null"); the course blocks are 0, 1, ... (shown as 1, 2, ...)
 
 
 def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> dict:
@@ -147,12 +149,18 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
     w = pos.get("wiederholung")
     w_hier = w if w and w.get("klasse", klasse) == klasse else None
     check = pos.get("check")
+    # Station 0 (placement) comes first in every stage; until it is played it is the only current station.
+    einordnen = aktiv_lp and bool(liste) and str(klasse) not in (pos.get("eingeordnet") or {})
     # The journey position stays where it is during a repetition: the repeated station is only marked,
     # and the current station (or the look back) stays reachable, so nothing seems lost.
     im_check = check is not None
-    aktiv = None if im_check else pos.get("baustein", 0)
+    aktiv = None if im_check or einordnen else pos.get("baustein", 0)
     wdh_nr = w_hier["baustein"] if w_hier else None
     stationen, zuletzt = [], None
+    if liste:
+        stationen.append({"nr": EINORDNUNG_NR, "titel": EINORDNUNG_TITEL, "einordnung": True,
+                          "status": "aktuell" if einordnen else "erledigt", "wiederholung": False,
+                          "waehlbar": True, "ort": None})
     orte = e.get("orte") or []
     for i, b in enumerate(liste):
         f = fortschritt.get(b["titel"]) or {}
@@ -160,6 +168,7 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
         status = "aktuell" if i == aktiv else ("erledigt" if erledigt or i == wdh_nr else "kommt")
         stationen.append({"nr": i, "titel": b["titel"], "status": status,
                           "wiederholung": i == wdh_nr,
+                          "nach_start": einordnen and i == pos.get("baustein", 0),  # goes on here after station 0
                           "waehlbar": status in ("aktuell", "erledigt"),
                           "ort": orte[i] if i < len(orte) else None})
         if f.get("zuletzt") and (zuletzt is None or f["zuletzt"] > zuletzt[0]):
@@ -167,8 +176,8 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
     if liste and not pos.get("extratour"):
         geschafft = str(klasse) in (pos.get("geschafft") or {})
         stationen.append({"nr": len(liste), "titel": CHECK_TITEL, "check": True,
-                          "status": "aktuell" if im_check else ("erledigt" if geschafft else "kommt"),
-                          "wiederholung": False, "waehlbar": im_check,
+                          "status": "aktuell" if im_check and not einordnen else ("erledigt" if geschafft else "kommt"),
+                          "wiederholung": False, "waehlbar": im_check and not einordnen,
                           "bestanden": bool((check or {}).get("bestanden")),
                           "ort": e.get("rueckblick_ort")})
     # earlier stages of the school type: each station can be played once more
@@ -215,6 +224,7 @@ _ZAHLEN = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
     "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
     "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8,
+    "zero": 0, "null": 0,
     "eins": 1, "ein": 1, "eine": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fünf": 5, "sechs": 6, "sieben": 7,
     "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12, "dreizehn": 13, "vierzehn": 14, "fünfzehn": 15,
     "sechzehn": 16, "erste": 1, "ersten": 1, "zweite": 2, "zweiten": 2, "dritte": 3, "dritten": 3, "vierte": 4,
@@ -243,6 +253,7 @@ def karte_wahl(text: str, k: dict) -> tuple[str, dict | None]:
     stationen = k.get("stationen") or []
     if wset & _FREI:
         return "frei", {"frei": True}
+    # "Station null" is the placement (nr -1); the course blocks are said as 1, 2, ...
     nummern = [int(w) for w in woerter if w.isdigit()] + [_ZAHLEN[w] for w in woerter if w in _ZAHLEN]
     if nummern and stationen:
         st = next((s for s in stationen if s["nr"] == nummern[0] - 1), None)

@@ -10,7 +10,7 @@ import logging
 import re
 
 from ..kontext import Kontext
-from ..lehrplan import format_lehrplan, heute_dran
+from ..lehrplan import einordnung_heute, format_einordnung, format_lehrplan, heute_dran
 from ..lernstand import END_MESSAGE, merge_session
 from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort
 from ..parser import Line, answer_word, parse_reply, wortfrage
@@ -18,6 +18,7 @@ from ..privacy import braucht_schutzpruefung, filter_text, looks_like_manipulati
 from ..profile import Profil
 from ..reise import format_reise
 from ..store import WiederholStore
+from ..stufen import erwartete_stufe, hoeher, kapazitaet, stufe_aus
 from . import zeit
 from .sitzungen import Session
 
@@ -48,7 +49,9 @@ def lehrplan_fuer(p: Profil, sess: Session) -> dict:
     return {**pos, "aktiv": False} if sess.frei else pos
 
 
-def lehrplan_text(k: Kontext, sess: Session, pos: dict) -> str:
+def lehrplan_text(k: Kontext, sess: Session, pos: dict, stufe: str | None = None) -> str:
+    if sess.einordnung and pos.get("aktiv"):
+        return format_einordnung(pos, k.katalog, stufe)
     if sess.frei:
         return ("(aus) FREIES TRAINING: Das Kind hat auf seiner Reisekarte Freies Training gewählt. Es gibt "
                 "keinen Anlass aus dem Lehrplan; frag, worüber es reden möchte, und folge seinem Thema.")
@@ -72,7 +75,10 @@ async def abschliessen(k: Kontext, sess: Session) -> None:
     # The course moves on after every real session, also if the Lernstand call fails.
     lehrplan_vorher = lehrplan_fuer(p, sess)  # same prompt as in the conversation (prompt cache)
     # Several short units a day are welcome, but only a real one (enough turns) moves the course on.
-    if sess.child_turns >= LEHRPLAN_MIN_ZUEGE and not sess.frei:
+    if sess.child_turns >= LEHRPLAN_MIN_ZUEGE and sess.einordnung:
+        p.lehrplan.eingeordnet_am(k.uhr.heute())  # station 0 is done; the stage goes on where it was
+        log.info("lehrplan eingeordnet klasse=%d", lehrplan_vorher["klasse"])
+    elif sess.child_turns >= LEHRPLAN_MIN_ZUEGE and not sess.frei:
         pos = p.lehrplan.weiter(k.uhr.heute())
         log.info("lehrplan baustein=%d schritt=%d wiederholung=%s", pos["baustein"], pos["schritt"],
                  bool(pos["wiederholung"]))
@@ -84,7 +90,8 @@ async def abschliessen(k: Kontext, sess: Session) -> None:
         modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=p.lernstand.get(),
         restminuten=0, charakter=p.charakter.get(), lernstoff=p.lernstoff.get(),
         wort_einzeln=kcfg.get("wort_einzeln", True),
-        lehrplan=lehrplan_text(k, sess, lehrplan_vorher),
+        lehrplan=lehrplan_text(k, sess, lehrplan_vorher, (p.lernstand.get() or {}).get("aktuelle_stufe")),
+        startstufe=stufe_aus(lehrplan_vorher),
         reise=format_reise(lehrplan_vorher["klasse"]),
     )
     messages = sess.history[-k.settings.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
@@ -245,6 +252,9 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     cfg, kcfg = k.config.get(), p.einstellungen.get()
     lernstoff = p.lernstoff.get()
     lehrplan = lehrplan_fuer(p, sess)
+    lernstand = p.lernstand.get()
+    # Station 0: a conversation that places the level; no exercises, no course steering (prompt section 14).
+    einordnung = sess.einordnung and bool(lehrplan["aktiv"])
     has_material = lehrplan["aktiv"] or any(lernstoff.get(x) for x in ("vokabeln", "themen", "grammatik"))
     child_turn = user_text != START_MESSAGE
     frage = wortfrage(user_text) if child_turn else None
@@ -254,9 +264,9 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         sess.turns_since_exercise += 1
     # Many short retrieval exercises: the first on the 2nd child turn, then on every 3rd (prompt section 12a).
     # Never an exercise in an answer that may have to protect the child (prompt section 7).
-    due = (has_material and child_turn and not schutz and not ABSCHIED.search(user_text)
+    due = (has_material and child_turn and not schutz and not einordnung and not ABSCHIED.search(user_text)
            and sess.turns_since_exercise >= (2 if sess.exercises_given == 0 else 3))
-    heute = heute_dran(lehrplan, k.katalog)
+    heute = einordnung_heute(lehrplan, k.katalog) if einordnung else heute_dran(lehrplan, k.katalog)
     # The child answers the exercise of the last reply: the result line must not be forgotten.
     auswerten = child_turn and not sess.exercise_scored and sess.turns_since_exercise == 1
     if due:
@@ -264,7 +274,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     system = k.prompt.system_blocks(
         modus=sess.modus,
         ortsliste=cfg.get("ortsliste") or [],
-        lernstand=p.lernstand.get(),
+        lernstand=lernstand,
         restminuten=zeit.restminuten(k, p, sess),
         vorfilter=vorfilter,
         uebung_faellig=due,
@@ -275,20 +285,23 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         lernstoff=lernstoff,
         wort_einzeln=kcfg.get("wort_einzeln", True),
         wortfrage=frage,
-        lehrplan=lehrplan_text(k, sess, lehrplan),
+        lehrplan=lehrplan_text(k, sess, lehrplan, (lernstand or {}).get("aktuelle_stufe")),
         reise=format_reise(lehrplan["klasse"]),
         # Rhythm of three: exercise (2nd, 5th, 8th child turn), its evaluation (3rd, 6th ...), then back to
         # today's course topic (4th, 7th, 10th ...; prompt section 14).
-        lehrplan_lenken=(lehrplan["aktiv"] and child_turn and sess.child_turns >= 3
+        lehrplan_lenken=(lehrplan["aktiv"] and not einordnung and child_turn and sess.child_turns >= 3
                          and (sess.child_turns + 1) % 3 == 1),
         schutz_pruefen=treffer,
         schutz_folge=sess.schutz_folge and not treffer,
         heute=heute,
         einstieg=not child_turn,
         uebung_ziel=sess.uebung_ziel if (due or not sess.exercise_scored) else None,
-        vokabelbuch=[] if sess.demo else p.wiederholung.buch_aktiv(),
-        extratour=bool(lehrplan["aktiv"] and lehrplan.get("extratour") and not lehrplan.get("wiederholung")),
-        laenge=not sess.demo,  # the demo sets its level with /stufe
+        vokabelbuch=[] if sess.demo or einordnung else p.wiederholung.buch_aktiv(),
+        extratour=bool(lehrplan["aktiv"] and lehrplan.get("extratour") and not lehrplan.get("wiederholung")
+                       and not einordnung),
+        laenge=not sess.demo and not einordnung,  # the demo sets its level with /stufe; station 0 probes levels
+        einordnung=einordnung,
+        startstufe=stufe_aus(lehrplan),
     )
     if due:
         sess.turns_since_exercise = 0
@@ -300,11 +313,16 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     messages = sess.history[-s.max_history_messages:] + [{"role": "user", "content": aktuell}]
     if messages[0]["role"] != "user":
         messages = messages[1:]
-    lang = max(s.max_tokens, SCHUTZ_MAX_TOKENS)
+    # Higher levels get room for a real discussion; at station 0 the level may still rise, so the expected one
+    # of the grade counts too (prompt section 5).
+    stufe = (lernstand or {}).get("aktuelle_stufe") or stufe_aus(lehrplan)
+    if einordnung:
+        stufe = hoeher(stufe, erwartete_stufe(lehrplan["klasse"], lehrplan.get("schulform", "gymnasium")))
+    tokens, zeilen = kapazitaet(stufe, s.max_tokens, s.max_visible_lines)
+    lang = max(tokens, SCHUTZ_MAX_TOKENS)
     try:
         # A protective answer (help number, adult) must not be cut off by the short answer limit.
-        result = await (llm_client.complete(system, messages, max_tokens=lang) if schutz
-                        else llm_client.complete(system, messages))
+        result = await llm_client.complete(system, messages, max_tokens=lang if schutz else tokens)
         # Safety net: a protective answer that the pre-filter did not expect and the short limit cut off
         # (prompt: "META: SCHUTZ" is the first line) is asked again with enough room.
         if (not schutz and result.stop_reason == "max_tokens"
@@ -327,7 +345,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         paare += ((sess.uebung_ziel["inhalt"], sess.uebung_ziel["de"]),)
     parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off, paare=paare)
     if "schutz" not in parsed.meta:  # only a protective answer may be longer than usual
-        parsed = parse_reply(result.text, s.max_visible_lines, cut_off=cut_off, paare=paare)
+        parsed = parse_reply(result.text, zeilen, cut_off=cut_off, paare=paare)
     elif child_turn:  # a "META: SCHUTZ" in the greeting is a slip of the model: the child said nothing yet
         sess.schutz_folge = True
     if frage and not parsed.woerter:

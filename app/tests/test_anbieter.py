@@ -17,6 +17,12 @@ SYSTEM = [{"type": "text", "text": "Regeln", "cache_control": {"type": "ephemera
           {"type": "text", "text": "Lernstand"}]
 
 
+@pytest.fixture(autouse=True)
+def alle_anbieter_frei(monkeypatch):
+    """These tests cover the prepared providers: switch them on (main has only Claude, llm.ANBIETER_FREI)."""
+    monkeypatch.setattr(llm_mod, "ANBIETER_FREI", llm_mod.ANBIETER)
+
+
 def antwort(text: str, grund: str = "stop") -> dict:
     return {"model": "testmodell", "choices": [{"message": {"role": "assistant", "content": text},
                                                 "finish_reason": grund}],

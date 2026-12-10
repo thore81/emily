@@ -4,9 +4,10 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
+from ... import llm as llm_mod
 from ...dienste import zeit
 from ...dienste.bericht import build_report
-from ...llm import ANBIETER
+from ...kontext import Fehler
 from ...profile import Profil
 from ..abhaengig import COOKIE, kontext, setze_kind, setze_sitzung
 from .einstellungen import adressen, llm_neu, version_antwort
@@ -25,7 +26,8 @@ def einstellungen_antwort(request: Request, p: Profil) -> dict:
             "tageslimit_min": kcfg.get("tageslimit_min") or s.default_daily_minutes,
             "stt_modell": cfg.get("stt_modell") or s.stt_default,
             "modell": cfg.get("modell"), "modell_standard": s.model,
-            "anbieter": cfg.get("anbieter"), "anbieter_standard": s.anbieter if s.anbieter in ANBIETER else "claude",
+            "anbieter": cfg.get("anbieter"), "anbieter_frei": list(llm_mod.ANBIETER_FREI),
+            "anbieter_standard": s.anbieter if s.anbieter in llm_mod.ANBIETER_FREI else "claude",
             "openai_modell": cfg.get("openai_modell"), "openai_modell_standard": s.openai_model,
             "ollama_modell": cfg.get("ollama_modell"), "ollama_modell_standard": s.ollama_model,
             "ollama_url": cfg.get("ollama_url"), "ollama_url_standard": s.ollama_url}
@@ -66,6 +68,8 @@ async def bericht(request: Request, p: Profil = Depends(kind_fuer_eltern)):
 @router.post("/api/eltern/einstellungen")
 async def einstellungen(body: EinstellungenIn, request: Request, p: Profil = Depends(kind_fuer_eltern)):
     """Saves the fields that were sent: child fields for this child, the others for the family."""
+    if body.anbieter is not None and body.anbieter not in llm_mod.ANBIETER_FREI:
+        raise Fehler(422, "Dieser Anbieter ist nicht freigeschaltet.")
     familie, kind = einstellungen_werte(body)
     if familie:
         kontext(request).config.save(familie)

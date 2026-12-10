@@ -29,6 +29,12 @@ ANALYSE = {"art": "vokabeln", "zusammenfassung": "Wörter zum Thema Schule.",
            "vokabeln": [{"en": "pencil", "de": "Bleistift"}], "themen": ["Schule"], "grammatik": []}
 
 
+@pytest.fixture(autouse=True)
+def alle_anbieter_frei(monkeypatch):
+    """These tests cover the prepared providers: switch them on (main has only Claude, llm.ANBIETER_FREI)."""
+    monkeypatch.setattr(llm_mod, "ANBIETER_FREI", llm_mod.ANBIETER)
+
+
 class Server:
     """Answers like OpenAI or Ollama: JSON for structured requests, conversation lines otherwise."""
 

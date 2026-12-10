@@ -575,6 +575,9 @@ class AnthropicLLM:
 # the same; the behaviour test has not been run against these providers yet.
 
 ANBIETER = ("claude", "openai", "ollama")
+# Providers the parents can choose. For now only Claude: OpenAI and Ollama are prepared (adapter, settings,
+# parents' area) but switched off until they are tested. To switch them on, list them here.
+ANBIETER_FREI: tuple[str, ...] = ("claude",)
 # Model names of the other providers: letters, digits and . _ : / - (e.g. "gpt-5-mini", "gemma3:12b").
 FREMDMODELL_RE = r"^[A-Za-z0-9][A-Za-z0-9._:/\-]{0,79}$"
 # Answer of the OpenAI-compatible endpoint -> Anthropic stop reasons (the conversation checks these).

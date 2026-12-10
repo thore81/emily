@@ -1,14 +1,15 @@
 # Offene Ideen
 
-## Andere Anbieter: OpenAI und Ollama (Zweig `dev-anbieter`)
+## Andere Anbieter: OpenAI und Ollama (vorbereitet, abgeschaltet)
 
-Eingebaut: Im Elternbereich (Einstellungen › Sprachmodell) lässt sich statt Claude OpenAI oder ein lokales Ollama wählen, beide über die OpenAI-kompatible Schnittstelle. Claude bleibt Standard und ist der einzige geprüfte Anbieter. Prompt, Vorfilter, Schutzmodus und Parser sind für alle gleich.
+Vorbereitet in `main`: Adapter für die OpenAI-kompatible Schnittstelle (OpenAI und lokales Ollama), Einstellungen, Elternbereich mit Modelllisten, Ollama-Adresse mit „Verbindung prüfen“, OpenAI-Schlüssel, Tests. Abgeschaltet über `ANBIETER_FREI` in `app/emily/llm.py` (nur `claude`): Der Elternbereich zeigt dann keine Anbieterwahl, und die Endpunkte für OpenAI und Ollama sind gesperrt. Prompt, Vorfilter, Schutzmodus und Parser sind für alle gleich.
 
-Offen, bevor der Zweig nach `main` kommt:
+Zum Freischalten (wenn gewünscht):
 
+- `ANBIETER_FREI` um `openai` und/oder `ollama` ergänzen. Dann die Doku wieder ergänzen: README (Abschnitt „Andere Anbieter“, Einstellungen-Tabelle, Umgebungsvariablen), `.env.example` (`EMILY_ANBIETER`, `OPENAI_API_KEY`, `EMILY_OPENAI_MODEL`, `EMILY_OLLAMA_MODEL`, `EMILY_OLLAMA_URL`), `regeln.html`, `impressum.html` und die Zeile zur Claude-API in `CLAUDE.md`. Der Stand mit vollständiger Doku liegt in Commit `12bab72`.
 - Verhaltenstest und Lernsimulation mit OpenAI und mit Ollama. `app/evals/verhalten.py` kennt bisher nur Claude: den Anbieter wählbar machen (die Prüferin bleibt Claude). Alle Kinderschutz-Fälle müssen bestehen.
-- Mit echter OpenAI-Schnittstelle prüfen: Standardmodell `gpt-5-mini` (Name in `.env.example`), ob `max_completion_tokens` und das JSON-Schema mit `strict: false` angenommen werden, Bild-Analyse.
-- Mit echtem Ollama prüfen: Erreichbarkeit aus Docker (`host.docker.internal`) und unter Windows, Antwortzeit auf dem NAS, welches Modell Format und Schutzregeln hält, Bild-Analyse mit gemma3.
+- Mit echter OpenAI-Schnittstelle prüfen: Standardmodell `gpt-5-mini`, ob `max_completion_tokens`, `reasoning_effort: low` und das JSON-Schema mit `strict: false` angenommen werden, Bild-Analyse.
+- Mit echtem Ollama prüfen: Erreichbarkeit aus Docker (`host.docker.internal`, dafür `OLLAMA_HOST=0.0.0.0`) und unter Windows, Antwortzeit auf dem NAS, welches Modell Format und Schutzregeln hält, Bild-Analyse mit gemma3.
 - Nach den Tests: Empfehlung je Anbieter in README und Elternbereich; eventuell nur geprüfte Modelle zur Wahl stellen.
 
 ## Mehrere Kinderprofile

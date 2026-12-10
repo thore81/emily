@@ -469,7 +469,7 @@
         <div class="karte">
           <h2>Sprachmodell</h2>
           <p id="anbieter-status" class="leise-text"></p>
-          <div class="zeile">
+          <div id="anbieter-zeile" class="zeile" hidden>
             <label for="anbieter">Anbieter</label>
             <select id="anbieter">
               <option value="" id="anbieter-standard">Standard aus .env</option>
@@ -611,7 +611,7 @@
           <h2>Sichern und wiederherstellen</h2>
           <p class="leise-text">Eine JSON-Datei mit allem, was du eingegeben hast: Einstellungen, und für jedes Kind Figur,
             Lernstand, Lernweg, Wörter, Schulstoff und Nutzungszahlen. Die PIN, der Wiederherstellungscode und der
-            API-Schlüssel und die Ollama-Adresse sind nicht dabei. Die Datei enthält den Lernstand deiner Kinder: Bewahre sie so auf, dass
+            API-Schlüssel sind nicht dabei. Die Datei enthält den Lernstand deiner Kinder: Bewahre sie so auf, dass
             sie sie nicht finden.</p>
           <h3>Ganze Familie</h3>
           <div class="zeile">

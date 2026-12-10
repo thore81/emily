@@ -602,14 +602,12 @@ Der Knopf **Einstellungen** steht oben rechts zwischen **Dashboard** und **Abmel
 
 **Spracherkennung** (für alle Kinder): Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. Sie läuft immer lokal, unabhängig vom Sprachmodell.
 
-**Sprachmodell** (für alle Kinder): Anbieter, Modell und der passende API-Schlüssel in einer Karte. Angezeigt wird nur, was zum gewählten Anbieter gehört.
+**Sprachmodell** (für alle Kinder): Modell und API-Schlüssel in einer Karte.
 
 | Einstellung | Bedeutung |
 |---|---|
-| Anbieter | Claude (Standard, empfohlen), OpenAI oder Ollama, sonst `EMILY_ANBIETER` aus `.env`. Details unter [Andere Anbieter](#andere-anbieter-openai-ollama). |
-| Modell | Bei Claude: Haiku 5.5, Sonnet 5.5 oder Opus 5.5, sonst `EMILY_MODEL` aus `.env`. Empfehlung darunter. Bei OpenAI und Ollama: Auswahlliste mit den Modellen, die der Anbieter meldet (OpenAI: nur Gesprächsmodelle, braucht den Schlüssel; Ollama: die dort geladenen), sonst der Wert aus `.env`. |
-| Ollama-Adresse | Nur bei Ollama: wo Ollama läuft, sonst `EMILY_OLLAMA_URL` aus `.env`. „Verbindung prüfen“ zeigt, ob EMILY es erreicht, und lädt die Modellliste. |
-| API-Schlüssel | Bei Claude und OpenAI: Schlüssel eintragen, prüfen lassen oder entfernen, siehe [Öffnen, Eltern-PIN anlegen, API-Schlüssel eintragen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen). Ollama braucht keinen. |
+| Modell | Haiku 5.5, Sonnet 5.5 oder Opus 5.5, sonst `EMILY_MODEL` aus `.env`. Empfehlung darunter. |
+| API-Schlüssel | Claude-Schlüssel eintragen, prüfen lassen oder entfernen, siehe [Öffnen, Eltern-PIN anlegen, API-Schlüssel eintragen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen). |
 
 Die beiden Spracherkennungen:
 
@@ -630,23 +628,9 @@ Die Gesprächsmodelle, geprüft mit dem Verhaltenstest (33 Fälle) und der Lerns
 
 Für Opus 5.5 und Sonnet 5.5 stellt EMILY die Anfrage selbst passend ein: Bei Opus lässt sich das interne Nachdenken nicht abschalten, es bekommt deshalb mehr Platz; bei Sonnet wird es anders abgeschaltet als bei Haiku. Der Prompt ist auf Haiku abgestimmt.
 
-#### Andere Anbieter (OpenAI, Ollama)
+#### Andere Anbieter (vorbereitet, abgeschaltet)
 
-Emily ist für Claude gebaut und nur mit Claude geprüft. Claude bleibt der Standard. Wer einen anderen Anbieter ausprobieren möchte:
-
-* **OpenAI:** Einen Schlüssel von platform.openai.com unter **Einstellungen › Sprachmodell** eintragen (oder `OPENAI_API_KEY` in `.env`). Der Gesprächstext geht dann an OpenAI statt an Anthropic. Modelle, die vor der Antwort nachdenken (gpt-5, o-Reihe), bekommen den niedrigen Denkaufwand, damit das Kind nicht lange wartet.
-* **Ollama:** läuft lokal, ohne Schlüssel. Der Gesprächstext bleibt im Heimnetz. Ohne Grafikkarte antworten lokale Modelle meist zu langsam für ein Gespräch. So wird es eingerichtet:
-  1. Ollama auf einem Rechner im Heimnetz installieren und ein Modell laden: `ollama pull gemma3:12b`. Für Arbeitsblatt-Fotos braucht es ein Modell, das Bilder lesen kann.
-  2. Ollama nimmt sonst nur Anfragen vom eigenen Rechner an. Läuft EMILY in Docker oder auf einem anderen Gerät, auf dem Ollama-Rechner `OLLAMA_HOST=0.0.0.0` setzen und Ollama neu starten.
-  3. Im Elternbereich unter **Einstellungen › Sprachmodell** Ollama wählen und die Adresse eintragen: `http://host.docker.internal:11434` (Docker, Ollama auf demselben Rechner), `http://localhost:11434` (Windows ohne Docker) oder `http://<Gerät>:11434` (anderes Gerät).
-  4. **Verbindung prüfen** klicken, ein Modell aus der Liste wählen, speichern.
-
-Was gleich bleibt:
-
-* Systemprompt, Vorfilter, Sperrliste, Schutzmodus und die Prüfung jeder Antwort in der App.
-* Lernstand am Sitzungsende, Übungsblätter und das Einlesen von Arbeitsblättern laufen über denselben Anbieter. Für Arbeitsblatt-Fotos braucht es ein Modell, das Bilder lesen kann.
-
-Was nicht geprüft ist: ob das Modell die Regeln so zuverlässig einhält wie Claude. Der Verhaltenstest ist für die anderen Anbieter noch nicht gelaufen. Probiere ein Modell deshalb zuerst selbst mit **Gespräch ausprobieren** aus.
+EMILY ist für Claude gebaut und nur mit Claude geprüft. Der Code für OpenAI und ein lokales Ollama ist vorbereitet (gleiche Schnittstelle, Einstellungen, Elternbereich), aber abgeschaltet, bis beide getestet sind. Freigeschaltet werden sie in `app/emily/llm.py` über `ANBIETER_FREI`.
 
 **PIN ändern:** bisherige PIN und zweimal die neue eingeben. Auf Wunsch gibt es dabei einen neuen Wiederherstellungscode. Danach musst du dich auf allen Geräten neu anmelden.
 
@@ -656,7 +640,7 @@ Was nicht geprüft ist: ob das Modell die Regeln so zuverlässig einhält wie Cl
 
 * **Ganze Familie:** alle Kinder mit ihren Daten und Figuren und die Einstellungen in einer JSON-Datei. Einspielen ersetzt alles. Eine ältere Sicherung mit einer Figur für die ganze Familie gibt diese Figur jedem Kind.
 * **Ein Kind:** das Kind wählst du direkt in der Karte aus. Die Sicherung enthält nur seine Daten, mit seiner Figur. Einspielen ersetzt seine Daten (der Name bleibt) oder legt es als neues Kind an. Das geht auch mit einer älteren Sicherung (aus der Zeit vor den Profilen) oder einer Familiensicherung mit genau einem Kind.
-* Nie in der Sicherung: PIN, Wiederherstellungscode, API-Schlüssel und die Ollama-Adresse. Die Adresse gehört zur Installation, denn Docker und Windows erreichen Ollama verschieden. Beim Einspielen bleibt die bisherige.
+* Nie in der Sicherung: PIN, Wiederherstellungscode, API-Schlüssel.
 * Details unter [Sichern](#sichern).
 
 **Version:** Der Stand, mit dem die laufende App gebaut wurde: Tag (falls vorhanden), Commit-Nummer mit Link zu GitHub, Zweig und Datum. Wird beim Bauen aus dem Ordner `.git` gelesen, deshalb EMILY per `git clone` holen, nicht als ZIP. Nach `git pull` erst neu bauen, dann stimmt die Anzeige.
@@ -688,17 +672,6 @@ docker compose up -d stt tts modelle-stt modelle-tts
 | `EMILY_THINKING` | `off` | Ob das Modell vor der Antwort intern nachdenkt (Details darunter). |
 | `EMILY_FALLBACKS` | `off` | Mit `default` nutzt der Server ein Ausweichmodell, falls das Hauptmodell ablehnt. Geht nur mit Opus oder Sonnet, nicht mit Haiku 5.5. |
 | `EMILY_ANALYSE_MODEL` | `claude-haiku-5-5` | Modell zum Auslesen von Arbeitsblättern und zum Erstellen der Übungsblätter pro Baustein im Elternbereich |
-
-Andere Anbieter (siehe [Andere Anbieter](#andere-anbieter-openai-ollama)); die Werte oben gelten nur für Claude:
-
-| Variable | Standard | Bedeutung |
-|---|---|---|
-| `EMILY_ANBIETER` | `claude` | `claude`, `openai` oder `ollama`, solange im Elternbereich nichts anderes gewählt ist |
-| `OPENAI_API_KEY` | leer | OpenAI-Schlüssel. Ein Schlüssel aus dem Elternbereich hat Vorrang. |
-| `EMILY_OPENAI_MODEL` | `gpt-5-mini` | OpenAI-Modell für Gespräch, Lernstand und Elternbereich. Im Elternbereich überschreibbar. |
-| `EMILY_OPENAI_URL` | `https://api.openai.com/v1` | Adresse der OpenAI-Schnittstelle |
-| `EMILY_OLLAMA_MODEL` | `gemma3:12b` | Ollama-Modell, muss dort geladen sein. Im Elternbereich überschreibbar. |
-| `EMILY_OLLAMA_URL` | Docker: `http://host.docker.internal:11434/v1`, Windows: `http://localhost:11434/v1` | Adresse von Ollama. Im Elternbereich überschreibbar; `/v1` ergänzt EMILY selbst. |
 
 Zu `EMILY_THINKING`:
 
@@ -845,7 +818,7 @@ Für die ganze Familie:
 | `profile.json` | Liste der Kinder: Kennung, Name, angelegt am |
 | `lehrplaene.json`, `blaetter/` | heruntergeladene neuere Lehrpläne, gespeicherte Übungsblätter der Bausteine |
 | `eltern_pin.json` | Eltern-PIN und Wiederherstellungscode, nur als scrypt-Hash |
-| `api_key`, `openai_key` | Claude- und OpenAI-Schlüssel aus dem Elternbereich (nur für die App lesbar, nicht in der Sicherung) |
+| `api_key` | Claude-API-Schlüssel aus dem Elternbereich (nur für die App lesbar, nicht in der Sicherung) |
 
 Je Kind im Ordner `kinder/<Kennung>/`:
 
@@ -972,7 +945,7 @@ Die Sicherung aus dem Elternbereich ist zugleich das Backup:
 * Beim Einspielen prüft EMILY jeden Bereich mit denselben Regeln wie die Formulare. Ist etwas ungültig, wird gar nichts geändert.
 * Die Datei enthält den Lernstand deiner Kinder. Lege sie dort ab, wo dein Kind sie nicht findet, und nicht in einen öffentlichen Cloud-Ordner.
 
-Nicht in der Sicherung sind die PIN, der Wiederherstellungscode, die Ollama-Adresse, die Sprachmodelle (werden neu geladen) und Caddys Zertifikate. Gehen die Zertifikate verloren, zum Beispiel bei einem neuen NAS, verteilst du das Stammzertifikat einmal neu.
+Nicht in der Sicherung sind die PIN, der Wiederherstellungscode, die Sprachmodelle (werden neu geladen) und Caddys Zertifikate. Gehen die Zertifikate verloren, zum Beispiel bei einem neuen NAS, verteilst du das Stammzertifikat einmal neu.
 
 ### Alternative: Compose-Oberfläche von OMV
 
@@ -1105,7 +1078,7 @@ Alle Zahlen stammen aus Simulationen und Prüfungen durch ein Sprachmodell, nich
 * **Freies Sprechen ab dem ersten Tag:** Das Kind spricht mit einer Figur statt Lückentexte zu klicken. Sprechmut ist das Hauptziel, und die Eltern sehen, wie oft gesprochen statt getippt wird.
 * **Belegte Lehrmethoden:** Abrufübungen, verteiltes Wiederholen, gemischtes Üben, Korrigieren als Treppe, Weiterrücken nach Können. Die Methoden und Quellen stehen auf der Seite „Didaktik“ (`/emily/didaktik`).
 * **Schulnah:** Der Lehrplan folgt den Klassenstufen, und die Eltern tragen den aktuellen Schulstoff selbst ein.
-* **Kinderschutz und Datenschutz:** Feste Schutzregeln mit Vorfilter, keine Bindungstricks, keine Punkte, Serien oder Ranglisten. Alle Daten bleiben im Heimnetz; nur der Gesprächstext geht für jede Antwort an die Claude-API (wahlweise an OpenAI oder an ein lokales Ollama).
+* **Kinderschutz und Datenschutz:** Feste Schutzregeln mit Vorfilter, keine Bindungstricks, keine Punkte, Serien oder Ranglisten. Alle Daten bleiben im Heimnetz; nur der Gesprächstext geht für jede Antwort an die Claude-API.
 * **Kosten:** Mit Haiku etwa 1 Cent pro Sitzung. Drei kurze Einheiten am Tag kosten also rund 1 Euro im Monat, dazu der Strom für den Rechner oder NAS.
 
 ### Schwächen

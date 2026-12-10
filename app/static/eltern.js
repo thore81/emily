@@ -372,7 +372,11 @@ async function ladeEinstellungen() {
   const namen = { claude: "Claude", openai: "OpenAI", ollama: "Ollama" };
   $("anbieter-standard").textContent = `Standard aus .env (${namen[e.anbieter_standard] || "Claude"})`;
   $("anbieter-standard").dataset.standard = e.anbieter_standard || "claude";
-  $("anbieter").value = e.anbieter || "";
+  // Only providers that are switched on can be chosen; with Claude alone there is nothing to choose.
+  const frei = e.anbieter_frei || ["claude"];
+  [...$("anbieter").options].forEach((o) => { o.hidden = o.disabled = Boolean(o.value) && !frei.includes(o.value); });
+  $("anbieter-zeile").hidden = frei.length < 2;
+  $("anbieter").value = frei.includes(e.anbieter) ? e.anbieter : "";
   modellWahl.openai = { gespeichert: e.openai_modell || "", standard: e.openai_modell_standard || "–", liste: null };
   modellWahl.ollama = { gespeichert: e.ollama_modell || "", standard: e.ollama_modell_standard || "–", liste: null };
   $("ollama-url").value = e.ollama_url || "";

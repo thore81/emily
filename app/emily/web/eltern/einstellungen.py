@@ -66,9 +66,10 @@ def json_datei(data, name: str) -> Response:
 # ---------- language model: provider and API keys ----------
 
 def aktiver_anbieter(k: Kontext) -> str:
-    """The parents' choice, otherwise EMILY_ANBIETER from .env; Claude when neither is a known provider."""
+    """The parents' choice, otherwise EMILY_ANBIETER from .env; Claude when neither is a provider that is
+    switched on (llm.ANBIETER_FREI)."""
     for wahl in (k.config.get().get("anbieter"), k.settings.anbieter):
-        if wahl in llm_mod.ANBIETER:
+        if wahl in llm_mod.ANBIETER_FREI:
             return wahl
     return "claude"
 
@@ -154,6 +155,8 @@ async def sprachmodelle(request: Request, anbieter: str = Query(pattern="^(opena
     """Models the provider offers, for the parents' choice. Ollama: at the given (not yet saved) address,
     otherwise the stored one. OpenAI needs a key. Limited per minute: the address is free to choose."""
     k = kontext(request)
+    if anbieter not in llm_mod.ANBIETER_FREI:
+        raise Fehler(404, "Dieser Anbieter ist nicht freigeschaltet.")
     jetzt = k.uhr.jetzt()
     k.eltern.modellabfragen = [t for t in k.eltern.modellabfragen if jetzt - t < 60]
     if len(k.eltern.modellabfragen) >= MAX_MODELLABFRAGEN:
@@ -210,6 +213,8 @@ async def apikey_loeschen(request: Request):
 async def openaikey_set(body: OpenAIKeyIn, request: Request):
     """Store a new OpenAI key after checking it with a free request (model list). Never echoed, never logged."""
     k = kontext(request)
+    if "openai" not in llm_mod.ANBIETER_FREI:
+        raise Fehler(404, "OpenAI ist nicht freigeschaltet.")
     ergebnis = await llm_mod.check_openai_key(body.key, k.settings.openai_url)
     if ergebnis == "abgelehnt":
         raise Fehler(422, "OpenAI lehnt diesen Schlüssel ab.")

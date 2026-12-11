@@ -87,13 +87,15 @@
         <span class="leise-text">Alle Reiter zeigen dieses Kind.</span>
       </div>
       <nav class="reiter" aria-label="Reiter des Kindes">
+        <span class="reiter-gruppe">Ansehen</span>
         <button type="button" data-reiter="uebersicht" class="aktiv">Übersicht</button>
+        <button type="button" data-reiter="lernstand">Lernstand</button>
+        <span class="reiter-gruppe reiter-gruppe-neu">Einstellen</span>
         <button type="button" data-reiter="heute">Heute</button>
         <button type="button" data-reiter="lernweg">Lernweg</button>
         <button type="button" data-reiter="woerter">Wörter</button>
         <button type="button" data-reiter="schulstoff">Schulstoff</button>
         <button type="button" data-reiter="figur">Figur</button>
-        <button type="button" data-reiter="lernstand">Lernstand</button>
       </nav>
       <p id="meldung" class="meldung" role="status"></p>
       <div class="bereich-raster">
@@ -109,6 +111,7 @@
         </div>
         <div class="kacheln">
           <div class="kachel"><span class="kachel-titel">Sprachstufe</span><strong id="v-stufe">–</strong><span id="v-stufe-seit" class="leise-text"></span></div>
+          <div class="kachel"><span class="kachel-titel">Heute</span><strong id="v-heute">–</strong><span id="v-heute-text" class="leise-text"></span></div>
           <div class="kachel"><span class="kachel-titel">Minuten in 7 Tagen</span><strong id="v-minuten">–</strong><span id="v-minuten-vorher" class="leise-text"></span></div>
           <div class="kachel"><span class="kachel-titel">Gefestigt</span><strong id="v-gefestigt">–</strong><span id="v-gefestigt-von" class="leise-text"></span></div>
           <div class="kachel"><span class="kachel-titel">Lernweg</span><strong id="v-lernweg">–</strong><span id="v-lernweg-text" class="leise-text"></span></div>
@@ -185,9 +188,47 @@
       <section id="lernstand" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2 id="ls-titel">Lernstand</h2>
-          <p>Aktuelle Stufe: <strong id="stufe">–</strong></p>
           <p class="leise-text">Was die Figur am Ende jeder Sitzung über das Sprechen deines Kindes notiert: nur
-            sprachliche Beobachtungen, keine Gesprächsinhalte. Wie die Stufe die Figur verändert, steht unter „Lernweg“.</p>
+            sprachliche Beobachtungen, keine Gesprächsinhalte. Hier steht alles zum Ansehen; eingestellt wird unter
+            „Heute“, „Lernweg“, „Wörter“, „Schulstoff“ und „Figur“.</p>
+        </div>
+        <div class="karte">
+          <h2>Sprachstufe</h2>
+          <p>Aktuell: <strong id="b-stufe">–</strong></p>
+          <p class="leise-text">Die Sprachstufe sagt, wie die Figur spricht und was sie von deinem Kind verlangt. Dein
+            Kind erfährt sie nie.</p>
+          <p id="b-stufe-text" class="leise-text"></p>
+          <details class="mehr">
+          <summary>Alle Stufen und wie die Figur einstuft</summary>
+          <p class="leise-text">Ein
+            neues Kind beginnt auf der Stufe, die zu Klasse und Schulform passt (Klasse 5: S2, Klasse 13 am
+            Gymnasium: S7). Am Startpunkt jeder Etappe ordnet die Figur die Stufe im Gespräch grob neu ein, auch
+            mehrere Stufen nach oben oder unten. Bis dahin spricht sie nie unter der Startstufe dieses Gesprächs. Sonst prüft sie mit einzelnen schwereren Fragen und steigt höchstens
+            eine Stufe pro Sitzung. Dein Kind erfährt die Stufe nie.</p>
+          <ul class="liste-text">
+            <li>S1 (Pre A1): sehr kurze Sätze, Ja/Nein- und Wahlfragen</li>
+            <li>S2 (A1): kurze Hauptsätze im simple present</li>
+            <li>S3 (A2): and, but, because, simple past häufiger Verben, going to</li>
+            <li>S4 (A2+): kurze Erzählungen, Vergleiche, present perfect</li>
+            <li>S5 (B1): Meinungen, Pläne, would, einfache if-Sätze</li>
+            <li>S6 (B1+): alle Zeiten, Passiv, if-Sätze; das Kind begründet seine Meinung, die Figur diskutiert mit</li>
+            <li>S7 (B2): natürliches Englisch; das Kind argumentiert, wägt ab, die Figur hält dagegen</li>
+            <li>S8 (C1): Nuancen, Register, Idiome; die Figur fordert Genauigkeit</li>
+          </ul>
+          </details>
+          <p class="leise-text">Wechsel:</p>
+          <ul id="b-wechsel" class="liste-text"></ul>
+        </div>
+        <div class="karte">
+          <h2>Übungen, letzte 30 Tage</h2>
+          <div class="kacheln">
+            <div class="kachel"><span class="kachel-titel">Vokabeln</span><strong id="b-quote-vokabel">–</strong><span id="b-detail-vokabel" class="leise-text"></span></div>
+            <div class="kachel"><span class="kachel-titel">Grammatik</span><strong id="b-quote-grammatik">–</strong><span id="b-detail-grammatik" class="leise-text"></span></div>
+          </div>
+          <div class="tabelle-rahmen">
+            <table><thead><tr><th>Datum</th><th>Art</th><th>Inhalt</th><th>Ergebnis</th></tr></thead><tbody id="b-uebungen"></tbody></table>
+          </div>
+          <p id="b-keine-uebungen" class="leise-text" hidden>Noch keine Übungen. Übungen gibt es mit dem Lehrplan oder eigenem Schulstoff.</p>
         </div>
         <div class="karte">
           <h2>Hier braucht das Kind Hilfe</h2>
@@ -198,13 +239,20 @@
           <h2>Sitzungen</h2>
           <p class="leise-text">Aus dem Lernstand, letzte 30 Tage (nur sprachliche Beobachtungen, keine Gesprächsinhalte).
             Der Lernstand wird am Ende jeder Sitzung geschrieben: wenn die Zeit um ist oder die Seite 10 Minuten nicht genutzt wurde.</p>
+          <details class="mehr">
+          <summary>Tabelle der Sitzungen ansehen</summary>
           <div class="tabelle-rahmen">
             <table><thead><tr><th>Datum</th><th>Minuten</th><th>Themen</th><th>Verständnis</th><th>Antworten</th><th>Deutsch</th><th>Selbstkorrektur</th></tr></thead><tbody id="b-sitzungen"></tbody></table>
           </div>
+          </details>
         </div>
         <div class="karte">
           <h2>Letzte 30 Tage</h2>
-          <p class="leise-text">Nur Zahlen pro Tag. Gesprächsinhalte werden nicht gespeichert.</p>
+          <p class="leise-text">Nur Zahlen pro Tag. Gesprächsinhalte werden nicht gespeichert. ✓ richtig, ~ teilweise,
+            ✗ falsch. „Hausaufgabe abgelehnt“ und „Manipulation abgewehrt“ zählen, wie oft die Figur eine Hausaufgabe
+            nicht gelöst oder einen Versuch abgewehrt hat, sie umzustellen.</p>
+          <details class="mehr">
+          <summary>Tabelle der Tage ansehen</summary>
           <div class="tabelle-rahmen">
             <table>
               <thead>
@@ -213,6 +261,7 @@
               <tbody id="tage"></tbody>
             </table>
           </div>
+          </details>
           <p id="keine-tage" class="leise-text" hidden>Noch keine Nutzung in den letzten 30 Tagen.</p>
           <p class="leise-text">„Gesprochen“ zählt Antworten über das Mikrofon. Ein steigender Anteil zeigt, dass
             sich dein Kind mehr traut.</p>
@@ -257,7 +306,7 @@
             <select id="lp-schulform"></select>
             <label for="lp-klasse">Klasse</label>
             <select id="lp-klasse"></select>
-            <label for="lp-baustein">Baustein</label>
+            <label for="lp-baustein">Station</label>
             <select id="lp-baustein"></select>
           </div>
           <div class="zeile">
@@ -281,7 +330,7 @@
           <p id="lp-stand" class="leise-text"></p>
           <p id="lp-reise" class="leise-text"></p>
           <details>
-            <summary id="lp-liste-titel">Alle Bausteine ansehen</summary>
+            <summary id="lp-liste-titel">Alle Stationen ansehen</summary>
             <ol id="lp-liste" class="lp-liste"></ol>
           </details>
           <div class="lp-update">
@@ -299,51 +348,14 @@
           </div>
         </div>
         <div class="karte">
-          <h2>Sprachstufe</h2>
-          <p>Aktuell: <strong id="b-stufe">–</strong></p>
-          <p class="leise-text">Die Sprachstufe sagt, wie die Figur spricht und was sie von deinem Kind verlangt. Dein
-            Kind erfährt sie nie.</p>
-          <p id="b-stufe-text" class="leise-text"></p>
-          <details class="mehr">
-          <summary>Alle Stufen und wie die Figur einstuft</summary>
-          <p class="leise-text">Ein
-            neues Kind beginnt auf der Stufe, die zu Klasse und Schulform passt (Klasse 5: S2, Klasse 13 am
-            Gymnasium: S7). Am Startpunkt jeder Etappe ordnet die Figur die Stufe im Gespräch grob neu ein, auch
-            mehrere Stufen nach oben oder unten. Bis dahin spricht sie nie unter der Startstufe dieses Gesprächs. Sonst prüft sie mit einzelnen schwereren Fragen und steigt höchstens
-            eine Stufe pro Sitzung. Dein Kind erfährt die Stufe nie.</p>
-          <ul class="liste-text">
-            <li>S1 (Pre A1): sehr kurze Sätze, Ja/Nein- und Wahlfragen</li>
-            <li>S2 (A1): kurze Hauptsätze im simple present</li>
-            <li>S3 (A2): and, but, because, simple past häufiger Verben, going to</li>
-            <li>S4 (A2+): kurze Erzählungen, Vergleiche, present perfect</li>
-            <li>S5 (B1): Meinungen, Pläne, would, einfache if-Sätze</li>
-            <li>S6 (B1+): alle Zeiten, Passiv, if-Sätze; das Kind begründet seine Meinung, die Figur diskutiert mit</li>
-            <li>S7 (B2): natürliches Englisch; das Kind argumentiert, wägt ab, die Figur hält dagegen</li>
-            <li>S8 (C1): Nuancen, Register, Idiome; die Figur fordert Genauigkeit</li>
-          </ul>
-          </details>
-          <p class="leise-text">Wechsel:</p>
-          <ul id="b-wechsel" class="liste-text"></ul>
-        </div>
-        <div class="karte">
-          <h2>Übungen</h2>
-          <div class="kacheln">
-            <div class="kachel"><span class="kachel-titel">Vokabeln</span><strong id="b-quote-vokabel">–</strong><span id="b-detail-vokabel" class="leise-text"></span></div>
-            <div class="kachel"><span class="kachel-titel">Grammatik</span><strong id="b-quote-grammatik">–</strong><span id="b-detail-grammatik" class="leise-text"></span></div>
-          </div>
-          <div class="tabelle-rahmen">
-            <table><thead><tr><th>Datum</th><th>Art</th><th>Inhalt</th><th>Ergebnis</th></tr></thead><tbody id="b-uebungen"></tbody></table>
-          </div>
-          <p id="b-keine-uebungen" class="leise-text" hidden>Noch keine Übungen. Übungen gibt es mit dem Lehrplan oder eigenem Schulstoff.</p>
-        </div>
-        <div class="karte">
           <h2>Lehrplan-Fortschritt</h2>
           <p id="bl-kopf" class="leise-text"></p>
-          <p class="leise-text">Ein Baustein ist ein Thema der Klasse, auf der Reisekarte deines Kindes eine Station.
-            Mit „Wiederholen“ übt die Figur ein früheres Thema noch einmal und kehrt danach von selbst zurück.</p>
+          <p class="leise-text">Eine Station ist ein Thema der Klasse. Alle Stationen einer Klasse bilden eine Etappe
+            auf der Reisekarte deines Kindes. Mit „Wiederholen“ übt die Figur eine frühere Station noch einmal und
+            kehrt danach von selbst zurück.</p>
           <div class="tabelle-rahmen">
             <table class="lp-tabelle">
-              <thead><tr><th>Baustein</th><th>Stand</th><th>Sitzungen</th><th>Übungen</th><th>Zuletzt</th><th>Noch einmal üben</th></tr></thead>
+              <thead><tr><th>Station</th><th>Stand</th><th>Sitzungen</th><th>Übungen</th><th>Zuletzt</th><th>Noch einmal üben</th></tr></thead>
               <tbody id="bl-zeilen"></tbody>
             </table>
           </div>
@@ -730,7 +742,7 @@
         <ol id="rm-liste" class="rm-liste"></ol>
         <div id="rm-detail" class="rm-detail" hidden></div>
         <p class="leise-text rm-fuss">Eine Sitzung zählt, sobald sie endet: wenn die Zeit um ist oder die Kinderseite
-          einige Minuten nicht mehr benutzt wurde. Ein Baustein braucht meist zwei bis drei Sitzungen.</p>
+          einige Minuten nicht mehr benutzt wurde. Eine Station braucht meist zwei bis drei Sitzungen.</p>
       </aside>
       </div>
     </div>

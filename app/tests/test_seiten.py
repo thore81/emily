@@ -27,6 +27,6 @@ def test_ids_are_unique(seite):
 def test_tabs_of_the_parents_area_have_their_section():
     html = (STATIC / "eltern.html").read_text(encoding="utf-8")
     reiter = re.findall(r'data-reiter="([a-z]+)"', html)
-    assert reiter == ["uebersicht", "heute", "lernweg", "woerter", "schulstoff", "figur", "lernstand"]
+    assert reiter == ["uebersicht", "lernstand", "heute", "lernweg", "woerter", "schulstoff", "figur"]
     for r in reiter + ["einstellungen"]:  # the Einstellungen are opened with the button in the header
         assert f'<section id="{r}" class="reiter-inhalt"' in html

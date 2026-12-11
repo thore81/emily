@@ -426,20 +426,21 @@ Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der 
 
 Oben rechts stehen drei Knöpfe: **Dashboard**, **⚙ Einstellungen der Familie** (gestrichelt umrandet) und **Abmelden**.
 
-* **Dashboard:** die Auswahl des Kindes, sieben Reiter für dieses Kind und daneben sein Lernweg.
+* **Dashboard:** die Auswahl des Kindes, sieben Reiter für dieses Kind und daneben sein Lernweg. Die Reiter sind in zwei Gruppen geteilt: **Ansehen** (Übersicht, Lernstand) und **Einstellen** (Heute, Lernweg, Wörter, Schulstoff, Figur).
+* Im Elternbereich heißt ein Baustein des Lehrplans **Station**, wie auf der Reisekarte des Kindes. Alle Stationen einer Klasse bilden eine **Etappe**.
 * **Einstellungen:** alles, was für die ganze Familie gilt. Kind-Auswahl, Reiter und Lernweg sind dort ausgeblendet. **Dashboard** führt zurück zum zuletzt offenen Reiter.
 
 
 
 | Bereich | Inhalt | gilt für |
 |---|---|---|
-| Übersicht | Einschätzung in Klartext, Kennzahlen, Grafiken zu Übungszeit, Übungen, Sprechmut und Wiederholen | ein Kind |
+| Übersicht | Einschätzung in Klartext, Kennzahlen (auch heute geübte Minuten), Grafiken zu Übungszeit, Übungen, Sprechmut und Wiederholen | ein Kind |
+| Lernstand | Sprachstufe, Übungen, Hilfe, Sitzungen und Tageszahlen (zum Aufklappen), Rohdaten | ein Kind |
 | Heute | heute genutzt, Ausnahme, Demo-Modus, Zeitlimit und Kinderseite | ein Kind |
-| Lernweg | Lehrplan, Sprachstufe, Übungen, Fortschritt je Baustein | ein Kind |
+| Lernweg | Lehrplan, Fortschritt je Station mit „Wiederholen“ | ein Kind |
 | Wörter | alle Wörter mit ihrem Stand, Vokabelbuch | ein Kind |
 | Schulstoff | eigene Vokabeln, Themen, Grammatik, Arbeitsblatt einlesen | ein Kind |
 | Figur | Standardfigur, Name und Charakter, Zurücksetzen | ein Kind |
-| Lernstand | Stufe, Hilfe, Sitzungen, letzte 30 Tage als Tabelle, Rohdaten (Export, Import, Löschen) | ein Kind |
 | Einstellungen (Knopf oben) | Schutz (Ortsliste, Sperrliste), Kinder, Spracherkennung, Sprachmodell mit API-Schlüssel, Adresse, PIN, Sicherung, Version | die Familie |
 
 Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der Lernweg des gewählten Kindes.
@@ -485,10 +486,11 @@ Hier steht, was die Figur am Ende jeder Sitzung über das Sprechen des Kindes no
 
 | Element | Bedeutung |
 |---|---|
-| Aktuelle Stufe | Die Sprachstufe aus dem Lernstand. Was sie bedeutet, steht im Reiter „Lernweg“. |
+| Sprachstufe | Die aktuelle Stufe mit einem Satz, was sie bedeutet; alle Stufen und die Wechsel zum Aufklappen |
+| Übungen, letzte 30 Tage | Trefferquote bei Vokabeln und Grammatik, Liste der Übungen |
 | Hier braucht das Kind Hilfe | sprachliche Bereiche (zum Beispiel „simple past“) und wiederkehrende Fehler |
-| Sitzungen | Dauer, Themen, Verständnis, Antwortlänge, Anteil Deutsch, Selbstkorrektur (aus dem Lernstand, letzte 30 Tage) |
-| Letzte 30 Tage | Nur Zahlen pro Tag (Details darunter) |
+| Sitzungen | Dauer, Themen, Verständnis, Antwortlänge, Anteil Deutsch, Selbstkorrektur (aus dem Lernstand, letzte 30 Tage), zum Aufklappen |
+| Letzte 30 Tage | Nur Zahlen pro Tag (Details darunter), zum Aufklappen |
 | Was die Figur weiß | Die Rohdaten als JSON, zugeklappt. Dort lässt sich der Lernstand exportieren, importieren und löschen. |
 
 Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
@@ -536,7 +538,7 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 
 **Wann ein Baustein zählt.** Eine Sitzung wird gezählt, sobald sie endet: wenn die Tageszeit um ist oder die Kinderseite `EMILY_SESSION_IDLE_MIN` Minuten (Standard 10) nicht mehr benutzt wurde. Erst dann rückt der Lernweg weiter. Ein Baustein hat meist vier Gesprächsanlässe und braucht damit zwei Sitzungen.
 
-**Sprachstufe.** Die Stufe (S1 bis S8, Pre-A1 bis C1) sagt, wie die Figur spricht und was sie vom Kind verlangt.
+**Sprachstufe** (Reiter „Lernstand“). Die Stufe (S1 bis S8, Pre-A1 bis C1) sagt, wie die Figur spricht und was sie vom Kind verlangt.
 * Ein neues Kind beginnt auf der Stufe, die zu Klasse und Schulform passt (Gymnasium Klasse 5: S2, Klasse 10: S5, Klasse 13: S7; andere Schulformen ab Klasse 6 bis 8 eine Stufe tiefer).
 * Am Startpunkt jeder Etappe ordnet die Figur die Stufe im Gespräch neu ein, auch mehrere Stufen nach oben oder unten.
 * Solange der Startpunkt einer Etappe offen ist, spricht die Figur nie unter seiner Startstufe, auch in Wiederholungen und im freien Training. Eine alte, niedrige Stufe bremst so nicht.
@@ -544,9 +546,9 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 * Ab S5 stellt sie Fragen, die begründete Antworten brauchen.
 * Ab S6 diskutiert sie mit: eigene Sicht mit Begründung, Zustimmung oder höflicher Widerspruch. Ab S7 spricht sie kaum Deutsch und korrigiert auch Wortwahl.
 * Die Antworten dürfen auf den oberen Stufen länger sein (S5 bis S8: 300 bis 650 Tokens, 7 bis 10 Zeilen statt 200 Tokens und 6 Zeilen).
-* Jeder Wechsel steht mit Begründung im Reiter. Das Kind erfährt seine Stufe nie.
+* Jeder Wechsel steht mit Begründung im Reiter „Lernstand“. Das Kind erfährt seine Stufe nie.
 
-**Übungen.** Erfolgsquote für Vokabeln und für Grammatik; jede Übung der letzten 30 Tage mit Inhalt und Ergebnis.
+**Übungen** (Reiter „Lernstand“). Erfolgsquote für Vokabeln und für Grammatik; jede Übung der letzten 30 Tage mit Inhalt und Ergebnis.
 
 ### Wörter
 

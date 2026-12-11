@@ -52,8 +52,8 @@ AUFGABEN = [
     ("hilfe", "Wobei braucht dein Kind gerade Hilfe?", "uebersicht|lernstand"),
     ("mut", "Traut sich dein Kind inzwischen mehr, Englisch zu sprechen?", "uebersicht"),
     ("schulvokabeln", "Trage die Vokabeln der aktuellen Schul-Unit ein, damit sie geübt werden.", "schulstoff|woerter"),
-    ("wiederholen", "Lass ein früheres Thema (Baustein) noch einmal üben.", "lernweg"),
-    ("stufe", "Auf welcher Sprachstufe ist dein Kind, und was bedeutet sie?", "lernweg|uebersicht|lernstand"),
+    ("wiederholen", "Lass ein früheres Thema noch einmal üben.", "lernweg"),
+    ("stufe", "Auf welcher Sprachstufe ist dein Kind, und was bedeutet sie?", "uebersicht|lernstand"),
     ("figur", "Gib der Figur einen anderen Namen.", "figur"),
     ("sichern", "Sichere alle Daten, bevor du den Rechner wechselst.", "einstellungen"),
     ("ausprobieren", "Probiere selbst aus, wie das Gespräch für dein Kind aussieht, ohne dass etwas gezählt wird.",
@@ -90,7 +90,7 @@ SCHEMA = {
 
 REITER_NAMEN = {"uebersicht": "Übersicht", "heute": "Heute", "lernweg": "Lernweg", "woerter": "Wörter",
                 "schulstoff": "Schulstoff", "figur": "Figur", "lernstand": "Lernstand",
-                "einstellungen": "Einstellungen (Knopf oben rechts, gilt für die ganze Familie)"}
+                "einstellungen": "Einstellungen der Familie (Knopf oben rechts, gilt für die ganze Familie)"}
 NUR_ANMELDUNG = {"einrichtung", "anmeldung", "zuruecksetzen", "code-anzeige"}
 BLOCK = {"h1", "h2", "h3", "p", "li", "label", "button", "summary", "th", "td", "option", "a", "span", "strong"}
 
@@ -205,13 +205,14 @@ DYNAMISCH = {
         "Die Überschrift der Einschätzung ist das Wort aus 'titel' (z. B. 'Läuft gut'), der Rand hat die passende "
         "Farbe (grün, gelb, grau). Darunter die Sätze und 'Was du tun kannst: ' mit der Empfehlung. Die Wörter "
         "'ton' und 'titel' selbst stehen nicht auf der Seite.",
-        "Die vier Kacheln (Sprachstufe, Minuten in 7 Tagen, Gefestigt, Lernweg) zeigen die Werte aus den Daten, "
-        "nicht die Striche."],
+        "Die fünf Kacheln (Sprachstufe, Heute, Minuten in 7 Tagen, Gefestigt, Lernweg) zeigen die Werte aus den "
+        "Daten, nicht die Striche; Heute z. B. '12 / 15' mit 'Minuten geübt / Tageslimit'."],
     "Reiter Lernweg": [
         "Tabelle Lehrplan-Fortschritt: jede Zeile ein Baustein; frühere und abgeschlossene Bausteine haben in der "
         "letzten Spalte [Knopf] Wiederholen, der aktuelle zeigt 'jetzt dran'.",
-        "Unter 'Aktuell: S3 (A2)' steht ein Satz 'Das heißt: ...' mit der Bedeutung der Stufe."],
+    ],
     "Reiter Lernstand": [
+        "Unter 'Aktuell: S3 (A2)' steht ein Satz 'Das heißt: ...' mit der Bedeutung der Stufe.",
         "In 'Hier braucht das Kind Hilfe' steht hinter jedem Grammatikbegriff eine deutsche Erklärung, z. B. "
         "'have got – haben, besitzen: I have got a dog'."],
 }

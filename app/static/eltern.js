@@ -324,7 +324,6 @@ async function ladeHeute() {
 async function ladeLernstand() {
   const d = await holeUebersicht();
   if (!d) return;
-  $("stufe").textContent = d.stufe || "noch keine";
   $("lernstand-json").textContent = d.lernstand ? JSON.stringify(d.lernstand, null, 2) : "Noch kein Lernstand gespeichert.";
   const tbody = $("tage");
   tbody.replaceChildren();
@@ -350,6 +349,7 @@ async function ladeLernstand() {
 
   const b = await api("GET", "api/eltern/bericht");
   if (!b.ok) return;
+  zeigeStufeUndUebungen(b.data);
   punkte($("b-hilfe"), b.data.hilfe.map((h) => (h.mal > 1 ? `${h.bereich} (${h.mal}×)` : h.bereich)
     + (h.erklaerung ? ` – ${h.erklaerung}` : "")));
   const fe = b.data.fehler_erklaert || {};
@@ -462,18 +462,23 @@ async function ladeUebersicht() {
 
   $("v-stufe").textContent = d.stufe || "–";
   $("v-stufe-seit").textContent = d.stufe ? (d.stufe_seit ? `seit ${datumKurz(d.stufe_seit)}` : "") : "nach der ersten Sitzung";
+  const tage = Object.entries(d.nutzung).sort();
   const [vorher, jetzt] = d.wochen.slice(-2);
   $("v-minuten").textContent = String(jetzt.minuten);
   const diff = jetzt.minuten - vorher.minuten;
   $("v-minuten-vorher").textContent = `Vorwoche: ${vorher.minuten} (${diff >= 0 ? "+" : ""}${diff})`;
   const w = d.wiederholung;
   $("v-gefestigt").textContent = String(w.gefestigt);
-  $("v-gefestigt-von").textContent = w.gesamt ? `von ${w.gesamt} Einträgen` : "noch keine Einträge";
+  $("v-gefestigt-von").textContent = !w.gesamt ? "noch keine Einträge"
+    : w.gefestigt ? `von ${w.gesamt} Wörtern und Grammatikthemen`
+      : `von ${w.gesamt}; ein Eintrag sitzt nach richtigen Antworten an 3 Tagen`;
+  const heute = tage.length ? tage[tage.length - 1][1] : 0;
+  $("v-heute").textContent = d.limit ? `${heute} / ${d.limit}` : String(heute);
+  $("v-heute-text").textContent = d.limit ? "Minuten geübt / Tageslimit" : "Minuten geübt, heute ohne Limit";
   const lw = d.lernweg;
   $("v-lernweg").textContent = lw.aktiv ? `Klasse ${lw.klasse}` : "aus";
   $("v-lernweg-text").textContent = lw.aktiv ? `Station ${lw.station} von ${lw.stationen}` : "freies Gespräch ohne Lehrplan";
 
-  const tage = Object.entries(d.nutzung).sort();
   zeichneBalken($("g-zeit"), tage, d.limit);
   const geuebt = tage.filter(([, m]) => m > 0).length;
   $("g-zeit-text").textContent = `An ${geuebt} von 30 Tagen geübt, zusammen ${tage.reduce((s, [, m]) => s + m, 0)} Minuten.`
@@ -898,12 +903,13 @@ async function ladeWoerter() {
 
 async function ladeLernweg() {
   await ladeLehrplan();
-  const r = await api("GET", "api/eltern/bericht");
-  if (!r.ok) return;
-  const d = r.data;
+}
+
+// Level and exercises (from the report): shown in the Lernstand tab.
+function zeigeStufeUndUebungen(d) {
   $("b-stufe").textContent = d.stufe || "noch keine (wird nach der ersten Sitzung eingeschätzt)";
   // the line of the level list below, in words: what the figure does on this level
-  const zeile = [...document.querySelectorAll("#lernweg details.mehr li")].find((li) => d.stufe && li.textContent.startsWith(d.stufe + " "));
+  const zeile = [...document.querySelectorAll("#lernstand details.mehr li")].find((li) => d.stufe && li.textContent.startsWith(d.stufe + " "));
   $("b-stufe-text").textContent = zeile ? `Das heißt: ${zeile.textContent.replace(/^S\d \([^)]*\):\s*/, "")}` : "";
   punkte($("b-wechsel"), d.stufenwechsel.map((w) => `${datumKurz(w.datum)}: ${w.von} → ${w.nach}${w.begruendung ? " – " + w.begruendung : ""}`));
 
@@ -998,7 +1004,7 @@ function fuelleBausteine(klasse, baustein) {
     liste.append(li);
   });
   sel.value = String(baustein < lehrplan.klassen[klasse].length ? baustein : 0);
-  $("lp-liste-titel").textContent = `Alle Bausteine von Klasse ${klasse} ansehen`;
+  $("lp-liste-titel").textContent = `Alle Stationen von Klasse ${klasse} ansehen`;
 }
 
 // State of one block of the current grade: fertig | aktuell | wiederholung | offen, plus its progress entry.
@@ -1025,7 +1031,7 @@ function zeigeRoadmap() {
   const liste = d.klassen[d.klasse];
   const fertig = liste.filter((_, i) => bausteinZustand(i).zustand === "fertig" || ((d.fortschritt[String(d.klasse)] || {})[liste[i].titel] || {}).abgeschlossen).length;
   $("rm-kopf").textContent = d.aktiv ? `${d.schulformen[d.schulform].name} · Klasse ${d.klasse}` : "Lehrplan ist aus";
-  $("rm-zahl").textContent = `${fertig} von ${liste.length} Bausteinen abgeschlossen`;
+  $("rm-zahl").textContent = `${fertig} von ${liste.length} Stationen abgeschlossen`;
   $("rm-fuellung").style.width = `${Math.round((fertig / liste.length) * 100)}%`;
   const w = d.wiederholung;
   $("rm-wdh").hidden = !w;
@@ -1229,7 +1235,7 @@ function zeigeLehrplanDaten(d) {
   const heute = b.anlaesse.slice(s0, s0 + 2).join(" · ");
   $("lp-stand").textContent = !d.aktiv ? "Der Lehrplan ist aus. Die Figur wählt Themen aus ihrer allgemeinen Themenliste."
     : d.check && !w ? `Nächste Sitzung: Reiserückblick auf Klasse ${d.klasse}. ${rueckblickText(d.check)}`
-    : `Nächste Sitzung: ${d.schulformen[d.schulform].name}, Klasse ${d.klasse}, ${w ? `Wiederholung${w.klasse !== d.klasse ? ` aus Klasse ${w.klasse}` : ""} von ` : ""}Baustein ${(w ? w.baustein : d.baustein) + 1}, „${b.titel}“: ${heute}`;
+    : `Nächste Sitzung: ${d.schulformen[d.schulform].name}, Klasse ${d.klasse}, ${w ? `Wiederholung${w.klasse !== d.klasse ? ` aus Klasse ${w.klasse}` : ""} von ` : ""}Station ${(w ? w.baustein : d.baustein) + 1}, „${b.titel}“: ${heute}`;
   const reise = [];
   if (d.aktiv && d.klasse > d.schulklasse) reise.push(`Nach dem Reiserückblick von Klasse ${d.schulklasse} von selbst weitergerückt.`);
   if (d.aktiv && d.extratour) reise.push(`Klasse ${d.klasse} geschafft: Extratour auf höherer Stufe, bis du die Klasse erhöhst.`);
@@ -1297,7 +1303,7 @@ $("lp-suchen").addEventListener("click", async () => {
 
 $("lp-uebernehmen").addEventListener("click", async () => {
   if (!gefundenerStand) return;
-  if (!window.confirm("Neue Lehrpläne übernehmen? Der Fortschritt bleibt erhalten (Bausteine mit gleichem Titel).")) return;
+  if (!window.confirm("Neue Lehrpläne übernehmen? Der Fortschritt bleibt erhalten (Stationen mit gleichem Titel).")) return;
   const r = await api("POST", "api/eltern/lehrplan/update", { stand: gefundenerStand });
   if (r.ok) {
     melde("Neue Lehrpläne übernommen.");

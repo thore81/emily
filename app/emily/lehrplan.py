@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from .store import _lock, _read, _write
-from .stufen import STUFEN, erwartete_stufe, mit_ger, naechste
+from .stufen import STUFEN, erwartete_stufe, mit_ger, naechste, stufe_aus
 
 ANLAESSE_PRO_SITZUNG = 2
 FORMAT = "emily-lehrplaene"
@@ -517,16 +517,32 @@ def einordnung_heute(pos: dict, katalog: Katalog) -> dict:
     return {"anlaesse": einordnung_themen(pos, katalog)[:1], "woerter": [], "grammatik": [], "bedeutungen": {}}
 
 
+def einordnung_start(pos: dict, stufe: str | None) -> str:
+    """Where station 0 starts: one level below the grade's usual one, or the child's level if that is higher."""
+    start = naechste(erwartete_stufe(pos.get("klasse", 5), pos.get("schulform", "gymnasium")), -1)
+    if stufe in STUFEN and STUFEN.index(stufe) > STUFEN.index(start):
+        return stufe
+    return start
+
+
+def arbeitsstufe(pos: dict, stufe: str | None) -> str:
+    """The level the conversation works on. Until station 0 of the stage is played, a lower level from older
+    sessions does not hold the child back (e.g. S2 from before the placement for a pupil of grade 13): the
+    start of station 0 is the floor, also for repetitions and free practice. Without a Lernstand: the grade's."""
+    if stufe not in STUFEN:
+        return stufe_aus(pos)
+    if pos.get("aktiv") and str(pos.get("klasse")) not in (pos.get("eingeordnet") or {}):
+        return einordnung_start(pos, stufe)
+    return stufe
+
+
 def format_einordnung(pos: dict, katalog: Katalog, stufe: str | None) -> str:
     """Station 0 of a stage (prompt section 14): a rough placement of the child's level, in conversation."""
     klasse = pos.get("klasse", 5)
     form = katalog.schulformen.get(pos.get("schulform", "")) or next(iter(katalog.schulformen.values()))
     erwartet = erwartete_stufe(klasse, pos.get("schulform", "gymnasium"))
     bisher = stufe if stufe in STUFEN else None
-    # start one level below the expected one, or where the child already is if that is higher
-    start = naechste(erwartet, -1)
-    if bisher and STUFEN.index(bisher) > STUFEN.index(start):
-        start = bisher
+    start = einordnung_start(pos, bisher)
     liste = katalog.bausteine(klasse)
     anlaesse = einordnung_themen(pos, katalog)
     grammatik = [b["grammatik"][0] for b in liste if b["grammatik"]][:4]

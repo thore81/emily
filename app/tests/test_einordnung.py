@@ -161,3 +161,25 @@ def test_higher_levels_get_room_for_a_discussion(env):
     fake.replies = ["\n".join(f"EN: Sentence {i}." for i in range(12))]
     r = client.post("/api/chat", json={"text": "I think research needs limits"}).json()
     assert len(r["zeilen"]) == 10 and fake.max_tokens_calls[-1] == 550
+
+
+def test_an_old_low_level_does_not_hold_back_before_station_zero(env):
+    """A pupil of grade 13 with S2 from sessions before the placement: until station 0 is played, the working
+    level is the start of station 0 (also in a repetition); afterwards the placed level counts."""
+    from emily.lehrplan import arbeitsstufe
+    from emily.lernstand import empty_file
+
+    pos = {"aktiv": True, "schulform": "gymnasium", "klasse": 13, "eingeordnet": {}}
+    assert arbeitsstufe(pos, "S2") == "S6" and arbeitsstufe(pos, "S8") == "S8" and arbeitsstufe(pos, None) == "S7"
+    assert arbeitsstufe({**pos, "eingeordnet": {"13": "2026-12-10"}}, "S2") == "S2"
+    assert arbeitsstufe({**pos, "aktiv": False}, "S2") == "S2"
+    client, fake, app = env
+    p = app.state.kontext.kinder.standard()
+    p.lehrplan.setze(True, "gymnasium", 13, 2, 13, True)
+    p.lernstand.save(empty_file("S2"))
+    assert client.post("/api/start", json={"station": 0}).status_code == 200  # a done station: repetition
+    client.post("/api/chat", json={"text": "I have read Brave New World"})
+    stable, volatile = fake.calls[-1][0][0]["text"], fake.calls[-1][0][1]["text"]
+    assert '"aktuelle_stufe": "S6"' in stable and "ANSPRUCH: " + ANSPRUCH["S6"] in volatile
+    assert "LAENGE" not in volatile and fake.max_tokens_calls[-1] == 400
+    assert p.lernstand.get()["aktuelle_stufe"] == "S2"  # the stored file is not changed

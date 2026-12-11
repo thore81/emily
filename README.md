@@ -512,6 +512,7 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 **Sprachstufe.** Die Stufe (S1 bis S8, Pre-A1 bis C1) sagt, wie die Figur spricht und was sie vom Kind verlangt.
 * Ein neues Kind beginnt auf der Stufe, die zu Klasse und Schulform passt (Gymnasium Klasse 5: S2, Klasse 10: S5, Klasse 13: S7; andere Schulformen ab Klasse 6 bis 8 eine Stufe tiefer).
 * Am Startpunkt jeder Etappe ordnet die Figur die Stufe im Gespräch neu ein, auch mehrere Stufen nach oben oder unten.
+* Solange der Startpunkt einer Etappe offen ist, spricht die Figur nie unter seiner Startstufe, auch in Wiederholungen und im freien Training. Eine alte, niedrige Stufe bremst so nicht.
 * Sonst steigt sie nach Prüffragen höchstens eine Stufe pro Sitzung.
 * Ab S5 stellt sie Fragen, die begründete Antworten brauchen.
 * Ab S6 diskutiert sie mit: eigene Sicht mit Begründung, Zustimmung oder höflicher Widerspruch. Ab S7 spricht sie kaum Deutsch und korrigiert auch Wortwahl.

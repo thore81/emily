@@ -18,6 +18,8 @@ Fertig: Station 0 („Startpunkt“) in jeder Etappe ordnet die Stufe grob ein; 
 - Am Startpunkt schreibt Haiku bei einem neuen Kind manchmal „META: keine“ oder Gedankenzeilen mit „META“ in die Begrüßung (`ober-einordnung-start` 3 von 5). Der Parser filtert sie heraus; das Kind sieht sie nicht. Ursache noch unklar (nur bei leerer Lernstandsdatei beobachtet).
 - Diskussion ab S6: Bei B2 mit Fehlern korrigiert Haiku zuverlässig, sagt aber oft nur „I agree …“ ohne eigenes Argument (`ober-anspruch` 1 von 3). Bei C1 diskutiert es gut (`ober-c1` 3 von 3).
 - Entscheidung offen: Abschnitt 7a verbietet Politik als Diskussionsthema, der Lehrplan ab Klasse 10 hat aber politische Themen (Wählen mit 16, Demokratie, Politik und Gesellschaft). Ausnahme für Lehrplanthemen, sachlich und ohne Parteinahme?
+- Spracherkennung bei Buchtiteln und Namen: „Fahrenheit 451“ wurde zu „Firefly 5.1“, „Aldous Huxley“ zu „Eris Huxley“. Idee: Wörter und Themen des aktuellen Bausteins als Kontext an faster-whisper geben.
+- Inhaltliche Genauigkeit: Emily hat „Brave New World from George Orwell“ nicht berichtigt und sogar bestätigt. Fall für den Verhaltenstest?
 - Mit echten Schülern prüfen: Ist die erwartete Stufe je Klasse (`emily/stufen.py`) richtig, besonders für IGS, Realschule plus und Hauptschule?
 - Elternbereich: zeigen, wann der Startpunkt einer Etappe gespielt wurde, und ihn auf Wunsch neu anstoßen.
 - Lernsimulation mit einem Oberstufen-Kind (Klasse 11 bis 13).

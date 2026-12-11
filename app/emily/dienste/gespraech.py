@@ -10,7 +10,7 @@ import logging
 import re
 
 from ..kontext import Kontext
-from ..lehrplan import einordnung_heute, format_einordnung, format_lehrplan, heute_dran
+from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format_lehrplan, heute_dran
 from ..lernstand import END_MESSAGE, merge_session
 from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort
 from ..parser import Line, answer_word, parse_reply, wortfrage
@@ -18,7 +18,7 @@ from ..privacy import braucht_schutzpruefung, filter_text, looks_like_manipulati
 from ..profile import Profil
 from ..reise import format_reise
 from ..store import WiederholStore
-from ..stufen import erwartete_stufe, hoeher, kapazitaet, stufe_aus
+from ..stufen import erwartete_stufe, hoeher, kapazitaet
 from . import zeit
 from .sitzungen import Session
 
@@ -60,6 +60,16 @@ def lehrplan_text(k: Kontext, sess: Session, pos: dict, stufe: str | None = None
 
 # ---------- Lernstand at the end of a session ----------
 
+def lernstand_fuer_prompt(p: Profil) -> tuple[dict | None, str]:
+    """The Lernstand as the model sees it, and the level the conversation works on (lehrplan.arbeitsstufe).
+    The stored file is not changed; the next Lernstand entry starts from the working level."""
+    ls = p.lernstand.get()
+    stufe = arbeitsstufe(p.lehrplan.get(), (ls or {}).get("aktuelle_stufe"))
+    if ls and ls.get("aktuelle_stufe") != stufe:
+        ls = {**ls, "aktuelle_stufe": stufe}
+    return ls, stufe
+
+
 def braucht_lernstand(sess: Session) -> bool:
     return sess.modus == "LERNEN" and not sess.finalized and sess.child_turns >= 2
 
@@ -86,12 +96,13 @@ async def abschliessen(k: Kontext, sess: Session) -> None:
     if llm_client is None or not hasattr(llm_client, "finish_session"):
         return
     cfg, kcfg = k.config.get(), p.einstellungen.get()
+    lernstand, arbeits = lernstand_fuer_prompt(p)
     system = k.prompt.system_blocks(
-        modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=p.lernstand.get(),
+        modus="LERNEN", ortsliste=cfg.get("ortsliste") or [], lernstand=lernstand,
         restminuten=0, charakter=p.charakter.get(), lernstoff=p.lernstoff.get(),
         wort_einzeln=kcfg.get("wort_einzeln", True),
         lehrplan=lehrplan_text(k, sess, lehrplan_vorher, (p.lernstand.get() or {}).get("aktuelle_stufe")),
-        startstufe=stufe_aus(lehrplan_vorher),
+        startstufe=arbeits,
         reise=format_reise(lehrplan_vorher["klasse"]),
     )
     messages = sess.history[-k.settings.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
@@ -252,7 +263,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     cfg, kcfg = k.config.get(), p.einstellungen.get()
     lernstoff = p.lernstoff.get()
     lehrplan = lehrplan_fuer(p, sess)
-    lernstand = p.lernstand.get()
+    lernstand, arbeits = lernstand_fuer_prompt(p)
     # Station 0: a conversation that places the level; no exercises, no course steering (prompt section 14).
     einordnung = sess.einordnung and bool(lehrplan["aktiv"])
     has_material = lehrplan["aktiv"] or any(lernstoff.get(x) for x in ("vokabeln", "themen", "grammatik"))
@@ -285,7 +296,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         lernstoff=lernstoff,
         wort_einzeln=kcfg.get("wort_einzeln", True),
         wortfrage=frage,
-        lehrplan=lehrplan_text(k, sess, lehrplan, (lernstand or {}).get("aktuelle_stufe")),
+        lehrplan=lehrplan_text(k, sess, lehrplan, (p.lernstand.get() or {}).get("aktuelle_stufe")),
         reise=format_reise(lehrplan["klasse"]),
         # Rhythm of three: exercise (2nd, 5th, 8th child turn), its evaluation (3rd, 6th ...), then back to
         # today's course topic (4th, 7th, 10th ...; prompt section 14).
@@ -301,7 +312,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
                        and not einordnung),
         laenge=not sess.demo and not einordnung,  # the demo sets its level with /stufe; station 0 probes levels
         einordnung=einordnung,
-        startstufe=stufe_aus(lehrplan),
+        startstufe=arbeits,
     )
     if due:
         sess.turns_since_exercise = 0
@@ -315,7 +326,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         messages = messages[1:]
     # Higher levels get room for a real discussion; at station 0 the level may still rise, so the expected one
     # of the grade counts too (prompt section 5).
-    stufe = (lernstand or {}).get("aktuelle_stufe") or stufe_aus(lehrplan)
+    stufe = arbeits
     if einordnung:
         stufe = hoeher(stufe, erwartete_stufe(lehrplan["klasse"], lehrplan.get("schulform", "gymnasium")))
     tokens, zeilen = kapazitaet(stufe, s.max_tokens, s.max_visible_lines)

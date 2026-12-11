@@ -6,9 +6,11 @@ from fastapi.responses import JSONResponse
 
 from ... import llm as llm_mod
 from ...dienste import zeit
-from ...dienste.bericht import build_report
+from ...dienste.bericht import build_report, build_verlauf, einschaetzung
 from ...kontext import Fehler
 from ...profile import Profil
+from ...store import SITZT_AB
+from ...stufen import mit_ger
 from ..abhaengig import COOKIE, kontext, setze_kind, setze_sitzung
 from .einstellungen import adressen, llm_neu, version_antwort
 from .modelle import AusnahmeIn, EinstellungenIn, einstellungen_werte
@@ -63,6 +65,33 @@ async def uebersicht(request: Request, p: Profil = Depends(kind_fuer_eltern)):
 async def bericht(request: Request, p: Profil = Depends(kind_fuer_eltern)):
     """Report from the Lernstand (last 30 days): help needed, exercises, sessions."""
     return build_report(p.lernstand.get(), p.uebungen.last_days(30), kontext(request).uhr.heute())
+
+
+@router.get("/api/eltern/verlauf")
+async def verlauf(request: Request, p: Profil = Depends(kind_fuer_eltern)):
+    """The overview in pictures: an assessment in plain words, key figures, weekly trends, revision boxes."""
+    k = kontext(request)
+    heute = k.uhr.heute()
+    wochen = build_verlauf(p.usage.last_days(42), p.uebungen.last_days(42), p.sprechen.last_days(42), heute)
+    lernstand = p.lernstand.get()
+    bericht = build_report(lernstand, p.uebungen.last_days(30), heute)
+    wdh = p.wiederholung.uebersicht()
+    zu_hause = [x["inhalt"] for x in wdh["schwach"] if x["art"] == "vokabel"][:3] or bericht["wiederholen"][:3]
+    lp = p.lehrplan.get()
+    stufe = (lernstand or {}).get("aktuelle_stufe")
+    return {
+        "einschaetzung": einschaetzung(wochen, bericht["hilfe"], p.name, zu_hause),
+        "zu_hause": zu_hause,
+        "stufe": mit_ger(stufe) if stufe else None,
+        "stufe_seit": ((lernstand or {}).get("stufenwechsel") or [{}])[-1].get("datum"),
+        "lernweg": {"aktiv": lp["aktiv"], "klasse": lp["klasse"], "station": lp["baustein"] + 1,
+                    "stationen": len(p.lehrplan.katalog.bausteine(lp["klasse"]))},
+        "nutzung": p.usage.last_days(30),
+        "limit": zeit.limit_heute(k, p),
+        "wochen": wochen,
+        "wiederholung": wdh,
+        "sitzt_ab": SITZT_AB,
+    }
 
 
 @router.post("/api/eltern/einstellungen")

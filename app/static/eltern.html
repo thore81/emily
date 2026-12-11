@@ -16,7 +16,7 @@
       <h1>Elternbereich</h1>
       <nav id="kopf-nav" class="kopf-knoepfe" aria-label="Elternbereich" hidden>
         <button id="dashboard-knopf" type="button" class="leise">Dashboard</button>
-        <button id="einstellungen-knopf" type="button" class="leise">Einstellungen</button>
+        <button id="einstellungen-knopf" type="button" class="leise familie-knopf" title="Gilt für die ganze Familie: Schutz, Kinder, Sprachmodell, PIN, Sicherung">⚙ Einstellungen der Familie</button>
         <button id="abmelden" type="button" class="leise">Abmelden</button>
       </nav>
     </header>
@@ -88,10 +88,12 @@
       </div>
       <nav class="reiter" aria-label="Reiter des Kindes">
         <button type="button" data-reiter="uebersicht" class="aktiv">Übersicht</button>
+        <button type="button" data-reiter="heute">Heute</button>
         <button type="button" data-reiter="lernweg">Lernweg</button>
         <button type="button" data-reiter="woerter">Wörter</button>
         <button type="button" data-reiter="schulstoff">Schulstoff</button>
         <button type="button" data-reiter="figur">Figur</button>
+        <button type="button" data-reiter="lernstand">Lernstand</button>
       </nav>
       <p id="meldung" class="meldung" role="status"></p>
       <div class="bereich-raster">
@@ -99,6 +101,48 @@
 
       <!-- Übersicht (this child) -->
       <section id="uebersicht" class="reiter-inhalt">
+        <div id="v-einschaetzung" class="karte einschaetzung">
+          <h2><span id="v-ton">Einschätzung</span><span class="leise-text"> · die letzten 7 Tage</span></h2>
+          <ul id="v-saetze" class="liste-text"></ul>
+          <p id="v-empfehlung" class="empfehlung" hidden></p>
+          <p class="leise-text">Grün: läuft gut. Gelb: bitte hinschauen. Grau: ruhige Woche, noch nichts zu sagen.</p>
+        </div>
+        <div class="kacheln">
+          <div class="kachel"><span class="kachel-titel">Sprachstufe</span><strong id="v-stufe">–</strong><span id="v-stufe-seit" class="leise-text"></span></div>
+          <div class="kachel"><span class="kachel-titel">Minuten in 7 Tagen</span><strong id="v-minuten">–</strong><span id="v-minuten-vorher" class="leise-text"></span></div>
+          <div class="kachel"><span class="kachel-titel">Gefestigt</span><strong id="v-gefestigt">–</strong><span id="v-gefestigt-von" class="leise-text"></span></div>
+          <div class="kachel"><span class="kachel-titel">Lernweg</span><strong id="v-lernweg">–</strong><span id="v-lernweg-text" class="leise-text"></span></div>
+        </div>
+        <div class="karte">
+          <h2>Übungszeit, letzte 30 Tage</h2>
+          <svg id="g-zeit" class="grafik" viewBox="0 0 600 160" role="img" aria-labelledby="g-zeit-text"></svg>
+          <p id="g-zeit-text" class="leise-text"></p>
+        </div>
+        <div class="grafik-paar">
+          <div class="karte">
+            <h2>Übungen: richtig pro Woche</h2>
+            <svg id="g-quote" class="grafik" viewBox="0 0 300 170" role="img" aria-labelledby="g-quote-text"></svg>
+            <p id="g-quote-text" class="leise-text"></p>
+          </div>
+          <div class="karte">
+            <h2>Mut: gesprochen statt getippt</h2>
+            <svg id="g-mut" class="grafik" viewBox="0 0 300 170" role="img" aria-labelledby="g-mut-text"></svg>
+            <p id="g-mut-text" class="leise-text"></p>
+          </div>
+        </div>
+        <div class="karte">
+          <h2>Wiederholen</h2>
+          <div id="g-boxen" class="stapel" role="img" aria-labelledby="wdh-text"></div>
+          <p id="wdh-text">–</p>
+          <p id="wdh-schwach" class="leise-text" hidden></p>
+          <p class="leise-text">Wörter und Grammatik aus den Übungen kommen in wachsenden Abständen wieder dran
+            (nach 1, 2, 4, 8 und 16 Tagen). Was falsch war, kommt am selben Tag noch einmal. „Gefestigt“ heißt:
+            mehrmals hintereinander richtig. Mehr dazu unter <a href="didaktik">Didaktik</a>.</p>
+        </div>
+      </section>
+
+      <!-- Heute (this child): today and the settings of the child's page -->
+      <section id="heute" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2 id="heute-titel">Heute</h2>
           <p id="heute-text"></p>
@@ -135,6 +179,29 @@
           </div>
           <button id="kind-einstellungen-speichern" type="button">Speichern</button>
         </div>
+      </section>
+
+      <!-- Lernstand (this child): what the figure observed, the tables, the raw file -->
+      <section id="lernstand" class="reiter-inhalt" hidden>
+        <div class="karte">
+          <h2 id="ls-titel">Lernstand</h2>
+          <p>Aktuelle Stufe: <strong id="stufe">–</strong></p>
+          <p class="leise-text">Was die Figur am Ende jeder Sitzung über das Sprechen deines Kindes notiert: nur
+            sprachliche Beobachtungen, keine Gesprächsinhalte. Wie die Stufe die Figur verändert, steht unter „Lernweg“.</p>
+        </div>
+        <div class="karte">
+          <h2>Hier braucht das Kind Hilfe</h2>
+          <ul id="b-hilfe" class="liste-text"></ul>
+          <p class="leise-text">Wiederkehrende Fehler: <span id="b-fehler">–</span></p>
+        </div>
+        <div class="karte">
+          <h2>Sitzungen</h2>
+          <p class="leise-text">Aus dem Lernstand, letzte 30 Tage (nur sprachliche Beobachtungen, keine Gesprächsinhalte).
+            Der Lernstand wird am Ende jeder Sitzung geschrieben: wenn die Zeit um ist oder die Seite 10 Minuten nicht genutzt wurde.</p>
+          <div class="tabelle-rahmen">
+            <table><thead><tr><th>Datum</th><th>Minuten</th><th>Themen</th><th>Verständnis</th><th>Antworten</th><th>Deutsch</th><th>Selbstkorrektur</th></tr></thead><tbody id="b-sitzungen"></tbody></table>
+          </div>
+        </div>
         <div class="karte">
           <h2>Letzte 30 Tage</h2>
           <p class="leise-text">Nur Zahlen pro Tag. Gesprächsinhalte werden nicht gespeichert.</p>
@@ -151,25 +218,25 @@
             sich dein Kind mehr traut.</p>
         </div>
         <div class="karte">
-          <h2>Wiederholen</h2>
-          <p id="wdh-text">–</p>
-          <p id="wdh-schwach" class="leise-text" hidden></p>
-          <p class="leise-text">Wörter und Grammatik aus den Übungen kommen in wachsenden Abständen wieder dran
-            (nach 1, 2, 4, 8 und 16 Tagen). Was falsch war, kommt am selben Tag noch einmal. „Gefestigt“ heißt:
-            mehrmals hintereinander richtig. Mehr dazu unter <a href="didaktik">Didaktik</a>.</p>
-        </div>
-        <div class="karte">
-          <h2>Hier braucht das Kind Hilfe</h2>
-          <ul id="b-hilfe" class="liste-text"></ul>
-          <p class="leise-text">Wiederkehrende Fehler: <span id="b-fehler">–</span></p>
-        </div>
-        <div class="karte">
-          <h2>Sitzungen</h2>
-          <p class="leise-text">Aus dem Lernstand, letzte 30 Tage (nur sprachliche Beobachtungen, keine Gesprächsinhalte).
-            Der Lernstand wird am Ende jeder Sitzung geschrieben: wenn die Zeit um ist oder die Seite 10 Minuten nicht genutzt wurde.</p>
-          <div class="tabelle-rahmen">
-            <table><thead><tr><th>Datum</th><th>Minuten</th><th>Themen</th><th>Verständnis</th><th>Antworten</th><th>Deutsch</th><th>Selbstkorrektur</th></tr></thead><tbody id="b-sitzungen"></tbody></table>
+          <h2>Was die Figur weiß</h2>
+          <p class="leise-text">Rohdaten des Lernstands (JSON, Schema-geprüft). Das ist, was die Figur über das Kind weiß.</p>
+          <details class="roh">
+          <summary>Rohdaten ansehen, sichern oder ersetzen</summary>
+          <pre id="lernstand-json" class="json"></pre>
+          <div class="zeile">
+            <a id="export" class="knopf kind-link" data-href="api/eltern/lernstand/export" href="api/eltern/lernstand/export" download>Als JSON exportieren</a>
+            <button id="lernstand-loeschen" type="button" class="gefahr">Lernstand löschen</button>
           </div>
+          <p class="leise-text">Eine exportierte Datei lässt sich wieder einspielen, zum Beispiel nach dem Zurücksetzen der Figur.
+            Sie ersetzt den aktuellen Lernstand und wird vorher geprüft.</p>
+          <div class="zeile">
+            <input id="ls-datei" class="datei-input" type="file" accept="application/json,.json">
+            <label for="ls-datei" class="datei-knopf">Datei auswählen</label>
+            <span id="ls-datei-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
+            <button id="ls-import" type="button" disabled>Importieren</button>
+          </div>
+          <p id="ls-fehler" class="fehler" role="alert"></p>
+          </details>
         </div>
       </section>
 
@@ -196,6 +263,10 @@
           <div class="zeile">
             <label><input id="lp-vorsprung" type="checkbox"> Nach geschafftem Reiserückblick eine Klasse weiterrücken</label>
           </div>
+          <p class="leise-text">Am Ende jeder Klasse kommt ein Reiserückblick. Wer ihn schafft, rückt mit Häkchen in die
+            nächste Klasse vor.</p>
+          <details class="mehr">
+          <summary>Mehr zum Reiserückblick</summary>
           <p class="leise-text">Nach der letzten Station einer Etappe kommt der Reiserückblick: 20 Wörter und
             Grammatikthemen aus der ganzen Etappe, jedes aus dem Gedächtnis. Es zählt jeweils die letzte Antwort; ein
             Fehler setzt nichts zurück, der Inhalt kommt einfach wieder, so oft wie nötig. Sind mindestens 95 %
@@ -203,6 +274,7 @@
             nächste Klasse, höchstens eine über die Klasse, die du hier eingestellt hast. Ohne Häkchen oder danach
             spielt dein Kind die Klasse als Extratour auf höherer Stufe, bis du die Klasse erhöhst. Traust du deinem
             Kind mehr zu, stell einfach eine höhere Klasse ein. Eine Station mit mindestens 8 Übungen, alle richtig, ist vorzeitig fertig.</p>
+          </details>
           <div class="zeile">
             <button id="lp-speichern" type="button">Übernehmen</button>
           </div>
@@ -229,7 +301,12 @@
         <div class="karte">
           <h2>Sprachstufe</h2>
           <p>Aktuell: <strong id="b-stufe">–</strong></p>
-          <p class="leise-text">Die Sprachstufe sagt, wie die Figur spricht und was sie von deinem Kind verlangt. Ein
+          <p class="leise-text">Die Sprachstufe sagt, wie die Figur spricht und was sie von deinem Kind verlangt. Dein
+            Kind erfährt sie nie.</p>
+          <p id="b-stufe-text" class="leise-text"></p>
+          <details class="mehr">
+          <summary>Alle Stufen und wie die Figur einstuft</summary>
+          <p class="leise-text">Ein
             neues Kind beginnt auf der Stufe, die zu Klasse und Schulform passt (Klasse 5: S2, Klasse 13 am
             Gymnasium: S7). Am Startpunkt jeder Etappe ordnet die Figur die Stufe im Gespräch grob neu ein, auch
             mehrere Stufen nach oben oder unten. Bis dahin spricht sie nie unter der Startstufe dieses Gesprächs. Sonst prüft sie mit einzelnen schwereren Fragen und steigt höchstens
@@ -244,6 +321,7 @@
             <li>S7 (B2): natürliches Englisch; das Kind argumentiert, wägt ab, die Figur hält dagegen</li>
             <li>S8 (C1): Nuancen, Register, Idiome; die Figur fordert Genauigkeit</li>
           </ul>
+          </details>
           <p class="leise-text">Wechsel:</p>
           <ul id="b-wechsel" class="liste-text"></ul>
         </div>
@@ -261,9 +339,11 @@
         <div class="karte">
           <h2>Lehrplan-Fortschritt</h2>
           <p id="bl-kopf" class="leise-text"></p>
+          <p class="leise-text">Ein Baustein ist ein Thema der Klasse, auf der Reisekarte deines Kindes eine Station.
+            Mit „Wiederholen“ übt die Figur ein früheres Thema noch einmal und kehrt danach von selbst zurück.</p>
           <div class="tabelle-rahmen">
             <table class="lp-tabelle">
-              <thead><tr><th>Baustein</th><th>Stand</th><th>Sitzungen</th><th>Übungen</th><th>Zuletzt</th></tr></thead>
+              <thead><tr><th>Baustein</th><th>Stand</th><th>Sitzungen</th><th>Übungen</th><th>Zuletzt</th><th>Noch einmal üben</th></tr></thead>
               <tbody id="bl-zeilen"></tbody>
             </table>
           </div>
@@ -274,12 +354,16 @@
       <section id="woerter" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Wörter</h2>
+          <p>Kurz: „Fach 1“ heißt neu, ab „Fach 4“ sitzt ein Wort. „Heute dran“ heißt, es kommt heute wieder.</p>
+          <details class="mehr">
+          <summary>Wie die Fächer funktionieren</summary>
           <p class="leise-text">Alle Wörter, die dein Kind übt, mit einem gemeinsamen Stand: Übungen im Gespräch, das
             Vokabelbuch und die Vokabel-Abfrage zählen zusammen. Ein richtiges Wort rückt ein Fach weiter, höchstens
             einmal am Tag; ein Fehler kostet ein Fach. Ab Fach 4 sitzt ein Wort, also nach richtigen Antworten an drei
             verschiedenen Tagen. Danach kommt es seltener, aber weiter ab und zu. Dein Kind sieht keine Fächer.</p>
           <p class="leise-text">Vokabelbuch: Wörter, nach denen dein Kind gefragt hat oder die du einträgst. Sie
             kommen öfter dran, und dein Kind sieht sie auf seiner Reisekarte.</p>
+          </details>
           <div class="tabelle-rahmen">
             <table><thead><tr><th>Wort</th><th>Bedeutung</th><th>Herkunft</th><th>Stand</th><th>Verstanden</th><th></th></tr></thead><tbody id="w-tabelle"></tbody></table>
           </div>
@@ -355,7 +439,7 @@
         <div class="karte">
           <h2 id="fig-titel">Standardfigur</h2>
           <p class="leise-text">Jedes Kind hat seine eigene Figur. Was die Figur über das Kind weiß (der Lernstand),
-            gehört zu dieser Figur.</p>
+            gehört zu dieser Figur und steht im Reiter „Lernstand“.</p>
           <p class="leise-text">Zwei fertige Figuren: <strong>Emily</strong> (Mädchen, weibliche Stimme) und
             <strong>Aaron</strong> (Junge, männliche Stimme). Die gewählte Figur kannst du darunter weiter anpassen.</p>
           <div class="zeile">
@@ -409,25 +493,6 @@
             <a class="knopf kind-link" href="api/eltern/sicherung/kind" data-href="api/eltern/sicherung/kind" download>Sicherung dieses Kindes herunterladen</a>
             <button id="rs-los" type="button" class="gefahr">Zurücksetzen</button>
           </div>
-        </div>
-        <div class="karte">
-          <h2 id="ls-titel">Lernstand</h2>
-          <p>Aktuelle Stufe: <strong id="stufe">–</strong></p>
-          <p class="leise-text">Rohdaten des Lernstands (JSON, Schema-geprüft). Das ist, was die Figur über das Kind weiß. Die lesbare Auswertung steht unter „Übersicht“, „Lernweg“ und „Wörter“.</p>
-          <pre id="lernstand-json" class="json"></pre>
-          <div class="zeile">
-            <a id="export" class="knopf kind-link" data-href="api/eltern/lernstand/export" href="api/eltern/lernstand/export" download>Als JSON exportieren</a>
-            <button id="lernstand-loeschen" type="button" class="gefahr">Lernstand löschen</button>
-          </div>
-          <p class="leise-text">Eine exportierte Datei lässt sich wieder einspielen, zum Beispiel nach dem Zurücksetzen der Figur.
-            Sie ersetzt den aktuellen Lernstand und wird vorher geprüft.</p>
-          <div class="zeile">
-            <input id="ls-datei" class="datei-input" type="file" accept="application/json,.json">
-            <label for="ls-datei" class="datei-knopf">Datei auswählen</label>
-            <span id="ls-datei-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
-            <button id="ls-import" type="button" disabled>Importieren</button>
-          </div>
-          <p id="ls-fehler" class="fehler" role="alert"></p>
         </div>
       </section>
 

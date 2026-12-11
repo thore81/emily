@@ -424,20 +424,22 @@ Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der 
 * Nach 5 falschen PINs (oder Wiederherstellungscodes) ist die Anmeldung 5 Minuten gesperrt.
 * PIN vergessen: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen).
 
-Oben rechts stehen drei Knöpfe: **Dashboard**, **Einstellungen** und **Abmelden**.
+Oben rechts stehen drei Knöpfe: **Dashboard**, **⚙ Einstellungen der Familie** (gestrichelt umrandet) und **Abmelden**.
 
-* **Dashboard:** die Auswahl des Kindes, fünf Reiter für dieses Kind und daneben sein Lernweg.
+* **Dashboard:** die Auswahl des Kindes, sieben Reiter für dieses Kind und daneben sein Lernweg.
 * **Einstellungen:** alles, was für die ganze Familie gilt. Kind-Auswahl, Reiter und Lernweg sind dort ausgeblendet. **Dashboard** führt zurück zum zuletzt offenen Reiter.
 
 
 
 | Bereich | Inhalt | gilt für |
 |---|---|---|
-| Übersicht | heute, Zeitlimit und Kinderseite, letzte 30 Tage, Wiederholen, Hilfe, Sitzungen | ein Kind |
+| Übersicht | Einschätzung in Klartext, Kennzahlen, Grafiken zu Übungszeit, Übungen, Sprechmut und Wiederholen | ein Kind |
+| Heute | heute genutzt, Ausnahme, Demo-Modus, Zeitlimit und Kinderseite | ein Kind |
 | Lernweg | Lehrplan, Sprachstufe, Übungen, Fortschritt je Baustein | ein Kind |
 | Wörter | alle Wörter mit ihrem Stand, Vokabelbuch | ein Kind |
 | Schulstoff | eigene Vokabeln, Themen, Grammatik, Arbeitsblatt einlesen | ein Kind |
-| Figur | Standardfigur, Name und Charakter, Zurücksetzen, Lernstand | ein Kind |
+| Figur | Standardfigur, Name und Charakter, Zurücksetzen | ein Kind |
+| Lernstand | Stufe, Hilfe, Sitzungen, letzte 30 Tage als Tabelle, Rohdaten (Export, Import, Löschen) | ein Kind |
 | Einstellungen (Knopf oben) | Schutz (Ortsliste, Sperrliste), Kinder, Spracherkennung, Sprachmodell mit API-Schlüssel, Adresse, PIN, Sicherung, Version | die Familie |
 
 Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der Lernweg des gewählten Kindes.
@@ -456,15 +458,38 @@ Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der
 
 ### Übersicht
 
+Die Übersicht zeigt auf einen Blick, wie es läuft. Sie hat nichts zum Einstellen.
+
+* **Einschätzung der letzten 7 Tage:** vorneweg ein Wort („Läuft gut“, „Bitte hinschauen“, „Ruhige Woche“, dazu die Farbe grün, gelb oder grau), dann zwei, drei Sätze in Klartext, berechnet aus den Zahlen (kein Sprachmodell): wie oft geübt wurde, ob das Kind mehr spricht, wie die Übungen laufen und wobei es Hilfe braucht. Grammatikbegriffe stehen mit einer kurzen deutschen Erklärung da („have got“: haben, besitzen).
+* **Was du tun kannst:** eine Empfehlung, zum Beispiel drei Wörter zum Abfragen beim Abendessen.
+* **Kennzahlen:** Sprachstufe (mit GER-Niveau), Minuten der letzten 7 Tage im Vergleich zur Vorwoche, gefestigte Einträge, Stand auf dem Lernweg.
+* **Übungszeit, letzte 30 Tage:** ein Balken pro Tag, gestrichelt das Tageslimit.
+* **Übungen: richtig pro Woche:** Vokabeln und Grammatik über sechs Wochen. Teilweise richtig zählt halb.
+* **Mut: gesprochen statt getippt:** Anteil der Antworten über das Mikrofon pro Woche. Ein steigender Anteil zeigt mehr Sprechmut.
+* **Wiederholen:** gefestigt, in Wiederholung und neu als Balken, dazu was heute fällig ist und was noch Übung braucht. Siehe Seite „Didaktik“ (`/emily/didaktik`), Abschnitt 2.
+
+Die Grafiken sind kleine SVGs ohne fremde Bibliothek. Der Elternbereich lädt nichts aus dem Internet.
+
+### Heute
+
 | Element | Bedeutung |
 |---|---|
 | Heute genutzt / Tageslimit | Minuten, die der Server heute gezählt hat |
 | Ausnahme heute | Das Zeitlimit gilt heute nicht. Ab morgen gilt es automatisch wieder. |
 | Demo-Modus öffnen | Öffnet die Kinderseite zum Ausprobieren. Es gibt kein Zeitlimit, nichts wird gezählt oder gespeichert. Mit „Demo beenden“ geht es zurück. |
-| Letzte 30 Tage | Nur Zahlen pro Tag (Details darunter) |
-| Wiederholen | Wie viele Wörter und Grammatikthemen im Wiederholungsspeicher sind, wie viele davon sitzen (Fach 4 oder 5) und heute fällig sind, und was noch Übung braucht. Siehe Seite „Didaktik“ (`/emily/didaktik`), Abschnitt 2. |
+| Zeit und Kinderseite | Tageslimit, Untertitel, Wortliste, neue Wörter einzeln vorsprechen, Wörter pro Vokabel-Abfrage |
+
+### Lernstand
+
+Hier steht, was die Figur am Ende jeder Sitzung über das Sprechen des Kindes notiert hat, dazu die Tageszahlen.
+
+| Element | Bedeutung |
+|---|---|
+| Aktuelle Stufe | Die Sprachstufe aus dem Lernstand. Was sie bedeutet, steht im Reiter „Lernweg“. |
 | Hier braucht das Kind Hilfe | sprachliche Bereiche (zum Beispiel „simple past“) und wiederkehrende Fehler |
 | Sitzungen | Dauer, Themen, Verständnis, Antwortlänge, Anteil Deutsch, Selbstkorrektur (aus dem Lernstand, letzte 30 Tage) |
+| Letzte 30 Tage | Nur Zahlen pro Tag (Details darunter) |
+| Was die Figur weiß | Die Rohdaten als JSON, zugeklappt. Dort lässt sich der Lernstand exportieren, importieren und löschen. |
 
 Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
 
@@ -472,7 +497,9 @@ Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
 * abgelehnte Hausaufgabenanfragen;
 * abgewehrte Manipulationsversuche;
 * Übungen: richtig / teilweise / falsch;
-* gesprochen / getippt: wie oft das Kind über das Mikrofon geantwortet hat. Ein steigender Anteil zeigt mehr Sprechmut.
+* gesprochen / getippt: wie oft das Kind über das Mikrofon geantwortet hat.
+
+Den Lernstand kannst du als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Einstellungen › Sichern und wiederherstellen**.
 
 Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 
@@ -499,7 +526,7 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 
 **Lernweg.** Rechts neben dem Elternbereich (auf dem Handy ganz unten, waagerecht zum Wischen) zeigt der Lernweg alle Bausteine der gewählten Klassenstufe: abgeschlossen (✓ mit Datum), aktuell, in Wiederholung (↻) und offen. Ein Klick auf einen Baustein zeigt Sitzungen, Übungsergebnisse und Inhalt. Gezählt wird ab diesem Update, ältere Sitzungen werden nicht nachgetragen.
 
-**Wiederholen.** Jeden Baustein kannst du jederzeit wiederholen lassen („Wiederholen“ im Lernweg). Emily übt ihn dann eine Runde (zwei Sitzungen mit seinen Gesprächsanlässen) und kehrt danach von selbst zum aktuellen Baustein zurück. Eine laufende Wiederholung lässt sich auch vorzeitig beenden. Im Reiter „Lernweg“ steht unter „Lehrplan-Fortschritt“ für jeden Baustein, ob er abgeschlossen ist, wie viele Sitzungen und Übungen es gab und wann zuletzt.
+**Wiederholen.** Jeden Baustein kannst du jederzeit wiederholen lassen: mit „Wiederholen“ in der Tabelle „Lehrplan-Fortschritt“ (Reiter „Lernweg“) oder in der Seitenleiste nach einem Klick auf die Station. Emily übt ihn dann eine Runde (zwei Sitzungen mit seinen Gesprächsanlässen) und kehrt danach von selbst zum aktuellen Baustein zurück. Eine laufende Wiederholung lässt sich auch vorzeitig beenden. Im Reiter „Lernweg“ steht unter „Lehrplan-Fortschritt“ für jeden Baustein, ob er abgeschlossen ist, wie viele Sitzungen und Übungen es gab und wann zuletzt.
 
 **Übungsblatt pro Baustein.** Im Lernweg lädt „Übungsblatt (PDF)“ ein Blatt mit Vokabelübungen (Verbinden, Buchstabensalat, Übersetzen) und Lückentexten zur Grammatik des Bausteins, mit Lösungsseite. Claude erstellt den Inhalt beim ersten Mal (dafür braucht es den API-Schlüssel, Kosten: wenige Cent), danach liegt er im Datenvolume und kostet nichts mehr. „Neu erstellen“ holt einen frischen Inhalt.
 
@@ -592,13 +619,13 @@ Ein eigener Charakter liegt nur im Volume `data` (`kinder/<Kennung>/charakter.js
 
 **Zurücksetzen:** Setzt die Figur des gewählten Kindes auf Emily oder Aaron zurück. Ist „Gemeinsame Historie (Lernstand dieses Kindes) löschen“ angehakt, vergisst die Figur Stufe, Themen und Wörter der letzten Sitzungen mit diesem Kind und stuft es wie beim ersten Mal neu ein. Lehrplan-Fortschritt, Schulstoff, Einstellungen und Nutzungszahlen bleiben. Lade vorher die Sicherung des Kindes herunter (Knopf daneben), dann lässt sich alles wieder einspielen.
 
-**Lernstand:** Das ist, was die Figur über das Kind weiß. Die Karte zeigt die Stufe und die Rohdaten als JSON. Du kannst den Lernstand als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Einstellungen › Sichern und wiederherstellen**.
+Was die Figur über das Kind weiß, steht im Reiter **Lernstand**.
 
 **Gesprächsinhalte** speichert EMILY grundsätzlich nicht, deshalb gibt es auch keinen Export des Gesprächsverlaufs. Die Figur kennt aus früheren Sitzungen nur, was im Lernstand steht (Lernthemen, Wörter, Fehlerarten). Das ist Absicht: Datensparsamkeit beim Kind und eine lose Bindung an die Figur. Emily darf kurz an Gelerntes anknüpfen („Last time you learned 'goal'.“), sagt aber nie, dass sie das Kind vermisst, und bittet nie um Geheimnisse.
 
 ### Einstellungen
 
-Der Knopf **Einstellungen** steht oben rechts zwischen **Dashboard** und **Abmelden**. Alles hier gilt für die ganze Familie.
+Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboard** und **Abmelden**. Alles hier gilt für die ganze Familie.
 
 **Schutz: Ortsliste und Sperrliste** (für alle Kinder):
 

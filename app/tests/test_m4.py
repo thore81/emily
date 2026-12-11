@@ -130,7 +130,7 @@ def test_report(env):
     r = client.get("/api/eltern/bericht").json()
     assert r["stufe"] == "S3"
     assert r["neue_woerter"][0]["wort"] == "whiskers"
-    assert {"bereich": "simple past", "mal": 1} in r["hilfe"]
+    assert {"bereich": "simple past", "mal": 1, "erklaerung": "einfache Vergangenheit: I played, I went"} in r["hilfe"]
     assert r["bilanz"]["vokabel"]["quote"] == 100 and r["bilanz"]["grammatik"]["quote"] == 50
     assert client.get("/api/eltern/lernstand/export").json()["aktuelle_stufe"] == "S3"
 

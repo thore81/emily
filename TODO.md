@@ -79,8 +79,8 @@ Offen:
 
 Wünsche des Eltern-Agents aus der Lernsimulation (er bewertete „Fortschritt erkennbar“ mit 3 von 5 und „steuerbar“ mit 3 bis 4 von 5):
 
-- Kurze Gesamteinschätzung in Klartext oben in der Übersicht (z. B. „läuft gut“ / „braucht Hilfe bei have got“) statt nur Rohdaten.
-- Verlauf über Wochen: Vokabel- und Grammatikquote, Antwortlänge, Deutschanteil als Trend (passt zum „Fortschrittsverlauf“ oben).
+- Erledigt (Zweig `dev-elternbereich`): Einschätzung in Klartext oben in der Übersicht, „Zum Abfragen zu Hause“, Verlauf über sechs Wochen (Übungsquote, Sprechmut) als Grafik. Neue Reiter „Heute“ (Zeit und Kinderseite) und „Lernstand“ (Hilfe, Sitzungen, Tagestabelle, Rohdaten); die Figur zeigt nur noch die Figur.
+- Offen: Antwortlänge und Deutschanteil als Trend (stehen nur als Text im Lernstand, nicht als Zahl).
 - Zwei, drei Beispielsätze des Kindes pro Woche (nur Sprache, keine persönlichen Inhalte), damit Fehler nachvollziehbar sind.
 - „Was ich zu Hause tun kann“: drei Wörter oder eine Struktur zum Abfragen.
 - Erklärung von Baustein, Schritt und Wiederholung und Hinweis, wenn der Lehrplan der Schul-Unit vorauseilt.

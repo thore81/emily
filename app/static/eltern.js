@@ -152,8 +152,8 @@ $("abmelden").addEventListener("click", async () => {
 
 // Two views: the Dashboard (child selection, the tabs of one child, the Lernweg on the side) and the
 // Einstellungen of the whole family (nothing of a single child is shown there).
-const laden = { uebersicht: ladeUebersicht, lernweg: ladeLernweg, woerter: ladeWoerter, schulstoff: ladeSchulstoff,
-  figur: ladeFigur, einstellungen: ladeEinstellungen };
+const laden = { uebersicht: ladeUebersicht, heute: ladeHeute, lernweg: ladeLernweg, woerter: ladeWoerter,
+  schulstoff: ladeSchulstoff, figur: ladeCharakter, lernstand: ladeLernstand, einstellungen: ladeEinstellungen };
 let aktiverReiter = "uebersicht";
 let dashboardReiter = "uebersicht";  // the tab the Dashboard button returns to
 
@@ -305,13 +305,27 @@ async function holeUebersicht() {
   return r.ok ? r.data : null;
 }
 
-async function ladeUebersicht() {
+// Heute: today's minutes, the exception, the demo and the settings of the child's page.
+async function ladeHeute() {
   const d = await holeUebersicht();
   if (!d) return;
   const limit = d.limit_heute === null ? "kein Limit (Ausnahme)" : `${d.limit_heute} Minuten`;
   $("heute-text").textContent = `Heute genutzt: ${d.minuten_heute} Minuten. Tageslimit: ${limit}.`;
   $("ausnahme").checked = d.ausnahme_heute;
+  const e = d.einstellungen;
+  $("limit").value = e.tageslimit_min;
+  $("untertitel").checked = !!e.untertitel_standard;
+  $("wort-einzeln").checked = e.wort_einzeln !== false;
+  $("wortliste").checked = e.wortliste !== false;
+  $("abfrage-anzahl").value = e.abfrage_anzahl || 20;
+}
 
+// Lernstand: what the figure noted (help, sessions), the daily numbers and the raw file.
+async function ladeLernstand() {
+  const d = await holeUebersicht();
+  if (!d) return;
+  $("stufe").textContent = d.stufe || "noch keine";
+  $("lernstand-json").textContent = d.lernstand ? JSON.stringify(d.lernstand, null, 2) : "Noch kein Lernstand gespeichert.";
   const tbody = $("tage");
   tbody.replaceChildren();
   const tage = Object.keys(d.nutzung).sort().reverse();
@@ -334,30 +348,164 @@ async function ladeUebersicht() {
   }
   $("keine-tage").hidden = zeilen > 0;
 
-  const w = d.wiederholung || { gesamt: 0 };
+  const b = await api("GET", "api/eltern/bericht");
+  if (!b.ok) return;
+  punkte($("b-hilfe"), b.data.hilfe.map((h) => (h.mal > 1 ? `${h.bereich} (${h.mal}×)` : h.bereich)
+    + (h.erklaerung ? ` – ${h.erklaerung}` : "")));
+  const fe = b.data.fehler_erklaert || {};
+  $("b-fehler").textContent = b.data.wiederkehrende_fehler.length
+    ? b.data.wiederkehrende_fehler.map((f) => (fe[f] ? `${f} (${fe[f]})` : f)).join(", ") : "–";
+  const ts = $("b-sitzungen");
+  ts.replaceChildren();
+  b.data.sitzungen.forEach((x) => zeile(ts, [datumKurz(x.datum), String(x.dauer_min ?? "–"), (x.themen || []).join(", "),
+    x.verstaendnis || "–", x.antwortlaenge || "–", x.deutschanteil || "–", x.selbstkorrektur || "–"]));
+}
+
+// ---------- Grafiken (small SVGs, no library: the page stays offline and keeps its strict CSP) ----------
+
+const SVG = "http://www.w3.org/2000/svg";
+
+function svgEl(name, attrs, text) {
+  const el = document.createElementNS(SVG, name);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+const tagKurz = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+
+// Bars per day; the daily limit as a dashed line.
+// The drawing is as wide as the card (viewBox = pixels), so the labels keep their size on a phone.
+function zeichneBalken(svg, tage, limit) {
+  const b = Math.round(Math.min(700, Math.max(280, svg.clientWidth || 600)));
+  const [h, l, u] = [b < 450 ? 150 : 160, 28, 20];
+  svg.setAttribute("viewBox", `0 0 ${b} ${h}`);
+  const werte = tage.map(([, m]) => m);
+  const max = Math.max(limit || 0, ...werte, 10);
+  const y = (v) => h - u - (v / max) * (h - u - 8);
+  const breite = (b - l) / tage.length;
+  const teile = [svgEl("line", { x1: l, x2: b, y1: h - u, y2: h - u, class: "achse" })];
+  for (const v of [0, Math.round(max / 2), Math.round(max)]) {
+    teile.push(svgEl("text", { x: l - 4, y: y(v) + 4, class: "skala", "text-anchor": "end" }, String(v)));
+  }
+  tage.forEach(([tag, m], i) => {
+    if (m > 0) {
+      const r = svgEl("rect", { x: l + i * breite + 2, y: y(m), width: breite - 4, height: h - u - y(m), rx: 2, class: "balken" });
+      r.appendChild(svgEl("title", {}, `${tagKurz(tag)}: ${m} Minuten`));
+      teile.push(r);
+    }
+    const abstand = b < 450 ? 10 : 7;  // fewer dates on a phone
+    if ((tage.length - 1 - i) % abstand === 0 && i >= 3) {
+      const letzte = i === tage.length - 1;
+      teile.push(svgEl("text", { x: letzte ? b : l + i * breite + breite / 2, y: h - 4, class: "skala",
+        "text-anchor": letzte ? "end" : "middle" }, tagKurz(tag)));
+    }
+  });
+  if (limit) teile.push(svgEl("line", { x1: l, x2: b, y1: y(limit), y2: y(limit), class: "grenze" }));
+  svg.replaceChildren(...teile);
+}
+
+// Lines of percentages per week (0 to 100 %); a week without a value leaves a gap.
+function zeichneLinien(svg, wochen, reihen) {
+  const [b, h, l, u] = [300, 170, 34, 22];
+  const x = (i) => l + 8 + i * ((b - l - 16) / Math.max(1, wochen.length - 1));
+  const y = (v) => h - u - (v / 100) * (h - u - 8);
+  const teile = [];
+  for (const v of [0, 50, 100]) {
+    teile.push(svgEl("line", { x1: l, x2: b, y1: y(v), y2: y(v), class: v ? "hilfslinie" : "achse" }));
+    teile.push(svgEl("text", { x: l - 4, y: y(v) + 4, class: "skala", "text-anchor": "end" }, `${v} %`));
+  }
+  wochen.forEach((w, i) => {
+    const letzte = i === wochen.length - 1;
+    if (i % 2 === (wochen.length - 1) % 2) {
+      teile.push(svgEl("text", { x: letzte ? b : x(i), y: h - 4, class: "skala", "text-anchor": letzte ? "end" : "middle" }, tagKurz(w.bis)));
+    }
+  });
+  for (const r of reihen) {
+    let pfad = "";
+    let neu = true;
+    wochen.forEach((w, i) => {
+      const v = w[r.feld];
+      if (v === null || v === undefined) { neu = true; return; }
+      pfad += `${neu ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)} `;
+      neu = false;
+      const p = svgEl("circle", { cx: x(i), cy: y(v), r: 3.5, class: `punkt ${r.klasse}` });
+      p.appendChild(svgEl("title", {}, `${r.name}, Woche bis ${tagKurz(w.bis)}: ${v} %`));
+      teile.push(p);
+    });
+    if (pfad) teile.unshift(svgEl("path", { d: pfad.trim(), class: `linie ${r.klasse}` }));
+  }
+  if (reihen.length > 1) {
+    reihen.forEach((r, i) => {
+      teile.push(svgEl("rect", { x: l + 8 + i * 110, y: 0, width: 10, height: 10, rx: 2, class: `marke ${r.klasse}` }));
+      teile.push(svgEl("text", { x: l + 22 + i * 110, y: 9, class: "skala" }, r.name));
+    });
+  }
+  svg.replaceChildren(...teile);
+}
+
+function prozentText(wochen, feld) {
+  const mit = wochen.filter((w) => w[feld] !== null && w[feld] !== undefined);
+  return mit.length ? `${mit[mit.length - 1][feld]} %` : "–";
+}
+
+async function ladeUebersicht() {
+  const r = await api("GET", "api/eltern/verlauf");
+  if (!r.ok) return;
+  const d = r.data;
+  const e = d.einschaetzung;
+  $("v-einschaetzung").dataset.ton = e.ton;
+  $("v-ton").textContent = e.titel;
+  punkte($("v-saetze"), e.saetze);
+  $("v-empfehlung").hidden = !e.empfehlung;
+  $("v-empfehlung").textContent = e.empfehlung ? `Was du tun kannst: ${e.empfehlung}` : "";
+
+  $("v-stufe").textContent = d.stufe || "–";
+  $("v-stufe-seit").textContent = d.stufe ? (d.stufe_seit ? `seit ${datumKurz(d.stufe_seit)}` : "") : "nach der ersten Sitzung";
+  const [vorher, jetzt] = d.wochen.slice(-2);
+  $("v-minuten").textContent = String(jetzt.minuten);
+  const diff = jetzt.minuten - vorher.minuten;
+  $("v-minuten-vorher").textContent = `Vorwoche: ${vorher.minuten} (${diff >= 0 ? "+" : ""}${diff})`;
+  const w = d.wiederholung;
+  $("v-gefestigt").textContent = String(w.gefestigt);
+  $("v-gefestigt-von").textContent = w.gesamt ? `von ${w.gesamt} Einträgen` : "noch keine Einträge";
+  const lw = d.lernweg;
+  $("v-lernweg").textContent = lw.aktiv ? `Klasse ${lw.klasse}` : "aus";
+  $("v-lernweg-text").textContent = lw.aktiv ? `Station ${lw.station} von ${lw.stationen}` : "freies Gespräch ohne Lehrplan";
+
+  const tage = Object.entries(d.nutzung).sort();
+  zeichneBalken($("g-zeit"), tage, d.limit);
+  const geuebt = tage.filter(([, m]) => m > 0).length;
+  $("g-zeit-text").textContent = `An ${geuebt} von 30 Tagen geübt, zusammen ${tage.reduce((s, [, m]) => s + m, 0)} Minuten.`
+    + (d.limit ? ` Gestrichelt: Tageslimit (${d.limit} Minuten).` : "");
+  zeichneLinien($("g-quote"), d.wochen, [
+    { feld: "vokabel", name: "Vokabeln", klasse: "reihe-1" }, { feld: "grammatik", name: "Grammatik", klasse: "reihe-2" }]);
+  $("g-quote-text").textContent = `Zuletzt: Vokabeln ${prozentText(d.wochen, "vokabel")}, Grammatik ${prozentText(d.wochen, "grammatik")}. `
+    + "Teilweise richtig zählt halb.";
+  zeichneLinien($("g-mut"), d.wochen, [{ feld: "gesprochen", name: "Gesprochen", klasse: "reihe-3" }]);
+  $("g-mut-text").textContent = `Anteil der Antworten über das Mikrofon, zuletzt ${prozentText(d.wochen, "gesprochen")}. `
+    + "Steigt er, traut sich dein Kind mehr.";
+
+  // revision boxes: well known, in revision, new; a stacked bar
+  const boxen = w.boxen || {};
+  const neu = boxen["1"] || 0;
+  const teile = [["gefestigt", w.gefestigt, "Gefestigt"], ["wiederholung", w.gesamt - w.gefestigt - neu, "In Wiederholung"], ["neu", neu, "Neu"]];
+  $("g-boxen").replaceChildren(...teile.filter(([, n]) => n > 0).map(([k, n, name]) => {
+    const div = document.createElement("div");
+    div.className = `stapel-teil stapel-${k}`;
+    div.style.flexGrow = String(n);
+    div.title = `${name}: ${n}`;
+    div.textContent = n >= Math.max(3, w.gesamt / 12) ? String(n) : "";
+    return div;
+  }));
+  $("g-boxen").hidden = !w.gesamt;
   $("wdh-text").textContent = w.gesamt
-    ? `${w.gesamt} Einträge, davon ${w.gefestigt} gefestigt. Heute fällig: ${w.faellig}.`
+    ? `${w.gefestigt} gefestigt, ${teile[1][1]} in Wiederholung, ${neu} neu. Heute fällig: ${w.faellig}.`
     : "Noch nichts zum Wiederholen. Die Einträge entstehen mit den ersten Übungen.";
   $("wdh-schwach").hidden = !(w.schwach && w.schwach.length);
   $("wdh-schwach").textContent = (w.schwach || []).length
     ? "Braucht noch Übung: " + w.schwach.map((x) => `${x.inhalt} (${x.art === "vokabel" ? "Wort" : "Grammatik"})`).join(", ")
     : "";
-
-  const e = d.einstellungen;
-  $("limit").value = e.tageslimit_min;
-  $("untertitel").checked = !!e.untertitel_standard;
-  $("wort-einzeln").checked = e.wort_einzeln !== false;
-  $("wortliste").checked = e.wortliste !== false;
-  $("abfrage-anzahl").value = e.abfrage_anzahl || 20;
-
-  const b = await api("GET", "api/eltern/bericht");
-  if (!b.ok) return;
-  punkte($("b-hilfe"), b.data.hilfe.map((h) => (h.mal > 1 ? `${h.bereich} (${h.mal}×)` : h.bereich)));
-  $("b-fehler").textContent = b.data.wiederkehrende_fehler.length ? b.data.wiederkehrende_fehler.join(", ") : "–";
-  const ts = $("b-sitzungen");
-  ts.replaceChildren();
-  b.data.sitzungen.forEach((x) => zeile(ts, [datumKurz(x.datum), String(x.dauer_min ?? "–"), (x.themen || []).join(", "),
-    x.verstaendnis || "–", x.antwortlaenge || "–", x.deutschanteil || "–", x.selbstkorrektur || "–"]));
 }
 
 async function ladeEinstellungen() {
@@ -398,22 +546,9 @@ async function ladeEinstellungen() {
   $("sperre").value = (e.sperrliste || []).join("\n");
 }
 
-// Figur: the figure of the chosen child and what it knows about the child (the raw Lernstand).
-async function ladeFigur() {
-  await ladeCharakter();
-  await ladeLernstandRoh();
-}
-
-async function ladeLernstandRoh() {
-  const d = await holeUebersicht();
-  if (!d) return;
-  $("stufe").textContent = d.stufe || "noch keine";
-  $("lernstand-json").textContent = d.lernstand ? JSON.stringify(d.lernstand, null, 2) : "Noch kein Lernstand gespeichert.";
-}
-
 $("ausnahme").addEventListener("change", async () => {
   const r = await api("POST", "api/eltern/ausnahme", { heute: $("ausnahme").checked });
-  if (r.ok) { melde($("ausnahme").checked ? "Heute gilt kein Zeitlimit." : "Das Tageslimit gilt wieder."); await ladeUebersicht(); }
+  if (r.ok) { melde($("ausnahme").checked ? "Heute gilt kein Zeitlimit." : "Das Tageslimit gilt wieder."); await ladeHeute(); }
   else melde(fehlerText(r), true);
 });
 
@@ -438,7 +573,7 @@ $("kind-einstellungen-speichern").addEventListener("click", () => speichereEinst
   wort_einzeln: $("wort-einzeln").checked,
   wortliste: $("wortliste").checked,
   abfrage_anzahl: Number($("abfrage-anzahl").value),
-}, "Tageslimit 1 bis 30 Minuten, Abfrage 5 bis 50 Wörter.", ladeUebersicht));
+}, "Tageslimit 1 bis 30 Minuten, Abfrage 5 bis 50 Wörter.", ladeHeute));
 
 $("schutz-speichern").addEventListener("click", () => speichereEinstellungen({
   ortsliste: zeilenListe($("orte").value),
@@ -517,7 +652,7 @@ $("einstellungen-speichern").addEventListener("click", () => speichereEinstellun
 $("lernstand-loeschen").addEventListener("click", async () => {
   if (!window.confirm("Lernstand wirklich löschen? Das lässt sich nicht rückgängig machen.")) return;
   const r = await api("POST", "api/eltern/lernstand/loeschen", {});
-  if (r.ok) { melde("Lernstand gelöscht."); await ladeLernstandRoh(); }
+  if (r.ok) { melde("Lernstand gelöscht."); await ladeLernstand(); }
   else melde(fehlerText(r), true);
 });
 
@@ -540,7 +675,7 @@ $("ls-import").addEventListener("click", async () => {
     $("ls-import").disabled = true;
     $("ls-fehler").textContent = "";
     melde(`Lernstand eingespielt: ${r.data.sitzungen} Sitzungen. Das Gespräch auf der Kinderseite beginnt neu.`);
-    await ladeLernstandRoh();
+    await ladeLernstand();
   } else {
     $("ls-fehler").textContent = fehlerText(r);
   }
@@ -767,6 +902,9 @@ async function ladeLernweg() {
   if (!r.ok) return;
   const d = r.data;
   $("b-stufe").textContent = d.stufe || "noch keine (wird nach der ersten Sitzung eingeschätzt)";
+  // the line of the level list below, in words: what the figure does on this level
+  const zeile = [...document.querySelectorAll("#lernweg details.mehr li")].find((li) => d.stufe && li.textContent.startsWith(d.stufe + " "));
+  $("b-stufe-text").textContent = zeile ? `Das heißt: ${zeile.textContent.replace(/^S\d \([^)]*\):\s*/, "")}` : "";
   punkte($("b-wechsel"), d.stufenwechsel.map((w) => `${datumKurz(w.datum)}: ${w.von} → ${w.nach}${w.begruendung ? " – " + w.begruendung : ""}`));
 
   for (const art of ["vokabel", "grammatik"]) {
@@ -1039,6 +1177,23 @@ function zeigeBerichtLehrplan() {
       td.textContent = v;
       tr.append(td);
     }
+    // the same actions as in the Lernweg on the side, without the extra click
+    const td = document.createElement("td");
+    if (zustand === "wiederholung") {
+      const stopp = document.createElement("button");
+      stopp.type = "button"; stopp.className = "leise"; stopp.textContent = "Wiederholung beenden";
+      stopp.addEventListener("click", () => setzeWiederholung(null));
+      td.append(stopp);
+    } else if (d.aktiv && (zustand === "fertig" || i < d.baustein)) {  // only what came before: "again"
+      const wdh = document.createElement("button");
+      wdh.type = "button"; wdh.className = "leise"; wdh.textContent = "Wiederholen";
+      wdh.setAttribute("aria-label", `${b.titel} wiederholen`);
+      wdh.addEventListener("click", () => setzeWiederholung(i));
+      td.append(wdh);
+    } else {
+      td.textContent = zustand === "aktuell" ? "jetzt dran" : "–";
+    }
+    tr.append(td);
     tb.append(tr);
   });
 }

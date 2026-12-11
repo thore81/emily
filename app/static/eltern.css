@@ -143,3 +143,34 @@ body.eltern .eltern-seite { max-width: 80rem; }
 .schluessel { border-top: 1px solid var(--rand); margin-top: 0.8rem; padding-top: 0.4rem; display: flex; flex-direction: column; gap: 0.6rem; }
 /* Action buttons sit at their text width, also as direct children of a card (a flex column). */
 .karte > button { align-self: flex-start; }
+
+/* Overview: assessment, charts (inline SVG, colours from here: the CSP allows no inline styles) */
+.einschaetzung { border-left: 0.35rem solid var(--rand); }
+.einschaetzung[data-ton="gut"] { border-left-color: #3b8f5a; }
+.einschaetzung[data-ton="achtung"] { border-left-color: #c98a1b; }
+.einschaetzung ul { margin: 0.25rem 0; }
+.bereich-inhalt > section > .kacheln { margin-bottom: 1rem; }
+#uebersicht .kachel { min-width: 8.5rem; }
+.grafik { width: 100%; height: auto; display: block; overflow: visible; }
+.grafik .achse { stroke: var(--rand); stroke-width: 1; }
+.grafik .hilfslinie { stroke: var(--rand); stroke-width: 0.5; stroke-dasharray: 2 3; }
+.grafik .grenze { stroke: var(--leise); stroke-width: 1; stroke-dasharray: 5 4; }
+.grafik .skala { fill: var(--leise); font-size: 11px; }
+.grafik .balken { fill: var(--akzent); }
+.grafik .linie { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.grafik .reihe-1 { stroke: #3b8f5a; fill: #3b8f5a; }
+.grafik .reihe-2 { stroke: #7a64b8; fill: #7a64b8; }
+.grafik .reihe-3 { stroke: #c4683a; fill: #c4683a; }
+.grafik path.linie { fill: none; }
+.grafik-paar { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0 1rem; }
+.stapel { display: flex; height: 1.6rem; border-radius: 0.4rem; overflow: hidden; margin: 0.25rem 0 0.5rem; }
+.stapel-teil { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.8rem; min-width: 0.3rem; }
+.stapel-gefestigt { background: #3b8f5a; }
+.stapel-wiederholung { background: #d9a23c; }
+.stapel-neu { background: #a8a49a; }
+details.roh > summary { cursor: pointer; color: var(--akzent); margin: 0.25rem 0 0.75rem; }
+
+.empfehlung { background: var(--emily); border-radius: 0.5rem; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
+details.mehr > summary { cursor: pointer; color: var(--akzent); margin: 0.25rem 0 0.5rem; }
+.kopf-knoepfe .familie-knopf { border-style: dashed; margin-left: 0.6rem; }
+.kopf-knoepfe .familie-knopf.aktiv { border-style: solid; }

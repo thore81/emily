@@ -28,3 +28,5 @@ sim*.json
 
 # local patterns for the secret scan (personal values, see CLAUDE.md)
 .geheim-muster
+eltern-pruefung*.json
+eltern-pruefung*.log

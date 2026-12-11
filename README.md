@@ -629,7 +629,7 @@ Was die Figur über das Kind weiß, steht im Reiter **Lernstand**.
 
 ### Einstellungen
 
-Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboard** und **Abmelden**. Alles hier gilt für die ganze Familie. Oben stehen Kinder, Schutz, Sichern und PIN. Sprachmodell mit API-Schlüssel, Spracherkennung, Adresse und Version liegen zugeklappt unter **Technik**; fehlt ein funktionierender Schlüssel, ist der Bereich von selbst offen.
+Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboard** und **Abmelden**. Auf schmalen Bildschirmen (Handy, kleines Tablet) zeigen die drei Knöpfe nur Symbole: Haus für Dashboard, Zahnrad für Einstellungen, Kreuz für Abmelden. Die Reiter des Kindes liegen dann hinter dem Menüknopf ☰, der den offenen Reiter nennt. Alles hier gilt für die ganze Familie. Oben stehen Kinder, Schutz, Sichern und PIN. Sprachmodell mit API-Schlüssel, Spracherkennung, Adresse und Version liegen zugeklappt unter **Technik**; fehlt ein funktionierender Schlüssel, ist der Bereich von selbst offen.
 
 **Schutz: Ortsliste und Sperrliste** (für alle Kinder):
 

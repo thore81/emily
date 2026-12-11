@@ -179,3 +179,25 @@ details.mehr > summary { cursor: pointer; color: var(--akzent); margin: 0.25rem 
 details.technik { border: 1px dashed var(--rand); border-radius: 0.8rem; padding: 0.6rem 0.9rem; }
 details.technik > summary { cursor: pointer; color: var(--akzent); font-weight: 600; }
 details.technik[open] > summary { margin-bottom: 0.75rem; }
+
+/* Header buttons: icon plus text; on narrow screens icon only. Tabs fold into a ☰ menu. */
+.symbol { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.2rem; flex: none; }
+.kopf-knoepfe button { display: inline-flex; align-items: center; gap: 0.4rem; }
+.reiter .menue-knopf { display: none; }
+@media (max-width: 56rem) {
+  .eltern-kopf { flex-wrap: nowrap; }
+  .eltern-kopf h1 { font-size: 1.3rem; }
+  .kopf-knoepfe { flex-wrap: nowrap; gap: 0.3rem; }
+  .kopf-knoepfe .knopf-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .kopf-knoepfe button { padding: 0.5rem; min-width: 2.6rem; min-height: 2.6rem; justify-content: center; }
+  .kopf-knoepfe .familie-knopf { margin-left: 0; }
+  .breit-nur { display: none; }
+  .reiter { position: relative; flex-direction: column; flex-wrap: nowrap; gap: 0.25rem; }
+  .reiter .menue-knopf { display: flex; align-items: center; gap: 0.6rem; width: 100%; justify-content: flex-start;
+    background: var(--karte, #fff); color: var(--text); border: 1px solid var(--rand); font-weight: 600; }
+  .reiter > :not(.menue-knopf) { display: none; }
+  .reiter.offen { padding: 0.4rem; border: 1px solid var(--rand); border-radius: 0.8rem; background: var(--karte, #fff); }
+  .reiter.offen > :not(.menue-knopf) { display: block; }
+  .reiter.offen button[data-reiter] { width: 100%; text-align: left; padding-left: 1rem; }
+  .reiter.offen .reiter-gruppe { margin: 0.5rem 0 0 0.2rem; padding: 0; border: 0; text-align: left; }
+}

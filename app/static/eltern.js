@@ -167,6 +167,9 @@ async function zeigeReiter(ziel) {
     if (an) $(knopf).setAttribute("aria-current", "page"); else $(knopf).removeAttribute("aria-current");
   }
   document.querySelectorAll("[data-reiter]").forEach((k) => k.classList.toggle("aktiv", k.dataset.reiter === ziel));
+  const reiterKnopf = document.querySelector(`[data-reiter="${ziel}"]`);
+  if (reiterKnopf) $("reiter-menue-text").textContent = reiterKnopf.textContent;
+  menueZu();
   document.querySelectorAll(".reiter-inhalt").forEach((s) => { s.hidden = s.id !== ziel; });
   meldung.textContent = "";
   await laden[ziel]();
@@ -177,6 +180,18 @@ document.querySelectorAll("[data-reiter]").forEach((knopf) => {
   knopf.addEventListener("click", () => zeigeReiter(knopf.dataset.reiter));
 });
 $("dashboard-knopf").addEventListener("click", () => zeigeReiter(dashboardReiter));
+
+// Narrow screens: the tabs fold into a menu behind the ☰ button, which names the open tab.
+function menueZu() {
+  $("reiter").classList.remove("offen");
+  $("reiter-menue").setAttribute("aria-expanded", "false");
+}
+$("reiter-menue").addEventListener("click", () => {
+  const offen = $("reiter").classList.toggle("offen");
+  $("reiter-menue").setAttribute("aria-expanded", String(offen));
+});
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") menueZu(); });
+document.addEventListener("click", (ev) => { if (!$("reiter").contains(ev.target)) menueZu(); });
 $("einstellungen-knopf").addEventListener("click", () => zeigeReiter("einstellungen"));
 
 // ---------- Kinder ----------

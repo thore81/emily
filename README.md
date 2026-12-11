@@ -426,7 +426,7 @@ Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der 
 
 Oben rechts stehen drei Knöpfe: **Dashboard**, **⚙ Einstellungen der Familie** (gestrichelt umrandet) und **Abmelden**.
 
-* **Dashboard:** die Auswahl des Kindes, sieben Reiter für dieses Kind und daneben sein Lernweg. Die Reiter sind in zwei Gruppen geteilt: **Ansehen** (Übersicht, Lernstand) und **Einstellen** (Heute, Lernweg, Wörter, Schulstoff, Figur).
+* **Dashboard:** die Auswahl des Kindes, sieben Reiter für dieses Kind und daneben sein Lernweg. Die Reiter sind in zwei Gruppen geteilt: **Ansehen** (Übersicht, Lernstand) und **Einstellen** (Zeit und Kinderseite, Lernweg, Wörter, Schulstoff, Figur).
 * Im Elternbereich heißt ein Baustein des Lehrplans **Station**, wie auf der Reisekarte des Kindes. Alle Stationen einer Klasse bilden eine **Etappe**.
 * **Einstellungen:** alles, was für die ganze Familie gilt. Kind-Auswahl, Reiter und Lernweg sind dort ausgeblendet. **Dashboard** führt zurück zum zuletzt offenen Reiter.
 
@@ -436,7 +436,7 @@ Oben rechts stehen drei Knöpfe: **Dashboard**, **⚙ Einstellungen der Familie*
 |---|---|---|
 | Übersicht | Einschätzung in Klartext, Kennzahlen (auch heute geübte Minuten), Grafiken zu Übungszeit, Übungen, Sprechmut und Wiederholen | ein Kind |
 | Lernstand | Sprachstufe, Übungen, Hilfe, Sitzungen und Tageszahlen (zum Aufklappen), Rohdaten | ein Kind |
-| Heute | heute genutzt, Ausnahme, Demo-Modus, Zeitlimit und Kinderseite | ein Kind |
+| Zeit und Kinderseite | heute: genutzt, Ausnahme, Demo-Modus; dauerhaft: Zeitlimit und Einstellungen der Kinderseite | ein Kind |
 | Lernweg | Lehrplan, Fortschritt je Station mit „Wiederholen“ | ein Kind |
 | Wörter | alle Wörter mit ihrem Stand, Vokabelbuch | ein Kind |
 | Schulstoff | eigene Vokabeln, Themen, Grammatik, Arbeitsblatt einlesen | ein Kind |
@@ -471,7 +471,9 @@ Die Übersicht zeigt auf einen Blick, wie es läuft. Sie hat nichts zum Einstell
 
 Die Grafiken sind kleine SVGs ohne fremde Bibliothek. Der Elternbereich lädt nichts aus dem Internet.
 
-### Heute
+### Zeit und Kinderseite
+
+Oben steht, was nur heute gilt (genutzte Minuten, Ausnahme, Demo-Modus). Darunter unter **Dauerhaft** das, was jeden Tag gilt, bis du es änderst; es wird mit **Speichern** übernommen. Die Ausnahme gilt sofort.
 
 | Element | Bedeutung |
 |---|---|
@@ -555,7 +557,7 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 Eine Tabelle mit allen Wörtern des Kindes aus Gespräch, Vokabelbuch, Schulstoff und Vokabel-Abfrage:
 
 * **Bedeutung:** die deutsche Bedeutung. Neue Wörter aus dem Gespräch bringen sie mit: Die Figur notiert sie am Ende der Sitzung.
-* **Herkunft** und **Stand** („Fach 2 von 4“, „sitzt“, „heute dran“).
+* **Herkunft** und **Stand** („neu“, „übt noch (2 von 4)“, „sitzt“, dazu „heute dran“).
 * **Verstanden:** was die Figur am Ende der letzten Sitzung mit diesem Wort notiert hat (ja / teilweise / nein).
 * Darunter die Wörter, die die Figur zum Wiederholen vorgemerkt hat.
 
@@ -627,7 +629,7 @@ Was die Figur über das Kind weiß, steht im Reiter **Lernstand**.
 
 ### Einstellungen
 
-Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboard** und **Abmelden**. Alles hier gilt für die ganze Familie.
+Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboard** und **Abmelden**. Alles hier gilt für die ganze Familie. Oben stehen Kinder, Schutz, Sichern und PIN. Sprachmodell mit API-Schlüssel, Spracherkennung, Adresse und Version liegen zugeklappt unter **Technik**; fehlt ein funktionierender Schlüssel, ist der Bereich von selbst offen.
 
 **Schutz: Ortsliste und Sperrliste** (für alle Kinder):
 

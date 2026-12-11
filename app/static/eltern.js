@@ -701,6 +701,7 @@ function zeigeSchluessel(d) {
     : "Es ist noch kein Claude-Schlüssel hinterlegt.";
   $("key-status").classList.toggle("warnung", !d.quelle && d.anbieter === "claude");
   $("key-loeschen").hidden = d.quelle !== "elternbereich";
+  if (!d.bereit) $("technik").open = true;  // without a working model the technical part is what matters
   const o = d.openai || {};
   $("okey-status").textContent = o.quelle
     ? `Schlüssel …${o.ende}, ${quellen[o.quelle]}.`
@@ -843,7 +844,7 @@ function punkte(ul, eintraege) {
 
 function wortStand(w, ab) {
   if (w.box === 0) return "noch nicht geübt";
-  const stand = w.sitzt ? `sitzt (Fach ${w.box})` : `Fach ${w.box} von ${ab}`;
+  const stand = w.sitzt ? "sitzt" : w.box <= 1 ? "neu" : `übt noch (${w.box} von ${ab})`;
   const teile = [stand];
   if (w.falsch) teile.push(`${w.falsch}× nicht gewusst`);
   if (w.faellig && !w.sitzt) teile.push("heute dran");

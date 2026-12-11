@@ -91,7 +91,7 @@
         <button type="button" data-reiter="uebersicht" class="aktiv">Übersicht</button>
         <button type="button" data-reiter="lernstand">Lernstand</button>
         <span class="reiter-gruppe reiter-gruppe-neu">Einstellen</span>
-        <button type="button" data-reiter="heute">Heute</button>
+        <button type="button" data-reiter="heute">Zeit und Kinderseite</button>
         <button type="button" data-reiter="lernweg">Lernweg</button>
         <button type="button" data-reiter="woerter">Wörter</button>
         <button type="button" data-reiter="schulstoff">Schulstoff</button>
@@ -151,6 +151,7 @@
           <p id="heute-text"></p>
           <div class="zeile">
             <label class="schalter"><input id="ausnahme" type="checkbox"> Ausnahme heute: kein Zeitlimit</label>
+            <span class="leise-text">Gilt sofort, ohne Speichern. Ab morgen gilt das Limit wieder.</span>
           </div>
           <div class="zeile">
             <button id="demo" type="button">Demo-Modus öffnen</button>
@@ -158,7 +159,8 @@
           </div>
         </div>
         <div class="karte">
-          <h2>Zeit und Kinderseite</h2>
+          <h2>Dauerhaft</h2>
+          <p class="leise-text">Gilt jeden Tag, bis du es änderst. Mit „Speichern“ übernehmen.</p>
           <div class="zeile">
             <label for="limit">Tageslimit (Minuten, 1 bis 30)</label>
             <input id="limit" type="number" min="1" max="30">
@@ -190,7 +192,7 @@
           <h2 id="ls-titel">Lernstand</h2>
           <p class="leise-text">Was die Figur am Ende jeder Sitzung über das Sprechen deines Kindes notiert: nur
             sprachliche Beobachtungen, keine Gesprächsinhalte. Hier steht alles zum Ansehen; eingestellt wird unter
-            „Heute“, „Lernweg“, „Wörter“, „Schulstoff“ und „Figur“.</p>
+            „Zeit und Kinderseite“, „Lernweg“, „Wörter“, „Schulstoff“ und „Figur“.</p>
         </div>
         <div class="karte">
           <h2>Sprachstufe</h2>
@@ -225,9 +227,12 @@
             <div class="kachel"><span class="kachel-titel">Vokabeln</span><strong id="b-quote-vokabel">–</strong><span id="b-detail-vokabel" class="leise-text"></span></div>
             <div class="kachel"><span class="kachel-titel">Grammatik</span><strong id="b-quote-grammatik">–</strong><span id="b-detail-grammatik" class="leise-text"></span></div>
           </div>
+          <details class="mehr">
+          <summary>Alle Übungen ansehen</summary>
           <div class="tabelle-rahmen">
             <table><thead><tr><th>Datum</th><th>Art</th><th>Inhalt</th><th>Ergebnis</th></tr></thead><tbody id="b-uebungen"></tbody></table>
           </div>
+          </details>
           <p id="b-keine-uebungen" class="leise-text" hidden>Noch keine Übungen. Übungen gibt es mit dem Lehrplan oder eigenem Schulstoff.</p>
         </div>
         <div class="karte">
@@ -268,7 +273,9 @@
         </div>
         <div class="karte">
           <h2>Was die Figur weiß</h2>
-          <p class="leise-text">Rohdaten des Lernstands (JSON, Schema-geprüft). Das ist, was die Figur über das Kind weiß.</p>
+          <p class="leise-text">Rohdaten des Lernstands (JSON, Schema-geprüft). Das ist, was die Figur über das Kind weiß.
+            Alles sichern (alle Kinder, Figuren, Einstellungen): unter „Einstellungen der Familie“, „Sichern und
+            wiederherstellen“.</p>
           <details class="roh">
           <summary>Rohdaten ansehen, sichern oder ersetzen</summary>
           <pre id="lernstand-json" class="json"></pre>
@@ -352,7 +359,7 @@
           <p id="bl-kopf" class="leise-text"></p>
           <p class="leise-text">Eine Station ist ein Thema der Klasse. Alle Stationen einer Klasse bilden eine Etappe
             auf der Reisekarte deines Kindes. Mit „Wiederholen“ übt die Figur eine frühere Station noch einmal und
-            kehrt danach von selbst zurück.</p>
+            kehrt danach von selbst zurück. Dasselbe geht in der Seitenleiste: Station anklicken.</p>
           <div class="tabelle-rahmen">
             <table class="lp-tabelle">
               <thead><tr><th>Station</th><th>Stand</th><th>Sitzungen</th><th>Übungen</th><th>Zuletzt</th><th>Noch einmal üben</th></tr></thead>
@@ -366,9 +373,10 @@
       <section id="woerter" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Wörter</h2>
-          <p>Kurz: „Fach 1“ heißt neu, ab „Fach 4“ sitzt ein Wort. „Heute dran“ heißt, es kommt heute wieder.</p>
+          <p>Stand eines Wortes: neu → übt noch → sitzt. „Heute dran“ heißt, es kommt heute wieder.
+            Schulvokabeln trägst du unter „Schulstoff“ ein, einzelne Wörter fürs Vokabelbuch unten.</p>
           <details class="mehr">
-          <summary>Wie die Fächer funktionieren</summary>
+          <summary>Wie Wörter vorankommen</summary>
           <p class="leise-text">Alle Wörter, die dein Kind übt, mit einem gemeinsamen Stand: Übungen im Gespräch, das
             Vokabelbuch und die Vokabel-Abfrage zählen zusammen. Ein richtiges Wort rückt ein Fach weiter, höchstens
             einmal am Tag; ein Fehler kostet ein Fach. Ab Fach 4 sitzt ein Wort, also nach richtigen Antworten an drei
@@ -512,15 +520,6 @@
       <section id="einstellungen" class="reiter-inhalt" hidden>
         <p class="leise-text">Diese Einstellungen gelten für die ganze Familie. Was nur ein Kind betrifft, steht im Dashboard.</p>
         <div class="karte">
-          <h2>Schutz: Ortsliste und Sperrliste</h2>
-          <p class="leise-text">Gilt für alle Kinder.</p>
-          <label for="orte">Ortsliste: was die Figur über die Region wissen darf (eine Angabe pro Zeile)</label>
-          <textarea id="orte" rows="6"></textarea>
-          <label for="sperre">Sperrliste: Namen, die vor dem Senden durch [privat] ersetzt werden (einer pro Zeile)</label>
-          <textarea id="sperre" rows="6"></textarea>
-          <button id="schutz-speichern" type="button">Speichern</button>
-        </div>
-        <div class="karte">
           <h2>Kinder</h2>
           <p class="leise-text">Jedes Kind hat seine eigene Figur, seinen Lernstand, Lernweg, Wörter, Schulstoff, Zeitlimit
             und Nutzungszahlen. Modelle, Ortsliste, Sperrliste, Schlüssel und PIN gelten für die ganze Familie.
@@ -535,17 +534,68 @@
           <p id="kinder-fehler" class="fehler" role="alert"></p>
         </div>
         <div class="karte">
-          <h2>Spracherkennung</h2>
-          <div class="zeile">
-            <label for="stt-modell">Genauigkeit</label>
-            <select id="stt-modell">
-              <option value="small">genau (small): ca. 7–8 s bis zur Antwort</option>
-              <option value="base">schnell (base): ca. 3–4 s, mehr Fehler bei Geräuschen</option>
-            </select>
-          </div>
-          <p class="leise-text">Die Spracherkennung läuft immer lokal (faster-whisper), unabhängig vom Sprachmodell.</p>
-          <button id="stt-speichern" type="button">Speichern</button>
+          <h2>Schutz: Ortsliste und Sperrliste</h2>
+          <p class="leise-text">Gilt für alle Kinder.</p>
+          <label for="orte">Ortsliste: was die Figur über die Region wissen darf (eine Angabe pro Zeile)</label>
+          <textarea id="orte" rows="6"></textarea>
+          <label for="sperre">Sperrliste: Namen, die vor dem Senden durch [privat] ersetzt werden (einer pro Zeile)</label>
+          <textarea id="sperre" rows="6"></textarea>
+          <button id="schutz-speichern" type="button">Speichern</button>
         </div>
+        <div class="karte">
+          <h2>Sichern und wiederherstellen</h2>
+          <p class="leise-text">Eine JSON-Datei mit allem, was du eingegeben hast: Einstellungen, und für jedes Kind Figur,
+            Lernstand, Lernweg, Wörter, Schulstoff und Nutzungszahlen. Die PIN, der Wiederherstellungscode und der
+            API-Schlüssel sind nicht dabei. Die Datei enthält den Lernstand deiner Kinder: Bewahre sie so auf, dass
+            sie sie nicht finden.</p>
+          <h3>Ganze Familie</h3>
+          <div class="zeile">
+            <a class="knopf" href="api/eltern/sicherung" download>Sicherung der Familie herunterladen</a>
+          </div>
+          <p>Familiensicherung einspielen (ersetzt alle Kinder mit ihren Figuren und die Einstellungen)</p>
+          <div class="zeile">
+            <input id="sicherung-datei" class="datei-input" type="file" accept="application/json,.json">
+            <label for="sicherung-datei" class="datei-knopf">Datei auswählen</label>
+            <span id="sicherung-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
+            <button id="sicherung-einspielen" type="button" class="gefahr" disabled>Einspielen</button>
+          </div>
+          <p id="sicherung-fehler" class="fehler" role="alert"></p>
+          <h3>Ein Kind</h3>
+          <div class="zeile">
+            <label for="sk-kind">Kind</label>
+            <select id="sk-kind"></select>
+            <a id="sk-laden" class="knopf" href="api/eltern/sicherung/kind" download>Sicherung herunterladen</a>
+          </div>
+          <p>Sicherung eines Kindes einspielen (auch eine ältere Sicherung oder eine Familiensicherung mit einem Kind)</p>
+          <div class="zeile">
+            <input id="sk-datei" class="datei-input" type="file" accept="application/json,.json">
+            <label for="sk-datei" class="datei-knopf">Datei auswählen</label>
+            <span id="sk-datei-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
+          </div>
+          <div class="zeile">
+            <button id="sk-ersetzen" type="button" class="gefahr" disabled>Daten des gewählten Kindes ersetzen</button>
+            <button id="sk-neu" type="button" disabled>Als neues Kind hinzufügen</button>
+          </div>
+          <p id="sk-fehler" class="fehler" role="alert"></p>
+        </div>
+        <div class="karte">
+          <h2>PIN ändern</h2>
+          <p id="pin-hinweis" class="leise-text">Danach musst du dich auf allen Geräten neu anmelden.</p>
+          <form id="pin-form" class="formular" autocomplete="off">
+            <label for="pin-alt">Bisherige PIN</label>
+            <input id="pin-alt" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password">
+            <label for="pin-neu1">Neue PIN (4 bis 12 Ziffern)</label>
+            <input id="pin-neu1" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
+            <label for="pin-neu2">Neue PIN wiederholen</label>
+            <input id="pin-neu2" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
+            <label class="schalter"><input id="pin-neuer-code" type="checkbox"> Auch einen neuen Wiederherstellungscode erzeugen</label>
+            <button type="submit">PIN ändern</button>
+          </form>
+          <p id="pin-fehler" class="fehler" role="alert"></p>
+        </div>
+        <details id="technik" class="technik">
+          <summary>Technik: Sprachmodell und API-Schlüssel, Spracherkennung, Adresse, Version</summary>
+          <p class="leise-text">Einmal beim Einrichten nötig, danach selten. Fehlt der API-Schlüssel, ist dieser Bereich offen.</p>
         <div class="karte">
           <h2>Sprachmodell</h2>
           <p id="anbieter-status" class="leise-text"></p>
@@ -667,61 +717,22 @@
             Sicherung.</p>
         </div>
         <div class="karte">
+          <h2>Spracherkennung</h2>
+          <div class="zeile">
+            <label for="stt-modell">Genauigkeit</label>
+            <select id="stt-modell">
+              <option value="small">genau (small): ca. 7–8 s bis zur Antwort</option>
+              <option value="base">schnell (base): ca. 3–4 s, mehr Fehler bei Geräuschen</option>
+            </select>
+          </div>
+          <p class="leise-text">Die Spracherkennung läuft immer lokal (faster-whisper), unabhängig vom Sprachmodell.</p>
+          <button id="stt-speichern" type="button">Speichern</button>
+        </div>
+        <div class="karte">
           <h2>Adresse für andere Geräte</h2>
           <ul id="adressen" class="liste-text"></ul>
           <p class="leise-text">Kommt aus <code>.env</code> (<code>EMILY_HOST_IP</code>, <code>EMILY_HOST_NAMES</code>,
             <code>HTTPS_PORT</code>). Auf dem Rechner selbst: <code>http://localhost/emily/</code>.</p>
-        </div>
-        <div class="karte">
-          <h2>PIN ändern</h2>
-          <p id="pin-hinweis" class="leise-text">Danach musst du dich auf allen Geräten neu anmelden.</p>
-          <form id="pin-form" class="formular" autocomplete="off">
-            <label for="pin-alt">Bisherige PIN</label>
-            <input id="pin-alt" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password">
-            <label for="pin-neu1">Neue PIN (4 bis 12 Ziffern)</label>
-            <input id="pin-neu1" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
-            <label for="pin-neu2">Neue PIN wiederholen</label>
-            <input id="pin-neu2" type="password" inputmode="numeric" maxlength="12" autocomplete="new-password">
-            <label class="schalter"><input id="pin-neuer-code" type="checkbox"> Auch einen neuen Wiederherstellungscode erzeugen</label>
-            <button type="submit">PIN ändern</button>
-          </form>
-          <p id="pin-fehler" class="fehler" role="alert"></p>
-        </div>
-        <div class="karte">
-          <h2>Sichern und wiederherstellen</h2>
-          <p class="leise-text">Eine JSON-Datei mit allem, was du eingegeben hast: Einstellungen, und für jedes Kind Figur,
-            Lernstand, Lernweg, Wörter, Schulstoff und Nutzungszahlen. Die PIN, der Wiederherstellungscode und der
-            API-Schlüssel sind nicht dabei. Die Datei enthält den Lernstand deiner Kinder: Bewahre sie so auf, dass
-            sie sie nicht finden.</p>
-          <h3>Ganze Familie</h3>
-          <div class="zeile">
-            <a class="knopf" href="api/eltern/sicherung" download>Sicherung der Familie herunterladen</a>
-          </div>
-          <p>Familiensicherung einspielen (ersetzt alle Kinder mit ihren Figuren und die Einstellungen)</p>
-          <div class="zeile">
-            <input id="sicherung-datei" class="datei-input" type="file" accept="application/json,.json">
-            <label for="sicherung-datei" class="datei-knopf">Datei auswählen</label>
-            <span id="sicherung-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
-            <button id="sicherung-einspielen" type="button" class="gefahr" disabled>Einspielen</button>
-          </div>
-          <p id="sicherung-fehler" class="fehler" role="alert"></p>
-          <h3>Ein Kind</h3>
-          <div class="zeile">
-            <label for="sk-kind">Kind</label>
-            <select id="sk-kind"></select>
-            <a id="sk-laden" class="knopf" href="api/eltern/sicherung/kind" download>Sicherung herunterladen</a>
-          </div>
-          <p>Sicherung eines Kindes einspielen (auch eine ältere Sicherung oder eine Familiensicherung mit einem Kind)</p>
-          <div class="zeile">
-            <input id="sk-datei" class="datei-input" type="file" accept="application/json,.json">
-            <label for="sk-datei" class="datei-knopf">Datei auswählen</label>
-            <span id="sk-datei-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
-          </div>
-          <div class="zeile">
-            <button id="sk-ersetzen" type="button" class="gefahr" disabled>Daten des gewählten Kindes ersetzen</button>
-            <button id="sk-neu" type="button" disabled>Als neues Kind hinzufügen</button>
-          </div>
-          <p id="sk-fehler" class="fehler" role="alert"></p>
         </div>
         <div class="karte">
           <h2>Version</h2>
@@ -729,6 +740,7 @@
           <p class="leise-text">Der Stand, mit dem diese Installation gebaut wurde. Nach einem Update erst neu bauen
             (<code>docker compose up -d --build</code>), dann steht hier die neue Version.</p>
         </div>
+        </details>
       </section>
       </div>
 

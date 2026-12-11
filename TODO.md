@@ -80,6 +80,7 @@ Offen:
 Wünsche des Eltern-Agents aus der Lernsimulation (er bewertete „Fortschritt erkennbar“ mit 3 von 5 und „steuerbar“ mit 3 bis 4 von 5):
 
 - Erledigt (Zweig `dev-elternbereich`): Einschätzung in Klartext oben in der Übersicht, „Zum Abfragen zu Hause“, Verlauf über sechs Wochen (Übungsquote, Sprechmut) als Grafik. Neue Reiter „Heute“ (Zeit und Kinderseite) und „Lernstand“ (Hilfe, Sitzungen, Tagestabelle, Rohdaten); die Figur zeigt nur noch die Figur.
+- Prüfung mit Eltern-Agenten (`app/evals/elternbereich.py`, vier Runden): Aufgaben je 12 von 12 gefunden, Zurechtfinden 3 bis 4, Fortschritt 4, Steuern 4 von 5. Weitere Runden brachten nichts mehr. Bewusst nicht umgesetzt: Wochenmail oder Erinnerung (Daten bleiben lokal, keine Bindungstricks), Vergleich mit der Schulnote.
 - Offen: Antwortlänge und Deutschanteil als Trend (stehen nur als Text im Lernstand, nicht als Zahl).
 - Zwei, drei Beispielsätze des Kindes pro Woche (nur Sprache, keine persönlichen Inhalte), damit Fehler nachvollziehbar sind.
 - „Was ich zu Hause tun kann“: drei Wörter oder eine Struktur zum Abfragen.

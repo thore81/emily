@@ -176,3 +176,6 @@ details.mehr > summary { cursor: pointer; color: var(--akzent); margin: 0.25rem 
 .kopf-knoepfe .familie-knopf.aktiv { border-style: solid; }
 .reiter-gruppe { align-self: center; color: var(--leise); font-size: 0.8rem; text-transform: none; margin-right: 0.1rem; }
 .reiter-gruppe-neu { margin-left: 0.9rem; padding-left: 0.9rem; border-left: 1px solid var(--rand); }
+details.technik { border: 1px dashed var(--rand); border-radius: 0.8rem; padding: 0.6rem 0.9rem; }
+details.technik > summary { cursor: pointer; color: var(--akzent); font-weight: 600; }
+details.technik[open] > summary { margin-bottom: 0.75rem; }

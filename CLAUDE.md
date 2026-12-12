@@ -18,14 +18,14 @@ EMILY muss in allen drei Betriebsarten funktionieren, mit identischer Funktion:
 | Betriebsart | Wo | Wie |
 |---|---|---|
 | Lokale Docker-Testumgebung | Windows-PC mit Docker Desktop | `docker compose up -d --build` |
-| Linux-Server im Heimnetz | z. B. NAS mit openmediavault | `git pull`, dann `docker compose up -d --build` |
+| Linux-Server im Heimnetz | z. B. NAS mit openmediavault | einmal `sudo bash install.sh`, danach `emily-up` (holt, baut, sichert die Daten, startet) |
 | Windows ohne Docker | Windows 10/11 | `windows\installieren.ps1`, dann `windows\starten.ps1` |
 
 Grundsätze:
 
 * **Ein Tag, eine Version.** Releases entstehen nur auf `main`. Ein Tag `vX.Y.Z` ist für alle drei Betriebsarten derselbe Code. Keine plattformspezifischen Zweige.
 * **Entwicklungszweige:** Größere Vorhaben entstehen in einem eigenen Zweig `dev-<vorhaben>` (z. B. `dev-reisekarte`). Er kommt erst nach `main`, wenn `pytest` und der Verhaltenstest grün sind und der Benutzer es sagt. Auch im Entwicklungszweig gelten alle Regeln dieser Datei.
-* **Unterschiede nur in Verpackung und Einstellungen.** App, Prompt, Spracherkennung (`stt/server.py`) und Sprachausgabe (`tts/server.py`) sind für alle gleich. Docker-spezifisch sind nur `docker-compose.yml`, die Dockerfiles und `caddy/`. Windows-spezifisch ist nur der Ordner `windows/`. Plattformunterschiede im Python-Code werden über Umgebungsvariablen gelöst, nicht über Verzweigungen nach Betriebssystem.
+* **Unterschiede nur in Verpackung und Einstellungen.** App, Prompt, Spracherkennung (`stt/server.py`) und Sprachausgabe (`tts/server.py`) sind für alle gleich. Docker-spezifisch sind nur `docker-compose.yml`, die Dockerfiles und `caddy/`. Windows-spezifisch ist nur der Ordner `windows/`, Linux-spezifisch nur `install.sh` und der Ordner `linux/`. Plattformunterschiede im Python-Code werden über Umgebungsvariablen gelöst, nicht über Verzweigungen nach Betriebssystem.
 * **Gleiche Architektur:** Auch unter Windows laufen App, STT und TTS als drei Prozesse, die über HTTP miteinander reden (wie die Container).
 * **Gleiche Einstellungen:** Docker liest die `.env` im Projektordner, Windows `%LOCALAPPDATA%\EMILY\.env`. Beide haben dasselbe Format und dieselbe Vorlage `.env.example`. Eine neue Einstellung kommt in `.env.example`, in `docker-compose.yml` (falls ein Container sie braucht) und, falls Windows sie anders setzen muss, in `windows/emily.ps1`.
 * **Gleiche Abhängigkeiten:** `app/requirements.txt`, `stt/requirements.txt` und `tts/requirements.txt` gelten für Docker und Windows. Unter Windows bekommt jeder Dienst eine eigene virtuelle Umgebung, wie jeder Container sein eigenes Image.
@@ -51,9 +51,10 @@ Grundsätze:
    `.geheim-muster` liegt nur lokal und ist nicht im Repository. Es enthält allgemeine Muster (API-Schlüssel, private Schlüssel, PIN-Hashes) und persönliche Muster (Netzadressen, Namen, E-Mail).
 3. Commit-Nachricht auf Deutsch, mit `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` am Ende.
 4. `TODO.md` wird mit jedem Push mitgeschickt und aktuell gehalten.
-5. Nur committen, pushen oder taggen, wenn der Benutzer es sagt. Versionen als annotierter Tag `vX.Y.Z`.
-6. Ein Tag-Push baut über GitHub Actions das Release mit dem Windows-Paket (`.github/workflows/release.yml`).
-7. Danach die lokale Docker-Testumgebung neu bauen (`docker compose up -d --build app`) und die Version in `/app/version.json` prüfen.
+5. Entwicklungszweige kommen nur über einen Pull Request nach `main`, nie durch direkten Push. Titel und Text auf Deutsch. Gemergt wird erst, wenn die Tests auf GitHub grün sind und der Benutzer es sagt.
+6. Nur committen, pushen oder taggen, wenn der Benutzer es sagt. Versionen als annotierter Tag `vX.Y.Z`.
+7. Ein Tag-Push baut über GitHub Actions das Release mit dem Windows-Paket (`.github/workflows/release.yml`).
+8. Danach die lokale Docker-Testumgebung neu bauen (`docker compose up -d --build app`) und die Version in `/app/version.json` prüfen.
 
 ## Was nie ins Repository kommt
 

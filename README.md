@@ -883,9 +883,9 @@ Für eine Neuinstallation auf einem Linux-Server oder NAS ohne bisherige Daten g
 
 | Was | Wie |
 |---|---|
-| Code und Images | `git clone` und `docker compose up -d --build` auf dem NAS |
+| Code und Images | `git clone` und `sudo bash install.sh` auf dem NAS |
 | Sprachmodelle | lädt der NAS beim ersten Start selbst (etwa 1 GB) |
-| `.env` | neu aus `.env.example` anlegen und anpassen |
+| `.env` | legt `install.sh` neu an |
 | Einstellungen, Charakter, Schulstoff, Lernstand, Nutzungszahlen | Sicherung herunterladen und auf dem NAS einspielen |
 | Eltern-PIN und API-Schlüssel | auf dem NAS neu eintragen (beide sind nicht in der Sicherung) |
 | Zertifikat für HTTPS | Caddy auf dem NAS erzeugt eine neue Zertifizierungsstelle. Jedes Gerät braucht einmal das neue Stammzertifikat. |
@@ -909,18 +909,27 @@ docker compose down
 * Eine feste IP-Adresse für den NAS (DHCP Static Mapping in pfSense).
 * Der NAS darf ausgehend `api.anthropic.com` auf Port 443 erreichen.
 
-### 3. Projekt holen und `.env` anlegen
+### 3. Projekt holen und installieren
 
-Per SSH auf dem NAS:
+Per SSH auf dem NAS, in einem beliebigen Ordner:
 
 ```sh
-cd /srv/dev-disk-by-uuid-…/apps
 git clone https://github.com/thore81/emily.git
 cd emily
-cp .env.example .env
-chmod 600 .env
-nano .env
+sudo bash install.sh
 ```
+
+Das Skript:
+
+* prüft, ob `git`, Docker und Docker Compose da sind;
+* holt EMILY nach `/opt/emily` (anderer Ordner: `sudo bash install.sh --ziel /pfad`);
+* fragt nach IP-Adresse, Namen und Ports und legt daraus `.env` an. Belegte Ports erkennt es und schlägt freie vor;
+* legt den Befehl `emily-up` in `/usr/local/bin` an. Er geht in jedem Ordner und für jeden Benutzer mit `sudo`;
+* startet EMILY zum ersten Mal.
+
+Du kannst es gefahrlos noch einmal starten. Eine vorhandene `.env` und alle Daten bleiben, wie sie sind. Den zuerst geklonten Ordner kannst du danach löschen, außer er ist selbst der Zielordner.
+
+Diese Werte in `/opt/emily/.env` passt du bei Bedarf später an, danach `emily-up`:
 
 | Einstellung | Auf dem NAS |
 |---|---|
@@ -930,22 +939,19 @@ nano .env
 | `STT_THREADS` | `4` passt zum N100 (4 Kerne) |
 | `EMILY_ELTERN_PIN_HASH` | leer lassen |
 
-Alles andere kann bleiben, wie es in `.env.example` steht. Den API-Schlüssel trägst du nach dem Start im Elternbereich ein.
+Den API-Schlüssel trägst du nach dem Start im Elternbereich ein.
 
-Die OMV-Oberfläche belegt normalerweise Port 80. Lege sie vor dem Start um (**System › Workbench › Port**, zum Beispiel `8000`) oder ändere die Ports in `.env`, siehe [Ports](#ports).
+Die OMV-Oberfläche belegt normalerweise Port 80. Lege sie vorher um (**System › Workbench › Port**, zum Beispiel `8000`) oder nimm die vorgeschlagenen anderen Ports, siehe [Ports](#ports).
 
-### 4. Bauen und starten
+### 4. Erster Start
 
-```sh
-docker compose up -d --build
-docker compose ps
-```
+Der erste Start dauert einige Minuten (Images bauen, Modelle laden). `emily-up` wartet, bis alle Dienste bereit sind, und zeigt dann die Adressen.
 
-Der erste Start dauert einige Minuten (Images bauen, Modelle laden). Fertig ist EMILY, wenn `app`, `stt` und `tts` `healthy` sind.
+**Ohne Skript** geht es auch: im Projektordner `cp .env.example .env`, `chmod 600 .env`, `.env` anpassen, dann `docker compose up -d --build`.
 
 ### 5. Stammzertifikat auf die Geräte
 
-Der NAS hat eine eigene, neue Zertifizierungsstelle. Exportiere das Stammzertifikat auf dem NAS und installiere es auf jedem Gerät, das Emily öffnet, wie unter [Zugriff von anderen Geräten](#zugriff-von-anderen-geräten-https) beschrieben:
+Der NAS hat eine eigene, neue Zertifizierungsstelle. Exportiere das Stammzertifikat auf dem NAS (im Ordner `/opt/emily`) und installiere es auf jedem Gerät, das Emily öffnet, wie unter [Zugriff von anderen Geräten](#zugriff-von-anderen-geräten-https) beschrieben:
 
 ```sh
 docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./emily-root.crt
@@ -964,18 +970,65 @@ Danach sind Einstellungen, Charakter, Schulstoff, Lernstand und Nutzungszahlen w
 
 ### Aktualisieren
 
-Per SSH im Projektordner:
+Per SSH, in einem beliebigen Ordner:
 
 ```sh
-git pull
-docker compose up -d --build
+emily-up
 ```
 
-Docker baut die Images neu und ersetzt die Container. Die Volumes bleiben, also auch PIN, Lernstand, Einstellungen, Modelle und Zertifikate. Vorher eine Sicherung herunterzuladen schadet nicht.
+Der Befehl
+
+* holt die neue Version und baut sie, während EMILY weiterläuft;
+* hält die App kurz an und [sichert die Daten](#automatische-sicherung-vor-jedem-update);
+* startet die neue Version und wartet, bis alle Dienste bereit sind.
+
+Klappt das Holen, Bauen oder Sichern nicht, bricht er mit einer Meldung ab. Die bisherige Version läuft dann weiter.
+
+Gibt es den Befehl noch nicht, weil EMILY ohne `install.sh` installiert wurde, einmalig:
+
+```sh
+cd /opt/emily
+sudo git pull
+sudo bash install.sh
+```
+
+Docker baut die Images neu und ersetzt die Container. Die Volumes bleiben, also auch PIN, Lernstand, Einstellungen, Modelle und Zertifikate.
+
+### Automatische Sicherung vor jedem Update
+
+`emily-up` sichert das ganze Volume `data` nach `/var/backups/emily`. Es behält die letzten 20 Stände. Der Dateiname nennt Datum, Uhrzeit und die Version (Commit), die bis dahin lief: `emily-daten-2026-12-12-084823-8a2cd89.tar.gz`.
+
+* Anders als die Sicherung aus dem Elternbereich enthält sie auch den API-Schlüssel und die PIN (als Hash). Nur `root` kann sie lesen. Gib sie nicht weiter.
+* Sie liegt auf demselben Gerät. Gegen einen Plattenschaden hilft nur die Sicherung aus dem Elternbereich, auf einem anderen Gerät abgelegt.
+* Löschst du ein Kind im Elternbereich, stehen seine Daten noch in den alten Sicherungen. Sollen sie ganz weg, lösche auch diese Dateien.
+
+**Zurückspielen** ersetzt alle Daten durch den Stand der Datei, auch die PIN:
+
+```sh
+cd /opt/emily
+sudo ls /var/backups/emily
+sudo docker compose stop app
+sudo cat /var/backups/emily/DATEI.tar.gz | sudo docker compose run --rm --no-deps -T --entrypoint sh app -c 'find /data -mindepth 1 -delete && tar -xzf - -C /data'
+```
+
+Dann entweder mit der jetzigen Version weiter:
+
+```sh
+sudo docker compose start app
+```
+
+Oder zurück zur vorigen Version, mit der Commit-Nummer aus dem Dateinamen:
+
+```sh
+sudo git switch --detach 8a2cd89
+sudo docker compose up -d --build
+```
+
+Solange EMILY so auf einer alten Version steht, aktualisiert `emily-up` nicht. Mit `sudo git switch main` geht es wieder.
 
 ### Sichern
 
-Die Sicherung aus dem Elternbereich ist zugleich das Backup:
+Die Sicherung aus dem Elternbereich ist das Backup für ein anderes Gerät:
 
 * Herunterladen nach größeren Änderungen (Charakter, Schulstoff) und sonst etwa einmal im Monat.
 * Es gibt sie für die ganze Familie und für ein einzelnes Kind (Elternbereich › Einstellungen).

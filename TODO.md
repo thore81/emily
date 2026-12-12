@@ -117,6 +117,15 @@ Stufe 1 ist fertig (`windows/`: installieren, starten, beenden, Windows-Paket im
 - Echtes Installationsprogramm mit mitgeliefertem Python und Deinstallation. Ohne Code-Signatur warnt Windows vor einem unbekannten Herausgeber.
 - Hinweis im Elternbereich, wenn eine neue Version auf GitHub bereitsteht.
 
+## Linux-Server: weitere Befehle
+
+Fertig: `install.sh` und `emily-up` (holen, bauen, Daten sichern, starten, auf Bereitschaft warten). Noch offen:
+
+- Ein Befehl zum Zurückkehren auf die vorige Version samt Daten (bisher von Hand, siehe README).
+- Stammzertifikat mit einem Befehl lesbar exportieren.
+- Alte EMILY-Images nach dem Update aufräumen (nur eigene, nie ein allgemeines `docker system prune`).
+- Deinstallieren: Container und Befehl entfernen, Daten nur auf ausdrückliche Nachfrage.
+
 ## Automatischer Update-Button
 
 Eltern sollen EMILY mit einem Klick aktualisieren können.

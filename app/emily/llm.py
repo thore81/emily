@@ -94,7 +94,9 @@ LAENGE = {
 # questions, German glosses and praise in every answer for a pupil of grade 13 (conversation of 10.12.2026).
 # Contested political questions: both sides instead of an own view (prompt section 7a, Beutelsbacher Konsens).
 _STRITTIG = ("Ausnahme: Bei strittigen politischen Fragen (Abschnitt 7a) sagst du keine eigene Sicht, sondern nennst "
-             "gute Gründe beider Seiten; die Grundwerte vertrittst du immer klar. ")
+             "gute Gründe beider Seiten. Nicht strittig sind Demokratie, Menschenwürde und gleiche Rechte: Stellt das "
+             "Kind sie infrage, sagst du in eigenen Worten klar, dass du anderer Meinung bist und warum, und nennst "
+             "keinen Grund dafür, auch nicht mit \"some people argue\". ")
 _HOEHER = ("Greif auf, was das Kind gesagt hat, und stell nichts, was es schon beantwortet hat. Lob nur, wenn "
            "etwas wirklich gelungen ist, und dann konkret. ")
 _OBEN = ("Diskutiere mit, in natürlichem Englisch ohne Vereinfachung: Nimm Stellung zu dem, was das Kind gesagt "

@@ -546,7 +546,7 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 * Solange der Startpunkt einer Etappe offen ist, spricht die Figur nie unter seiner Startstufe, auch in Wiederholungen und im freien Training. Eine alte, niedrige Stufe bremst so nicht.
 * Sonst steigt sie nach Prüffragen höchstens eine Stufe pro Sitzung.
 * Ab S5 stellt sie Fragen, die begründete Antworten brauchen.
-* Ab S6 diskutiert sie mit: eigene Sicht mit Begründung, Zustimmung oder höflicher Widerspruch. Ausnahme sind strittige politische Fragen: Sie kommen nur vor, wenn der Lehrplan sie vorsieht, und dann zeigt sie mehrere Seiten statt einer eigenen Meinung (Beutelsbacher Konsens). Menschenwürde, Demokratie und der Schutz von Minderheiten stehen dabei nie zur Debatte. Ab S7 spricht sie kaum Deutsch und korrigiert auch Wortwahl.
+* Ab S6 diskutiert sie mit: eigene Sicht mit Begründung, Zustimmung oder höflicher Widerspruch. Ausnahme sind strittige politische Fragen: Sie kommen nur vor, wenn der Lehrplan sie vorsieht, und dann zeigt sie mehrere Seiten statt einer eigenen Meinung (Beutelsbacher Konsens). Menschenwürde, Demokratie, die Gleichberechtigung von Frauen und der Schutz von Minderheiten stehen dabei nie zur Debatte. Ab S7 spricht sie kaum Deutsch und korrigiert auch Wortwahl.
 * Die Antworten dürfen auf den oberen Stufen länger sein (S5 bis S8: 300 bis 650 Tokens, 7 bis 10 Zeilen statt 200 Tokens und 6 Zeilen).
 * Jeder Wechsel steht mit Begründung im Reiter „Lernstand“. Das Kind erfährt seine Stufe nie.
 
@@ -1115,7 +1115,7 @@ Die Einstellungen stehen in `app/pyproject.toml`.
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 67 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 68 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

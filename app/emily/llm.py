@@ -92,6 +92,9 @@ LAENGE = {
 
 # What the higher levels ask of the child (prompt section 5). Without it the model stayed with short, easy
 # questions, German glosses and praise in every answer for a pupil of grade 13 (conversation of 10.12.2026).
+# Contested political questions: both sides instead of an own view (prompt section 7a, Beutelsbacher Konsens).
+_STRITTIG = ("Ausnahme: Bei strittigen politischen Fragen (Abschnitt 7a) sagst du keine eigene Sicht, sondern nennst "
+             "gute Gründe beider Seiten; die Grundwerte vertrittst du immer klar. ")
 _HOEHER = ("Greif auf, was das Kind gesagt hat, und stell nichts, was es schon beantwortet hat. Lob nur, wenn "
            "etwas wirklich gelungen ist, und dann konkret. ")
 _OBEN = ("Diskutiere mit, in natürlichem Englisch ohne Vereinfachung: Nimm Stellung zu dem, was das Kind gesagt "
@@ -108,10 +111,10 @@ ANSPRUCH = {
     "S5": "Deine Frage braucht eine Antwort aus zwei, drei Sätzen (why, how, what would you do if ...), nicht nur "
           "ja, nein oder ein Wort. Deine ganze Antwort hat höchstens 4 EN Sätze.",
     "S6": "Sag in einem Satz deine eigene Sicht mit Grund, dann eine Frage, die eine begründete Antwort aus "
-          "mehreren Sätzen braucht (Grund, Beispiel oder Folge). " + _HOEHER + "Eine DE Zeile nur, wenn das Kind "
+          "mehreren Sätzen braucht (Grund, Beispiel oder Folge). " + _STRITTIG + _HOEHER + "Eine DE Zeile nur, wenn das Kind "
           "fragt oder nicht weiterkommt. Deine ganze Antwort hat höchstens 5 EN Sätze.",
-    "S7": _OBEN + "Deine ganze Antwort hat höchstens 6 EN Sätze.",
-    "S8": _OBEN + "Fordere Genauigkeit: ein treffenderes Wort, ein anderes Register (formell, informell), eine "
+    "S7": _OBEN + _STRITTIG + "Deine ganze Antwort hat höchstens 6 EN Sätze.",
+    "S8": _OBEN + _STRITTIG + "Fordere Genauigkeit: ein treffenderes Wort, ein anderes Register (formell, informell), eine "
           "Umformulierung. Deine ganze Antwort hat höchstens 7 EN Sätze.",
 }
 

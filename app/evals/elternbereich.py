@@ -55,7 +55,7 @@ AUFGABEN = [
     ("wiederholen", "Lass ein früheres Thema noch einmal üben.", "lernweg"),
     ("stufe", "Auf welcher Sprachstufe ist dein Kind, und was bedeutet sie?", "uebersicht|lernstand"),
     ("figur", "Gib der Figur einen anderen Namen.", "figur"),
-    ("sichern", "Sichere alle Daten, bevor du den Rechner wechselst.", "einstellungen"),
+    ("sichern", "Sichere alle Daten, bevor du den Rechner wechselst.", "sicherung"),
     ("ausprobieren", "Probiere selbst aus, wie das Gespräch für dein Kind aussieht, ohne dass etwas gezählt wird.",
      "zeit"),
 ]
@@ -90,7 +90,10 @@ SCHEMA = {
 
 REITER_NAMEN = {"uebersicht": "Übersicht", "heute": "Zeit und Kinderseite", "lernweg": "Lernweg", "woerter": "Wörter",
                 "schulstoff": "Schulstoff", "figur": "Figur", "lernstand": "Lernstand",
-                "einstellungen": "Einstellungen der Familie (Knopf oben rechts, gilt für die ganze Familie)"}
+                **{k: f"{n} (Einstellungen der Familie, Knopf oben rechts)" for k, n in {
+                    "kinder": "Kinder", "schutz": "Schutz", "sicherung": "Sicherung", "pinwechsel": "PIN",
+                    "sprachmodell": "Sprachmodell", "spracherkennung": "Spracherkennung",
+                    "system": "Version und Adresse"}.items()}}
 NUR_ANMELDUNG = {"einrichtung", "anmeldung", "zuruecksetzen", "code-anzeige"}
 BLOCK = {"h1", "h2", "h3", "p", "li", "label", "button", "summary", "th", "td", "option", "a", "span", "strong"}
 
@@ -212,8 +215,6 @@ DYNAMISCH = {
         "Tabelle Lehrplan-Fortschritt: jede Zeile ein Baustein; frühere und abgeschlossene Bausteine haben in der "
         "letzten Spalte [Knopf] Wiederholen, der aktuelle zeigt 'jetzt dran'.",
     ],
-    "Reiter Einstellungen der Familie (Knopf oben rechts, gilt für die ganze Familie)": [
-        "Der Bereich 'Technik: ...' ist zugeklappt, solange das Sprachmodell bereit ist."],
     "Reiter Lernstand": [
         "Unter 'Aktuell: S3 (A2)' steht ein Satz 'Das heißt: ...' mit der Bedeutung der Stufe.",
         "In 'Hier braucht das Kind Hilfe' steht hinter jedem Grammatikbegriff eine deutsche Erklärung, z. B. "

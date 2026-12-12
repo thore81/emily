@@ -153,14 +153,20 @@ $("abmelden").addEventListener("click", async () => {
 // Two views: the Dashboard (child selection, the tabs of one child, the Lernweg on the side) and the
 // Einstellungen of the whole family (nothing of a single child is shown there).
 const laden = { uebersicht: ladeUebersicht, heute: ladeHeute, lernweg: ladeLernweg, woerter: ladeWoerter,
-  schulstoff: ladeSchulstoff, figur: ladeCharakter, lernstand: ladeLernstand, einstellungen: ladeEinstellungen };
+  schulstoff: ladeSchulstoff, figur: ladeCharakter, lernstand: ladeLernstand };
+const FAMILIE = ["kinder", "schutz", "sicherung", "pinwechsel", "sprachmodell", "spracherkennung", "system"];
+FAMILIE.forEach((r) => { laden[r] = ladeEinstellungen; });
 let aktiverReiter = "uebersicht";
 let dashboardReiter = "uebersicht";  // the tab the Dashboard button returns to
+let familieReiter = "kinder";        // the same for the Einstellungen
+let modellBereit = true;
 
 async function zeigeReiter(ziel) {
+  const einstellungen = FAMILIE.includes(ziel);
+  // One load fills all tabs of the Einstellungen: moving between them keeps what is typed but not saved yet.
+  const geladen = einstellungen && ziel !== aktiverReiter && FAMILIE.includes(aktiverReiter);
   aktiverReiter = ziel;
-  const einstellungen = ziel === "einstellungen";
-  if (!einstellungen) dashboardReiter = ziel;
+  if (einstellungen) familieReiter = ziel; else dashboardReiter = ziel;
   $("bereich").classList.toggle("modus-einstellungen", einstellungen);
   for (const [knopf, an] of [["dashboard-knopf", !einstellungen], ["einstellungen-knopf", einstellungen]]) {
     $(knopf).classList.toggle("aktiv", an);
@@ -168,11 +174,12 @@ async function zeigeReiter(ziel) {
   }
   document.querySelectorAll("[data-reiter]").forEach((k) => k.classList.toggle("aktiv", k.dataset.reiter === ziel));
   const reiterKnopf = document.querySelector(`[data-reiter="${ziel}"]`);
-  if (reiterKnopf) $("reiter-menue-text").textContent = reiterKnopf.textContent;
+  reiterKnopf.closest(".reiter").querySelector(".menue-text").textContent = reiterKnopf.textContent;
   menueZu();
   document.querySelectorAll(".reiter-inhalt").forEach((s) => { s.hidden = s.id !== ziel; });
   meldung.textContent = "";
-  await laden[ziel]();
+  zeigeModellHinweis();
+  if (!geladen) await laden[ziel]();
   if (!einstellungen && ziel !== "lernweg") await ladeLehrplan();  // the Lernweg on the side shows the chosen child
 }
 
@@ -182,17 +189,26 @@ document.querySelectorAll("[data-reiter]").forEach((knopf) => {
 $("dashboard-knopf").addEventListener("click", () => zeigeReiter(dashboardReiter));
 
 // Narrow screens: the tabs fold into a menu behind the ☰ button, which names the open tab.
-function menueZu() {
-  $("reiter").classList.remove("offen");
-  $("reiter-menue").setAttribute("aria-expanded", "false");
+function menueZu(ausser = null) {
+  document.querySelectorAll(".reiter").forEach((leiste) => {
+    if (leiste === ausser) return;
+    leiste.classList.remove("offen");
+    leiste.querySelector(".menue-knopf").setAttribute("aria-expanded", "false");
+  });
 }
-$("reiter-menue").addEventListener("click", () => {
-  const offen = $("reiter").classList.toggle("offen");
-  $("reiter-menue").setAttribute("aria-expanded", String(offen));
-});
+document.querySelectorAll(".menue-knopf").forEach((knopf) => knopf.addEventListener("click", () => {
+  const offen = knopf.closest(".reiter").classList.toggle("offen");
+  knopf.setAttribute("aria-expanded", String(offen));
+}));
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") menueZu(); });
-document.addEventListener("click", (ev) => { if (!$("reiter").contains(ev.target)) menueZu(); });
-$("einstellungen-knopf").addEventListener("click", () => zeigeReiter("einstellungen"));
+document.addEventListener("click", (ev) => menueZu(ev.target.closest(".reiter")));
+$("einstellungen-knopf").addEventListener("click", () => zeigeReiter(familieReiter));
+
+// Without a working model the figure cannot answer: say so on every tab of the Einstellungen.
+function zeigeModellHinweis() {
+  $("modell-fehlt").hidden = modellBereit || !FAMILIE.includes(aktiverReiter) || aktiverReiter === "sprachmodell";
+}
+$("modell-fehlt-knopf").addEventListener("click", () => zeigeReiter("sprachmodell"));
 
 // ---------- Kinder ----------
 
@@ -645,7 +661,7 @@ function zeigeAnbieter() {
   $("ollama-wahl").hidden = a !== "ollama";
   $("claude-schluessel").hidden = a !== "claude";
   $("openai-schluessel").hidden = a !== "openai";
-  $("schluessel-info").hidden = a === "ollama";
+  $("schluessel-karte").hidden = a === "ollama";
   $("fremd-hinweis").hidden = a === "claude";
   if (a !== "claude" && modellWahl[a]) {
     fuelleModelle(a);
@@ -716,7 +732,8 @@ function zeigeSchluessel(d) {
     : "Es ist noch kein Claude-Schlüssel hinterlegt.";
   $("key-status").classList.toggle("warnung", !d.quelle && d.anbieter === "claude");
   $("key-loeschen").hidden = d.quelle !== "elternbereich";
-  if (!d.bereit) $("technik").open = true;  // without a working model the technical part is what matters
+  modellBereit = Boolean(d.bereit);
+  zeigeModellHinweis();
   const o = d.openai || {};
   $("okey-status").textContent = o.quelle
     ? `Schlüssel …${o.ende}, ${quellen[o.quelle]}.`

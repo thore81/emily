@@ -244,7 +244,7 @@ Steht in `.env` noch eine Zeile `EMILY_ELTERN_PIN_HASH=scrypt:…` (ältere Inst
 
 Früher wurde die PIN per Kommandozeile erzeugt und als `EMILY_ELTERN_PIN_HASH` in `.env` eingetragen (`docker compose run --rm --no-deps app python -m emily.pin`). Das funktioniert weiter. Eine im Browser angelegte oder geänderte PIN hat aber Vorrang.
 
-Für so eine PIN gibt es noch keinen Wiederherstellungscode. Ändere sie einmal unter **Einstellungen › PIN ändern** (sie darf gleich bleiben), dann bekommst du einen Code. Danach kannst du die Zeile in `.env` leeren.
+Für so eine PIN gibt es noch keinen Wiederherstellungscode. Ändere sie einmal unter **Einstellungen › PIN** (sie darf gleich bleiben), dann bekommst du einen Code. Danach kannst du die Zeile in `.env` leeren.
 </details>
 
 Über HTTP erlauben Browser das Mikrofon nur auf `localhost`. Deshalb liefert Caddy Emily über HTTP nur an `localhost` aus und leitet alle anderen Adressen auf HTTPS um.
@@ -263,7 +263,7 @@ Standard sind 443 (HTTPS) und 80 (HTTP), dann braucht die Adresse keine Portnumm
   HTTP_PORT=8081
   ```
 
-  Dann heißt die Adresse `https://<IP>:8443/emily/`. Der Elternbereich zeigt unter **Einstellungen › Adresse für andere Geräte** die richtige Adresse an.
+  Dann heißt die Adresse `https://<IP>:8443/emily/`. Der Elternbereich zeigt unter **Einstellungen › Version und Adresse** die richtige Adresse an.
 
 Nach einer Änderung: `docker compose up -d`.
 
@@ -428,7 +428,7 @@ Oben rechts stehen drei Knöpfe: **Dashboard**, **⚙ Einstellungen der Familie*
 
 * **Dashboard:** die Auswahl des Kindes, sieben Reiter für dieses Kind und daneben sein Lernweg. Die Reiter sind in zwei Gruppen geteilt: **Ansehen** (Übersicht, Lernstand) und **Einstellen** (Zeit und Kinderseite, Lernweg, Wörter, Schulstoff, Figur).
 * Im Elternbereich heißt ein Baustein des Lehrplans **Station**, wie auf der Reisekarte des Kindes. Alle Stationen einer Klasse bilden eine **Etappe**.
-* **Einstellungen:** alles, was für die ganze Familie gilt. Kind-Auswahl, Reiter und Lernweg sind dort ausgeblendet. **Dashboard** führt zurück zum zuletzt offenen Reiter.
+* **Einstellungen:** alles, was für die ganze Familie gilt. Die Seite ist aufgebaut wie das Dashboard, mit eigenen Reitern in zwei Gruppen: **Familie** (Kinder, Schutz, Sicherung, PIN) und **Technik** (Sprachmodell, Spracherkennung, Version und Adresse). Kind-Auswahl, Reiter des Kindes und Lernweg sind dort ausgeblendet. **Dashboard** führt zurück zum zuletzt offenen Reiter.
 
 
 
@@ -503,7 +503,7 @@ Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
 * Übungen: richtig / teilweise / falsch;
 * gesprochen / getippt: wie oft das Kind über das Mikrofon geantwortet hat.
 
-Den Lernstand kannst du als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Einstellungen › Sichern und wiederherstellen**.
+Den Lernstand kannst du als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Einstellungen › Sicherung**.
 
 Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 
@@ -629,7 +629,7 @@ Was die Figur über das Kind weiß, steht im Reiter **Lernstand**.
 
 ### Einstellungen
 
-Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboard** und **Abmelden**. Auf schmalen Bildschirmen (Handy, kleines Tablet) zeigen die drei Knöpfe nur Symbole: Haus für Dashboard, Zahnrad für Einstellungen, Kreuz für Abmelden. Die Reiter des Kindes liegen dann hinter dem Menüknopf ☰, der den offenen Reiter nennt. Alles hier gilt für die ganze Familie. Oben stehen Kinder, Schutz, Sichern und PIN. Sprachmodell mit API-Schlüssel, Spracherkennung, Adresse und Version liegen zugeklappt unter **Technik**; fehlt ein funktionierender Schlüssel, ist der Bereich von selbst offen.
+Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboard** und **Abmelden**. Auf schmalen Bildschirmen (Handy, kleines Tablet) zeigen die drei Knöpfe nur Symbole: Haus für Dashboard, Zahnrad für Einstellungen, Kreuz für Abmelden. Die Reiter liegen dann im Dashboard und in den Einstellungen hinter dem Menüknopf ☰, der den offenen Reiter nennt. Alles hier gilt für die ganze Familie. Die Version steht unter **Version und Adresse**. Fehlt ein funktionierender API-Schlüssel, weist jeder Reiter der Einstellungen darauf hin und führt mit einem Knopf zum Sprachmodell.
 
 **Schutz: Ortsliste und Sperrliste** (für alle Kinder):
 
@@ -892,7 +892,7 @@ Für eine Neuinstallation auf einem Linux-Server oder NAS ohne bisherige Daten g
 
 ### 1. Sicherung herunterladen
 
-Auf dem Windows-Rechner im Elternbereich: **Einstellungen › Sichern und wiederherstellen › Sicherung der Familie herunterladen**. Du bekommst eine Datei `emily-sicherung-JJJJ-MM-TT.json`.
+Auf dem Windows-Rechner im Elternbereich: **Einstellungen › Sicherung › Sicherung der Familie herunterladen**. Du bekommst eine Datei `emily-sicherung-JJJJ-MM-TT.json`.
 
 Danach EMILY auf dem Windows-Rechner beenden, damit nicht zwei Emilys mit getrenntem Lernstand laufen:
 
@@ -958,7 +958,7 @@ Das alte Stammzertifikat vom Windows-Rechner kannst du auf den Geräten danach l
 1. Auf einem Gerät `https://<IP-des-NAS>/emily/eltern` öffnen (oder `https://emily.lan/emily/eltern`).
 2. Eine Eltern-PIN anlegen und den neuen Wiederherstellungscode aufbewahren. Der alte Code gilt hier nicht.
 3. **Einstellungen › Sprachmodell**: Schlüssel eintragen.
-4. **Einstellungen › Sichern und wiederherstellen**: unter „Ganze Familie“ die Datei auswählen und **Einspielen** klicken.
+4. **Einstellungen › Sicherung**: unter „Ganze Familie“ die Datei auswählen und **Einspielen** klicken.
 
 Danach sind Einstellungen, Charakter, Schulstoff, Lernstand und Nutzungszahlen wie vorher. Lösche die Sicherungsdatei, wenn du sie nicht mehr brauchst, oder bewahre sie sicher auf.
 

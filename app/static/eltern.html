@@ -86,8 +86,8 @@
         <select id="kind-wahl"></select>
         <span class="leise-text breit-nur">Alle Reiter zeigen dieses Kind.</span>
       </div>
-      <nav id="reiter" class="reiter" aria-label="Reiter des Kindes">
-        <button id="reiter-menue" type="button" class="menue-knopf" aria-expanded="false" aria-controls="reiter"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="reiter-menue-text">Übersicht</span></button>
+      <nav id="reiter" class="reiter reiter-kind" aria-label="Reiter des Kindes">
+        <button type="button" class="menue-knopf" aria-expanded="false" aria-controls="reiter"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="menue-text">Übersicht</span></button>
         <span class="reiter-gruppe">Ansehen</span>
         <button type="button" data-reiter="uebersicht" class="aktiv">Übersicht</button>
         <button type="button" data-reiter="lernstand">Lernstand</button>
@@ -98,6 +98,21 @@
         <button type="button" data-reiter="schulstoff">Schulstoff</button>
         <button type="button" data-reiter="figur">Figur</button>
       </nav>
+      <nav id="reiter-familie" class="reiter reiter-familie" aria-label="Einstellungen der Familie">
+        <button type="button" class="menue-knopf" aria-expanded="false" aria-controls="reiter-familie"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="menue-text">Kinder</span></button>
+        <span class="reiter-gruppe">Familie</span>
+        <button type="button" data-reiter="kinder">Kinder</button>
+        <button type="button" data-reiter="schutz">Schutz</button>
+        <button type="button" data-reiter="sicherung">Sicherung</button>
+        <button type="button" data-reiter="pinwechsel">PIN</button>
+        <span class="reiter-gruppe reiter-gruppe-neu">Technik</span>
+        <button type="button" data-reiter="sprachmodell">Sprachmodell</button>
+        <button type="button" data-reiter="spracherkennung">Spracherkennung</button>
+        <button type="button" data-reiter="system">Version und Adresse</button>
+      </nav>
+      <p class="leise-text familie-text">Gilt für die ganze Familie. Was nur ein Kind betrifft, steht im Dashboard.</p>
+      <p id="modell-fehlt" class="warnung" hidden>Das Sprachmodell ist noch nicht bereit, die Figur kann nicht antworten.
+        <button id="modell-fehlt-knopf" type="button" class="leise">Zum Sprachmodell</button></p>
       <p id="meldung" class="meldung" role="status"></p>
       <div class="bereich-raster">
       <div class="bereich-inhalt">
@@ -275,8 +290,8 @@
         <div class="karte">
           <h2>Was die Figur weiß</h2>
           <p class="leise-text">Rohdaten des Lernstands (JSON, Schema-geprüft). Das ist, was die Figur über das Kind weiß.
-            Alles sichern (alle Kinder, Figuren, Einstellungen): unter „Einstellungen der Familie“, „Sichern und
-            wiederherstellen“.</p>
+            Alles sichern (alle Kinder, Figuren, Einstellungen): unter „Einstellungen der Familie“,
+            Reiter „Sicherung“.</p>
           <details class="roh">
           <summary>Rohdaten ansehen, sichern oder ersetzen</summary>
           <pre id="lernstand-json" class="json"></pre>
@@ -517,9 +532,8 @@
         </div>
       </section>
 
-      <!-- Einstellungen (the whole family; opened with the button in the header) -->
-      <section id="einstellungen" class="reiter-inhalt" hidden>
-        <p class="leise-text">Diese Einstellungen gelten für die ganze Familie. Was nur ein Kind betrifft, steht im Dashboard.</p>
+      <!-- Einstellungen (the whole family; opened with the button in the header): one section per tab -->
+      <section id="kinder" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Kinder</h2>
           <p class="leise-text">Jedes Kind hat seine eigene Figur, seinen Lernstand, Lernweg, Wörter, Schulstoff, Zeitlimit
@@ -534,6 +548,8 @@
           <p class="leise-text">Der Name erscheint nur auf der Kinderseite zur Auswahl und geht nie an das Sprachmodell.</p>
           <p id="kinder-fehler" class="fehler" role="alert"></p>
         </div>
+      </section>
+      <section id="schutz" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Schutz: Ortsliste und Sperrliste</h2>
           <p class="leise-text">Gilt für alle Kinder.</p>
@@ -543,13 +559,17 @@
           <textarea id="sperre" rows="6"></textarea>
           <button id="schutz-speichern" type="button">Speichern</button>
         </div>
+      </section>
+      <section id="sicherung" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Sichern und wiederherstellen</h2>
           <p class="leise-text">Eine JSON-Datei mit allem, was du eingegeben hast: Einstellungen, und für jedes Kind Figur,
             Lernstand, Lernweg, Wörter, Schulstoff und Nutzungszahlen. Die PIN, der Wiederherstellungscode und der
             API-Schlüssel sind nicht dabei. Die Datei enthält den Lernstand deiner Kinder: Bewahre sie so auf, dass
             sie sie nicht finden.</p>
-          <h3>Ganze Familie</h3>
+        </div>
+        <div class="karte">
+          <h2>Ganze Familie</h2>
           <div class="zeile">
             <a class="knopf" href="api/eltern/sicherung" download>Sicherung der Familie herunterladen</a>
           </div>
@@ -561,7 +581,9 @@
             <button id="sicherung-einspielen" type="button" class="gefahr" disabled>Einspielen</button>
           </div>
           <p id="sicherung-fehler" class="fehler" role="alert"></p>
-          <h3>Ein Kind</h3>
+        </div>
+        <div class="karte">
+          <h2>Ein Kind</h2>
           <div class="zeile">
             <label for="sk-kind">Kind</label>
             <select id="sk-kind"></select>
@@ -579,6 +601,8 @@
           </div>
           <p id="sk-fehler" class="fehler" role="alert"></p>
         </div>
+      </section>
+      <section id="pinwechsel" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>PIN ändern</h2>
           <p id="pin-hinweis" class="leise-text">Danach musst du dich auf allen Geräten neu anmelden.</p>
@@ -594,9 +618,8 @@
           </form>
           <p id="pin-fehler" class="fehler" role="alert"></p>
         </div>
-        <details id="technik" class="technik">
-          <summary>Technik: Sprachmodell und API-Schlüssel, Spracherkennung, Adresse, Version</summary>
-          <p class="leise-text">Einmal beim Einrichten nötig, danach selten. Fehlt der API-Schlüssel, ist dieser Bereich offen.</p>
+      </section>
+      <section id="sprachmodell" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Sprachmodell</h2>
           <p id="anbieter-status" class="leise-text"></p>
@@ -686,9 +709,10 @@
           <p class="leise-text">Der Wechsel wirkt ab der nächsten Antwort, ohne Neustart. Er gilt auch für den Lernstand
             am Sitzungsende, die Arbeitsblätter und das Einlesen von Schulstoff.</p>
           <button id="einstellungen-speichern" type="button">Speichern</button>
-
+        </div>
+        <div id="schluessel-karte" class="karte">
           <div id="claude-schluessel" class="schluessel">
-            <h3>API-Schlüssel für Claude</h3>
+            <h2>API-Schlüssel für Claude</h2>
             <p id="key-status" class="leise-text">–</p>
             <form id="key-form" class="formular" autocomplete="off">
               <label for="key-neu">Neuer Schlüssel (aus der Claude Console, beginnt mit „sk-ant-“)</label>
@@ -701,7 +725,7 @@
             <p id="key-fehler" class="fehler" role="alert"></p>
           </div>
           <div id="openai-schluessel" class="schluessel" hidden>
-            <h3>API-Schlüssel für OpenAI</h3>
+            <h2>API-Schlüssel für OpenAI</h2>
             <p id="okey-status" class="leise-text">–</p>
             <form id="okey-form" class="formular" autocomplete="off">
               <label for="okey-neu">Neuer Schlüssel (von platform.openai.com, beginnt mit „sk-“)</label>
@@ -717,6 +741,8 @@
             geprüft, liegt danach nur im Volume <code>data</code> und wird nie wieder angezeigt. Er ist nicht in der
             Sicherung.</p>
         </div>
+      </section>
+      <section id="spracherkennung" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Spracherkennung</h2>
           <div class="zeile">
@@ -729,19 +755,20 @@
           <p class="leise-text">Die Spracherkennung läuft immer lokal (faster-whisper), unabhängig vom Sprachmodell.</p>
           <button id="stt-speichern" type="button">Speichern</button>
         </div>
-        <div class="karte">
-          <h2>Adresse für andere Geräte</h2>
-          <ul id="adressen" class="liste-text"></ul>
-          <p class="leise-text">Kommt aus <code>.env</code> (<code>EMILY_HOST_IP</code>, <code>EMILY_HOST_NAMES</code>,
-            <code>HTTPS_PORT</code>). Auf dem Rechner selbst: <code>http://localhost/emily/</code>.</p>
-        </div>
+      </section>
+      <section id="system" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Version</h2>
           <p id="version-text">–</p>
           <p class="leise-text">Der Stand, mit dem diese Installation gebaut wurde. Nach einem Update erst neu bauen
             (<code>docker compose up -d --build</code>), dann steht hier die neue Version.</p>
         </div>
-        </details>
+        <div class="karte">
+          <h2>Adresse für andere Geräte</h2>
+          <ul id="adressen" class="liste-text"></ul>
+          <p class="leise-text">Kommt aus <code>.env</code> (<code>EMILY_HOST_IP</code>, <code>EMILY_HOST_NAMES</code>,
+            <code>HTTPS_PORT</code>). Auf dem Rechner selbst: <code>http://localhost/emily/</code>.</p>
+        </div>
       </section>
       </div>
 

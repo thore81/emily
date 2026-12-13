@@ -119,7 +119,7 @@ Eltern sollen EMILY mit einem Klick aktualisieren können.
 
 ## Befund der Lernsimulation vom 13.12.2026 (2 x 12 Sitzungen, 5. Klasse)
 
-- Stau bei den Wiederholungen ist im Code behoben (begonnene Wörter im Wechsel mit schwachen, Abfrage nimmt Fälliges zuerst, Empfehlung zur Abfrage ab mehr als 30 wartenden Wörtern, Vokabelzeit zählt nicht). Offen: Lernsimulation mit 2 x 12 Sitzungen wiederholen (`SIM_SEED` 7 und 21); der Lauf brach am 13.12.2026 nach 2 bis 3 Sitzungen ab, weil das API-Ausgabenlimit erreicht war.
+- Stau bei den Wiederholungen ist im Code behoben (dosierter Nachschub, erfragte Wörter immer, begonnene Wörter im Wechsel mit schwachen, Abfrage nimmt Fälliges zuerst, Empfehlung zur Abfrage ab mehr als 30 wartenden Wörtern, Vokabelzeit zählt nicht). Offen: Lernsimulation mit 2 x 12 Sitzungen wiederholen (`SIM_SEED` 7 und 21); der Lauf brach am 13.12.2026 nach 2 bis 3 Sitzungen ab, weil das API-Ausgabenlimit erreicht war.
 - Emily fragt nach „spell“ manchmal „Can you spell your name?“. Besser einen erfundenen Namen buchstabieren lassen.
 - Nach dem Abschied antwortet Emily weiter, und dieselbe Frage kommt in einer Sitzung bis zu sechsmal.
 - `lernsimulation.py`: Der Kind-Agent tippt nur, „gesprochen“ bleibt immer 0.

@@ -209,10 +209,9 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
 # What the map says. Neutral on purpose: no name of the figure, no "I missed you" (prompt section 7.1).
 KARTE_SAETZE = {
     "begruessung": [("en", "Hello! Where do you want to go today?"),
-                    ("de", "Sag zum Beispiel: weiter, Station zwei oder freies Training.")],
+                    ("de", "Sag zum Beispiel: weiter, Station zwei, Vokabeln oder freies Training.")],
     "vokabeln": [("en", "Hello! Let's practise some words first."),
-                 ("de", "In deinem Vokabelbuch warten viele Wörter auf dich. Mach am besten zuerst eine "
-                        "Vokabel-Abfrage. Sie zählt nicht zu deiner Zeit.")],
+                 ("de", "Viele Wörter warten auf dich.")],
     "vokabeln_los": [("en", "Great, let's practise some words!")],
     "los": [("en", "Okay, let's go!")],
     "angekommen": [("en", "Well done! A new part of your journey starts here."),
@@ -221,7 +220,7 @@ KARTE_SAETZE = {
     "kommt_noch": [("en", "That stop comes later."),
                    ("de", "Diese Station kommt noch. Sag weiter oder eine Station, die du schon kennst.")],
     "nicht_verstanden": [("en", "Sorry, I didn't get that."),
-                         ("de", "Sag: weiter, eine Nummer oder freies Training.")],
+                         ("de", "Sag: weiter, eine Nummer, Vokabeln oder freies Training.")],
 }
 
 _ZAHLEN = {
@@ -234,8 +233,10 @@ _ZAHLEN = {
     "sechzehn": 16, "erste": 1, "ersten": 1, "zweite": 2, "zweiten": 2, "dritte": 3, "dritten": 3, "vierte": 4,
     "vierten": 4, "fünfte": 5, "fünften": 5,
 }
-_WEITER = {"weiter", "next", "continue", "los", "weitermachen", "go", "on", "aktuell", "today", "heute"}
-_VOKABELN = {"vokabeln", "vokabel", "abfrage", "wörter", "words", "vocabulary"}
+# "beiter", "leiter": how the recognition sometimes hears "weiter"
+_WEITER = {"weiter", "beiter", "leiter", "next", "continue", "los", "weitermachen", "go", "on", "aktuell", "today",
+           "heute"}
+_VOKABELN = re.compile(r"vo[kc]ab|abfrage|^(?:wörter|worte|words?)$")
 _FREI = {"frei", "freies", "free", "freie"}
 # Words that say nothing about a station title
 _LEER = {"the", "a", "an", "and", "my", "i", "want", "to", "please", "station", "stop", "number", "nummer", "die",
@@ -248,6 +249,13 @@ def _woerter_aus(text: str) -> list[str]:
     return re.findall(r"[a-zäöüß0-9']+", (text or "").lower())
 
 
+def karte_hinweis(k: dict) -> str:
+    """The possible answers on the map as a hint for the speech recognition: without it "Vokabeln" comes out as
+    "For Carbon" and "Startpunkt" as "Stadtpunkt"."""
+    titel = [s["titel"] for s in k.get("stationen") or []]
+    return ", ".join(["Weiter", "Vokabeln", "Vokabel-Abfrage", "freies Training", "Station", *titel]) + "."
+
+
 def karte_wahl(text: str, k: dict) -> tuple[str, dict | None]:
     """The child's spoken answer on the map -> (sentence key of KARTE_SAETZE, choice for /api/start or None).
 
@@ -258,7 +266,7 @@ def karte_wahl(text: str, k: dict) -> tuple[str, dict | None]:
     stationen = k.get("stationen") or []
     if wset & _FREI:
         return "frei", {"frei": True}
-    if wset & _VOKABELN:
+    if any(_VOKABELN.search(w) for w in woerter):
         return "vokabeln_los", {"abfrage": True}
     # "Station null" is the placement (nr -1); the course blocks are said as 1, 2, ...
     nummern = [int(w) for w in woerter if w.isdigit()] + [_ZAHLEN[w] for w in woerter if w in _ZAHLEN]

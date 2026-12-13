@@ -17,7 +17,6 @@
       <div>
         <h1 id="name">Emily</h1>
         <p id="ki-hinweis" class="ki-hinweis">Emily ist eine KI, kein echter Mensch.</p>
-        <p id="karte-hinweis" class="ki-hinweis" hidden>Wähle, wo du heute weitermachen möchtest.</p>
       </div>
       <div class="kopf-knoepfe">
         <button id="wechseln" class="klein-knopf" type="button" hidden>Wer übt?</button>
@@ -45,6 +44,19 @@
 
       <!-- The map: stage of the grade with its stations. No points, no locks, no countdown. -->
       <section id="karte" class="reisekarte" hidden aria-labelledby="etappe-titel">
+        <!-- The one question of this page; the answers are below (tap) or said while holding the button -->
+        <button id="karte-taste" class="karte-taste" type="button"><strong>Womit möchtest du starten?</strong><small>Antippen oder hier halten und sagen</small></button>
+        <p id="karte-status" class="karte-status" role="status"></p>
+        <div id="karte-sagt" class="karte-sagt" aria-live="polite"></div>
+        <!-- Many words waiting: a notice that is also an answer -->
+        <div id="vokabel-box" class="vokabel-box" hidden>
+          <span class="vokabel-zeichen" aria-hidden="true">!</span>
+          <div class="vokabel-text">
+            <strong lang="en-GB">Let's practise some words first.</strong>
+            <span>Viele Wörter warten auf dich.</span>
+          </div>
+          <button id="karte-abfrage" class="abfrage-knopf" type="button">Vokabeln üben</button>
+        </div>
         <div class="etappe-kopf">
           <p id="etappe-nr" class="etappe-nr"></p>
           <h2 id="etappe-titel"></h2>
@@ -52,12 +64,6 @@
           <p id="etappe-extra" class="etappe-extra" hidden></p>
         </div>
         <p id="angekommen" class="angekommen" hidden></p>
-        <div class="karte-sprechen">
-          <div id="karte-sagt" class="karte-sagt" aria-live="polite"></div>
-          <button id="karte-abfrage" class="abfrage-knopf" type="button" hidden>Vokabel-Abfrage starten</button>
-          <button id="karte-taste" class="karte-taste" type="button">Gedrückt halten und sagen, wohin es geht</button>
-          <p id="karte-status" class="karte-status" role="status"></p>
-        </div>
         <!-- Drawn map of the stage (decoration for sighted children; the list below has the same choices) -->
         <figure id="kartenbild" class="kartenbild" hidden>
           <svg id="kartenbild-svg" aria-hidden="true" focusable="false"></svg>

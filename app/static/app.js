@@ -409,8 +409,8 @@ input.addEventListener("input", aktualisiereZaehler);
 const messung = { start: 0 };
 const karteTaste = document.getElementById("karte-taste");
 const abfrageTaste = document.getElementById("abfrage-taste");
-const TASTEN_TEXT = new Map([[sprechtaste, sprechtaste.textContent], [karteTaste, karteTaste.textContent],
-  [abfrageTaste, abfrageTaste.textContent]]);
+// The label of each button (its nodes), put back after the recording.
+const TASTEN_TEXT = new Map([sprechtaste, karteTaste, abfrageTaste].map((t) => [t, [...t.childNodes]]));
 let aktiveTaste = sprechtaste;
 
 // Status line under the button in use (the map never shows the figure's name).
@@ -499,7 +499,7 @@ async function sendeAufnahme() {
   const dauer = performance.now() - aufnahmeStart;
   recorder = null;
   aktiveTaste.classList.remove("aktiv");
-  aktiveTaste.textContent = TASTEN_TEXT.get(aktiveTaste) || aktiveTaste.dataset.text;
+  aktiveTaste.replaceChildren(...(TASTEN_TEXT.get(aktiveTaste) || [aktiveTaste.dataset.text]));
   gibMikrofonFrei();
   const blob = new Blob(teile, { type: typ });
   teile = [];
@@ -617,8 +617,7 @@ function ansicht(modus) {
   zurKarte.hidden = aufKarte || document.body.classList.contains("demo");
   untertitelKnopf.hidden = modus !== "gespraech";
   document.getElementById("ki-hinweis").hidden = modus !== "gespraech";  // only the conversation is AI
-  document.getElementById("karte-hinweis").hidden = !aufKarte;
-  const titel = aufKarte ? "Deine Reisekarte" : abfrageAnsicht ? "Vokabel-Abfrage" : NAME;
+  const titel = aufKarte ? "Reisekarte" : abfrageAnsicht ? "Vokabel-Abfrage" : NAME;
   document.getElementById("name").textContent = titel;
   document.title = titel;
 }
@@ -654,6 +653,8 @@ function station(s) {
       : s.nach_start ? "Nach dem Startpunkt geht es hier weiter" : "Kommt noch";
   }
   if (s.ort) zusatz.textContent = `${s.ort.name} · ${zusatz.textContent}`;
+  // "comes later" is shown by the dashed, grey look; only screen readers get the words
+  if (zusatz.textContent === "Kommt noch") zusatz.className = "unsichtbar";
   ziel.append(titel, zusatz);
   if (s.waehlbar) {
     ziel.type = "button";
@@ -676,7 +677,7 @@ async function ladeKarte() {
   const e = d.etappe;
   document.getElementById("etappe-nr").textContent = e.reise || e.klasse === 5 ? `Etappe ${e.klasse}` : `Klasse ${e.klasse}`;
   document.getElementById("etappe-titel").textContent = e.titel;
-  document.getElementById("etappe-weg").textContent = e.reise ? `Leiningerland → ${e.ziel}` : (e.klasse === 5 ? "Hier beginnt deine Reise." : "");
+  document.getElementById("etappe-weg").textContent = e.reise ? `Leiningerland → ${e.ziel}` : "";
   const extra = document.getElementById("etappe-extra");
   const extraText = [d.extratour ? "Extratour: Du spielst diese Etappe auf einer höheren Stufe." : "",
     d.vorsprung ? "Du reist der Schule ein Jahr voraus." : ""].filter(Boolean).join(" ");
@@ -695,12 +696,13 @@ async function ladeKarte() {
   if (rb.zuletzt) teile.push(`Zuletzt geübt: ${rb.zuletzt}.`);
   if (rb.woerter) teile.push(`Wörter in deiner Sammlung: ${rb.woerter}.`);
   document.getElementById("rueckblick").textContent = teile.join(" ");
-  document.getElementById("karte-abfrage").hidden = d.satz !== "vokabeln";  // many words waiting
-  zeigeKartenSatz(d.zeilen || []);
+  document.getElementById("vokabel-box").hidden = !d.vokabeln;  // many words waiting
+  // The greeting is only spoken: the button on top asks the same, the box says the same.
+  zeigeKartenSatz(["begruessung", "vokabeln"].includes(d.satz) ? [] : d.zeilen || []);
   const aktuell = liste.querySelector(".station.aktuell");
   // with a drawn map the current stop is on the map; otherwise bring it into view in the list
-  if (d.satz === "vokabeln") document.getElementById("karte-sagt").scrollIntoView({ block: "center" });
-  else if (aktuell && !d.bild) aktuell.scrollIntoView({ block: "center" });
+  karte.scrollTop = 0;
+  if (aktuell && !d.vokabeln && !d.bild) aktuell.scrollIntoView({ block: "nearest" });
   ladeVokabelbuch();
   sprichKarte(d.satz, (d.zeilen || []).length); // may stay silent until the first tap (autoplay rules)
 }
@@ -867,7 +869,7 @@ async function ladeVokabelbuch() {
 
 // ---------- Sprechen auf der Karte ----------
 // Fixed sentences and speech recognition only, no Claude: the child says "weiter", a number, a station or
-// "freies Training". Audio cannot start before the first tap on some devices; the text is always shown.
+// "freies Training". Audio cannot start before the first tap on some devices; the page is clear without it.
 
 function zeigeKartenSatz(zeilen) {
   const box = document.getElementById("karte-sagt");
@@ -1096,7 +1098,7 @@ async function zeigeProfilwahl(st) {
   if (!profilwahl.hidden) return;
   stoppeWiedergabe();
   st = st || await holeStatus();
-  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte", "ki-hinweis", "karte-hinweis"]) {
+  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte", "ki-hinweis"]) {
     document.getElementById(id).hidden = true;
   }
   untertitelKnopf.hidden = true;

@@ -58,7 +58,25 @@ def test_ab_mehr_als_30_wartenden_woertern_wird_die_abfrage_empfohlen(env):
     assert client.get("/api/karte").json()["satz"] == "begruessung"
     w.neu("vokabel", "owl", sofort=True, de="Eule")
     d = client.get("/api/karte").json()
-    assert d["satz"] == "vokabeln" and any("Vokabel-Abfrage" in z["text"] for z in d["zeilen"])
+    assert d["vokabeln"] and d["satz"] == "vokabeln" and any("Viele Wörter" in z["text"] for z in d["zeilen"])
+
+
+def test_nachschub_dosiert_aber_erfragte_woerter_immer(env):
+    """Words the figure brings along come in doses; a word the child asks for always goes in."""
+    _, _, app = env
+    w = app.state.kontext.kinder.standard().wiederholung
+    sitzung = lambda s: [{"wort": f"{s}{i}", "de": f"d{s}{i}", "verstanden": "ja" if i < 4 else "nein"}  # noqa: E731
+                         for i in range(8)]
+    assert w.neue_woerter(sitzung("a")) == 5
+    assert all(w.bekannt("vokabel", f"a{i}") for i in range(4, 8))  # not understood yet: first
+    for i in range(10):
+        w.neu("vokabel", f"b{i}", sofort=True, de=f"d{i}")
+    assert w.neue_woerter(sitzung("c")) == 2
+    for i in range(12):
+        w.neu("vokabel", f"e{i}", sofort=True, de=f"d{i}")
+    assert w.neue_woerter(sitzung("f")) == 0
+    w.buch_aufnehmen("owl", "Eule")
+    assert w.bekannt("vokabel", "owl") and any(x["en"] == "owl" for x in w.buch()["ueben"])
 
 
 def test_exercises_alternate_and_due_items_come_first(env):

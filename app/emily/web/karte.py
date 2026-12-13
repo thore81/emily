@@ -11,7 +11,7 @@ from ..dienste.sprache import stimme
 from ..kontext import Fehler
 from ..privacy import filter_text
 from ..profile import Profil
-from ..reise import KARTE_SAETZE, karte, karte_wahl
+from ..reise import KARTE_SAETZE, karte, karte_hinweis, karte_wahl
 from ..speech import SpeechError
 from .abhaengig import NICHT_BEREIT_TTS, erkenne_kurz, kind, kontext, lies_audio
 
@@ -33,9 +33,9 @@ async def karte_api(request: Request, p: Profil = Depends(kind)):
     buch = p.wiederholung.buch()
     kk = karte(p.lehrplan.get(), k.katalog, len(buch["ueben"]) + len(buch["sicher"]))
     # what the map says when it opens; many words waiting: the figure recommends the Vokabel-Abfrage
-    satz = ("angekommen" if kk["angekommen"] else "vokabeln" if p.wiederholung.vokabeln_empfehlen()
-            else "begruessung")
-    return {**kk, "satz": satz, "zeilen": _zeilen(satz)}
+    vokabeln = p.wiederholung.vokabeln_empfehlen()
+    satz = "angekommen" if kk["angekommen"] else "vokabeln" if vokabeln else "begruessung"
+    return {**kk, "vokabeln": vokabeln, "satz": satz, "zeilen": _zeilen(satz)}
 
 
 @router.post(KARTE_AUDIO_PATH)
@@ -46,8 +46,9 @@ async def karte_sprache(request: Request, p: Profil = Depends(kind)):
     audio, ctype = await lies_audio(request)
     if zeit.zeit_um(k, p):
         raise Fehler(403, zeit.ENDE_TEXT, ende=True)
-    text, ms = await erkenne_kurz(k, audio, ctype)
-    satz, wahl = karte_wahl(text, karte(p.lehrplan.get(), k.katalog))
+    kk = karte(p.lehrplan.get(), k.katalog)
+    text, ms = await erkenne_kurz(k, audio, ctype, kontext_text=karte_hinweis(kk))
+    satz, wahl = karte_wahl(text, kk)
     log.info("karte_sprache stt_ms=%d satz=%s", ms, satz)  # never the words themselves
     return {"gehoert": filter_text(text, k.sperrliste()), "satz": satz, "wahl": wahl, "zeilen": _zeilen(satz)}
 

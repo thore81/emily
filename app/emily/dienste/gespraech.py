@@ -116,9 +116,8 @@ async def abschliessen(k: Kontext, sess: Session) -> None:
     merged = merge_session(p.lernstand.get(), result, k.uhr.heute().isoformat(),
                            round(sess.seconds / 60), cfg.get("sperrliste") or [])
     p.lernstand.save(merged)
-    for w in merged["sitzungen"][-1].get("neue_woerter", []) if merged.get("sitzungen") else []:
-        # New words go into spaced repetition; not understood yet = due again today.
-        p.wiederholung.neu("vokabel", w.get("wort", ""), sofort=w.get("verstanden") != "ja", de=w.get("de", ""))
+    if merged.get("sitzungen"):  # new words go into spaced repetition, in doses
+        p.wiederholung.neue_woerter(merged["sitzungen"][-1].get("neue_woerter", []))
     log.info("lernstand_written sitzungen=%d", len(merged["sitzungen"]))
 
 

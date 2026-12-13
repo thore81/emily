@@ -441,6 +441,10 @@ WIEDERHOL_ABSTAND = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}  # box -> days until due aga
 WIEDERHOL_MAX = 3000  # several years of words; words of the Vokabelbuch are the last to go
 # More waiting words than this: the figure recommends a round of the Vokabel-Abfrage (its time does not count).
 VOKABELN_EMPFEHLEN_AB = 30
+# New words of a conversation that go into the memory on their own: (waiting words from, at most per session).
+# More than the child can repeat would only pile up. Words the child asks for never pass here: they always go
+# into the Vokabelbuch (buch_aufnehmen). A word left out comes again when the figure uses it again.
+NACHSCHUB = ((24, 0), (12, 2), (0, 5))
 SITZT_AB = 4  # a word sits from this box on: right on three different days (one box up per day)
 
 
@@ -535,6 +539,20 @@ class WiederholStore:
                 e["faellig"] = heute.isoformat()  # another short unit later today may try again
             e["zuletzt"] = heute.isoformat()
             self._save(data)
+
+    def neue_woerter(self, woerter: list[dict]) -> int:
+        """New words of a finished session, dosed (NACHSCHUB); words not understood yet go first."""
+        wartend = self.wartende_woerter()
+        platz = next(n for ab, n in NACHSCHUB if wartend >= ab)
+        rein = 0
+        for w in sorted(woerter, key=lambda w: w.get("verstanden") == "ja"):
+            wort, offen = w.get("wort", ""), w.get("verstanden") != "ja"
+            if not self.bekannt("vokabel", wort):
+                if rein >= platz:
+                    continue
+                rein += 1
+            self.neu("vokabel", wort, sofort=offen, de=w.get("de", ""))
+        return rein
 
     def wartende_woerter(self) -> int:
         """Due words the Vokabel-Abfrage can ask (with a German meaning)."""

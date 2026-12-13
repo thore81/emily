@@ -71,7 +71,8 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Ein Wort, das nicht geklappt hat, kommt in derselben Runde ein paar Wörter später noch einmal.
   * Eine Runde hat 20 Wörter, einstellbar im Elternbereich (5 bis 50). Bei wenigen Wörtern ist sie kürzer: Jedes Wort kommt höchstens dreimal. Danach geht es mit „Noch eine Runde“ beliebig oft weiter.
   * Die erste Antwort zu jedem Wort einer Runde zählt im Lerngedächtnis („Almost!“ wie halb richtig). Wörter, die sitzen, kommen seltener, aber weiter ab und zu. Das Kind sieht keine Zähler.
-  * Nur die lokale Spracherkennung hört zu (Englisch, mit allen Wörtern der Runde als Hinweis, nicht nur dem richtigen). Claude wird nicht gefragt. Die Zeit zählt zum Tageslimit.
+  * Nur die lokale Spracherkennung hört zu (Englisch, mit allen Wörtern der Runde als Hinweis, nicht nur dem richtigen). Claude wird nicht gefragt. Die Zeit zählt nicht zum Tageslimit; eine Runde geht auch noch, wenn die Zeit um ist.
+  * Warten mehr als 30 Wörter auf eine Wiederholung, empfiehlt die Figur auf der Reisekarte zuerst eine Vokabel-Abfrage. Das Kind darf trotzdem weiterreisen.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S8, Pre-A1 bis C1). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
@@ -789,6 +790,7 @@ docker compose up -d modelle-tts tts
 * **Zählung:** Der Server zählt die Minuten pro Tag (Zeitzone Europe/Berlin). Die Kinderseite meldet sich alle 30 Sekunden, solange sie sichtbar ist. Eine Pause zählt höchstens eine Minute. Neu laden setzt nichts zurück.
 * **Kurz vor Schluss:** Zwei Minuten vor Ende erscheint ein ruhiger Hinweis, und Emily leitet den Abschluss ein.
 * **Ende:** Bei 0 Minuten nimmt der Server keine Nachrichten mehr an.
+* **Vokabeln:** Vokabelbuch und Vokabel-Abfrage zählen nicht und gehen auch nach dem Ende noch.
 * **Demo:** Demo-Sitzungen zählen nicht.
 
 ### Lernstand

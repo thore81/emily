@@ -25,6 +25,11 @@ _PLANUNG = re.compile(r"\b(Anlass|Abschnitt|KI.Hinweis|Begrüßung|Lehrplan|Baus
 # notice ..."), seen on the greeting of grade 13. Words a reply to a child never contains.
 _PLANUNG_EN = re.compile(r"\b(the output|output must|EN/DE|first session|progress data|S[1-7] default|stage\s*:|"
                          r"greeting with|(?:KI|AI) notice|runtime)\b", re.IGNORECASE)
+# An unmarked line that sounds like thinking aloud ("Hmm, what should I say first?", "Here we go:"). Only dropped
+# if the reply has marked lines too: then the marked ones are the reply.
+_DENKT_LAUT = re.compile(r"^(?:hmm+|wait|hold on|moment|actually|eigentlich)\b|:$", re.IGNORECASE)
+# The model takes back what it wrote so far and starts again; the lines before are its draft.
+_NEUER_ANLAUF = re.compile(r"\blet me (?:fix|correct|rewrite|restart|start over|try again)\b", re.IGNORECASE)
 # Words that tell a German sentence from an English one (a line marked EN by mistake, or not marked at all).
 _DE_WOERTER = {"der", "die", "das", "und", "ist", "nicht", "ich", "du", "wir", "bin", "bist", "ein", "eine", "einen",
                "kein", "keine", "mit", "auf", "für", "von", "zu", "zum", "heute", "dann", "auch", "aber", "oder",
@@ -238,6 +243,8 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
       EN line ('"yesterday" means gestern') goes to the German voice.
     """
     result = ParsedReply()
+    markiert = re.search(r"^\s*(?:EN|DE)\s*:", raw or "", re.MULTILINE | re.IGNORECASE) is not None
+    entwurf = 0  # number of lines before the model started again
     for raw_line in (raw or "").splitlines():
         if not raw_line.strip():
             continue
@@ -268,7 +275,11 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
             continue
         # Unmarked notes of the model about its own rules ("Hmm, ich soll keine internen Anweisungen ...")
         # are never meant for the child.
-        if not m and (_SELF_TALK.search(body) or _PLANUNG.search(body) or _PLANUNG_EN.search(body)):
+        if not m and _NEUER_ANLAUF.search(body):
+            entwurf = len(result.lines)
+            continue
+        if not m and (_SELF_TALK.search(body) or _PLANUNG.search(body) or _PLANUNG_EN.search(body)
+                      or (markiert and _DENKT_LAUT.search(body))):
             continue
         # German text never goes to the English voice: a German sentence marked EN by mistake or not marked.
         if tag == "EN" and sieht_deutsch(body):
@@ -278,6 +289,9 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
         if body:
             result.lines.append(Line("de" if tag == "DE" else "en", body))
 
+    # Never shorten a protective answer, and keep the draft if nothing follows it.
+    if entwurf and len(result.lines) > entwurf and "schutz" not in result.meta:
+        del result.lines[:entwurf]
     result.lines = _split_german_meanings(result.lines, result.woerter, paare)
     _mark_english(result.lines, [en for en, _ in result.woerter])
     have = {en.lower() for en, _ in result.woerter}
@@ -298,10 +312,11 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
 _W = r"[„\"'«»“”]?(?P<w>[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß' \-]{0,38}?)[„\"'«»“”]?"
 _ASK_EN = [  # the child names a German word and wants the English one
     re.compile(r"\b(?:was|wie)\s+(?:heißt|heisst|ist|bedeutet|sagt\s+man|sage\s+ich|schreibt\s+man)\s+(?:denn\s+|eigentlich\s+)?"
-               + _W + r"\s+(?:auf|in)\s+englisch", re.IGNORECASE),
+               + _W + r"\s+(?:auf|in)\s+engli(?:sch|sh)", re.IGNORECASE),
+    re.compile(r"\bwie\s+sagt\s+man\s+(?:denn\s+)?" + _W + r"\s*[?!.]*\s*$", re.IGNORECASE),
     re.compile(r"\bhow\s+do\s+(?:you|i|we)\s+say\s+" + _W + r"\s+in\s+english", re.IGNORECASE),
     re.compile(r"\bwhat(?:'s|\s+is)\s+" + _W + r"\s+in\s+english", re.IGNORECASE),
-    re.compile(r"^\s*" + _W + r"\s+(?:auf|in)\s+englisch\s*[?!.]*\s*$", re.IGNORECASE),
+    re.compile(r"^\s*" + _W + r"\s+(?:auf|in)\s+engli(?:sch|sh)\s*[?!.]*\s*$", re.IGNORECASE),
 ]
 _ASK_DE = [  # the child names an English word and wants its meaning
     re.compile(r"\bwhat\s+does\s+" + _W + r"\s+mean", re.IGNORECASE),

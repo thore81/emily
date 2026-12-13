@@ -10,7 +10,7 @@ import logging
 import re
 
 from ..kontext import Kontext
-from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format_lehrplan, heute_dran
+from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format_lehrplan, heute_dran, wort_im_katalog
 from ..lernstand import END_MESSAGE, merge_session
 from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort
 from ..parser import Line, answer_word, parse_reply, wortfrage
@@ -163,11 +163,11 @@ def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: di
             ziel = {"art": "vokabel", "inhalt": v["en"], "de": v["de"], "quelle": "vokabelbuch"}
             sess.vokabelbuch_n += 1
     for a in (art, andere) if ziel is None else ():
-        f = store.faellig(a, ausser=sess.geuebt, n=1)
+        f = store.naechstes(a, ausser=sess.geuebt)
         if f:
-            ziel = {"art": a, "inhalt": f[0]["inhalt"], "quelle": "wiederholung"}
-            if a == "vokabel" and store.bedeutung(f[0]["inhalt"]):
-                ziel["de"] = store.bedeutung(f[0]["inhalt"])
+            ziel = {"art": a, "inhalt": f["inhalt"], "quelle": "wiederholung"}
+            if a == "vokabel" and f.get("de"):
+                ziel["de"] = f["de"]
             break
     if ziel is None:
         neu = {"vokabel": [v["en"] for v in lernstoff.get("vokabeln", [])] + (heute or {}).get("woerter", []),
@@ -211,10 +211,41 @@ def woerter_merken(k: Kontext, sess: Session, words: list[tuple[str, str]]) -> N
         seen.add(en.lower())
 
 
-def ins_vokabelbuch(k: Kontext, p: Profil, frage: tuple[str, str], woerter: list[tuple[str, str]]) -> None:
-    """A word the child asked about goes into its Vokabelbuch: the WORT pair that matches the question."""
-    wort = frage[0].lower()
-    paar = next((x for x in woerter if wort in (x[0].lower(), x[1].lower())), woerter[0])
+_FRAGT = re.compile(r"\?|^\s*(?:hä+|what|was|wie)\b|\b(?:heißt|heisst|bedeutet|mean|means)\b", re.IGNORECASE)
+
+
+def _enthaelt(text: str, wort: str) -> bool:
+    return bool(wort) and re.search(r"(?<!\w)" + re.escape(wort) + r"(?!\w)", text, re.IGNORECASE) is not None
+
+
+def nachgefragt(text: str, woerter: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Words the child asked about in passing ("hä, visit?"): they stand in its question and the figure explained
+    them in the answer."""
+    if not _FRAGT.search(text):
+        return []
+    return [(en, de) for en, de in woerter if _enthaelt(text, en) or _enthaelt(text, de)]
+
+
+def erfragtes_paar(k: Kontext, p: Profil, frage: tuple[str, str], woerter: list[tuple[str, str]],
+                   lines: list[Line]) -> tuple[str, str] | None:
+    """English and German of the word the child asked for: the figure's WORT line, its answer, the words the app
+    knows itself (memory, Schulstoff, curricula), at last whatever pair the figure gave."""
+    wort = frage[0]
+    for passt in (lambda x: wort.lower() in (x[0].lower(), x[1].lower()),
+                  lambda x: _enthaelt(x[0], wort) or _enthaelt(x[1], wort)):
+        paar = next((x for x in woerter if passt(x)), None)
+        if paar:
+            return paar
+    eigene = [(w["en"], w["de"]) for w in p.wiederholung.mit_bedeutung() + p.lernstoff.get().get("vokabeln", [])
+              if w.get("de")]
+    return (answer_word(lines, frage)
+            or next((x for x in eigene if wort.lower() in (x[0].lower(), x[1].lower())), None)
+            or wort_im_katalog(k.katalog, wort)
+            or (woerter[0] if woerter else None))
+
+
+def ins_vokabelbuch(k: Kontext, p: Profil, paar: tuple[str, str]) -> None:
+    """A word the child asked about always goes into its Vokabelbuch (never private data)."""
     sperre = k.sperrliste()
     en, de = filter_text(paar[0], sperre), filter_text(paar[1], sperre)
     if "[privat]" not in en and "[privat]" not in de:
@@ -341,6 +372,10 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
             log.info("chat schutz_nachfrage")
             result = await llm_client.complete(system, messages, max_tokens=lang)
     except LLMError:
+        # No answer from the model: a word the app knows itself is still kept.
+        paar = erfragtes_paar(k, p, frage, [], []) if frage and not schutz and not sess.demo else None
+        if paar:
+            ins_vokabelbuch(k, p, paar)
         return FALLBACK_LINES["error"]
 
     if result.stop_reason == "refusal":
@@ -359,13 +394,18 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         parsed = parse_reply(result.text, zeilen, cut_off=cut_off, paare=paare)
     elif child_turn:  # a "META: SCHUTZ" in the greeting is a slip of the model: the child said nothing yet
         sess.schutz_folge = True
-    if frage and not parsed.woerter:
-        # The child asked for a word but the model left out the WORT line (prompt section 13).
-        paar = answer_word(parsed.lines, frage)
-        if paar:
-            parsed.woerter.append(paar)
-    if frage and parsed.woerter and not sess.demo and "schutz" not in parsed.meta:
-        ins_vokabelbuch(k, p, frage, parsed.woerter)
+    if "schutz" not in parsed.meta:
+        erfragt: list[tuple[str, str]] = []
+        if frage:
+            paar = erfragtes_paar(k, p, frage, parsed.woerter, parsed.lines)
+            erfragt = [paar] if paar else []
+            if not paar:
+                log.warning("wortfrage ohne_paar")  # never the word itself
+        elif child_turn and not auswerten:  # in an exercise "sister?" is an answer, not a question
+            erfragt = nachgefragt(user_text, parsed.woerter)
+        parsed.woerter += [x for x in erfragt if x not in parsed.woerter]
+        for x in erfragt if not sess.demo else []:
+            ins_vokabelbuch(k, p, x)
     log.info(
         "chat api_ms=%d stop=%s in_tok=%d out_tok=%d lines=%d meta=%d uebung=%d woerter=%d",
         result.api_ms, result.stop_reason, result.input_tokens, result.output_tokens,

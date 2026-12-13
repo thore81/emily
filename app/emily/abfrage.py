@@ -65,10 +65,12 @@ def vorrat(*quellen: list[dict]) -> list[dict]:
     return out
 
 
-def runde(woerter: list[dict], gelernt: set[str], anzahl: int, rng: random.Random | None = None) -> list[dict]:
+def runde(woerter: list[dict], gelernt: set[str], anzahl: int, rng: random.Random | None = None,
+          zuerst: list[str] | None = None) -> list[dict]:
     """The questions of one round, random and mixed. Words not yet learned come first, each about equally
-    often; learned ones come back now and then (about one in five) so they stay. Never the same word twice
-    in a row if it can be helped."""
+    often; learned ones come back now and then (about one in five) so they stay. If not all words fit into the
+    round, the due ones (``zuerst``, lower case, most urgent first) get at most three of four places, the rest is
+    random. Never the same word twice in a row if it can be helped."""
     rng = rng or _ZUFALL
     if not woerter:
         return []
@@ -85,7 +87,13 @@ def runde(woerter: list[dict], gelernt: set[str], anzahl: int, rng: random.Rando
         if not gruppe or not n:
             continue
         je, rest = divmod(n, len(gruppe))
-        extra = set(w["en"] for w in rng.sample(gruppe, rest))
+        extra: set[str] = set()
+        if not je and zuerst:
+            rang = {en: i for i, en in enumerate(zuerst)}
+            dran = sorted((w for w in gruppe if w["en"].lower() in rang), key=lambda w: rang[w["en"].lower()])
+            extra = {w["en"] for w in dran[: (rest * 3 + 3) // 4]}
+        uebrig = [w for w in gruppe if w["en"] not in extra]
+        extra |= {w["en"] for w in rng.sample(uebrig, min(rest - len(extra), len(uebrig)))}
         for w in gruppe:
             if je + (w["en"] in extra):
                 wie_oft[w["en"]] = je + (w["en"] in extra)

@@ -438,7 +438,9 @@ class MaterialStore:
 # Spaced repetition (Leitner): box 1 is due the next day, each correct answer moves the item up and doubles the
 # gap. Retrieval at growing intervals is one of the best-proven learning methods (testing and spacing effect).
 WIEDERHOL_ABSTAND = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}  # box -> days until due again
-WIEDERHOL_MAX = 400
+WIEDERHOL_MAX = 3000  # several years of words; words of the Vokabelbuch are the last to go
+# More waiting words than this: the figure recommends a round of the Vokabel-Abfrage (its time does not count).
+VOKABELN_EMPFEHLEN_AB = 30
 SITZT_AB = 4  # a word sits from this box on: right on three different days (one box up per day)
 
 
@@ -534,6 +536,15 @@ class WiederholStore:
             e["zuletzt"] = heute.isoformat()
             self._save(data)
 
+    def wartende_woerter(self) -> int:
+        """Due words the Vokabel-Abfrage can ask (with a German meaning)."""
+        heute = self._heute().isoformat()
+        return sum(1 for v in self._data().values()
+                   if v["art"] == "vokabel" and v.get("de") and (v.get("faellig") or "") <= heute)
+
+    def vokabeln_empfehlen(self) -> bool:
+        return self.wartende_woerter() > VOKABELN_EMPFEHLEN_AB
+
     def bekannt(self, art: str, inhalt: str) -> bool:
         return self._key(art, inhalt) in self._data()
 
@@ -545,6 +556,27 @@ class WiederholStore:
                  if (v.get("faellig") or "") <= heute and k not in ausser and (art is None or v["art"] == art)]
         items.sort(key=lambda kv: (kv[1]["box"], kv[1].get("faellig") or ""))
         return [{"art": v["art"], "inhalt": v["inhalt"], "box": v["box"]} for _, v in items[:n]]
+
+    def naechstes(self, art: str, ausser: set[str] | None = None, buch: bool = False) -> dict | None:
+        """The next due item for an exercise. Items already begun (box 2 and up, longest overdue first) and the
+        weakest take turns, so begun ones get finished although new ones keep coming. ausser = keys already
+        practised in this session; buch = only Vokabelbuch words that do not sit yet."""
+        heute = self._heute().isoformat()
+        ausser = ausser or set()
+        faellig = [v for k, v in self._data().items() if v["art"] == art and k not in ausser
+                   and (v.get("faellig") or "") <= heute
+                   and (not buch or (v.get("buch") and v["box"] < SITZT_AB))]
+        begonnen = [v for v in faellig if v["box"] > 1]
+        if begonnen and sum(1 for k in ausser if k.startswith(f"{art}|")) % 2 == 0:
+            return min(begonnen, key=lambda v: (v.get("faellig") or "", -v["box"]))
+        return min(faellig, key=lambda v: (v["box"], v.get("faellig") or "", v.get("seit") or ""), default=None)
+
+    def zuerst_fragen(self) -> list[str]:
+        """Due words (lower case) for the Vokabel-Abfrage, begun ones first."""
+        heute = self._heute().isoformat()
+        faellig = [v for v in self._data().values() if v["art"] == "vokabel" and (v.get("faellig") or "") <= heute]
+        faellig.sort(key=lambda v: (v["box"] == 1, v.get("faellig") or ""))
+        return [v["inhalt"].lower() for v in faellig]
 
     def sitzt(self) -> set[str]:
         """Words (lower case) that sit."""
@@ -592,14 +624,10 @@ class WiederholStore:
         return True
 
     def buch_dran(self, ausser: set[str] | None = None) -> dict | None:
-        """The next Vokabelbuch word for an exercise: not sitting, due, weakest first. ausser = words (lower
+        """The next Vokabelbuch word for an exercise: not sitting and due (see naechstes). ausser = words (lower
         case) already practised in this session."""
-        heute = self._heute().isoformat()
-        ausser = ausser or set()
-        offen = [v for v in self._data().values() if v.get("buch") and v["box"] < SITZT_AB
-                 and v["inhalt"].lower() not in ausser and (v.get("faellig") or "") <= heute]
-        offen.sort(key=lambda v: (v["box"], v.get("faellig") or "", v.get("seit") or ""))
-        return {"en": offen[0]["inhalt"], "de": offen[0]["de"]} if offen else None
+        v = self.naechstes("vokabel", {self._key("vokabel", w) for w in ausser or set()}, buch=True)
+        return {"en": v["inhalt"], "de": v["de"]} if v else None
 
     def buch_aktiv(self, n: int = 6) -> list[dict]:
         """Vokabelbuch words still to practise, newest first (for weaving them into the conversation)."""

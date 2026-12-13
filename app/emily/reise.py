@@ -210,6 +210,10 @@ def karte(pos: dict, katalog, woerter: int = 0, reise: dict | None = None) -> di
 KARTE_SAETZE = {
     "begruessung": [("en", "Hello! Where do you want to go today?"),
                     ("de", "Sag zum Beispiel: weiter, Station zwei oder freies Training.")],
+    "vokabeln": [("en", "Hello! Let's practise some words first."),
+                 ("de", "In deinem Vokabelbuch warten viele Wörter auf dich. Mach am besten zuerst eine "
+                        "Vokabel-Abfrage. Sie zählt nicht zu deiner Zeit.")],
+    "vokabeln_los": [("en", "Great, let's practise some words!")],
     "los": [("en", "Okay, let's go!")],
     "angekommen": [("en", "Well done! A new part of your journey starts here."),
                    ("de", "Du hast die letzte Etappe geschafft. Sag weiter, und es geht los.")],
@@ -231,6 +235,7 @@ _ZAHLEN = {
     "vierten": 4, "fünfte": 5, "fünften": 5,
 }
 _WEITER = {"weiter", "next", "continue", "los", "weitermachen", "go", "on", "aktuell", "today", "heute"}
+_VOKABELN = {"vokabeln", "vokabel", "abfrage", "wörter", "words", "vocabulary"}
 _FREI = {"frei", "freies", "free", "freie"}
 # Words that say nothing about a station title
 _LEER = {"the", "a", "an", "and", "my", "i", "want", "to", "please", "station", "stop", "number", "nummer", "die",
@@ -253,6 +258,8 @@ def karte_wahl(text: str, k: dict) -> tuple[str, dict | None]:
     stationen = k.get("stationen") or []
     if wset & _FREI:
         return "frei", {"frei": True}
+    if wset & _VOKABELN:
+        return "vokabeln_los", {"abfrage": True}
     # "Station null" is the placement (nr -1); the course blocks are said as 1, 2, ...
     nummern = [int(w) for w in woerter if w.isdigit()] + [_ZAHLEN[w] for w in woerter if w in _ZAHLEN]
     if nummern and stationen:

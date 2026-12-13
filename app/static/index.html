@@ -39,6 +39,8 @@
         <img class="emily-bild" src="static/emily.svg" alt="" width="160" height="160">
         <h2>Für heute ist Schluss</h2>
         <p>Die Zeit für heute ist um.</p>
+        <p id="ende-vokabeln">Vokabeln üben kannst du trotzdem noch, wenn du magst.</p>
+        <button id="ende-abfrage" class="abfrage-knopf" type="button">Vokabel-Abfrage</button>
       </section>
 
       <!-- The map: stage of the grade with its stations. No points, no locks, no countdown. -->
@@ -52,6 +54,7 @@
         <p id="angekommen" class="angekommen" hidden></p>
         <div class="karte-sprechen">
           <div id="karte-sagt" class="karte-sagt" aria-live="polite"></div>
+          <button id="karte-abfrage" class="abfrage-knopf" type="button" hidden>Vokabel-Abfrage starten</button>
           <button id="karte-taste" class="karte-taste" type="button">Gedrückt halten und sagen, wohin es geht</button>
           <p id="karte-status" class="karte-status" role="status"></p>
         </div>

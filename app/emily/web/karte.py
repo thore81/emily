@@ -32,7 +32,9 @@ async def karte_api(request: Request, p: Profil = Depends(kind)):
     # "Wörter in deiner Sammlung" = the child's Vokabelbuch, the same words it sees there
     buch = p.wiederholung.buch()
     kk = karte(p.lehrplan.get(), k.katalog, len(buch["ueben"]) + len(buch["sicher"]))
-    satz = "angekommen" if kk["angekommen"] else "begruessung"  # what the map says when it opens
+    # what the map says when it opens; many words waiting: the figure recommends the Vokabel-Abfrage
+    satz = ("angekommen" if kk["angekommen"] else "vokabeln" if p.wiederholung.vokabeln_empfehlen()
+            else "begruessung")
     return {**kk, "satz": satz, "zeilen": _zeilen(satz)}
 
 

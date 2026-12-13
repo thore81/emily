@@ -653,6 +653,17 @@ def heute_dran(pos: dict | None, katalog: Katalog | None) -> dict | None:
             "bedeutungen": {w: b["bedeutungen"][w] for w in b["wortschatz"][:8] if w in b.get("bedeutungen", {})}}
 
 
+def wort_im_katalog(katalog: Katalog, wort: str) -> tuple[str, str] | None:
+    """(English, German) of a word anywhere in the curricula, asked in either language."""
+    w = wort.lower()
+    for bausteine in katalog.klassen.values():
+        for b in bausteine:
+            for en, de in b.get("bedeutungen", {}).items():
+                if w in (en.lower(), *(x.strip().lower() for x in re.split(r"[,;/]", de))):
+                    return en, de
+    return None
+
+
 def gelernte_bedeutungen(pos: dict | None, katalog: Katalog | None) -> list[dict]:
     """Words with a German meaning from the blocks of the current stage the child has met, for the Vokabel-Abfrage:
     the blocks before the current one, and the current one once its first conversation step is done. Later blocks

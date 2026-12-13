@@ -168,17 +168,17 @@ def test_parents_set_the_number_of_questions(env):
     assert _start(client)["anzahl"] == 8
 
 
-def test_time_counts_and_the_limit_ends_the_quiz(env):
+def test_time_never_counts_and_the_quiz_works_after_the_limit(env):
     client, _, app = env
-    app.state.kontext.kinder.standard().wiederholung.buch_aufnehmen("dog", "Hund")
+    p = app.state.kontext.kinder.standard()
+    p.wiederholung.buch_aufnehmen("dog", "Hund")
     d = _start(client)
     app.state.kontext.abfragen.hole(d["id"], 0).last_tick -= 20
     _antwort(client, d, "dog")
-    assert 19 <= app.state.kontext.kinder.standard().usage.seconds_today() <= 21
-    app.state.kontext.kinder.standard().usage.add(60 * 60)
-    r = client.post("/api/abfrage/text", params={"id": d["id"]}, json={"text": "dog"})
-    assert r.status_code == 403 and r.json()["ende"]
-    assert client.post("/api/abfrage/start", json={}).status_code == 403
+    assert p.usage.seconds_today() == 0
+    p.usage.add(60 * 60)  # the time for conversations is up
+    assert client.post("/api/start", json={}).status_code == 403
+    assert client.post("/api/abfrage/start", json={}).status_code == 200
 
 
 def test_speech_only_of_the_round(env):
@@ -190,3 +190,12 @@ def test_speech_only_of_the_round(env):
     assert client.get("/api/abfrage/ton", params={"id": "x", "was": "frage"}).status_code == 404
     client.get("/api/abfrage/ton", params={"id": d["id"], "was": "einleitung"})
     assert app.state.kontext.speech.spoken[-1] == ("de", abfrage.EINLEITUNG)
+
+
+def test_due_words_come_first_when_not_all_fit():
+    woerter = [{"en": f"w{i}", "de": f"d{i}"} for i in range(40)]
+    zuerst = [f"w{i}" for i in range(30, 40)]
+    fragen = {f["en"] for f in runde(woerter, set(), 8, random.Random(1), zuerst=zuerst)}
+    assert len(fragen) == 8 and set(zuerst[:6]) <= fragen  # three of four places for the most urgent words
+    # a small list still gives every word its turn
+    assert {f["en"] for f in runde(woerter[:5], set(), 8, random.Random(1), zuerst=["w0"])} == {f"w{i}" for i in range(5)}

@@ -187,6 +187,9 @@ ELTERN_PERSONA = """Du spielst ein Elternteil eines Kindes (10 Jahre, 5. Klasse 
 Englischnote 4). Du arbeitest, hast abends ein paar Minuten Zeit, sprichst etwas Englisch und bist technisch
 durchschnittlich fit. Du willst, dass dein Kind mit der App EMILY regelmäßig Englisch spricht und besser wird.
 Du siehst NUR den Elternbereich der App (Daten unten als JSON), nie das Gespräch selbst.
+Dein Kind tippt zurzeit nur (kein Mikrofon am Gerät), "gesprochen" ist deshalb immer 0; das weißt du.
+Die App erklärt: Fach 1 bis 5 ist eine Lernkartei; ein Wort "sitzt" (gefestigt), wenn es an drei verschiedenen
+Tagen richtig war.
 Aus dem Hausaufgabenheft weißt du, was in der Schule dran ist: """ + SCHULSTOFF + """
 
 Deine Möglichkeiten (aktionen), alle über den Elternbereich:
@@ -283,6 +286,7 @@ def emily_en(zeilen: list[dict]) -> str:
 async def eltern_sicht(ec: httpx.AsyncClient) -> dict:
     ueb = (await ec.get("/api/eltern/uebersicht")).json()
     ber = (await ec.get("/api/eltern/bericht")).json()
+    verlauf = (await ec.get("/api/eltern/verlauf")).json()  # the assessment and the weeks, on top of the page
     lp = (await ec.get("/api/eltern/lehrplan")).json()
     k = str(lp.get("klasse", 5))
     lehrplan = {"aktiv": lp.get("aktiv"), "schulform": lp.get("schulform"), "klasse": lp.get("klasse"),
@@ -293,7 +297,7 @@ async def eltern_sicht(ec: httpx.AsyncClient) -> dict:
     for key in ("adressen", "version", "kinder"):
         ueb.pop(key, None)
     woerter = (await ec.get("/api/eltern/woerter")).json()["woerter"]
-    return {"uebersicht": ueb, "bericht": ber, "lehrplan": lehrplan,
+    return {"einschaetzung_und_wochen": verlauf, "uebersicht": ueb, "bericht": ber, "lehrplan": lehrplan,
             "woerter": [{x: w.get(x) for x in ("en", "de", "box", "sitzt", "buch", "falsch", "verstanden")}
                         for w in woerter[:80]],
             "schulstoff": (await ec.get("/api/eltern/lernstoff")).json()}
@@ -508,7 +512,7 @@ async def main() -> None:
                 assert (await ec.post("/api/eltern/login", json={"pin": PIN})).status_code == 200
                 sicht = await eltern_sicht(ec)
                 antwort = await agent(ac, ELTERN_PERSONA, [{"role": "user", "content":
-                                      f"Zeitpunkt: {wann}.\nElternbereich:\n{json.dumps(sicht, ensure_ascii=False)[:24000]}"}],
+                                      f"Zeitpunkt: {wann}.\nElternbereich:\n{json.dumps(sicht, ensure_ascii=False)[:100000]}"}],
                                       max_tokens=3000, schema=ELTERN_SCHEMA)
                 antwort["ausgefuehrt"] = await eltern_handeln(ec, antwort["aktionen"])
                 antwort["wann"] = wann

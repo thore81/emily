@@ -1,4 +1,5 @@
-"""Daily time limit per child: counted on the server, per day (Europe/Berlin). DEMO never counts."""
+"""Daily time limit per child: counted on the server, per day (Europe/Berlin). DEMO and the Vokabelbuch (with the
+Vokabel-Abfrage) never count."""
 from __future__ import annotations
 
 from ..kontext import Kontext
@@ -33,14 +34,6 @@ def restminuten(k: Kontext, p: Profil, sess: Session | None = None) -> int | Non
 
 def zeit_um(k: Kontext, p: Profil, sess: Session | None = None) -> bool:
     return restminuten(k, p, sess) == 0
-
-
-def zaehle(k: Kontext, p: Profil, seit: float, demo: bool = False) -> float:
-    """Count the time since the last sign of life (at most a minute); returns the new mark."""
-    jetzt = k.uhr.jetzt()
-    if not demo:
-        p.usage.add(min(jetzt - seit, MAX_TICK_SECONDS))
-    return jetzt
 
 
 def tick(k: Kontext, p: Profil, sess: Session) -> None:

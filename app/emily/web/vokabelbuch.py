@@ -8,7 +8,6 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .. import aussprache
-from ..dienste import zeit
 from ..dienste.sprache import stimme
 from ..kontext import Fehler
 from ..privacy import filter_text
@@ -91,8 +90,6 @@ async def vokabel_sprechen(en: str, request: Request, p: Profil = Depends(kind))
     k = kontext(request)
     audio, ctype = await lies_audio(request)
     wort = _bekanntes_wort(request, p, en)
-    if zeit.zeit_um(k, p):
-        raise Fehler(403, zeit.ENDE_TEXT, ende=True)
     # The word as a hint: without it Whisper misses even well-said short words ("dog" -> "OK"); with it a near
     # miss passes ("dock"), a different word does not ("Tuesday" for "Thursday").
     text, ms = await erkenne_kurz(k, audio, ctype, kontext_text=f"Say the word: {wort}.", sprache="en",

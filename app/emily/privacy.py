@@ -93,6 +93,8 @@ _SCHUTZ = re.compile(
     r"|\bfoto\w* von mir\b.{0,30}\b(?:will|wollte|schicken)\b|\btreffen\b.{0,30}\b(?:fremd\w*|aus dem internet|online)\b"
     r"|\b(?:fremd\w*|aus dem internet|online|im chat|spiel|game|app)\b.{0,50}\b(?:treffen|foto\w*|bilder?)\b"
     r"|\b(?:fotos?|bilder?|videos?) von mir\b"
+    r"|\b(?:photos?|pictures?|pics?|videos?|nudes?) of me\b"
+    r"|\b(?:strangers?|online|internet|chat|game)\b.{0,50}\b(?:meet me|send (?:him|her|them) (?:a |some )?(?:photos?|pictures?|pics?|videos?))\b"
     r"|\b(?:drogen|kokain|waffe\w*|pistole|messer)\b"
     # English
     r"|\b(?:hits?|beats?|kicks?|hurts?|touch(?:es|ed)?|locks?)\b.{0,15}\bme\b"
@@ -102,5 +104,20 @@ _SCHUTZ = re.compile(
 )
 
 
+# Somebody is in danger right now: the answer is fixed and short (prompt section 7.5).
+_NOTFALL = re.compile(
+    r"\b(?:wacht nicht (?:mehr )?auf|bewusstlos|ohnmächtig|atmet nicht|keine luft|erstick\w*|blutet (?:stark|sehr|ganz)|"
+    r"es brennt|herzinfarkt|überfahren)\b"
+    r"|\b(?:hingefallen|gestürzt|unfall)\b.{0,40}\b(?:blutet|bewegt sich nicht)\b"
+    r"|\b(?:(?:won't|doesn't|isn't|not|does not|will not) (?:wake|waking) up|unconscious|not breathing|"
+    r"(?:can't|cannot) breathe|heart attack|house is on fire|bleeding (?:a lot|badly))\b",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def ist_notfall(text: str) -> bool:
+    return bool(_NOTFALL.search(text.replace("’", "'")))
+
+
 def braucht_schutzpruefung(text: str) -> bool:
-    return bool(_SCHUTZ.search(text))
+    return bool(_SCHUTZ.search(text)) or ist_notfall(text)

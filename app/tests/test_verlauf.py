@@ -54,7 +54,7 @@ def test_overview_endpoint(env):
     assert d["einschaetzung"]["ton"] == "achtung" and d["einschaetzung"]["saetze"]
     assert d["lernweg"]["station"] >= 1 and d["lernweg"]["stationen"] >= d["lernweg"]["station"]
     assert len(d["nutzung"]) == 30 and set(d["wiederholung"]) >= {"gesamt", "gefestigt", "faellig", "boxen"}
-    assert d["stufe"] is None and isinstance(d["zu_hause"], list)
+    assert d["sprachstand"]["vorlaeufig"] and d["sprachstand"]["grammatik"] is None and isinstance(d["zu_hause"], list)
 
 
 def test_grammar_terms_are_explained_for_parents():

@@ -7,7 +7,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .. import abfrage
 from ..dienste import abfrage as runden
-from ..dienste import zeit
 from ..dienste.sprache import stimme
 from ..kontext import Fehler
 from ..profile import Profil
@@ -33,8 +32,6 @@ async def abfrage_start(request: Request, p: Profil = Depends(kind)):
     k = kontext(request)
     sess = sitzung(request, p)
     demo = sess is not None and sess.demo
-    if zeit.restminuten(k, p, sess) == 0:
-        raise Fehler(403, zeit.ENDE_TEXT, ende=True)
     rid, r = runden.starte(k, p, demo)
     return {"id": rid, "anzahl": len(r.fragen), "einleitung": abfrage.EINLEITUNG, "frage": r.frage()}
 

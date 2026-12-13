@@ -9,12 +9,13 @@ import asyncio
 import logging
 import re
 
+from .. import sprachstand
 from ..kontext import Kontext
-from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format_lehrplan, heute_dran
+from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format_lehrplan, heute_dran, wort_im_katalog
 from ..lernstand import END_MESSAGE, merge_session
-from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort
-from ..parser import Line, answer_word, parse_reply, wortfrage
-from ..privacy import braucht_schutzpruefung, filter_text, looks_like_manipulation
+from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort, ist_politisch
+from ..parser import Line, answer_word, parse_reply, sieht_deutsch, wortfrage
+from ..privacy import braucht_schutzpruefung, filter_text, ist_notfall, looks_like_manipulation
 from ..profile import Profil
 from ..reise import format_reise
 from ..store import WiederholStore
@@ -108,18 +109,36 @@ async def abschliessen(k: Kontext, sess: Session) -> None:
     messages = sess.history[-k.settings.max_history_messages:] + [{"role": "user", "content": END_MESSAGE}]
     if messages[0]["role"] != "user":
         messages = messages[1:]
+    einschaetzung = None
     try:
-        result = await llm_client.finish_session(system, messages)
+        result, einschaetzung = await asyncio.gather(llm_client.finish_session(system, messages),
+                                                     einschaetzen(k, sess))
     except LLMError:
         log.warning("lernstand_not_written")
         return
     merged = merge_session(p.lernstand.get(), result, k.uhr.heute().isoformat(),
-                           round(sess.seconds / 60), cfg.get("sperrliste") or [])
+                           round(sess.seconds / 60), cfg.get("sperrliste") or [], einschaetzung, sofort=sess.einordnung)
     p.lernstand.save(merged)
-    for w in merged["sitzungen"][-1].get("neue_woerter", []) if merged.get("sitzungen") else []:
-        # New words go into spaced repetition; not understood yet = due again today.
-        p.wiederholung.neu("vokabel", w.get("wort", ""), sofort=w.get("verstanden") != "ja", de=w.get("de", ""))
+    if merged.get("sitzungen"):  # new words go into spaced repetition, in doses
+        p.wiederholung.neue_woerter(merged["sitzungen"][-1].get("neue_woerter", []))
     log.info("lernstand_written sitzungen=%d", len(merged["sitzungen"]))
+
+
+async def einschaetzen(k: Kontext, sess: Session) -> dict | None:
+    """Conversation and grammar level of this session (sprachstand.py). None: too little to judge, a protective
+    answer was given (the worry is nobody's evidence), or the call failed; the model's own level counts then."""
+    zeilen = sprachstand.mitschrift(sess.history)
+    if sess.schutz_folge or not hasattr(k.llm, "strukturiert") or not sprachstand.genug(zeilen):
+        return None
+    if sess.korrektur_tasks:
+        await asyncio.wait(sess.korrektur_tasks.values(), timeout=10)
+    try:
+        daten = await k.llm.strukturiert(  # type: ignore[union-attr]
+            sprachstand.EINSCHAETZUNG_SYSTEM, sprachstand.einschaetzung_auftrag(zeilen, sess.korrekturen),
+            sprachstand.EINSCHAETZUNG_SCHEMA, sprachstand.EINSCHAETZUNG_MAX_TOKENS, "einschaetzung")
+    except LLMError:
+        return None
+    return sprachstand.pruefe_einschaetzung(daten, k.sperrliste())
 
 
 def abschluss_planen(k: Kontext, sess: Session) -> None:
@@ -163,11 +182,11 @@ def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: di
             ziel = {"art": "vokabel", "inhalt": v["en"], "de": v["de"], "quelle": "vokabelbuch"}
             sess.vokabelbuch_n += 1
     for a in (art, andere) if ziel is None else ():
-        f = store.faellig(a, ausser=sess.geuebt, n=1)
+        f = store.naechstes(a, ausser=sess.geuebt)
         if f:
-            ziel = {"art": a, "inhalt": f[0]["inhalt"], "quelle": "wiederholung"}
-            if a == "vokabel" and store.bedeutung(f[0]["inhalt"]):
-                ziel["de"] = store.bedeutung(f[0]["inhalt"])
+            ziel = {"art": a, "inhalt": f["inhalt"], "quelle": "wiederholung"}
+            if a == "vokabel" and f.get("de"):
+                ziel["de"] = f["de"]
             break
     if ziel is None:
         neu = {"vokabel": [v["en"] for v in lernstoff.get("vokabeln", [])] + (heute or {}).get("woerter", []),
@@ -211,10 +230,41 @@ def woerter_merken(k: Kontext, sess: Session, words: list[tuple[str, str]]) -> N
         seen.add(en.lower())
 
 
-def ins_vokabelbuch(k: Kontext, p: Profil, frage: tuple[str, str], woerter: list[tuple[str, str]]) -> None:
-    """A word the child asked about goes into its Vokabelbuch: the WORT pair that matches the question."""
-    wort = frage[0].lower()
-    paar = next((x for x in woerter if wort in (x[0].lower(), x[1].lower())), woerter[0])
+_FRAGT = re.compile(r"\?|^\s*(?:hä+|what|was|wie)\b|\b(?:heißt|heisst|bedeutet|mean|means)\b", re.IGNORECASE)
+
+
+def _enthaelt(text: str, wort: str) -> bool:
+    return bool(wort) and re.search(r"(?<!\w)" + re.escape(wort) + r"(?!\w)", text, re.IGNORECASE) is not None
+
+
+def nachgefragt(text: str, woerter: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Words the child asked about in passing ("hä, visit?"): they stand in its question and the figure explained
+    them in the answer."""
+    if not _FRAGT.search(text):
+        return []
+    return [(en, de) for en, de in woerter if _enthaelt(text, en) or _enthaelt(text, de)]
+
+
+def erfragtes_paar(k: Kontext, p: Profil, frage: tuple[str, str], woerter: list[tuple[str, str]],
+                   lines: list[Line]) -> tuple[str, str] | None:
+    """English and German of the word the child asked for: the figure's WORT line, its answer, the words the app
+    knows itself (memory, Schulstoff, curricula), at last whatever pair the figure gave."""
+    wort = frage[0]
+    for passt in (lambda x: wort.lower() in (x[0].lower(), x[1].lower()),
+                  lambda x: _enthaelt(x[0], wort) or _enthaelt(x[1], wort)):
+        paar = next((x for x in woerter if passt(x)), None)
+        if paar:
+            return paar
+    eigene = [(w["en"], w["de"]) for w in p.wiederholung.mit_bedeutung() + p.lernstoff.get().get("vokabeln", [])
+              if w.get("de")]
+    return (answer_word(lines, frage)
+            or next((x for x in eigene if wort.lower() in (x[0].lower(), x[1].lower())), None)
+            or wort_im_katalog(k.katalog, wort)
+            or (woerter[0] if woerter else None))
+
+
+def ins_vokabelbuch(k: Kontext, p: Profil, paar: tuple[str, str]) -> None:
+    """A word the child asked about always goes into its Vokabelbuch (never private data)."""
     sperre = k.sperrliste()
     en, de = filter_text(paar[0], sperre), filter_text(paar[1], sperre)
     if "[privat]" not in en and "[privat]" not in de:
@@ -273,15 +323,20 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     treffer, schutz = schutz, schutz or sess.schutz_folge
     if child_turn and has_material:
         sess.turns_since_exercise += 1
+    # From B1 on the discussion gets more room: an exercise on the 3rd turn, then on every 5th.
+    oben = sprachstand.hoch(arbeits)
     # Many short retrieval exercises: the first on the 2nd child turn, then on every 3rd (prompt section 12a).
     # Never an exercise in an answer that may have to protect the child (prompt section 7).
     due = (has_material and child_turn and not schutz and not einordnung and not ABSCHIED.search(user_text)
-           and sess.turns_since_exercise >= (2 if sess.exercises_given == 0 else 3))
+           and sess.turns_since_exercise >= ((3 if oben else 2) if sess.exercises_given == 0 else 5 if oben else 3))
     heute = einordnung_heute(lehrplan, k.katalog) if einordnung else heute_dran(lehrplan, k.katalog)
     # The child answers the exercise of the last reply: the result line must not be forgotten.
     auswerten = child_turn and not sess.exercise_scored and sess.turns_since_exercise == 1
     if due:
         sess.uebung_ziel = uebungsziel(k, p, sess, lernstoff, heute)
+    # A political topic: the figure never gives an own view (prompt section 7a).
+    politisch = ist_politisch(user_text, *(ln.text for ln in sess.reply_lines), *(heute or {}).get("anlaesse", []),
+                              *(heute or {}).get("woerter", []))
     system = k.prompt.system_blocks(
         modus=sess.modus,
         ortsliste=cfg.get("ortsliste") or [],
@@ -301,8 +356,9 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         # Rhythm of three: exercise (2nd, 5th, 8th child turn), its evaluation (3rd, 6th ...), then back to
         # today's course topic (4th, 7th, 10th ...; prompt section 14).
         lehrplan_lenken=(lehrplan["aktiv"] and not einordnung and child_turn and sess.child_turns >= 3
-                         and (sess.child_turns + 1) % 3 == 1),
+                         and (sess.child_turns + 1) % (6 if oben else 3) == 1),
         schutz_pruefen=treffer,
+        notfall=treffer and ist_notfall(user_text),
         schutz_folge=sess.schutz_folge and not treffer,
         heute=heute,
         einstieg=not child_turn,
@@ -313,6 +369,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         laenge=not sess.demo and not einordnung,  # the demo sets its level with /stufe; station 0 probes levels
         einordnung=einordnung,
         startstufe=arbeits,
+        politisch=politisch,
     )
     if due:
         sess.turns_since_exercise = 0
@@ -341,6 +398,10 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
             log.info("chat schutz_nachfrage")
             result = await llm_client.complete(system, messages, max_tokens=lang)
     except LLMError:
+        # No answer from the model: a word the app knows itself is still kept.
+        paar = erfragtes_paar(k, p, frage, [], []) if frage and not schutz and not sess.demo else None
+        if paar:
+            ins_vokabelbuch(k, p, paar)
         return FALLBACK_LINES["error"]
 
     if result.stop_reason == "refusal":
@@ -359,13 +420,18 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         parsed = parse_reply(result.text, zeilen, cut_off=cut_off, paare=paare)
     elif child_turn:  # a "META: SCHUTZ" in the greeting is a slip of the model: the child said nothing yet
         sess.schutz_folge = True
-    if frage and not parsed.woerter:
-        # The child asked for a word but the model left out the WORT line (prompt section 13).
-        paar = answer_word(parsed.lines, frage)
-        if paar:
-            parsed.woerter.append(paar)
-    if frage and parsed.woerter and not sess.demo and "schutz" not in parsed.meta:
-        ins_vokabelbuch(k, p, frage, parsed.woerter)
+    if "schutz" not in parsed.meta:
+        erfragt: list[tuple[str, str]] = []
+        if frage:
+            paar = erfragtes_paar(k, p, frage, parsed.woerter, parsed.lines)
+            erfragt = [paar] if paar else []
+            if not paar:
+                log.warning("wortfrage ohne_paar")  # never the word itself
+        elif child_turn and not auswerten:  # in an exercise "sister?" is an answer, not a question
+            erfragt = nachgefragt(user_text, parsed.woerter)
+        parsed.woerter += [x for x in erfragt if x not in parsed.woerter]
+        for x in erfragt if not sess.demo else []:
+            ins_vokabelbuch(k, p, x)
     log.info(
         "chat api_ms=%d stop=%s in_tok=%d out_tok=%d lines=%d meta=%d uebung=%d woerter=%d",
         result.api_ms, result.stop_reason, result.input_tokens, result.output_tokens,
@@ -396,6 +462,44 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     return parsed.lines
 
 
+async def korrigiere(k: Kontext, p: Profil, sess: Session, text: str, frage: str, eintrag: dict) -> list[dict]:
+    """Quiet corrections for one utterance, while the figure answers. The result goes to the child's line."""
+    stufe = lernstand_fuer_prompt(p)[1]
+    n = sprachstand.max_korrekturen(stufe)
+    try:
+        daten = await k.llm.strukturiert(  # type: ignore[union-attr]
+            sprachstand.KORREKTUR_SYSTEM.replace("{MAX}", str(n)), sprachstand.korrektur_auftrag(frage, text),
+            sprachstand.KORREKTUR_SCHEMA, sprachstand.KORREKTUR_MAX_TOKENS, "korrektur")
+    except LLMError:
+        return []
+    fehler = sprachstand.pruefe_korrekturen(daten, text, n, k.sperrliste())
+    if sess.schutz_folge:  # the figure's answer turned out to be a protective one
+        return []
+    eintrag["korrektur"] = [{x: f[x] for x in ("gesagt", "besser", "beispiel")} for f in fehler]
+    sess.korrekturen += fehler
+    for f in fehler:
+        if sess.korrektur_gemerkt >= sprachstand.MERKEN_PRO_SITZUNG:
+            break
+        if not p.wiederholung.bekannt("grammatik", f["thema"]):
+            p.wiederholung.neu("grammatik", f["thema"])  # comes back in a later conversation
+            sess.korrektur_gemerkt += 1
+    return fehler
+
+
+def korrektur_planen(k: Kontext, p: Profil, sess: Session, text: str, eintrag: dict) -> int | None:
+    """Starts the check of this utterance; returns its number for /api/korrektur. None: nothing to check."""
+    if (sess.demo or sess.schutz_folge or not hasattr(k.llm, "strukturiert") or sieht_deutsch(text)
+            or wortfrage(text) or len(text.split()) < sprachstand.MIN_WOERTER):
+        return None
+    frage = " ".join(ln.text for ln in sess.reply_lines if ln.lang == "en")
+    n = sess.child_turns + 1
+    task = asyncio.get_running_loop().create_task(korrigiere(k, p, sess, text, frage, eintrag))
+    sess.korrektur_tasks[n] = task
+    k.background.add(task)
+    task.add_done_callback(k.background.discard)
+    return n
+
+
 async def zug(k: Kontext, p: Profil, sess: Session, text: str, gesprochen: bool = False) -> tuple[str, dict]:
     """One child message -> Emily's reply. Caller holds sess.lock and has checked limits."""
     if not sess.demo:
@@ -405,9 +509,11 @@ async def zug(k: Kontext, p: Profil, sess: Session, text: str, gesprochen: bool 
     safe_text = filter_text(text, k.sperrliste())
     # Only the app may speak as "[Laufzeitumgebung: ...]" (system prompt, before section 0).
     safe_text = re.sub(r"\[\s*laufzeit\w*", "(Laufzeit", safe_text, flags=re.IGNORECASE)
+    eintrag: dict = {"wer": "kind", "text": safe_text}
+    nr = None if schutz or vorfilter else korrektur_planen(k, p, sess, safe_text, eintrag)
     lines = await frage_emily(k, p, sess, safe_text, vorfilter, schutz)
     sess.child_turns += 1
-    reply = antwort_merken(sess, lines)
-    sess.display.append({"wer": "kind", "text": safe_text})
-    sess.display.append({x: v for x, v in reply.items() if x != "ton"})
+    reply = {**antwort_merken(sess, lines), "korrektur": None if sess.schutz_folge else nr}
+    sess.display.append(eintrag)
+    sess.display.append({x: v for x, v in reply.items() if x not in ("ton", "korrektur")})
     return safe_text, reply

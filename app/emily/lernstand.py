@@ -13,6 +13,7 @@ from typing import Any
 import jsonschema
 
 from .privacy import filter_text
+from .sprachstand import neue_stufe
 from .stufen import STUFEN
 
 VERSION = 4
@@ -69,7 +70,10 @@ SESSION_FIELDS = {
 SESSION_SCHEMA = {
     "type": "object",
     "properties": {"datum": {"type": "string", "format": "date"}, "dauer_min": {"type": "integer", "minimum": 0},
-                   **SESSION_FIELDS},
+                   **SESSION_FIELDS,
+                   # what this session showed, conversation and grammar apart (sprachstand.py)
+                   "einschaetzung": {"type": "object", "properties": {"gespraech": _stufe, "grammatik": _stufe},
+                                     "required": ["gespraech", "grammatik"], "additionalProperties": False}},
     "required": ["datum", "dauer_min"],
     "additionalProperties": False,
 }
@@ -78,7 +82,10 @@ FILE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "version": {"type": "integer"},
-        "aktuelle_stufe": _stufe,
+        "aktuelle_stufe": _stufe,  # the conversation: how the figure speaks and what it asks of the child
+        "stufe_grammatik": _stufe,  # how correct the child speaks; missing until the first assessment
+        "begruendung_gespraech": {"type": "string", "maxLength": 200},
+        "begruendung_grammatik": {"type": "string", "maxLength": 200},
         "sitzungen": {"type": "array", "items": SESSION_SCHEMA},
         "wortschatz_wiederholen": _strs,
         "wiederkehrende_fehler": _strs,
@@ -196,20 +203,34 @@ def clean_file(data, sperrliste: list[str] | None = None) -> dict | None:
 
 
 def merge_session(existing: dict | None, result: dict, datum: str, dauer_min: int,
-                  sperrliste: list[str]) -> dict:
-    """Add one finished session (model result, already structured) to the Lernstand file."""
+                  sperrliste: list[str], einschaetzung: dict | None = None, sofort: bool = False) -> dict:
+    """Add one finished session (model result, already structured) to the Lernstand file. ``einschaetzung``: the
+    separate assessment (sprachstand.py); with it the levels follow its rules, not the model's own level."""
     current = copy.deepcopy(existing) if existing else empty_file()
     res = clean(result, _strip_required(END_SCHEMA), sperrliste) or {}
     session = {"datum": datum, "dauer_min": max(0, int(dauer_min))}
     session.update({k: res[k] for k in SESSION_FIELDS if k in res})
+    letzte: dict = next((s["einschaetzung"] for s in reversed(current.get("sitzungen", []))
+                         if s.get("einschaetzung")), {})
+    if einschaetzung:
+        session["einschaetzung"] = {x: einschaetzung[x] for x in ("gespraech", "grammatik")}
     current.setdefault("sitzungen", []).append(session)
 
     old = existing.get("aktuelle_stufe") if existing else None  # first session: placement, not a change
     new = res.get("aktuelle_stufe") or old or "S2"
+    grund = res.get("stufenwechsel_begruendung") or ""
+    if einschaetzung:
+        erste = not current.get("stufe_grammatik")
+        new = neue_stufe(old, einschaetzung["gespraech"], letzte.get("gespraech"), sofort or erste)
+        current["stufe_grammatik"] = neue_stufe(current.get("stufe_grammatik"), einschaetzung["grammatik"],
+                                                letzte.get("grammatik"), sofort)
+        grund = einschaetzung["begruendung_gespraech"]
+        for x in ("begruendung_gespraech", "begruendung_grammatik"):
+            current[x] = einschaetzung[x]
     if old and new != old:
         current.setdefault("stufenwechsel", []).append({
             "datum": datum, "von": old, "nach": new,
-            "begruendung": (res.get("stufenwechsel_begruendung") or "")[:200],
+            "begruendung": grund[:200],
         })
     current["aktuelle_stufe"] = new
     if "wortschatz_wiederholen" in res:

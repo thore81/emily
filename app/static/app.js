@@ -34,6 +34,43 @@ function blaseKind(text) {
   div.appendChild(p);
   verlauf.appendChild(div);
   nachUnten();
+  return div;
+}
+
+// Quiet corrections under the child's sentence: never spoken, never in the way of the conversation.
+function zeigeKorrektur(blase, fehler) {
+  if (!fehler || !fehler.length) return;
+  const box = document.createElement("div");
+  box.className = "korrektur";
+  for (const f of fehler) {
+    const p = document.createElement("p");
+    const alt = document.createElement("span");
+    alt.className = "k-alt";
+    alt.lang = "en-GB";
+    alt.textContent = f.gesagt;
+    const neu = document.createElement("strong");
+    neu.lang = "en-GB";
+    neu.textContent = f.besser;
+    p.append(alt, " → ", neu);
+    if (f.beispiel) {
+      const auch = document.createElement("small");
+      const satz = document.createElement("span");
+      satz.lang = "en-GB";
+      satz.textContent = f.beispiel;
+      auch.append("Genauso: ", satz);
+      p.append(auch);
+    }
+    box.append(p);
+  }
+  blase.append(box);
+  nachUnten();
+}
+
+async function holeKorrektur(blase, n) {
+  try {
+    const r = await holen(`api/korrektur/${n}`);
+    if (r.ok && blase.isConnected) zeigeKorrektur(blase, (await r.json()).fehler);
+  } catch (_) { /* the conversation goes on without it */ }
 }
 
 // English words in Emily's bubbles can be tapped: every word of an EN line, and «marked» words in a
@@ -104,7 +141,7 @@ function blaseEmily(zeilen, tonId) {
 function zeigeVerlauf(eintraege) {
   verlauf.replaceChildren();
   for (const e of eintraege) {
-    if (e.wer === "kind") blaseKind(e.text);
+    if (e.wer === "kind") zeigeKorrektur(blaseKind(e.text), e.korrektur);
     else blaseEmily(e.zeilen || []);
   }
 }
@@ -226,7 +263,14 @@ function zeigeEnde() {
   if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
   document.getElementById("gespraech").hidden = true;
   document.getElementById("karte").hidden = true;
-  document.getElementById("zur-karte").hidden = true;
+  zeigeEndeSeite();
+}
+
+// After the time is up the child may still practise words (that time does not count).
+function zeigeEndeSeite() {
+  abfrageAnsicht = false;
+  for (const id of ["abfrage", "zur-karte", "woerter-box"]) document.getElementById(id).hidden = true;
+  document.getElementById("name").textContent = NAME;
   document.getElementById("ende").hidden = false;
 }
 
@@ -236,7 +280,7 @@ function pruefeEnde(r) {
 }
 
 async function puls() {
-  if (beendet || document.visibilityState !== "visible") return;
+  if (beendet || abfrageAnsicht || kartenAnsicht || document.visibilityState !== "visible") return;
   try {
     const r = await post("api/puls", {});
     if (!r.ok) return;
@@ -249,7 +293,8 @@ async function puls() {
 }
 
 function zeigeAntwort(data) {
-  blaseKind(data.gesendet);
+  const meine = blaseKind(data.gesendet);
+  if (data.korrektur) holeKorrektur(meine, data.korrektur);
   const zeilen = data.zeilen || [];
   blaseEmily(zeilen, data.ton);
   zeigeWoerter(data.woerter);
@@ -402,8 +447,8 @@ input.addEventListener("input", aktualisiereZaehler);
 const messung = { start: 0 };
 const karteTaste = document.getElementById("karte-taste");
 const abfrageTaste = document.getElementById("abfrage-taste");
-const TASTEN_TEXT = new Map([[sprechtaste, sprechtaste.textContent], [karteTaste, karteTaste.textContent],
-  [abfrageTaste, abfrageTaste.textContent]]);
+// The label of each button (its nodes), put back after the recording.
+const TASTEN_TEXT = new Map([sprechtaste, karteTaste, abfrageTaste].map((t) => [t, [...t.childNodes]]));
 let aktiveTaste = sprechtaste;
 
 // Status line under the button in use (the map never shows the figure's name).
@@ -446,7 +491,7 @@ function gibMikrofonFrei() {
 }
 
 async function aufnahmeStarten() {
-  if (beschaeftigt || recorder || beendet) return;
+  if (beschaeftigt || recorder || (beendet && !abfrageAnsicht)) return;
   if (!navigator.mediaDevices || !window.MediaRecorder) {
     status(aktiveTaste === karteTaste ? "Dieses Gerät kann hier nicht aufnehmen. Tippe auf eine Station."
       : aktiveTaste === sprechtaste ? `Dieses Gerät kann hier nicht aufnehmen. Schreib ${NAME} doch.`
@@ -492,7 +537,7 @@ async function sendeAufnahme() {
   const dauer = performance.now() - aufnahmeStart;
   recorder = null;
   aktiveTaste.classList.remove("aktiv");
-  aktiveTaste.textContent = TASTEN_TEXT.get(aktiveTaste) || aktiveTaste.dataset.text;
+  aktiveTaste.replaceChildren(...(TASTEN_TEXT.get(aktiveTaste) || [aktiveTaste.dataset.text]));
   gibMikrofonFrei();
   const blob = new Blob(teile, { type: typ });
   teile = [];
@@ -604,12 +649,13 @@ function ansicht(modus) {
   karte.hidden = !aufKarte;
   gespraech.hidden = modus !== "gespraech";
   document.getElementById("abfrage").hidden = !abfrageAnsicht;
+  document.getElementById("ende").hidden = true;
+  zurKarte.textContent = beendet ? "Fertig" : "Zur Karte";
   woerterBox.hidden = modus !== "gespraech" || !mitWortliste;
   zurKarte.hidden = aufKarte || document.body.classList.contains("demo");
   untertitelKnopf.hidden = modus !== "gespraech";
   document.getElementById("ki-hinweis").hidden = modus !== "gespraech";  // only the conversation is AI
-  document.getElementById("karte-hinweis").hidden = !aufKarte;
-  const titel = aufKarte ? "Deine Reisekarte" : abfrageAnsicht ? "Vokabel-Abfrage" : NAME;
+  const titel = aufKarte ? "Reisekarte" : abfrageAnsicht ? "Vokabel-Abfrage" : NAME;
   document.getElementById("name").textContent = titel;
   document.title = titel;
 }
@@ -645,6 +691,8 @@ function station(s) {
       : s.nach_start ? "Nach dem Startpunkt geht es hier weiter" : "Kommt noch";
   }
   if (s.ort) zusatz.textContent = `${s.ort.name} · ${zusatz.textContent}`;
+  // "comes later" is shown by the dashed, grey look; only screen readers get the words
+  if (zusatz.textContent === "Kommt noch") zusatz.className = "unsichtbar";
   ziel.append(titel, zusatz);
   if (s.waehlbar) {
     ziel.type = "button";
@@ -667,7 +715,7 @@ async function ladeKarte() {
   const e = d.etappe;
   document.getElementById("etappe-nr").textContent = e.reise || e.klasse === 5 ? `Etappe ${e.klasse}` : `Klasse ${e.klasse}`;
   document.getElementById("etappe-titel").textContent = e.titel;
-  document.getElementById("etappe-weg").textContent = e.reise ? `Leiningerland → ${e.ziel}` : (e.klasse === 5 ? "Hier beginnt deine Reise." : "");
+  document.getElementById("etappe-weg").textContent = e.reise ? `Leiningerland → ${e.ziel}` : "";
   const extra = document.getElementById("etappe-extra");
   const extraText = [d.extratour ? "Extratour: Du spielst diese Etappe auf einer höheren Stufe." : "",
     d.vorsprung ? "Du reist der Schule ein Jahr voraus." : ""].filter(Boolean).join(" ");
@@ -686,11 +734,14 @@ async function ladeKarte() {
   if (rb.zuletzt) teile.push(`Zuletzt geübt: ${rb.zuletzt}.`);
   if (rb.woerter) teile.push(`Wörter in deiner Sammlung: ${rb.woerter}.`);
   document.getElementById("rueckblick").textContent = teile.join(" ");
+  document.getElementById("vokabel-box").hidden = !d.vokabeln;  // many words waiting
+  // The greeting is only spoken: the button on top asks the same, the box says the same.
+  zeigeKartenSatz(["begruessung", "vokabeln"].includes(d.satz) ? [] : d.zeilen || []);
   const aktuell = liste.querySelector(".station.aktuell");
   // with a drawn map the current stop is on the map; otherwise bring it into view in the list
-  if (aktuell && !d.bild) aktuell.scrollIntoView({ block: "center" });
+  karte.scrollTop = 0;
+  if (aktuell && !d.vokabeln && !d.bild) aktuell.scrollIntoView({ block: "nearest" });
   ladeVokabelbuch();
-  zeigeKartenSatz(d.zeilen || []);
   sprichKarte(d.satz, (d.zeilen || []).length); // may stay silent until the first tap (autoplay rules)
 }
 
@@ -856,7 +907,7 @@ async function ladeVokabelbuch() {
 
 // ---------- Sprechen auf der Karte ----------
 // Fixed sentences and speech recognition only, no Claude: the child says "weiter", a number, a station or
-// "freies Training". Audio cannot start before the first tap on some devices; the text is always shown.
+// "freies Training". Audio cannot start before the first tap on some devices; the page is clear without it.
 
 function zeigeKartenSatz(zeilen) {
   const box = document.getElementById("karte-sagt");
@@ -900,6 +951,7 @@ async function sendeKarte(blob, typ) {
 }
 
 async function losgehen(wahl) {
+  if (wahl.abfrage) { await abfrageStarten(); return; }
   stoppeWiedergabe();
   document.getElementById("karte-status").textContent = "";
   ansicht("gespraech");
@@ -1028,7 +1080,9 @@ function textAbfrage(body) {
   }));
 }
 
-document.getElementById("abfrage-los").addEventListener("click", abfrageStarten);
+for (const id of ["abfrage-los", "karte-abfrage", "ende-abfrage"]) {
+  document.getElementById(id).addEventListener("click", abfrageStarten);
+}
 document.getElementById("abfrage-weiter").addEventListener("click", abfrageStarten);
 document.getElementById("abfrage-nochmal").addEventListener("click", () => { if (abf) sprichAbfrage(["frage"]); });
 document.getElementById("abfrage-weiss-nicht").addEventListener("click", () => textAbfrage({ weiss_nicht: true }));
@@ -1047,6 +1101,7 @@ zurKarte.addEventListener("click", async () => {
   if (abfrageAnsicht) {
     if (recorder) return;
     abf = null;
+    if (beendet) { zeigeEndeSeite(); return; }
     await ladeKarte();
     return;
   }
@@ -1081,7 +1136,7 @@ async function zeigeProfilwahl(st) {
   if (!profilwahl.hidden) return;
   stoppeWiedergabe();
   st = st || await holeStatus();
-  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte", "ki-hinweis", "karte-hinweis"]) {
+  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte", "ki-hinweis"]) {
     document.getElementById(id).hidden = true;
   }
   untertitelKnopf.hidden = true;

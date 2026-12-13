@@ -14,7 +14,6 @@ from ..kontext import Fehler, Kontext
 from ..lehrplan import gelernte_bedeutungen
 from ..privacy import filter_text
 from ..profile import Profil
-from . import zeit
 
 log = logging.getLogger("emily.abfrage")
 
@@ -79,7 +78,7 @@ def starte(k: Kontext, p: Profil, demo: bool) -> tuple[str, AbfrageRunde]:
         anzahl = max(5, min(50, int(p.einstellungen.get().get("abfrage_anzahl") or abfrage.ANZAHL_STANDARD)))
     except (TypeError, ValueError):
         anzahl = abfrage.ANZAHL_STANDARD
-    fragen = abfrage.runde(woerter, p.wiederholung.sitzt(), anzahl)
+    fragen = abfrage.runde(woerter, p.wiederholung.sitzt(), anzahl, zuerst=p.wiederholung.zuerst_fragen())
     hinweis = list({f["en"]: 1 for f in fragen})
     secrets.SystemRandom().shuffle(hinweis)
     r = AbfrageRunde(profil=p.id, fragen=fragen, woerter=hinweis, demo=demo, last_tick=k.uhr.jetzt())
@@ -87,13 +86,11 @@ def starte(k: Kontext, p: Profil, demo: bool) -> tuple[str, AbfrageRunde]:
 
 
 def offen(k: Kontext, rid: str) -> tuple[AbfrageRunde, Profil]:
-    """The running round with its child; the time limit is checked."""
+    """The running round with its child. The daily limit does not apply: practising words is always possible."""
     r = k.abfragen.hole(rid, k.uhr.jetzt())
     p = k.profil(r.profil) if r is not None else None
     if r is None or p is None or r.fertig:
         raise Fehler(404, "Diese Runde ist vorbei.")
-    if not r.demo and zeit.zeit_um(k, p):
-        raise Fehler(403, zeit.ENDE_TEXT, ende=True)
     return r, p
 
 
@@ -101,7 +98,7 @@ def schritt(k: Kontext, p: Profil, r: AbfrageRunde, ergebnis: str, gehoert: str)
     """Score the current question, answer in English, move on. A word that was not right comes again later in
     the round. Only the first answer to a word in a round goes to the memory: it is the real retrieval, a second
     try right after the correction is practice."""
-    r.last_tick = zeit.zaehle(k, p, r.last_tick, demo=r.demo)
+    r.last_tick = k.uhr.jetzt()  # practising words never counts towards the daily limit
     wort = r.fragen[r.nr]
     if not r.demo and wort["en"] not in r.gezaehlt:
         r.gezaehlt.add(wort["en"])

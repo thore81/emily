@@ -21,6 +21,11 @@ body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size:
 .blase.emily { align-self: flex-start; background: var(--emily); border-bottom-left-radius: 0.25rem; }
 .blase.kind { align-self: flex-end; background: var(--kind); border-bottom-right-radius: 0.25rem; }
 .blase p { margin: 0; }
+/* quiet corrections under the child's own sentence */
+.korrektur { margin-top: 0.5rem; padding-top: 0.45rem; border-top: 1px solid #d9c7a8; font-size: 1rem; line-height: 1.4; }
+.korrektur .k-alt { color: #6f5b3e; }
+.korrektur strong { color: #2f5a2f; font-weight: 600; }
+.korrektur small { display: block; color: #6f5b3e; font-size: 0.85rem; }
 .blase p + p { margin-top: 0.35rem; }
 .blase p.de { font-style: italic; color: #4a4a4a; }
 .blase p.de::before { content: "DE  "; font-style: normal; font-size: 0.7em; color: var(--leise); letter-spacing: 0.05em; }
@@ -90,17 +95,18 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .blase p.de button.wort { font-style: inherit; }
 .blase p.wort-tipp { margin-top: 0.5rem; font-size: 0.85rem; font-style: normal; color: var(--leise); }
 
-/* "Deine Reisekarte": the stage of the grade as a path of stations. Calm and plain on purpose:
+/* "Reisekarte": the stage of the grade as a path of stations. Calm and plain on purpose:
    no stars, points, locks or countdowns (CLAUDE.md, prompt section 7.1). */
-.reisekarte { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; padding: 0.25rem 0.25rem 1rem; }
+.reisekarte { overflow-anchor: none; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; padding: 0.25rem 0.25rem 1rem; }
 .reisekarte > * { flex: none; }
-.etappe-kopf { background: var(--karte); border: 1px solid var(--rand); border-radius: 1rem; padding: 0.75rem 1rem; }
+.etappe-kopf { padding: 0 0.25rem; }
+.etappe-weg:empty { display: none; }
 .etappe-nr { margin: 0; color: var(--leise); font-size: 0.9rem; letter-spacing: 0.04em; }
-.etappe-kopf h2 { margin: 0; font-size: 1.6rem; }
+.etappe-kopf h2 { margin: 0; font-size: 1.3rem; line-height: 1.3; }
 .etappe-weg { margin: 0.15rem 0 0; color: var(--leise); font-size: 1rem; }
 .stationen { list-style: none; margin: 0; padding: 0 0 0 0.5rem; display: flex; flex-direction: column; gap: 0.9rem; position: relative; }
 .stationen::before { content: ""; position: absolute; left: 1.55rem; top: 1rem; bottom: 1rem; border-left: 3px dashed var(--rand); }
-.station { display: flex; align-items: center; gap: 0.75rem; position: relative; }
+.station { scroll-margin: 6rem 0; display: flex; align-items: center; gap: 0.75rem; position: relative; }
 .station:nth-child(even) .ziel { margin-left: 1.5rem; }
 .station .punkt { flex: none; width: 2.2rem; height: 2.2rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.95rem; font-weight: 600; background: var(--bg); border: 3px solid var(--rand); color: var(--leise); z-index: 1; }
 .station.erledigt .punkt { background: #e6efe6; border-color: #8fb08f; color: #3f6b3f; }
@@ -153,16 +159,24 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .frueher summary:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
 .frueher-stationen { list-style: none; margin: 0.4rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
 /* Talking on the map: what the map says, the talk button and what was heard */
-.karte-sprechen { display: flex; flex-direction: column; gap: 0.5rem; }
 .karte-sagt { background: var(--emily); border: 1px solid var(--rand); border-radius: 1rem; border-bottom-left-radius: 0.25rem; padding: 0.6rem 1rem; }
 .karte-sagt:empty { display: none; }
+/* many words waiting: a notice in warm orange (the counterpart of the blue), with a strong left edge */
+.vokabel-box { --hinweis: #b4501c; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; position: relative; padding: 0.7rem 1rem 0.7rem 3.75rem; background: #fdf0e4; border: 1px solid #e6b892; border-radius: 1rem; overflow: hidden; }
+.vokabel-box[hidden] { display: none; }
+.vokabel-zeichen { position: absolute; inset: 0 auto 0 0; width: 2.75rem; display: grid; place-items: center; background: var(--hinweis); color: #fff; font-size: 2rem; font-weight: 800; }
+.vokabel-text { flex: 1 1 12rem; display: flex; flex-direction: column; line-height: 1.35; }
+.vokabel-text span { color: #5c4a3d; font-size: 1rem; }
+.vokabel-box .abfrage-knopf { margin: 0; background: var(--hinweis); font-weight: 600; border-radius: 0.75rem; }
 .karte-sagt p { margin: 0; }
 .karte-sagt p.de { font-style: italic; color: #4a4a4a; font-size: 1rem; }
-.karte-taste { font: inherit; font-size: 1.1rem; font-weight: 600; min-height: 3.5rem; border: 0; border-radius: 1rem; background: var(--akzent); color: #fff; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; transition: background 0.15s, transform 0.15s; }
+.karte-taste small { display: block; font-size: 0.85rem; font-weight: 400; }
+.karte-taste { position: sticky; top: 0; z-index: 2; box-shadow: 0 -0.5rem 0 0.3rem var(--bg), 0 0 0 0.3rem var(--bg); font: inherit; font-size: 1.2rem; line-height: 1.35; padding: 0.5rem 1rem; min-height: 4rem; border: 0; border-radius: 1rem; background: var(--akzent); color: #fff; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; transition: background 0.15s, transform 0.15s; }
 .karte-taste.aktiv { background: #c0392b; transform: scale(0.98); }
 .karte-taste:disabled { opacity: 0.5; cursor: default; }
 .karte-taste:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
-.karte-status { margin: 0; min-height: 1.3em; text-align: center; color: var(--leise); font-size: 0.95rem; }
+.karte-status:empty { display: none; }
+.karte-status { margin: 0; text-align: center; color: var(--leise); font-size: 0.95rem; }
 /* "Mein Vokabelbuch" on the map: a quiet, foldable list */
 .vokabelbuch { background: var(--karte); border: 1px solid var(--rand); border-radius: 1rem; padding: 0.6rem 1rem; }
 .vokabelbuch summary { cursor: pointer; font-weight: 600; }
@@ -170,6 +184,7 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .vokabelbuch h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; color: var(--leise); }
 .vokabelbuch [hidden] { display: none; }
 .abfrage-knopf { display: block; font: inherit; margin-top: 0.6rem; padding: 0.45rem 0.9rem; border: 0; border-radius: 0.4rem; background: var(--akzent); color: #fff; cursor: pointer; }
+.abfrage-knopf[hidden] { display: none; }
 .abfrage-knopf:hover { filter: brightness(1.1); }
 .abfrage-knopf:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
 .vb-leise { margin: 0.5rem 0 0; color: var(--leise); font-size: 1rem; }

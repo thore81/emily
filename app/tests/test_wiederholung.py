@@ -34,6 +34,51 @@ def test_leitner_boxes_and_intervals(tmp_path, monkeypatch):
     assert u["gesamt"] == 2 and u["faellig"] == 2 and u["schwach"] == [{"art": "vokabel", "inhalt": "aunt"}]
 
 
+def test_begonnene_und_schwache_woerter_wechseln_sich_ab(tmp_path):
+    tag = {"d": date(2026, 12, 7)}
+    w = WiederholStore(tmp_path, lambda: tag["d"])
+    w.ergebnis("vokabel", "aunt", "richtig")  # begun: box 2
+    tag["d"] += timedelta(days=3)
+    for neu in ("jumper", "village", "uncle"):
+        w.neu("vokabel", neu, sofort=True)
+    geuebt: set[str] = set()
+    folge = []
+    while (v := w.naechstes("vokabel", geuebt)) is not None:
+        folge.append(v["inhalt"])
+        geuebt.add(f"vokabel|{v['inhalt']}")
+    assert folge[0] == "aunt" and set(folge[1:]) == {"jumper", "village", "uncle"}
+
+
+def test_ab_mehr_als_30_wartenden_woertern_wird_die_abfrage_empfohlen(env):
+    client, _, app = env
+    w = app.state.kontext.kinder.standard().wiederholung
+    for i in range(30):
+        w.neu("vokabel", f"w{i}", sofort=True, de=f"d{i}")
+    w.neu("vokabel", "ohne", sofort=True)  # without a meaning the Abfrage cannot ask it
+    assert client.get("/api/karte").json()["satz"] == "begruessung"
+    w.neu("vokabel", "owl", sofort=True, de="Eule")
+    d = client.get("/api/karte").json()
+    assert d["vokabeln"] and d["satz"] == "vokabeln" and any("Viele Wörter" in z["text"] for z in d["zeilen"])
+
+
+def test_nachschub_dosiert_aber_erfragte_woerter_immer(env):
+    """Words the figure brings along come in doses; a word the child asks for always goes in."""
+    _, _, app = env
+    w = app.state.kontext.kinder.standard().wiederholung
+    sitzung = lambda s: [{"wort": f"{s}{i}", "de": f"d{s}{i}", "verstanden": "ja" if i < 4 else "nein"}  # noqa: E731
+                         for i in range(8)]
+    assert w.neue_woerter(sitzung("a")) == 5
+    assert all(w.bekannt("vokabel", f"a{i}") for i in range(4, 8))  # not understood yet: first
+    for i in range(10):
+        w.neu("vokabel", f"b{i}", sofort=True, de=f"d{i}")
+    assert w.neue_woerter(sitzung("c")) == 2
+    for i in range(12):
+        w.neu("vokabel", f"e{i}", sofort=True, de=f"d{i}")
+    assert w.neue_woerter(sitzung("f")) == 0
+    w.buch_aufnehmen("owl", "Eule")
+    assert w.bekannt("vokabel", "owl") and any(x["en"] == "owl" for x in w.buch()["ueben"])
+
+
 def test_exercises_alternate_and_due_items_come_first(env):
     client, fake, app = env
     app.state.kontext.kinder.standard().lernstoff.save({"vokabeln": [{"en": "aunt", "de": "Tante"}], "themen": [],

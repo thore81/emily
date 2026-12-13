@@ -4,6 +4,9 @@ from __future__ import annotations
 from collections import Counter
 from datetime import date, timedelta
 
+from ..lehrplan import arbeitsstufe
+from ..stufen import GER
+
 # Grammar terms from the Lernstand, explained for parents (matched as part of the term, lower case).
 FACHBEGRIFFE = {
     "3rd person s": "s bei he, she, it: he plays, she likes",
@@ -67,6 +70,20 @@ def neue_woerter(lernstand: dict | None, seit: str = "") -> dict[str, dict]:
             e["verstanden"] = w["verstanden"]
             e["zuletzt"] = sz["datum"]
     return woerter
+
+
+def sprachstand(lernstand: dict | None, pos: dict) -> dict:
+    """The level for the parents: conversation and grammar apart. Before the first separate assessment only the
+    level the figure works on is known (``vorlaeufig``)."""
+    ls = lernstand or {}
+    grammatik = ls.get("stufe_grammatik")
+    stufe = ls.get("aktuelle_stufe")
+    if not grammatik:
+        stufe = arbeitsstufe(pos, stufe)
+    return {"gespraech": stufe, "gespraech_ger": GER.get(stufe or ""), "grammatik": grammatik,
+            "grammatik_ger": GER.get(grammatik or ""), "vorlaeufig": not grammatik,
+            "text_gespraech": ls.get("begruendung_gespraech", ""),
+            "text_grammatik": ls.get("begruendung_grammatik", "")}
 
 
 def build_report(lernstand: dict | None, uebungen_tage: dict, heute: date, tage: int = 30) -> dict:

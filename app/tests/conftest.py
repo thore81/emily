@@ -31,10 +31,16 @@ class FakeLLM:
         self.images: list[bytes] = []
         self.blatt_result: dict = {}
         self.blatt_calls: list[str] = []
+        self.struktur: dict[str, dict] = {}  # answers of the small tasks by kind ("korrektur", "einschaetzung")
+        self.struktur_calls: list[tuple[str, str]] = []
 
     async def baustein_blatt(self, auftrag):
         self.blatt_calls.append(auftrag)
         return self.blatt_result
+
+    async def strukturiert(self, system, auftrag, schema, max_tokens, art):
+        self.struktur_calls.append((art, auftrag))
+        return self.struktur.get(art, {})
 
     async def finish_session(self, system, messages):
         self.finished.append((system, messages))

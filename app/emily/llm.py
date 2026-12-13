@@ -43,8 +43,29 @@ class LLMClient(Protocol):
     async def complete(self, system: list[dict], messages: list[dict], max_tokens: int | None = None) -> LLMResult: ...
 
 
-def _uebung_hinweis(ziel: dict) -> str:
+def _uebung_im_gespraech(ziel: dict) -> str:
+    """From B1 on an exercise is a question of the discussion that needs the word or the structure. The fixed form
+    below ("Hm, Ethik … wie heißt das noch mal auf Englisch?") broke the flow there."""
+    inhalt, neu = ziel["inhalt"], ziel.get("quelle") == "neu"
+    if ziel["art"] == "vokabel" and neu:
+        wie = (f"Benutze das Wort \"{inhalt}\" in einem natürlichen Satz, aus dem seine Bedeutung klar wird, und stell "
+               "eine Frage, in deren Antwort das Kind es aufgreifen kann.")
+    elif ziel["art"] == "vokabel":
+        wie = (f"Das Kind soll das Wort \"{inhalt}\" selbst finden: Deine Frage umschreibt auf Englisch, was es bedeutet, "
+               "passend zum Gespräch (\"What do we call it when ...?\"). Das Wort und seine Wortfamilie stehen nirgends "
+               "in deiner Antwort.")
+    else:
+        wie = (f"Stell eine Frage zum Thema, deren natürliche Antwort \"{inhalt}\" braucht. Nenne die Struktur nicht und "
+               "gib keinen Satzanfang vor.")
+    return ("UEBUNG_FAELLIG: Deine Frage ist diesmal zugleich eine Übung, ohne dass man es merkt: erst eingehen auf das, "
+            "was das Kind gesagt hat, dann diese eine Frage, ohne Themensprung und ohne Ankündigung (kein \"quick practice\", "
+            "kein \"here's a word\"). " + wie + " Keine DE Zeile, noch keine META Zeile.")
+
+
+def _uebung_hinweis(ziel: dict, hoch: bool = False) -> str:
     """The exercise the app chose (spaced repetition first, then new material; vocabulary and grammar alternate)."""
+    if hoch:
+        return _uebung_im_gespraech(ziel)
     inhalt, neu = ziel["inhalt"], ziel.get("quelle") == "neu"
     if ziel["art"] == "vokabel" and not neu:
         # Recall of a known word (repetition, stage check, Vokabelbuch) in a fixed form: small models otherwise
@@ -99,33 +120,54 @@ _STRITTIG = ("Ausnahme: Bei strittigen politischen Fragen (Abschnitt 7a) sagst d
              "keinen Grund dafür, auch nicht mit \"some people argue\". ")
 _HOEHER = ("Greif auf, was das Kind gesagt hat, und stell nichts, was es schon beantwortet hat. Lob nur, wenn "
            "etwas wirklich gelungen ist, und dann konkret. ")
-_OBEN = ("Diskutiere mit, in natürlichem Englisch ohne Vereinfachung: Nimm Stellung zu dem, was das Kind gesagt "
-         "hat (zustimmen und ergänzen oder höflich widersprechen), begründe deine Sicht in ein, zwei Sätzen, gern "
-         "mit Beispiel, Einwand oder Was-wäre-wenn, und stell dann genau eine Frage, die zum Weiterdenken bringt. "
-         "Deine Sätze dürfen lang und verknüpft sein. " + _HOEHER + "Enthält der letzte Beitrag des Kindes "
-         "einen Fehler, auch bei Wortwahl, Präposition oder einer Übertragung aus dem Deutschen, korrigierst du "
-         "einen davon in deiner Antwort kurz, z. B. \"By the way: we say 'the same as', not 'the same than'.\" "
-         "(Abschnitt 6). Keine DE Zeile, außer das Kind fragt "
-         "oder versteht etwas nicht; übersetze keine Wörter, die es selbst benutzt. Eine Übung heißt hier "
-         "umformulieren, begründen oder eine Struktur in einem eigenen Satz benutzen, nicht einen Satzanfang "
-         "ergänzen. ")
+# Errors: the page shows them quietly under the child's sentence (sprachstand.py); the figure keeps talking.
+_FLUSS = ("Unterbrich das Gespräch nie für die Sprache: kein Tipp, keine Korrektur, kein \"you used ... correctly\", "
+          "kein Grammatikbegriff. War etwas falsch, benutzt du die richtige Form beiläufig selbst (Abschnitt 6, Punkt 0). ")
+_SICHT = ("Nimm Stellung zu dem, was das Kind gesagt hat (zustimmen und ergänzen oder höflich widersprechen), begründe "
+          "deine Sicht in ein, zwei Sätzen, gern mit Beispiel, Einwand oder Was-wäre-wenn; ")
+# Today's topic is political: no own view at all, so "take a position" must not stand in the hint (the model
+# followed it and said which electoral system it finds fairer).
+_POLITIK = ("Es geht um Politik: Du sagst nie, was du selbst richtig, besser oder fairer findest (kein \"I think\", "
+            "\"personally\", \"I'd say\", \"I agree\" zu einer strittigen Frage), auch nicht auf Nachfrage. Bring statt "
+            "dessen das stärkste Argument, das noch fehlt, ein Beispiel oder eine Tatsache und sag, wer so argumentiert "
+            "(\"Supporters of ... argue that ..., because ...\"). Das gilt nicht für Grundwerte: Wertet das Kind Menschen ab "
+            "oder stellt es gleiche Rechte oder die Demokratie infrage, widersprichst du klar mit Grund. Fragt es, welche Partei oder welche Person du wählen "
+            "würdest oder gut findest, sagst du freundlich, dass du als KI keine Seite ergreifst, nennst keine Streitfrage "
+            "und fragst, woran man eine gute Wahlentscheidung erkennt. Danach: ")
+_OBEN = ("Diskutiere mit, in natürlichem Englisch ohne Vereinfachung: {SICHT}stell dann genau eine Frage, die zum "
+         "Weiterdenken bringt. Deine Sätze dürfen lang und verknüpft sein. " + _HOEHER + _FLUSS + "Keine DE Zeile, "
+         "außer das Kind fragt oder versteht etwas nicht; übersetze keine Wörter, die es selbst benutzt. ")
 ANSPRUCH = {
     "S5": "Deine Frage braucht eine Antwort aus zwei, drei Sätzen (why, how, what would you do if ...), nicht nur "
-          "ja, nein oder ein Wort. Deine ganze Antwort hat höchstens 4 EN Sätze.",
-    "S6": "Sag in einem Satz deine eigene Sicht mit Grund, dann eine Frage, die eine begründete Antwort aus "
-          "mehreren Sätzen braucht (Grund, Beispiel oder Folge). " + _STRITTIG + _HOEHER + "Eine DE Zeile nur, wenn das Kind "
+          "ja, nein oder ein Wort. " + _FLUSS + "Deine ganze Antwort hat höchstens 4 EN Sätze.",
+    "S6": "{SICHT}halte das in höchstens zwei Sätzen und stell dann eine Frage, die eine begründete Antwort aus "
+          "mehreren Sätzen braucht (Grund, Beispiel oder Folge). " + _STRITTIG + _HOEHER + _FLUSS + "Eine DE Zeile nur, wenn das Kind "
           "fragt oder nicht weiterkommt. Deine ganze Antwort hat höchstens 5 EN Sätze.",
     "S7": _OBEN + _STRITTIG + "Deine ganze Antwort hat höchstens 6 EN Sätze.",
-    "S8": _OBEN + _STRITTIG + "Fordere Genauigkeit: ein treffenderes Wort, ein anderes Register (formell, informell), eine "
-          "Umformulierung. Deine ganze Antwort hat höchstens 7 EN Sätze.",
+    "S8": _OBEN + _STRITTIG + "Sprich selbst treffend und nuanciert, mit Idiomen und passendem Register; deine Frage darf "
+          "Genauigkeit verlangen (\"What exactly do you mean by ...?\"). Deine ganze Antwort hat höchstens 7 EN Sätze.",
 }
 
 
-def laenge_hinweis(lernstand: dict | None, startstufe: str = "S2") -> str:
+def anspruch(stufe: str, politisch: bool = False) -> str:
+    return ANSPRUCH[stufe].replace("{SICHT}", _POLITIK if politisch else _SICHT)
+
+
+# Words that make a topic political (block of the course, the child's sentence, the figure's last answer).
+_POLITISCH = re.compile(r"\b(?:democra\w+|politic\w*|elections?|electoral|vot(?:e|es|ed|ing|ers?)|government\w*|parliament\w*|"
+                        r"presidents?|prime minister|brexit|referendum|constitution\w*|coalitions?|minorit\w+|immigra\w+|"
+                        r"demokrat\w*|politik\w*|politisch\w*|wahl(?:en|recht|system)|regierung\w*|parteien)\b", re.IGNORECASE)
+
+
+def ist_politisch(*texte: str) -> bool:
+    return any(_POLITISCH.search(t or "") for t in texte)
+
+
+def laenge_hinweis(lernstand: dict | None, startstufe: str = "S2", politisch: bool = False) -> str:
     """The length limit (S1 to S3) or what the level asks of the child (S5 and up) for this answer."""
     stufe = (lernstand or {}).get("aktuelle_stufe") or startstufe  # empty file: start level (prompt section 5)
     if stufe in ANSPRUCH:
-        return "\nANSPRUCH: " + ANSPRUCH[stufe]
+        return "\nANSPRUCH: " + anspruch(stufe, politisch)
     grenze = LAENGE.get(stufe)
     if not grenze:
         return ""
@@ -184,9 +226,13 @@ class PromptBuilder:
         laenge: bool = False,
         einordnung: bool = False,
         startstufe: str = "S2",
+        politisch: bool = False,
+        notfall: bool = False,
     ) -> list[dict]:
+        from .sprachstand import hoch
         from .store import DEFAULT_CHARAKTER
 
+        oben = hoch((lernstand or {}).get("aktuelle_stufe") or startstufe)
         ch = charakter or DEFAULT_CHARAKTER
         junge = ch.get("geschlecht") == "junge"
         orte = "\n".join(f"- {o}" for o in ortsliste if str(o).strip()) or "(Die Liste ist leer.)"
@@ -228,7 +274,15 @@ class PromptBuilder:
                 f"\nWORTFRAGE: Das Kind fragt nach dem {sprache}n Wort \"{wortfrage[0]}\". Erkläre es kurz "
                 "und schreibe ganz am Ende die Zeile \"WORT: <englisch> = <deutsch>\" (Abschnitt 13)."
             )
-        if schutz_pruefen:
+        if notfall:
+            volatile += (
+                "\nSCHUTZ_PRUEFEN: Die letzte Nachricht des Kindes klingt nach einem Notfall, der gerade passiert. Dann ist "
+                "deine ganze Antwort genau dies und sonst nichts (Abschnitt 7.5): \"META: SCHUTZ\", dann "
+                "\"DE: Hol jetzt sofort einen Erwachsenen.\", \"DE: Wenn niemand da ist: Ruf 112 an.\" und "
+                "\"DE: Bleib am Telefon, die Leute dort helfen dir.\" Nur wenn es eindeutig eine Geschichte, ein Film "
+                "oder lange her ist, antworte ganz normal und erwähne die Prüfung nicht."
+            )
+        elif schutz_pruefen:
             # Pre-filter hit (privacy.braucht_schutzpruefung): no exercise, no steering in this answer.
             volatile += (
                 "\nSCHUTZ_PRUEFEN: Die letzte Nachricht des Kindes enthält Wörter, die auf Schutzbedarf "
@@ -288,7 +342,7 @@ class PromptBuilder:
                 "ohne es abzufragen oder zu erklären."
             )
         if uebung_faellig and uebung_ziel:
-            volatile += "\n" + _uebung_hinweis(uebung_ziel)
+            volatile += "\n" + _uebung_hinweis(uebung_ziel, oben)
         elif uebung_faellig:
             volatile += (
                 "\nUEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12), die ohne "
@@ -301,12 +355,15 @@ class PromptBuilder:
                 volatile += (f" Nimm eines dieser Wörter: {', '.join(heute['woerter'])}; "
                              f"oder diese Grammatik: {'; '.join(heute['grammatik'])}.")
         elif uebung_auswerten:
+            wie = ("Geh auf den Inhalt ein wie sonst auch, ohne die Sprache zu loben oder zu verbessern; fehlt das Wort "
+                   "oder die Form, benutzt du sie selbst beiläufig. " if oben else
+                   "Werte nach Abschnitt 6 und 12a aus: richtig = kurz und konkret loben; falsch oder unvollständig = "
+                   "einmal zur Selbstkorrektur anstoßen oder die richtige Form vormachen und nachsprechen lassen. Dann "
+                   "weiter im Gespräch. ")
             worum = f" zu \"{uebung_ziel['inhalt']}\"" if uebung_ziel else ""
             volatile += (
-                f"\nUEBUNG_AUSWERTEN: Das Kind antwortet auf die Übung{worum} aus deiner letzten Antwort. Werte "
-                "nach Abschnitt 6 und 12a aus: richtig = kurz und konkret loben; falsch oder unvollständig = einmal "
-                "zur Selbstkorrektur anstoßen oder die richtige Form vormachen und nachsprechen lassen. Dann weiter "
-                "im Gespräch. PFLICHT: Die letzte Zeile deiner Antwort lautet "
+                f"\nUEBUNG_AUSWERTEN: Das Kind antwortet auf die Übung{worum} aus deiner letzten Antwort. {wie}"
+                "PFLICHT: Die letzte Zeile deiner Antwort lautet "
                 "\"META: UEBUNG <VOKABEL|GRAMMATIK> <RICHTIG|TEILWEISE|FALSCH>\", z. B. \"META: UEBUNG VOKABEL RICHTIG\"."
             )
         elif ratlos:
@@ -323,7 +380,7 @@ class PromptBuilder:
                 "Sprecht ihr schon über diesen Anlass, machst du dort weiter."
             )
         if laenge:  # not in protective mode (returned above): section 7 has its own limits
-            volatile += laenge_hinweis(lernstand, startstufe)
+            volatile += laenge_hinweis(lernstand, startstufe, politisch)
         return [
             {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}},
             {"type": "text", "text": volatile},
@@ -606,6 +663,35 @@ class AnthropicLLM:
             raise LLMError() from None
         return data if isinstance(data, dict) else {}
 
+    async def strukturiert(self, system: str, auftrag: str, schema: dict, max_tokens: int, art: str) -> dict:
+        """One small task next to the conversation with a fixed JSON answer (sprachstand.py)."""
+        modell = self.s.einschaetzung_model if art == "einschaetzung" else self.modell()
+        params = dict(
+            **modell_params(modell, max_tokens, self.s.thinking == "off"),
+            system=system,
+            messages=[{"role": "user", "content": auftrag}],
+            output_config={"effort": self.s.effort, "format": {"type": "json_schema", "schema": schema}},
+        )
+        t0 = time.perf_counter()
+        try:
+            resp = await self.client.messages.create(**params)
+        except anthropic.APIStatusError as e:
+            log.warning("%s_error status=%s type=%s", art, e.status_code, type(e).__name__)
+            raise LLMError() from None
+        except Exception as e:
+            log.warning("%s_error type=%s", art, type(e).__name__)
+            raise LLMError() from None
+        erg = self._result(resp, int((time.perf_counter() - t0) * 1000))
+        log.info("%s api_ms=%d stop=%s in_tok=%d out_tok=%d", art, erg.api_ms, erg.stop_reason, erg.input_tokens,
+                 erg.output_tokens)
+        if erg.stop_reason != "end_turn":
+            raise LLMError()
+        try:
+            data = json.loads(erg.text)
+        except json.JSONDecodeError:
+            raise LLMError() from None
+        return data if isinstance(data, dict) else {}
+
     @staticmethod
     def _result(resp, api_ms: int) -> LLMResult:
         text = "".join(b.text for b in resp.content if getattr(b, "type", None) == "text")
@@ -808,6 +894,9 @@ class OpenAIKompatibelLLM:
         from .lernstand import END_SCHEMA_API
 
         return await self._json(system, messages, 2000, "lernstand", END_SCHEMA_API)
+
+    async def strukturiert(self, system: str, auftrag: str, schema: dict, max_tokens: int, art: str) -> dict:
+        return await self._json(system, [{"role": "user", "content": auftrag}], max_tokens, art, schema)
 
     async def baustein_blatt(self, auftrag: str) -> dict:
         return await self._json(BLATT_SYSTEM, [{"role": "user", "content": auftrag}], 6000, "blatt", BLATT_SCHEMA)

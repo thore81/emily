@@ -109,7 +109,7 @@ def test_child_page_has_the_map_without_the_figures_name():
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     js = (STATIC / "app.js").read_text(encoding="utf-8")
     assert 'id="karte"' in html and "Freies Training" in html
-    assert '"Deine Reisekarte"' in js and "api/karte" in js
+    assert '"Reisekarte"' in js and "api/karte" in js
     karte_html = html[html.index('id="karte"'):html.index("</section>", html.index('id="karte"'))]
     assert "Emily" not in karte_html
     # no attachment tricks on the end screen
@@ -128,6 +128,7 @@ def _k():
 def test_spoken_choice_on_the_map():
     k = _k()  # stations 1 and 2 done, 3 current, the rest to come
     assert karte_wahl("Weiter!", k) == ("los", {"station": 2})
+    assert karte_wahl("Beiter.", k) == ("los", {"station": 2})  # misheard by the recognition
     assert karte_wahl("next please", k) == ("los", {"station": 2})
     assert karte_wahl("Station eins", k) == ("los", {"station": 0})
     assert karte_wahl("Station null", k) == ("los", {"station": -1})  # station 0: the placement
@@ -140,6 +141,8 @@ def test_spoken_choice_on_the_map():
     assert karte_wahl(titel, k) == ("kommt_noch", None)
     assert karte_wahl(KAT.klassen[5][0]["titel"], k) == ("los", {"station": 0})
     assert karte_wahl("Hello!", k) == ("nicht_verstanden", None)  # a greeting is no choice
+    for text in ("Vokabeln", "Vokabelabfrage bitte", "Ich möchte Wörter üben", "practise words", "vocabulary", "wo Kabelabfrage."):
+        assert karte_wahl(text, k) == ("vokabeln_los", {"abfrage": True})
     assert karte_wahl("Banane", k) == ("nicht_verstanden", None)
 
 

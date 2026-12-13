@@ -178,7 +178,7 @@
           <h2>Dauerhaft</h2>
           <p class="leise-text">Gilt jeden Tag, bis du es änderst. Mit „Speichern“ übernehmen.</p>
           <div class="zeile">
-            <label for="limit">Tageslimit (Minuten, 1 bis 30)</label>
+            <label for="limit">Tageslimit für Gespräche (Minuten, 1 bis 30)</label>
             <input id="limit" type="number" min="1" max="30">
           </div>
           <div class="zeile">
@@ -212,17 +212,22 @@
         </div>
         <div class="karte">
           <h2>Sprachstufe</h2>
-          <p>Aktuell: <strong id="b-stufe">–</strong></p>
-          <p class="leise-text">Die Sprachstufe sagt, wie die Figur spricht und was sie von deinem Kind verlangt. Dein
-            Kind erfährt sie nie.</p>
+          <p>Gespräch: <strong id="b-stufe">–</strong><br><span id="b-grund-gespraech" class="leise-text"></span></p>
+          <p>Grammatik: <strong id="b-grammatik">–</strong><br><span id="b-grund-grammatik" class="leise-text"></span></p>
+          <p id="b-vorlaeufig" class="leise-text" hidden>Vorläufig: Die getrennte Einschätzung kommt nach der nächsten
+            Sitzung mit mindestens fünf Antworten.</p>
+          <p class="leise-text">Beides wird getrennt eingeschätzt, weil es weit auseinanderliegen kann. Die Stufe im
+            Gespräch bestimmt, wie die Figur spricht und was sie verlangt. Dein Kind erfährt keine Stufe.</p>
           <p id="b-stufe-text" class="leise-text"></p>
           <details class="mehr">
           <summary>Alle Stufen und wie die Figur einstuft</summary>
           <p class="leise-text">Ein
             neues Kind beginnt auf der Stufe, die zu Klasse und Schulform passt (Klasse 5: S2, Klasse 13 am
             Gymnasium: S7). Am Startpunkt jeder Etappe ordnet die Figur die Stufe im Gespräch grob neu ein, auch
-            mehrere Stufen nach oben oder unten. Bis dahin spricht sie nie unter der Startstufe dieses Gesprächs. Sonst prüft sie mit einzelnen schwereren Fragen und steigt höchstens
-            eine Stufe pro Sitzung. Dein Kind erfährt die Stufe nie.</p>
+            mehrere Stufen nach oben oder unten. Bis dahin spricht sie nie unter der Startstufe dieses Gesprächs. Nach jeder Sitzung
+            schätzt ein eigener Schritt Gespräch und Grammatik ein. Die erste Einschätzung gilt sofort. Danach ändert
+            sich eine Stufe, wenn zwei Sitzungen dasselbe zeigen, oder sofort, wenn dein Kind zwei Stufen besser war.
+            Grundlage ist die Mitschrift der Spracherkennung, es ist keine amtliche Prüfung.</p>
           <ul class="liste-text">
             <li>S1 (Pre A1): sehr kurze Sätze, Ja/Nein- und Wahlfragen</li>
             <li>S2 (A1): kurze Hauptsätze im simple present</li>
@@ -655,7 +660,7 @@
               <ul>
                 <li><strong>Haiku 5.5 – empfohlen.</strong> Reicht für Sprachqualität und Gesprächsverlauf, hält alle
                   Schutzregeln ein (31 von 33 Testfällen), antwortet in etwa 1 Sekunde und kostet ungefähr
-                  1 Cent pro 15-Minuten-Sitzung. Schwächer bei Korrekturen und Übungen.</li>
+                  1 Cent pro 15-Minuten-Sitzung (dazu etwa 1 Cent für die Einschätzung am Ende). Schwächer bei Korrekturen und Übungen.</li>
                 <li><strong>Sonnet 5.5</strong> – für bessere Lehrqualität. Gleich sicher (30 von 33), im Lerntest
                   mehr gefestigte Wörter in den ersten Sitzungen. Etwa 17-mal so teuer (rund 10–15 Cent pro
                   Sitzung) und etwa doppelt so langsam.</li>

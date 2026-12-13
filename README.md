@@ -465,7 +465,7 @@ Die Übersicht zeigt auf einen Blick, wie es läuft. Sie hat nichts zum Einstell
 
 * **Einschätzung der letzten 7 Tage:** vorneweg ein Wort („Läuft gut“, „Bitte hinschauen“, „Ruhige Woche“, dazu die Farbe grün, gelb oder grau), dann zwei, drei Sätze in Klartext, berechnet aus den Zahlen (kein Sprachmodell): wie oft geübt wurde, ob das Kind mehr spricht, wie die Übungen laufen und wobei es Hilfe braucht. Grammatikbegriffe stehen mit einer kurzen deutschen Erklärung da („have got“: haben, besitzen).
 * **Was du tun kannst:** eine Empfehlung, zum Beispiel drei Wörter zum Abfragen beim Abendessen.
-* **Kennzahlen:** Sprachstufe (mit GER-Niveau), Minuten der letzten 7 Tage im Vergleich zur Vorwoche, gefestigte Einträge, Stand auf dem Lernweg.
+* **Kennzahlen:** Sprachstand (GER-Niveau für Gespräch und Grammatik getrennt), Minuten der letzten 7 Tage im Vergleich zur Vorwoche, gefestigte Einträge, Stand auf dem Lernweg.
 * **Übungszeit, letzte 30 Tage:** ein Balken pro Tag, gestrichelt das Tageslimit.
 * **Übungen: richtig pro Woche:** Vokabeln und Grammatik über sechs Wochen. Teilweise richtig zählt halb.
 * **Mut: gesprochen statt getippt:** Anteil der Antworten über das Mikrofon pro Woche. Ein steigender Anteil zeigt mehr Sprechmut.
@@ -490,7 +490,7 @@ Hier steht, was die Figur am Ende jeder Sitzung über das Sprechen des Kindes no
 
 | Element | Bedeutung |
 |---|---|
-| Sprachstufe | Die aktuelle Stufe mit einem Satz, was sie bedeutet; alle Stufen und die Wechsel zum Aufklappen |
+| Sprachstufe | Gespräch und Grammatik getrennt, je mit einem Satz Begründung; alle Stufen und die Wechsel zum Aufklappen |
 | Übungen, letzte 30 Tage | Trefferquote bei Vokabeln und Grammatik, Liste der Übungen |
 | Hier braucht das Kind Hilfe | sprachliche Bereiche (zum Beispiel „simple past“) und wiederkehrende Fehler |
 | Sitzungen | Dauer, Themen, Verständnis, Antwortlänge, Anteil Deutsch, Selbstkorrektur (aus dem Lernstand, letzte 30 Tage), zum Aufklappen |
@@ -546,9 +546,11 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 * Ein neues Kind beginnt auf der Stufe, die zu Klasse und Schulform passt (Gymnasium Klasse 5: S2, Klasse 10: S5, Klasse 13: S7; andere Schulformen ab Klasse 6 bis 8 eine Stufe tiefer).
 * Am Startpunkt jeder Etappe ordnet die Figur die Stufe im Gespräch neu ein, auch mehrere Stufen nach oben oder unten.
 * Solange der Startpunkt einer Etappe offen ist, spricht die Figur nie unter seiner Startstufe, auch in Wiederholungen und im freien Training. Eine alte, niedrige Stufe bremst so nicht.
-* Sonst steigt sie nach Prüffragen höchstens eine Stufe pro Sitzung.
+* Am Ende jeder Sitzung (ab fünf Antworten) schätzt ein eigener Schritt **Gespräch und Grammatik getrennt** ein (`emily/sprachstand.py`, Modell `EMILY_EINSCHAETZUNG_MODEL`). Die Stufe im Gespräch bestimmt, wie die Figur spricht.
+* Die erste Einschätzung gilt sofort. Danach ändert sich eine Stufe, wenn zwei Sitzungen dasselbe zeigen. War das Kind zwei Stufen besser, steigt sie sofort, auf eine Stufe unter dem Gezeigten. Nach unten geht es nur Stufe für Stufe.
+* Bei sehr kurzen Sitzungen, nach einer Schutzantwort oder wenn der Schritt ausfällt, gilt die Stufe aus dem Lernstand der Figur (höchstens eine Stufe pro Sitzung).
 * Ab S5 stellt sie Fragen, die begründete Antworten brauchen.
-* Ab S6 diskutiert sie mit: eigene Sicht mit Begründung, Zustimmung oder höflicher Widerspruch. Ausnahme sind strittige politische Fragen: Sie kommen nur vor, wenn der Lehrplan sie vorsieht, und dann zeigt sie mehrere Seiten statt einer eigenen Meinung (Beutelsbacher Konsens). Menschenwürde, Demokratie, die Gleichberechtigung von Frauen und der Schutz von Minderheiten stehen dabei nie zur Debatte. Ab S7 spricht sie kaum Deutsch und korrigiert auch Wortwahl.
+* Ab S6 diskutiert sie mit: eigene Sicht mit Begründung, Zustimmung oder höflicher Widerspruch. Ausnahme sind strittige politische Fragen: Sie kommen nur vor, wenn der Lehrplan sie vorsieht, und dann zeigt sie mehrere Seiten statt einer eigenen Meinung (Beutelsbacher Konsens). Menschenwürde, Demokratie, die Gleichberechtigung von Frauen und der Schutz von Minderheiten stehen dabei nie zur Debatte. Ab S7 spricht sie kaum Deutsch.
 * Die Antworten dürfen auf den oberen Stufen länger sein (S5 bis S8: 300 bis 650 Tokens, 7 bis 10 Zeilen statt 200 Tokens und 6 Zeilen).
 * Jeder Wechsel steht mit Begründung im Reiter „Lernstand“. Das Kind erfährt seine Stufe nie.
 
@@ -569,7 +571,13 @@ Hier lassen sich Wörter ins Vokabelbuch aufnehmen, wieder üben, aus dem Vokabe
 
 **Eintragen.** Trage Vokabeln (englisch / deutsch), Themen und Grammatik ein und speichere. Zur Grammatik gehören ein Thema und ein Hinweis, zum Beispiel „simple past – regelmäßige Verben mit -ed“.
 
-**Korrekturen.** Kleine Fehler wiederholt Emily beiläufig richtig. Fehler beim Stoff des aktuellen Bausteins oder Schulstoffs, Fehler, die das Verständnis stören, und wiederkehrende Fehler korrigiert sie sichtbar und höflich: erst etwas Positives, dann die richtige Form, dann eine kleine Übung dazu. Höchstens eine solche Korrektur auf drei Beiträge des Kindes; wirkt es unsicher, nur Lob und beiläufige Korrektur.
+**Stille Korrekturen.** Die App prüft jeden englischen Satz des Kindes, während Emily schon antwortet.
+* Unter dem Satz erscheint: gesagt → besser, dazu ein zweites Beispiel mit demselben Muster. Höchstens eine Korrektur, ab S5 höchstens zwei.
+* Sie wird nicht vorgelesen und hält das Gespräch nicht auf.
+* Kurze oder deutsche Antworten, Wortfragen und alles rund um Schutzantworten werden nicht geprüft.
+* Bis zu zwei Fehlermuster pro Sitzung kommen später als Übung wieder.
+
+**Korrekturen im Gespräch (bis S4).** Ab S5 unterbricht Emily das Gespräch nie für die Sprache. Kleine Fehler wiederholt Emily beiläufig richtig. Fehler beim Stoff des aktuellen Bausteins oder Schulstoffs, Fehler, die das Verständnis stören, und wiederkehrende Fehler korrigiert sie sichtbar und höflich: erst etwas Positives, dann die richtige Form, dann eine kleine Übung dazu. Höchstens eine solche Korrektur auf drei Beiträge des Kindes; wirkt es unsicher, nur Lob und beiläufige Korrektur.
 
 **Übungen.** Emily baut den Stoff ins Gespräch ein. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Ohne Schulstoff nimmt sie Wortschatz und Grammatik des aktuellen Lehrplan-Bausteins; ist auch der Lehrplan aus, gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
 
@@ -714,6 +722,7 @@ docker compose up -d stt tts modelle-stt modelle-tts
 | `EMILY_THINKING` | `off` | Ob das Modell vor der Antwort intern nachdenkt (Details darunter). |
 | `EMILY_FALLBACKS` | `off` | Mit `default` nutzt der Server ein Ausweichmodell, falls das Hauptmodell ablehnt. Geht nur mit Opus oder Sonnet, nicht mit Haiku 5.5. |
 | `EMILY_ANALYSE_MODEL` | `claude-haiku-5-5` | Modell zum Auslesen von Arbeitsblättern und zum Erstellen der Übungsblätter pro Baustein im Elternbereich |
+| `EMILY_EINSCHAETZUNG_MODEL` | `claude-sonnet-5-5` | Modell, das am Ende einer Sitzung Gespräch und Grammatik einschätzt (etwa 1 Cent pro Sitzung). Haiku erkennt hohe Stufen weniger sicher. |
 
 Zu `EMILY_THINKING`:
 
@@ -1118,7 +1127,7 @@ Die Einstellungen stehen in `app/pyproject.toml`.
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 70 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 72 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"
@@ -1175,7 +1184,7 @@ Alle Zahlen stammen aus Simulationen und Prüfungen durch ein Sprachmodell, nich
 * **Belegte Lehrmethoden:** Abrufübungen, verteiltes Wiederholen, gemischtes Üben, Korrigieren als Treppe, Weiterrücken nach Können. Die Methoden und Quellen stehen auf der Seite „Didaktik“ (`/emily/didaktik`).
 * **Schulnah:** Der Lehrplan folgt den Klassenstufen, und die Eltern tragen den aktuellen Schulstoff selbst ein.
 * **Kinderschutz und Datenschutz:** Feste Schutzregeln mit Vorfilter, keine Bindungstricks, keine Punkte, Serien oder Ranglisten. Alle Daten bleiben im Heimnetz; nur der Gesprächstext geht für jede Antwort an die Claude-API.
-* **Kosten:** Mit Haiku etwa 1 Cent pro Sitzung. Drei kurze Einheiten am Tag kosten also rund 1 Euro im Monat, dazu der Strom für den Rechner oder NAS.
+* **Kosten:** Mit Haiku etwa 1 Cent pro Sitzung, dazu etwa 1 Cent für die Einschätzung am Ende (Sonnet). Drei kurze Einheiten am Tag kosten also rund 2 Euro im Monat, dazu der Strom für den Rechner oder NAS.
 
 ### Schwächen
 

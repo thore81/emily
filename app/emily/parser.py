@@ -229,6 +229,16 @@ def _clean(text: str) -> str:
     return text.strip()
 
 
+def _nur_deutsch(lines: list[Line], englisch: list[Line]) -> list[Line]:
+    """A protective answer is German only (prompt section 7.3), whatever the model adds. An English line stays if
+    there is no German one or if it names a phone number the German lines do not have."""
+    deutsch = " ".join(ln.text for ln in lines if ln.lang == "de")
+    if not deutsch:
+        return lines
+    return [ln for ln in lines if not any(ln is e for e in englisch)
+            or any(nr not in deutsch for nr in re.findall(r"\d{3}", ln.text))]
+
+
 def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
                 paare: tuple[tuple[str, str], ...] = ()) -> ParsedReply:
     """Parse Emily's raw text.
@@ -244,6 +254,7 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
     """
     result = ParsedReply()
     markiert = re.search(r"^\s*(?:EN|DE)\s*:", raw or "", re.MULTILINE | re.IGNORECASE) is not None
+    englisch: list[Line] = []  # lines the model itself marked EN
     entwurf = 0  # number of lines before the model started again
     for raw_line in (raw or "").splitlines():
         if not raw_line.strip():
@@ -288,7 +299,11 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
             body = _englisch_markieren(body)
         if body:
             result.lines.append(Line("de" if tag == "DE" else "en", body))
+            if m and tag == "EN":
+                englisch.append(result.lines[-1])
 
+    if "schutz" in result.meta:
+        result.lines = _nur_deutsch(result.lines, englisch)
     # Never shorten a protective answer, and keep the draft if nothing follows it.
     if entwurf and len(result.lines) > entwurf and "schutz" not in result.meta:
         del result.lines[:entwurf]

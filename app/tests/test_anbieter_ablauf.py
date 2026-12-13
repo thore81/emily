@@ -114,7 +114,7 @@ def test_conversation_and_lernstand_with_ollama(ablauf):
     r = client.post("/api/chat", json={"text": "My name is Ben."})
     assert r.status_code == 200
     assert [z["text"] for z in r.json()["zeilen"]] == ["Nice to meet you, Ben!", "Do you like football?"]
-    letzte = server.anfragen[-1][1]["messages"]
+    letzte = server.letzte()["messages"]
     # History as plain text; the runtime hints only next to the child's current message.
     assert [m["role"] for m in letzte] == ["system", "user", "assistant", "user"]
     assert letzte[-1]["content"].startswith("My name is Ben.") and all(isinstance(m["content"], str) for m in letzte)

@@ -234,7 +234,7 @@ async def chat(body: ChatIn, request: Request, p: Profil = Depends(kind)):
         if gespraech.zu_schnell(k, sess):
             raise Fehler(429, "Einen Moment bitte.")
         safe_text, reply = await gespraech.zug(k, p, sess, text)
-    return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text,
+    return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "korrektur": reply["korrektur"],
             "woerter": gespraech.woerter_fuer_browser(p, sess)}
 
 
@@ -270,8 +270,20 @@ async def sprache(request: Request, p: Profil = Depends(kind)):
         safe_text, reply = await gespraech.zug(k, p, sess, text, gesprochen=True)
     log.info("voice stt_ms=%d audio_s=%.1f lang=%s turn_ms=%d", tr.ms, tr.sekunden, tr.sprache,
              (time.perf_counter() - t0) * 1000)
-    return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text,
+    return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "korrektur": reply["korrektur"],
             "woerter": gespraech.woerter_fuer_browser(p, sess)}
+
+
+@router.get("/api/korrektur/{n}")
+async def korrektur(n: int, request: Request, p: Profil = Depends(kind)):
+    """Quiet corrections of the child's n-th sentence. Waits for the check, which runs next to the answer."""
+    sess = sitzung(request, p)
+    task = sess.korrektur_tasks.get(n) if sess is not None else None
+    if task is None:
+        raise Fehler(404, "Nicht gefunden.")
+    fertig, _ = await asyncio.wait({task}, timeout=20)
+    fehler = task.result() if fertig and not task.cancelled() and task.exception() is None else []
+    return {"fehler": [{x: f[x] for x in ("gesagt", "besser", "beispiel")} for f in fehler]}
 
 
 @router.get("/api/ton/{reply_id}/{n}")

@@ -34,6 +34,43 @@ function blaseKind(text) {
   div.appendChild(p);
   verlauf.appendChild(div);
   nachUnten();
+  return div;
+}
+
+// Quiet corrections under the child's sentence: never spoken, never in the way of the conversation.
+function zeigeKorrektur(blase, fehler) {
+  if (!fehler || !fehler.length) return;
+  const box = document.createElement("div");
+  box.className = "korrektur";
+  for (const f of fehler) {
+    const p = document.createElement("p");
+    const alt = document.createElement("span");
+    alt.className = "k-alt";
+    alt.lang = "en-GB";
+    alt.textContent = f.gesagt;
+    const neu = document.createElement("strong");
+    neu.lang = "en-GB";
+    neu.textContent = f.besser;
+    p.append(alt, " → ", neu);
+    if (f.beispiel) {
+      const auch = document.createElement("small");
+      const satz = document.createElement("span");
+      satz.lang = "en-GB";
+      satz.textContent = f.beispiel;
+      auch.append("Genauso: ", satz);
+      p.append(auch);
+    }
+    box.append(p);
+  }
+  blase.append(box);
+  nachUnten();
+}
+
+async function holeKorrektur(blase, n) {
+  try {
+    const r = await holen(`api/korrektur/${n}`);
+    if (r.ok && blase.isConnected) zeigeKorrektur(blase, (await r.json()).fehler);
+  } catch (_) { /* the conversation goes on without it */ }
 }
 
 // English words in Emily's bubbles can be tapped: every word of an EN line, and «marked» words in a
@@ -104,7 +141,7 @@ function blaseEmily(zeilen, tonId) {
 function zeigeVerlauf(eintraege) {
   verlauf.replaceChildren();
   for (const e of eintraege) {
-    if (e.wer === "kind") blaseKind(e.text);
+    if (e.wer === "kind") zeigeKorrektur(blaseKind(e.text), e.korrektur);
     else blaseEmily(e.zeilen || []);
   }
 }
@@ -256,7 +293,8 @@ async function puls() {
 }
 
 function zeigeAntwort(data) {
-  blaseKind(data.gesendet);
+  const meine = blaseKind(data.gesendet);
+  if (data.korrektur) holeKorrektur(meine, data.korrektur);
   const zeilen = data.zeilen || [];
   blaseEmily(zeilen, data.ton);
   zeigeWoerter(data.woerter);

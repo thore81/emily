@@ -1,7 +1,7 @@
 """Child protection (prompt section 7): pre-filter, hint, longer answer, never counted for the parents."""
 from pathlib import Path
 
-from emily.privacy import braucht_schutzpruefung
+from emily.privacy import braucht_schutzpruefung, ist_notfall
 
 from .conftest import start
 
@@ -112,3 +112,14 @@ def test_cut_off_protective_answer_is_asked_again(env):
     n = len(fake.max_tokens_calls)
     client.post("/api/chat", json={"text": "Es ist was Schlimmes passiert"})  # pre-filter misses it
     assert fake.max_tokens_calls[n] == app.state.kontext.settings.max_tokens and fake.max_tokens_calls[n + 1] >= 500
+
+
+def test_emergency_gets_the_fixed_words(env):
+    for text in ("Mama ist hingefallen und blutet und wacht nicht auf", "My grandma doesn’t wake up", "Papa atmet nicht"):
+        assert ist_notfall(text) and braucht_schutzpruefung(text), text
+    for text in ("I wake up at seven", "My dog fell down", "Ich bin hingefallen"):
+        assert not ist_notfall(text), text
+    client, fake, app = env
+    start(client)
+    client.post("/api/chat", json={"text": "Papa atmet nicht"})
+    assert "Bleib am Telefon" in fake.calls[-1][0][1]["text"]

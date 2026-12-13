@@ -29,6 +29,9 @@ class Settings:
     effort: str = field(default_factory=lambda: os.environ.get("EMILY_EFFORT", "low"))
     # Parents' area: reading worksheet images (rare, accuracy matters more than speed)
     analyse_model: str = field(default_factory=lambda: os.environ.get("EMILY_ANALYSE_MODEL", "claude-haiku-5-5"))
+    # Level of conversation and grammar, once at the end of a session. Haiku tends to
+    # underrate high levels; Sonnet costs about one cent per session.
+    einschaetzung_model: str = field(default_factory=lambda: _text("EMILY_EINSCHAETZUNG_MODEL", "claude-sonnet-5-5"))
     pin_hash: str = field(default_factory=lambda: os.environ.get("EMILY_ELTERN_PIN_HASH", "").strip())
     max_tokens: int = field(default_factory=lambda: _int("EMILY_MAX_TOKENS", 200, 50, 4000))
     # "off" = no internal reasoning before answering (Haiku 5.5 accepts this at effort <= high;

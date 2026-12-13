@@ -5,7 +5,7 @@ import time
 from datetime import date
 
 from emily.lehrplan import EINGEBAUT, Katalog, LehrplanStore, format_einordnung, pruefe_katalog
-from emily.llm import ANSPRUCH, PromptBuilder, analyse_system, laenge_hinweis
+from emily.llm import ANSPRUCH, PromptBuilder, analyse_system, anspruch, laenge_hinweis
 from emily.reise import karte, karte_wahl
 from emily.stufen import erwartete_stufe, naechste, stufe_aus
 
@@ -109,7 +109,7 @@ def test_new_child_starts_on_the_level_of_its_grade(env):
     client.post("/api/chat", json={"text": "I would like to talk about ethics in research"})
     stable, volatile = fake.calls[-1][0][0]["text"], fake.calls[-1][0][1]["text"]
     assert "(leer: erste Sitzung; Startstufe S7)" in stable
-    assert "ANSPRUCH: " + ANSPRUCH["S7"] in volatile and "LAENGE" not in volatile
+    assert "ANSPRUCH: " + anspruch("S7") in volatile and "LAENGE" not in volatile
 
 
 def test_higher_levels_ask_more_and_lower_ones_keep_their_length():
@@ -180,6 +180,6 @@ def test_an_old_low_level_does_not_hold_back_before_station_zero(env):
     assert client.post("/api/start", json={"station": 0}).status_code == 200  # a done station: repetition
     client.post("/api/chat", json={"text": "I have read Brave New World"})
     stable, volatile = fake.calls[-1][0][0]["text"], fake.calls[-1][0][1]["text"]
-    assert '"aktuelle_stufe": "S6"' in stable and "ANSPRUCH: " + ANSPRUCH["S6"] in volatile
+    assert '"aktuelle_stufe": "S6"' in stable and "ANSPRUCH: " + anspruch("S6") in volatile
     assert "LAENGE" not in volatile and fake.max_tokens_calls[-1] == 400
     assert p.lernstand.get()["aktuelle_stufe"] == "S2"  # the stored file is not changed

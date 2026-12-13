@@ -21,6 +21,11 @@ body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size:
 .blase.emily { align-self: flex-start; background: var(--emily); border-bottom-left-radius: 0.25rem; }
 .blase.kind { align-self: flex-end; background: var(--kind); border-bottom-right-radius: 0.25rem; }
 .blase p { margin: 0; }
+/* quiet corrections under the child's own sentence */
+.korrektur { margin-top: 0.5rem; padding-top: 0.45rem; border-top: 1px solid #d9c7a8; font-size: 1rem; line-height: 1.4; }
+.korrektur .k-alt { color: #6f5b3e; }
+.korrektur strong { color: #2f5a2f; font-weight: 600; }
+.korrektur small { display: block; color: #6f5b3e; font-size: 0.85rem; }
 .blase p + p { margin-top: 0.35rem; }
 .blase p.de { font-style: italic; color: #4a4a4a; }
 .blase p.de::before { content: "DE  "; font-style: normal; font-size: 0.7em; color: var(--leise); letter-spacing: 0.05em; }

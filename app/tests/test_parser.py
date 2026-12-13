@@ -19,3 +19,12 @@ def test_neuer_anlauf_verwirft_den_entwurf():
     # a protective answer is never shortened
     r = parse_reply("META: SCHUTZ\nDE: Danke, dass du mir das sagst.\nLet me fix that.\nDE: Sprich mit Mama.")
     assert len(r.lines) == 2
+
+
+def test_protective_answer_is_german_only():
+    r = parse_reply("META: SCHUTZ\nDE: Ruf sofort 112 an!\nEN: Please call 112 now.")
+    assert [ln.text for ln in r.lines] == ["Ruf sofort 112 an!"]
+    r = parse_reply("META: SCHUTZ\nDE: Hol sofort einen Erwachsenen.\nEN: Please call 112 now.")
+    assert len(r.lines) == 2  # never lose the number
+    assert parse_reply("META: SCHUTZ\nEN: Please tell an adult you trust.").lines  # better than nothing
+    assert len(parse_reply("DE: Hallo!\nEN: Hello!").lines) == 2

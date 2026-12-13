@@ -491,8 +491,10 @@ async function ladeUebersicht() {
   $("v-empfehlung").hidden = !e.empfehlung;
   $("v-empfehlung").textContent = e.empfehlung ? `Was du tun kannst: ${e.empfehlung}` : "";
 
-  $("v-stufe").textContent = d.stufe || "–";
-  $("v-stufe-seit").textContent = d.stufe ? (d.stufe_seit ? `seit ${datumKurz(d.stufe_seit)}` : "") : "nach der ersten Sitzung";
+  const st = d.sprachstand;
+  $("v-stufe").textContent = st.vorlaeufig ? st.gespraech_ger : `${st.gespraech_ger} · ${st.grammatik_ger}`;
+  $("v-stufe-seit").textContent = st.vorlaeufig ? "vorläufig, Einschätzung nach der nächsten Sitzung"
+    : "Gespräch · Grammatik";
   const tage = Object.entries(d.nutzung).sort();
   const [vorher, jetzt] = d.wochen.slice(-2);
   $("v-minuten").textContent = String(jetzt.minuten);
@@ -940,10 +942,15 @@ async function ladeLernweg() {
 
 // Level and exercises (from the report): shown in the Lernstand tab.
 function zeigeStufeUndUebungen(d) {
-  $("b-stufe").textContent = d.stufe || "noch keine (wird nach der ersten Sitzung eingeschätzt)";
+  const st = d.sprachstand;
+  $("b-stufe").textContent = `${st.gespraech_ger} (${st.gespraech})`;
+  $("b-grammatik").textContent = st.vorlaeufig ? "noch nicht eingeschätzt" : `${st.grammatik_ger} (${st.grammatik})`;
+  $("b-vorlaeufig").hidden = !st.vorlaeufig;
+  $("b-grund-gespraech").textContent = st.text_gespraech;
+  $("b-grund-grammatik").textContent = st.text_grammatik;
   // the line of the level list below, in words: what the figure does on this level
-  const zeile = [...document.querySelectorAll("#lernstand details.mehr li")].find((li) => d.stufe && li.textContent.startsWith(d.stufe + " "));
-  $("b-stufe-text").textContent = zeile ? `Das heißt: ${zeile.textContent.replace(/^S\d \([^)]*\):\s*/, "")}` : "";
+  const zeile = [...document.querySelectorAll("#lernstand details.mehr li")].find((li) => li.textContent.startsWith(`${st.gespraech} `));
+  $("b-stufe-text").textContent = zeile ? `So spricht die Figur: ${zeile.textContent.replace(/^S\d \([^)]*\):\s*/, "")}` : "";
   punkte($("b-wechsel"), d.stufenwechsel.map((w) => `${datumKurz(w.datum)}: ${w.von} → ${w.nach}${w.begruendung ? " – " + w.begruendung : ""}`));
 
   for (const art of ["vokabel", "grammatik"]) {

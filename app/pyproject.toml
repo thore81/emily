@@ -23,6 +23,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 # Prompt texts, figure descriptions and regular expressions: splitting them would make them harder to read.
 "emily/llm.py" = ["E501"]
 "emily/parser.py" = ["E501"]
+"emily/sprachstand.py" = ["E501"]
 "emily/privacy.py" = ["E501"]
 "emily/store.py" = ["E501"]
 

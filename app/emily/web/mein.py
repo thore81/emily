@@ -1,19 +1,29 @@
-"""„Mein Bereich“: what a child sets for itself. Only its avatar; everything else stays with the parents."""
+"""„Mein Bereich“: what a child sets for itself: its avatar and its PIN. Everything else stays with the parents."""
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..kontext import Fehler
 from ..profile import AVATARE, Profil
-from .abhaengig import kind, sitzung
+from .abhaengig import kind, kontext, setze_zugang, sitzung
 
+log = logging.getLogger("emily")
 router = APIRouter()
 
 
 class AvatarIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     avatar: str | None = Field(default=None, max_length=20)  # None: the first letter of the name
+
+
+class PinIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    alt: str | None = Field(default=None, max_length=12)  # needed as soon as there is a PIN
+    neu: str | None = Field(default=None, max_length=12)  # None: without a PIN from now on
 
 
 def mein_kind(request: Request, p: Profil = Depends(kind)) -> Profil:
@@ -25,7 +35,8 @@ def mein_kind(request: Request, p: Profil = Depends(kind)) -> Profil:
 
 
 def _mein(p: Profil) -> dict:
-    return {"name": p.name, "avatar": p.avatar(), "avatare": [{"id": a, "name": n} for a, n in AVATARE.items()]}
+    return {"name": p.name, "avatar": p.avatar(), "pin": bool(p.pin.hash()),
+            "avatare": [{"id": a, "name": n} for a, n in AVATARE.items()]}
 
 
 @router.get("/api/mein")
@@ -39,3 +50,15 @@ async def avatar_waehlen(body: AvatarIn, p: Profil = Depends(mein_kind)):
         raise Fehler(422, "Dieses Bild gibt es nicht.")
     p.einstellungen.save({"avatar": body.avatar})
     return _mein(p)
+
+
+@router.post("/api/mein/pin")
+async def pin_setzen(body: PinIn, request: Request, p: Profil = Depends(mein_kind)):
+    """Set, change or remove the own PIN. Other browsers that were open for this child are closed."""
+    if body.neu is not None and not (len(body.neu) == 4 and body.neu.isascii() and body.neu.isdigit()):
+        raise Fehler(422, "Deine PIN braucht genau 4 Ziffern.")
+    await kontext(request).kinder_zugang.setze(p, body.alt, body.neu)
+    log.info("kinder_pin gesetzt=%d", body.neu is not None)
+    resp = JSONResponse(_mein(p))
+    setze_zugang(request, resp, p)
+    return resp

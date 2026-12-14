@@ -667,8 +667,8 @@ async function oeffneMein() {
   const status = document.getElementById("mein-status");
   status.textContent = r.ok ? "" : r.data.fehler || "Das hat nicht geklappt.";
   document.getElementById("mein-titel").textContent = r.ok ? `Hallo ${r.data.name}!` : "Mein Bereich";
-  if (r.ok) zeigeAvatare(r.data);
-  if (!mein.open) mein.showModal();
+  if (r.ok) { zeigeAvatare(r.data); zeigePin(r.data.pin); }
+  if (!mein.open && profilwahl.hidden) mein.showModal();
 }
 
 async function waehleAvatar(id, name) {
@@ -679,6 +679,72 @@ async function waehleAvatar(id, name) {
   zeigeAvatare(r.data);
   document.querySelector(`#mein-avatare button[aria-label="${name}"]`).focus();  // the list was drawn again
 }
+
+// The own PIN: optional, 4 digits, set by the child. The parents can only reset it.
+const PIN_OK = /^[0-9]{4}$/;
+const pinForm = document.getElementById("pin-form");
+let pinDa = false;
+let pinEntfernen = false;
+
+function zeigePin(da) {
+  pinDa = da;
+  pinForm.hidden = true;
+  pinForm.reset();
+  document.getElementById("pin-fehler").textContent = "";
+  document.getElementById("pin-wahl").hidden = false;
+  document.getElementById("pin-text").textContent = da
+    ? "Du hast eine PIN. Nur wer sie kennt, kommt in deinen Bereich."
+    : "Mit einer PIN kommt niemand anderes in deinen Bereich. Du musst keine haben. Deine Eltern können sie zurücksetzen und sehen weiter, was du lernst.";
+  document.getElementById("pin-aendern").textContent = da ? "PIN ändern" : "PIN anlegen";
+  document.getElementById("pin-weg").hidden = !da;
+}
+
+function oeffnePinForm(entfernen) {
+  pinEntfernen = entfernen;
+  pinForm.reset();
+  document.getElementById("mein-status").textContent = "";
+  document.getElementById("pin-fehler").textContent = "";
+  document.getElementById("pin-text").textContent = entfernen ? "Danach ist dein Bereich ohne PIN offen." : "Denk dir 4 Ziffern aus, die nur du kennst.";
+  document.getElementById("pin-wahl").hidden = true;
+  document.getElementById("pin-alt-zeile").hidden = !pinDa;
+  document.querySelectorAll(".pin-neu-zeile").forEach((z) => { z.hidden = entfernen; });
+  document.getElementById("pin-speichern").textContent = entfernen ? "PIN entfernen" : "Speichern";
+  pinForm.hidden = false;
+  pinForm.scrollIntoView({ block: "nearest" });
+  document.getElementById(pinDa ? "pin-alt" : "pin-neu").focus();
+}
+
+async function speicherePin(ev) {
+  ev.preventDefault();
+  const meldung = document.getElementById("pin-fehler");
+  const [alt, neu, neu2] = ["pin-alt", "pin-neu", "pin-neu2"].map((id) => document.getElementById(id));
+  const fehler = (text, feld) => { meldung.textContent = text; feld.focus(); feld.select(); };
+  if (pinDa && !PIN_OK.test(alt.value)) { fehler("Gib zuerst deine bisherige PIN ein.", alt); return; }
+  if (!pinEntfernen && !PIN_OK.test(neu.value)) { fehler("Deine PIN braucht genau 4 Ziffern.", neu); return; }
+  if (!pinEntfernen && neu.value !== neu2.value) { fehler("Die beiden neuen PINs sind nicht gleich.", neu2); return; }
+  const r = await post("api/mein/pin", { alt: pinDa ? alt.value : null, neu: pinEntfernen ? null : neu.value });
+  if (!r.ok) {
+    fehler(r.data.fehler || "Das hat nicht geklappt.", pinDa ? alt : neu);
+    return;
+  }
+  zeigePin(r.data.pin);
+  zeigeAbmelden(r.data.name, r.data.pin);
+  document.getElementById("mein-status").textContent = r.data.pin ? "Deine PIN ist gespeichert. Merk sie dir gut!" : "Du hast keine PIN mehr.";
+  document.getElementById("pin-aendern").focus();
+}
+
+document.getElementById("pin-aendern").addEventListener("click", () => oeffnePinForm(false));
+document.getElementById("pin-weg").addEventListener("click", () => oeffnePinForm(true));
+document.getElementById("pin-abbrechen").addEventListener("click", () => {
+  zeigePin(pinDa);
+  document.getElementById("mein-status").textContent = "";
+  document.getElementById("pin-aendern").focus();
+});
+pinForm.addEventListener("submit", speicherePin);
+document.querySelectorAll(".pin-feld").forEach((f) => f.addEventListener("input", () => {
+  const ziffern = f.value.replace(/[^0-9]/g, "");
+  if (ziffern !== f.value) f.value = ziffern;
+}));
 
 ichKnopf.addEventListener("click", oeffneMein);
 document.getElementById("mein-zu").addEventListener("click", () => mein.close());
@@ -1214,7 +1280,11 @@ async function holeStatus() {
 
 async function zeigeProfilwahl(st) {
   if (!profilwahl.hidden) return;
+  profilwahl.hidden = false;  // first: the requests below may end up here again
   stoppeWiedergabe();
+  if (mein.open) mein.close();
+  // From here on a child with a PIN has to enter it again, whoever opens this page.
+  await post("api/kind/abmelden", {});
   st = st || await holeStatus();
   for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte"]) {
     document.getElementById(id).hidden = true;
@@ -1228,19 +1298,70 @@ async function zeigeProfilwahl(st) {
     const b = document.createElement("button");
     b.type = "button";
     b.append(avatarBild(k), k.name);
-    b.addEventListener("click", () => waehleKind(k.id));
+    if (k.pin) {
+      const schloss = document.createElement("span");
+      schloss.className = "schloss";
+      schloss.textContent = "🔒";
+      schloss.setAttribute("role", "img");
+      schloss.setAttribute("aria-label", "mit PIN");
+      b.append(schloss);
+    }
+    b.addEventListener("click", () => (k.pin ? zeigePinFrage(k) : waehleKind(k.id)));
     li.append(b);
     return li;
   }));
-  profilwahl.hidden = false;
+  zeigePinFrage(null);
 }
 
-async function waehleKind(id) {
-  const r = await post("api/kind", { id });
+// ---- the PIN of the child that was tapped ----
+const pinFrage = document.getElementById("pin-frage");
+const pinFeld = document.getElementById("pin-feld");
+let pinKind = null;
+
+function zeigePinFrage(k) {
+  pinKind = k;
+  pinFrage.hidden = !k;
+  document.getElementById("profil-liste").hidden = Boolean(k);
+  document.getElementById("profilwahl-titel").textContent = k ? `Hallo ${k.name}!` : "Wer übt heute?";
+  document.getElementById("profil-status").textContent = "";
+  pinFeld.value = "";
+  if (!k) return;
+  document.getElementById("pin-bild").replaceChildren(avatarBild(k));
+  pinFeld.focus();
+}
+
+async function pruefePin() {
+  if (!pinKind || pinFeld.disabled) return;
+  if (!PIN_OK.test(pinFeld.value)) {
+    document.getElementById("profil-status").textContent = "Deine PIN hat 4 Ziffern.";
+    pinFeld.focus();
+    return;
+  }
+  const k = pinKind;
+  pinFeld.disabled = true;
+  await waehleKind(k.id, pinFeld.value);
+  pinFeld.disabled = false;
+  pinFeld.value = "";
+  if (pinKind === k) pinFeld.focus();
+}
+
+pinFrage.addEventListener("submit", (ev) => { ev.preventDefault(); pruefePin(); });
+pinFeld.addEventListener("input", () => { if (PIN_OK.test(pinFeld.value)) pruefePin(); });  // the 4th digit: go
+document.getElementById("pin-zurueck").addEventListener("click", () => {
+  zeigePinFrage(null);
+  document.querySelector("#profil-liste button")?.focus();
+});
+
+async function waehleKind(id, pin) {
+  const r = await post("api/kind", pin ? { id, pin } : { id });
+  if (!r.ok && r.data.pin && pin) {  // wrong PIN, or too many tries
+    document.getElementById("profil-status").textContent = r.data.fehler;
+    return;
+  }
   if (!r.ok) {
-    document.getElementById("profil-status").textContent = r.data.fehler || "Das hat nicht geklappt.";
     profilwahl.hidden = true;  // shown again with the current names
     await zeigeProfilwahl();
+    document.getElementById("profil-status").textContent = r.data.fehler || "Das hat nicht geklappt.";
     return;
   }
   sessionStorage.setItem(GEWAEHLT_KEY, "1");
@@ -1249,24 +1370,31 @@ async function waehleKind(id) {
 
 wechseln.addEventListener("click", () => zeigeProfilwahl());
 
+// With several children, or for an only child with a PIN: back to the choice (and to the PIN).
+let mehrere = false;
+function zeigeAbmelden(name, pin) {
+  wechseln.hidden = !mehrere && !pin;
+  wechseln.textContent = mehrere ? `${name} · wechseln` : "Abmelden";
+}
+
 async function init() {
   aktualisiereZaehler();
   const st = await holeStatus();
   const kinder = st.kinder || [];
   const gerade = sessionStorage.getItem(GEWAEHLT_KEY) === "1";
   sessionStorage.removeItem(GEWAEHLT_KEY);
-  if (!st.demo && (kinder.length > 1 && !gerade || !st.kind)) {
+  const ich = kinder.find((k) => k.id === st.kind);
+  if (!st.demo && ((kinder.length > 1 || ich?.pin) && !gerade || !ich)) {
     await zeigeProfilwahl(st);
     return;
   }
   setzeName(st.name, st.geschlecht);
   document.getElementById("demo-leiste").hidden = !st.demo;
   document.body.classList.toggle("demo", Boolean(st.demo));
-  const ich = kinder.find((k) => k.id === st.kind);
-  if (!st.demo && ich) zeigeIch(ich);
-  if (!st.demo && kinder.length > 1 && ich) {
-    wechseln.hidden = false;
-    wechseln.textContent = `${ich.name} · wechseln`;
+  if (!st.demo && ich) {
+    mehrere = kinder.length > 1;
+    zeigeIch(ich);
+    zeigeAbmelden(ich.name, ich.pin);
   }
   const standard = st.untertitel !== false;
   untertitelKey = `untertitel:${st.kind}:${standard ? 1 : 0}`;

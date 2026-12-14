@@ -28,6 +28,7 @@ from .store import (
     CounterStore,
     ExerciseStore,
     Heute,
+    KinderPinStore,
     LernstandStore,
     MaterialStore,
     SettingsStore,
@@ -75,6 +76,7 @@ class Profil:
     uebungen: ExerciseStore
     sprechen: SprechStore
     charakter: CharacterStore
+    pin: KinderPinStore
 
     def kurz(self) -> dict:
         return {"id": self.id, "name": self.name}
@@ -166,7 +168,11 @@ class ProfilVerwaltung:
 
     def auswahl(self) -> list[dict]:
         """The children as the child page shows them: „Wer übt heute?“."""
-        return [{**p.kurz(), "avatar": p.avatar()} for p in self.alle()]
+        return [{**p.kurz(), "avatar": p.avatar(), "pin": bool(p.pin.hash())} for p in self.alle()]
+
+    def fuer_eltern(self) -> list[dict]:
+        """The children as the parents' area lists them. The parents see that there is a PIN, never which."""
+        return [{**p.kurz(), "pin": bool(p.pin.hash())} for p in self.alle()]
 
     def hole(self, pid: str | None) -> Profil | None:
         if not pid or not ID_RE.match(pid):
@@ -206,6 +212,7 @@ class ProfilVerwaltung:
             uebungen=ExerciseStore(d, tz),
             sprechen=SprechStore(d, tz),
             charakter=CharacterStore(d),
+            pin=KinderPinStore(d),
         )
 
     def setze_katalog(self, katalog: Katalog) -> None:
@@ -285,10 +292,14 @@ class ProfilVerwaltung:
         return [p for p in (self.hole(e["id"]) for e in neu) if p is not None]
 
     def leeren(self, pid: str) -> Profil | None:
-        """Restoring one child into an existing profile: its folder is emptied, the name stays."""
+        """Restoring one child into an existing profile: its folder is emptied, the name and the PIN stay."""
         with _lock:
             if not any(p["id"] == pid for p in self._liste_lesen()["profile"]):
                 return None
             self._cache.pop(pid, None)
+            pin = KinderPinStore(self.data_dir / ORDNER / pid).hash()
             shutil.rmtree(self.data_dir / ORDNER / pid, ignore_errors=True)
-        return self.hole(pid)
+        p = self.hole(pid)
+        if p is not None and pin:
+            p.pin.save(pin)
+        return p

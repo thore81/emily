@@ -4,26 +4,12 @@ Hier steht nur, was noch offen ist. Fertiges steht in den [Releases](https://git
 
 💶 = braucht echte API-Aufrufe und damit Guthaben. Nur mit Freigabe.
 
-## 1. Auswahlseite und Kinderzugang (als Nächstes)
+## 1. Auswahlseite und Kinderzugang
 
-Ziel: Jedes Kind hat seinen eigenen, geschützten Zugang. Logo, Reihenfolge, „Mein Bereich“ und Avatar sind fertig.
+Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 
-### 1.1 Kinder-PIN
-
-- Das Kind verwaltet sie in „Mein Bereich“ (Tipp auf den eigenen Avatar).
-- Freiwillig, 4 Ziffern, vom Kind selbst angelegt (zweimal eingeben). Ändern und Entfernen nur mit der bisherigen PIN.
-- Beim Antippen des Namens fragt die Seite nach der PIN. Wer keine hat, kommt wie heute direkt hinein.
-- PIN vergessen: Die Eltern setzen sie unter Einstellungen › Kinder zurück („PIN zurücksetzen“). Danach ist der Zugang ohne PIN offen, und das Kind legt eine neue an. Die Eltern sehen die PIN nie, nur ob es eine gibt.
-- Der Server prüft die PIN, nicht nur die Seite. Der heutige Cookie enthält nur die Kennung des Kindes, und die steht für alle sichtbar in `api/status`. Nötig ist ein zufälliger Zugangsschlüssel, der bei neuer oder zurückgesetzter PIN ungültig wird. Das gilt für alle Routen der Kinderseite.
-- Gespeichert nur als scrypt-Hash im Ordner des Kindes (wie die Eltern-PIN, `emily/pin.py`), nicht in der Sicherung.
-- Nach 5 falschen Versuchen kurze Sperre, nur für dieses Kind, mit freundlichem Text.
-- Ehrlich sagen: Die PIN schützt vor Geschwistern. Die Eltern sehen den Lernstand weiter. Kein „Geheimnis vor den Eltern“.
-
-### 1.2 Dabei mitdenken
-
-- Tests: Zugriff ohne PIN auf jede Kinder-Route, Wechsel zwischen Kindern, Zurücksetzen, Sperre, Sicherung, Demo-Modus, ein einzelnes Kind.
-- README und `regeln.html` im selben Commit anpassen. Prompt und Lehrlogik sind nicht betroffen, also kein Verhaltenstest nötig.
-- Mit echten Geschwistern ausprobieren: Stört die Auswahl (mit PIN) bei jedem Öffnen?
+- Mit echten Geschwistern ausprobieren: Stört die Auswahl (mit PIN) bei jedem Öffnen? Kommen die Kinder mit der PIN zurecht?
+- Reihenfolge per Finger auf einem echten Handy oder Tablet ziehen (bisher nur simuliert).
 
 ## 2. Kinderschutz, Datenschutz, Grundwerte
 

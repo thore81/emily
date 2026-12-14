@@ -250,6 +250,13 @@ function zeigeKinder(d) {
     li.dataset.id = k.id;
     if (kinder.length > 1) li.append(...reihenfolgeKnoepfe(k, li));
     li.append(feld, umbenennen);
+    if (k.pin) {
+      const pin = document.createElement("button");
+      pin.type = "button"; pin.className = "leise"; pin.textContent = "PIN zurücksetzen";
+      pin.setAttribute("aria-label", `PIN von ${k.name} zurücksetzen`);
+      pin.addEventListener("click", () => kinderPinZuruecksetzen(k));
+      li.append(pin);
+    }
     if (kinder.length > 1) {
       const weg = document.createElement("button");
       weg.type = "button"; weg.className = "gefahr"; weg.textContent = "Löschen";
@@ -335,6 +342,15 @@ function zieheKind(ev, li) {
   document.addEventListener("pointermove", bewegen);
   document.addEventListener("pointerup", fertig);
   document.addEventListener("pointercancel", fertig);
+}
+
+async function kinderPinZuruecksetzen(k) {
+  $("kinder-fehler").textContent = "";
+  if (!window.confirm(`PIN von ${k.name} zurücksetzen? Der Bereich ist danach ohne PIN offen, bis ${k.name} eine neue anlegt.`)) return;
+  const r = await api("POST", `api/eltern/kinder/${k.id}/pin-zuruecksetzen`, {});
+  if (!r.ok) { $("kinder-fehler").textContent = fehlerText(r); return; }
+  zeigeKinder(r.data);
+  melde(`PIN von ${k.name} zurückgesetzt.`);
 }
 
 async function ladeKinder() {

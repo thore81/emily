@@ -202,6 +202,25 @@ class PinStore:
             _write(self.path, {"pin": data["pin"], "code": data.get("code", "")})
 
 
+class KinderPinStore:
+    """The optional PIN of one child, only as a scrypt hash (pin.json in the child's folder). Never in a backup."""
+
+    def __init__(self, ordner: Path):
+        self.path = ordner / "pin.json"
+
+    def hash(self) -> str:
+        data = _read(self.path, {})
+        return str(data.get("pin") or "") if isinstance(data, dict) else ""
+
+    def save(self, pin_hash: str) -> None:
+        with _lock:
+            _write(self.path, {"pin": pin_hash})
+
+    def loeschen(self) -> None:
+        with _lock:
+            self.path.unlink(missing_ok=True)
+
+
 class ApiKeyStore:
     """API key entered in the parents' area (data/api_key for Claude, data/openai_key for OpenAI), readable only
     by the app user.

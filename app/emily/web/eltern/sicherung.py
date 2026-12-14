@@ -4,7 +4,7 @@ Two kinds of files (format "emily-sicherung", version 2):
 * "familie": family settings, the figure and all children;
 * "kind": one child (to restore it, or to move it to another installation).
 Backups of version 1 (before profiles) hold one child and the family parts; both imports accept them.
-Never in a backup: the PIN, the recovery code, the API key.
+Never in a backup: the PINs (parents and children), the recovery code, the API key.
 """
 from __future__ import annotations
 
@@ -218,7 +218,7 @@ async def sicherung_import(request: Request):
     for p, kind in zip(k.kinder.ersetze_alle(namen), werte["kinder"], strict=True):
         schreibe_kind(p, kind)
     log.info("sicherung importiert art=familie kinder=%d", len(namen))
-    return {"ok": True, "kinder": k.kinder.liste(),
+    return {"ok": True, "kinder": k.kinder.fuer_eltern(),
             "sitzungen": sum(len((x["lernstand"] or {}).get("sitzungen", [])) for x in werte["kinder"])}
 
 
@@ -259,5 +259,5 @@ async def sicherung_kind_import(request: Request, ziel: str = Query(pattern="^(e
     assert p is not None
     schreibe_kind(p, werte)
     log.info("sicherung importiert art=kind ziel=%s", ziel)
-    return {"ok": True, "kind": p.kurz(), "kinder": k.kinder.liste(),
+    return {"ok": True, "kind": p.kurz(), "kinder": k.kinder.fuer_eltern(),
             "sitzungen": len((werte["lernstand"] or {}).get("sitzungen", []))}

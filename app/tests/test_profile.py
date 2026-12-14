@@ -83,6 +83,33 @@ def test_parents_add_rename_and_delete_children(tmp_path):
         assert client.post(f"/api/eltern/kinder/{erstes}/loeschen", json={}).status_code == 422  # the last one
 
 
+def test_parents_change_the_order_of_the_children(tmp_path):
+    app = _app(tmp_path)
+    url = "/api/eltern/kinder/reihenfolge"
+    with TestClient(app) as client:
+        assert client.post(url, json={"kinder": []}).status_code == 401
+        eltern(client)
+        a = app.state.kontext.kinder.standard().id
+        b = client.post("/api/eltern/kinder", json={"name": "Ben"}).json()["neu"]
+        c = client.post("/api/eltern/kinder", json={"name": "Mia"}).json()["neu"]
+        r = client.post(url, json={"kinder": [c, a, b]})
+        assert r.status_code == 200 and [x["id"] for x in r.json()["kinder"]] == [c, a, b]
+        # the child page shows the same order, names and data stay with their child
+        assert [x["name"] for x in client.get("/api/status").json()["kinder"]] == ["Mia", "Kind 1", "Ben"]
+        assert app.state.kontext.profil(b).name == "Ben"
+        # a child missing, twice or unknown: nothing changes
+        for falsch in ([c, a], [c, a, a], [c, a, "00000000"], [c, a, b, b]):
+            assert client.post(url, json={"kinder": falsch}).status_code == 409
+        assert client.post(url, json={"kinder": []}).status_code == 422
+        # the family backup keeps the order
+        sicherung = client.get("/api/eltern/sicherung").json()
+        client.post(url, json={"kinder": [a, b, c]})
+        r = client.post("/api/eltern/sicherung", json=sicherung)
+        assert [x["name"] for x in r.json()["kinder"]] == ["Mia", "Kind 1", "Ben"]
+    # and it survives a restart
+    assert [x["name"] for x in _app(tmp_path).state.kontext.kinder.liste()] == ["Mia", "Kind 1", "Ben"]
+
+
 def test_each_child_has_its_own_data_and_settings(tmp_path):
     app = _app(tmp_path)
     k = app.state.kontext

@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Emily</title>
+  <title>EMILY</title>
   <link rel="stylesheet" href="static/style.css">
-  <link rel="icon" href="static/emily.svg" type="image/svg+xml">
+  <link rel="icon" href="static/bilder/marke_logo_emily.svg" type="image/svg+xml">
   <script src="static/app.js" defer></script>
 </head>
 <body>
@@ -13,12 +13,14 @@
     <p id="demo-leiste" class="demo-leiste" hidden>DEMO-Modus: wird nicht gezählt, kein Zeitlimit.
       <button id="demo-ende" type="button">Demo beenden</button></p>
     <header class="kopf">
-      <img class="emily-bild" src="static/emily.svg" alt="Gezeichnete Figur" width="96" height="96">
+      <!-- Neutral until a child is known: the logo, then the child's figure (app.js) -->
+      <img id="kopf-bild" class="emily-bild" src="static/bilder/marke_logo_emily.svg" alt="EMILY-Logo" width="96" height="96">
       <div>
-        <h1 id="name">Emily</h1>
-        <p id="ki-hinweis" class="ki-hinweis">Emily ist eine KI, kein echter Mensch.</p>
+        <h1 id="name">EMILY</h1>
+        <p id="ki-hinweis" class="ki-hinweis">EMILY ist eine KI, kein echter Mensch.</p>
       </div>
       <div class="kopf-knoepfe">
+        <button id="ich" class="ich-knopf" type="button" aria-haspopup="dialog" hidden></button>
         <button id="wechseln" class="klein-knopf" type="button" hidden>Wer übt?</button>
         <button id="zur-karte" class="klein-knopf" type="button" hidden>Zur Karte</button>
         <button id="untertitel" class="klein-knopf" type="button" aria-pressed="true">Untertitel: an</button>
@@ -35,7 +37,7 @@
       </section>
 
       <section id="ende" class="ende" hidden>
-        <img class="emily-bild" src="static/emily.svg" alt="" width="160" height="160">
+        <img class="emily-bild" src="static/bilder/figur_portrait_emily.svg" alt="" width="160" height="160">
         <h2>Für heute ist Schluss</h2>
         <p>Die Zeit für heute ist um.</p>
         <p id="ende-vokabeln">Vokabeln üben kannst du trotzdem noch, wenn du magst.</p>
@@ -143,6 +145,16 @@
         <button id="woerter-download" class="klein-knopf" type="button" hidden>Übungsblatt speichern</button>
       </aside>
     </div>
+    <!-- „Mein Bereich“: opened by a tap on the own avatar -->
+    <dialog id="mein" class="mein" aria-labelledby="mein-titel">
+      <div class="mein-kopf">
+        <h2 id="mein-titel">Mein Bereich</h2>
+        <button id="mein-zu" class="klein-knopf" type="button">Fertig</button>
+      </div>
+      <h3>Mein Bild</h3>
+      <ul id="mein-avatare" class="avatar-wahl"></ul>
+      <p id="mein-status" class="hinweis" role="status"></p>
+    </dialog>
     <p class="info-links"><a href="regeln">Sicherheitsregeln</a> · <a href="didaktik">Didaktik</a> · <a href="impressum">Impressum und Credits</a></p>
   </main>
 </body>

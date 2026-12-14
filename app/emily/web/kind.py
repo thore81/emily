@@ -73,7 +73,7 @@ async def status(request: Request):
         "name": figur["name"],
         "geschlecht": figur["geschlecht"],
         "max_zeichen": k.settings.max_input_chars,
-        "kinder": k.kinder.liste(),
+        "kinder": k.kinder.auswahl(),
         "kind": p.id if p is not None else None,
         "demo": bool(sess and sess.demo),
         "verlauf": sess.display if sess else [],

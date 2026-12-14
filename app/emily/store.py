@@ -143,6 +143,7 @@ KIND_EINSTELLUNGEN: dict[str, Any] = {
     "wort_einzeln": True,  # S1/S2: repeat a new English word on its own before explaining it
     "wortliste": True,  # show the session word list (and worksheet download) on the child page
     "abfrage_anzahl": 20,  # Vokabel-Abfrage: questions per round
+    "avatar": None,  # chosen by the child itself (profile.AVATARE); None = first letter of the name
 }
 
 

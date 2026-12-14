@@ -15,7 +15,7 @@ from pydantic import BaseModel, ValidationError
 
 from ...kontext import Fehler, Kontext
 from ...lernstand import clean_file
-from ...profile import MAX_PROFILE, Profil, pruefe_name
+from ...profile import AVATARE, MAX_PROFILE, Profil, pruefe_name
 from ...store import VORLAGEN
 from ..abhaengig import kontext
 from .einstellungen import json_datei, lies_json, llm_neu
@@ -49,6 +49,7 @@ def kind_daten(k: Kontext, p: Profil) -> dict:
     einst["tageslimit_min"] = kcfg.get("tageslimit_min") or k.settings.default_daily_minutes
     return {
         "name": p.name,
+        "avatar": p.avatar(),
         "charakter": p.charakter.get(),
         "einstellungen": einst,
         "lernstoff": p.lernstoff.get(),
@@ -136,7 +137,9 @@ def _pruefe_kind(roh, sperrliste: list[str], alt: bool = False, figur=None) -> d
         if not isinstance(wert, dict):
             raise Fehler(422, "Die Nutzungsdaten in der Sicherung sind ungültig.")
         tage[key] = wert
-    return {"name": name, "charakter": _pruefe_figur(roh.get("charakter", figur)),
+    avatar = roh.get("avatar")  # older backups have none, newer ones may know more pictures
+    return {"name": name, "avatar": avatar if isinstance(avatar, str) and avatar in AVATARE else None,
+            "charakter": _pruefe_figur(roh.get("charakter", figur)),
             "einstellungen": kind_werte(_modell(KindEinstellungenIn, roh.get("einstellungen"), "Einstellungen")),
             "lernstoff": lernstoff_werte(_modell(LernstoffIn, roh.get("lernstoff"), "Schulstoff")),
             "lehrplan": lehrplan, "lernstand": lernstand, **tage}
@@ -183,7 +186,7 @@ def schreibe_kind(p: Profil, werte: dict) -> None:
             p.charakter.reset()
         else:
             p.charakter.save(VORLAGEN[vorlage] if vorlage else figur)
-    p.einstellungen.save({**werte["einstellungen"], "ausnahme_datum": None})
+    p.einstellungen.save({**werte["einstellungen"], "ausnahme_datum": None, "avatar": werte["avatar"]})
     p.lernstoff.save(werte["lernstoff"])
     if werte["lehrplan"] is not None:
         p.lehrplan.save(werte["lehrplan"])
@@ -250,6 +253,7 @@ async def sicherung_kind_import(request: Request, ziel: str = Query(pattern="^(e
         alt = kind_fuer_eltern(request, kind)
         if werte["charakter"] is None:  # an older child backup without a figure: the child keeps its own
             werte["charakter"] = alt.charakter.get()
+        werte["avatar"] = werte["avatar"] or alt.avatar()  # a backup without avatar: the child keeps its own
         k.sessions.verwerfe_profil(alt.id)
         p = k.kinder.leeren(alt.id)
     assert p is not None

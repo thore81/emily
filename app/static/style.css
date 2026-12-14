@@ -210,7 +210,31 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .profilwahl[hidden] { display: none; }
 .profilwahl h2 { font-size: 2rem; margin: 0; }
 .profil-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
-.profil-liste button { font: inherit; font-size: 1.3rem; min-width: 9rem; padding: 1rem 1.5rem; border-radius: 1rem; border: 2px solid var(--akzent); background: var(--karte); color: var(--text); cursor: pointer; }
+.profil-liste button { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; font: inherit; font-size: 1.3rem; min-width: 9rem; padding: 1rem 1.5rem; border-radius: 1rem; border: 2px solid var(--akzent); background: var(--karte); color: var(--text); cursor: pointer; }
+.profil-liste .avatar { width: 5.5rem; height: 5.5rem; font-size: 2.6rem; }
+/* Avatar: a drawn picture or the first letter of the name */
+.avatar { display: block; width: 2.75rem; height: 2.75rem; border-radius: 50%; font-size: 1.3rem; }
+.avatar-buchstabe { display: grid; place-items: center; background: var(--akzent); color: #fff; font-weight: 700; line-height: 1; }
+.ich-knopf { flex: none; padding: 0; border: 2px solid var(--akzent); border-radius: 50%; background: var(--karte); cursor: pointer; }
+.ich-knopf[hidden] { display: none; }
+.ich-knopf:hover { box-shadow: 0 0 0 3px var(--emily); }
+.ich-knopf:focus-visible, .avatar-wahl button:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
+.kopf-knoepfe { align-items: center; }
+.mein { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow-y: auto; box-sizing: border-box; padding: 1.25rem; border: 1px solid var(--rand); border-radius: 1.25rem; background: var(--bg); color: var(--text); font: inherit; }
+.mein::backdrop { background: rgb(43 43 43 / 45%); }
+.mein-kopf { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.mein h2 { margin: 0; font-size: 1.6rem; overflow-wrap: anywhere; }
+.mein h3 { margin: 1rem 0 0.6rem; font-size: 1.1rem; }
+.avatar-wahl { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(4.1rem, 1fr)); gap: 0.6rem; justify-items: center; }
+.avatar-wahl button { padding: 0.25rem; border: 4px solid transparent; border-radius: 50%; background: none; cursor: pointer; }
+.avatar-wahl button:hover { border-color: var(--rand); }
+.avatar-wahl button[aria-pressed="true"] { border-color: var(--akzent); }
+.avatar-wahl .avatar { width: 3.4rem; height: 3.4rem; font-size: 1.6rem; }
+@media (max-width: 480px) {  /* phone: the buttons in their own row above the picture and the name */
+  .kopf { flex-wrap: wrap; row-gap: 0.4rem; }
+  .kopf > .kopf-knoepfe { order: -1; width: 100%; }
+  .kopf > div:not(.kopf-knoepfe) { flex: 1; min-width: 0; }
+}
 .profil-liste button:hover { background: var(--emily); }
 .profil-liste button:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }
 .blase.abf-de { align-self: flex-start; background: #fff7e0; border-bottom-left-radius: 0.25rem; font-size: 1.6rem; font-weight: 600; }

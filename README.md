@@ -1,3 +1,5 @@
+<img src="app/static/bilder/marke_logo_emily.svg" alt="EMILY-Logo" width="96" height="96">
+
 # EMILY – Everyday Multilingual Interactive Learning for You
 
 EMILY ist ein Englischtrainer für Kinder ab der 5. Klasse, entstanden im Leiningerland. Das Kind spricht mit der KI-Figur **Emily**, hört ihre Antworten und sieht das Gespräch zusätzlich als Text. Emily ist ein freundliches, zweisprachiges Mädchen aus der Vorderpfalz. Sie spricht kindgerechtes British English und hilft mit kurzen Sätzen auf Deutsch.
@@ -79,7 +81,8 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S8, Pre-A1 bis C1). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
 * **Ohne Druck:** Kein Countdown, keine Punkte, keine Level. Ist das Tageslimit erreicht, verabschiedet sich Emily mit „Bis morgen!“.
-* **Wer übt heute?** Gibt es mehrere Kinder, tippt jedes beim Öffnen auf seinen Namen. Jedes hat seine eigene Reisekarte, sein Vokabelbuch und sein Tageslimit.
+* **Wer übt heute?** Gibt es mehrere Kinder, tippt jedes beim Öffnen auf seinen Namen und sein Bild. Jedes hat seine eigene Reisekarte, sein Vokabelbuch und sein Tageslimit.
+* **Mein Bereich:** Ein Tipp auf das eigene Bild oben rechts öffnet ihn. Dort sucht sich das Kind einen Avatar aus zwölf gezeichneten Tieren aus. Ohne Wahl steht dort der Anfangsbuchstabe des Namens. Eigene Fotos lassen sich bewusst nicht hochladen.
 
 **Für die Eltern**
 * Bis zu 6 Kinder, jedes mit eigenem Lernweg, eigenen Wörtern, eigenem Schulstoff und Tageslimit.
@@ -451,10 +454,11 @@ Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der
 ### Mehrere Kinder
 
 * Bis zu 6 Kinder, angelegt unter **Einstellungen › Kinder**. Am Anfang gibt es ein Kind („Kind 1“); umbenennen geht dort auch.
+* **Reihenfolge:** Dort am Griff ⠿ ziehen (Maus oder Finger) oder die Pfeile ↑ ↓ nutzen. So stehen die Kinder dann auf der Kinderseite und im Dashboard. Die Familiensicherung behält die Reihenfolge.
 * Jedes Kind hat seine eigene Figur, seinen Lernstand, Lernweg, seine Wörter und sein Vokabelbuch, seinen Schulstoff, sein Tageslimit und seine Nutzungszahlen.
 * Für alle gelten dieselben Modelle, Ortsliste, Sperrliste, derselbe API-Schlüssel und dieselbe PIN.
 * Gibt es mehr als ein Kind, wählst du oben im Dashboard, wessen Daten du siehst.
-* Auf der Kinderseite fragt EMILY dann bei jedem Öffnen „Wer übt heute?“. Mit „wechseln“ oben kommt die Auswahl zurück. Bei nur einem Kind gibt es keine Auswahl.
+* Auf der Kinderseite fragt EMILY dann bei jedem Öffnen „Wer übt heute?“. Dort steht das EMILY-Logo; die Figur erscheint erst, wenn ein Kind gewählt ist. Mit „wechseln“ oben kommt die Auswahl zurück. Bei nur einem Kind gibt es keine Auswahl.
 * Der Name dient nur zur Auswahl. Er bleibt lokal und geht nie an Claude.
 * Ein Kind löschen entfernt alle seine Daten endgültig. Das letzte Kind lässt sich nicht löschen.
 * Daten aus einer älteren Installation (ein Kind) übernimmt die App beim ersten Start von selbst als „Kind 1“.
@@ -649,7 +653,7 @@ Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboa
 | Ortsliste | Was die Figur über die Region wissen darf, eine Angabe pro Zeile. Fehlt etwas, sagt sie „I'm not sure.“ |
 | Sperrliste | Namen, zum Beispiel von Freunden, Geschwistern oder der Schule, einer pro Zeile. Sie werden vor jedem Aufruf der Claude API durch `[privat]` ersetzt. |
 
-**Kinder:** anlegen, umbenennen, löschen, siehe [Mehrere Kinder](#mehrere-kinder).
+**Kinder:** anlegen, umbenennen, sortieren, löschen, siehe [Mehrere Kinder](#mehrere-kinder).
 
 **Spracherkennung** (für alle Kinder): Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. Sie läuft immer lokal, unabhängig vom Sprachmodell.
 
@@ -890,7 +894,7 @@ Je Kind im Ordner `kinder/<Kennung>/`:
 | Dateien | Inhalt |
 |---|---|
 | `zaehler.json`, `nutzung.json`, `uebungen.json`, `sprechen.json` | nur Zahlen pro Tag |
-| `einstellungen.json`, `lernstoff.json` | Einstellungen der Eltern für dieses Kind, Schulstoff |
+| `einstellungen.json`, `lernstoff.json` | Einstellungen der Eltern für dieses Kind und sein Avatar, Schulstoff |
 | `charakter.json` | eigene Figur des Kindes (fehlt, solange Emily gilt) |
 | `lernstand.json` | Lernstand |
 | `lehrplan.json` | Stand auf dem Lernweg |

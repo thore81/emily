@@ -51,6 +51,11 @@ KIND_DATEIEN = ("lernstand.json", "lehrplan.json", "wiederholung.json", "lernsto
                 "zaehler.json", "uebungen.json", "sprechen.json", "vokabelbuch.json", "abfrage.json",
                 "vokabelbuch.alt.json", "abfrage.alt.json")
 
+# Avatars a child can choose (app/static/bilder/avatar_tier_<id>.svg). Drawn only, no uploads.
+AVATARE = {"fuchs": "Fuchs", "eule": "Eule", "katze": "Katze", "hund": "Hund", "hase": "Hase", "panda": "Panda",
+           "frosch": "Frosch", "pinguin": "Pinguin", "loewe": "Löwe", "krake": "Krake", "drache": "Drache",
+           "schildkroete": "Schildkröte"}
+
 _lock = threading.Lock()
 
 
@@ -73,6 +78,10 @@ class Profil:
 
     def kurz(self) -> dict:
         return {"id": self.id, "name": self.name}
+
+    def avatar(self) -> str | None:
+        a = self.einstellungen.get()["avatar"]
+        return a if isinstance(a, str) and a in AVATARE else None
 
 
 def pruefe_name(name: str) -> str | None:
@@ -155,6 +164,10 @@ class ProfilVerwaltung:
     def liste(self) -> list[dict]:
         return [{"id": p["id"], "name": p["name"]} for p in self._liste_lesen()["profile"]]
 
+    def auswahl(self) -> list[dict]:
+        """The children as the child page shows them: „Wer übt heute?“."""
+        return [{**p.kurz(), "avatar": p.avatar()} for p in self.alle()]
+
     def hole(self, pid: str | None) -> Profil | None:
         if not pid or not ID_RE.match(pid):
             return None
@@ -231,6 +244,17 @@ class ProfilVerwaltung:
             if any(p["name"].lower() == sauber.lower() and p["id"] != pid for p in data["profile"]):
                 return "Diesen Namen gibt es schon."
             eintrag["name"] = sauber
+            self._liste_schreiben(data)
+        return None
+
+    def sortieren(self, ids: list[str]) -> str | None:
+        """The order on the child page and in the parents' area. ids must name every child exactly once."""
+        with _lock:
+            data = self._liste_lesen()
+            nach_id = {p["id"]: p for p in data["profile"]}
+            if len(ids) != len(nach_id) or set(ids) != set(nach_id):
+                return "Die Liste der Kinder hat sich geändert. Bitte noch einmal sortieren."
+            data["profile"] = [nach_id[i] for i in ids]
             self._liste_schreiben(data)
         return None
 

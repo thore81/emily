@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Hase">
+  <circle cx="60" cy="60" r="60" fill="#e3f1d9"/>
+  <ellipse cx="46" cy="32" rx="9" ry="25" fill="#e9e2da"/><ellipse cx="74" cy="32" rx="9" ry="25" fill="#e9e2da"/><ellipse cx="46" cy="34" rx="4.5" ry="18" fill="#f3b9b9"/><ellipse cx="74" cy="34" rx="4.5" ry="18" fill="#f3b9b9"/><ellipse cx="60" cy="74" rx="32" ry="29" fill="#f4efe9"/><circle cx="47" cy="70" r="5" fill="#2b2b2b"/><circle cx="48.5" cy="68.5" r="1.6" fill="#fff"/><circle cx="73" cy="70" r="5" fill="#2b2b2b"/><circle cx="74.5" cy="68.5" r="1.6" fill="#fff"/><circle cx="40" cy="82" r="5" fill="#f3b9b9"/><circle cx="80" cy="82" r="5" fill="#f3b9b9"/><path d="M55 79h10l-5 6z" fill="#e98a86"/><path d="M51 86c2 5 7 5 9 0c2 5 7 5 9 0" fill="none" stroke="#2b2b2b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="55" y="90" width="10" height="8" rx="2" fill="#fff" stroke="#c9c1b6"/>
+</svg>

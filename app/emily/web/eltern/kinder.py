@@ -1,4 +1,4 @@
-"""The family's children: list, add, rename, delete (each with its own data)."""
+"""The family's children: list, add, order, rename, delete (each with its own data)."""
 from __future__ import annotations
 
 import logging
@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request
 from ...kontext import Fehler
 from ...profile import ID_RE, MAX_PROFILE
 from ..abhaengig import kontext
-from .modelle import KindNameIn
+from .modelle import KinderReihenfolgeIn, KindNameIn
 from .zugang import ELTERN
 
 log = logging.getLogger("emily.eltern")
@@ -37,6 +37,14 @@ async def kind_anlegen(body: KindNameIn, request: Request):
         raise Fehler(422, p)
     log.info("kind angelegt")
     return {**_liste(request), "neu": p.id}
+
+
+@router.post("/api/eltern/kinder/reihenfolge")
+async def kinder_sortieren(body: KinderReihenfolgeIn, request: Request):
+    fehler = kontext(request).kinder.sortieren(body.kinder)
+    if fehler:
+        raise Fehler(409, fehler)
+    return _liste(request)
 
 
 @router.post("/api/eltern/kinder/{kind}/name")

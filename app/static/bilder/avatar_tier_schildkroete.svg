@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Schildkröte">
+  <circle cx="60" cy="60" r="60" fill="#fbe0d2"/>
+  <ellipse cx="27" cy="72" rx="12" ry="8" fill="#8cc26e" transform="rotate(-35 27 72)"/><ellipse cx="93" cy="72" rx="12" ry="8" fill="#8cc26e" transform="rotate(35 93 72)"/><ellipse cx="38" cy="101" rx="9" ry="7" fill="#8cc26e"/><ellipse cx="82" cy="101" rx="9" ry="7" fill="#8cc26e"/>
+  <ellipse cx="60" cy="80" rx="34" ry="27" fill="#a9763f"/><path d="M60 68l12 7v12l-12 7-12-7V75zM48 75l-17-6M72 75l17-6M48 87l-14 9M72 87l14 9M60 94v12" fill="#c08f55" stroke="#7d5429" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse cx="60" cy="42" rx="23" ry="22" fill="#8cc26e"/><circle cx="51" cy="39" r="4.5" fill="#2b2b2b"/><circle cx="52.3" cy="37.6" r="1.5" fill="#fff"/><circle cx="69" cy="39" r="4.5" fill="#2b2b2b"/><circle cx="70.3" cy="37.6" r="1.5" fill="#fff"/><path d="M52 50c4 5 12 5 16 0" fill="none" stroke="#4b7a34" stroke-width="3" stroke-linecap="round"/><circle cx="43" cy="47" r="3.5" fill="#f2a98f"/><circle cx="77" cy="47" r="3.5" fill="#f2a98f"/>
+</svg>

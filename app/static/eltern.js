@@ -235,6 +235,7 @@ function zeigeKinder(d) {
   sel.value = aktivesKind;
   $("kind-leiste").hidden = kinder.length < 2;
   $("kinder-max").textContent = String(d.max);
+  $("reihenfolge-hinweis").hidden = kinder.length < 2;
   $("kind-neu-form").hidden = kinder.length >= d.max;
   zeigeSicherungKind($("sk-kind").value);
   const ul = $("kinder-liste");
@@ -246,6 +247,8 @@ function zeigeKinder(d) {
     const umbenennen = document.createElement("button");
     umbenennen.type = "button"; umbenennen.className = "leise"; umbenennen.textContent = "Umbenennen";
     umbenennen.addEventListener("click", () => kindUmbenennen(k, feld.value.trim()));
+    li.dataset.id = k.id;
+    if (kinder.length > 1) li.append(...reihenfolgeKnoepfe(k, li));
     li.append(feld, umbenennen);
     if (kinder.length > 1) {
       const weg = document.createElement("button");
@@ -256,6 +259,82 @@ function zeigeKinder(d) {
     return li;
   }));
   waehleKind(aktivesKind);
+}
+
+// ---------- Order of the children ----------
+
+const reihenfolge = () => [...$("kinder-liste").children].map((li) => li.dataset.id);
+
+async function speichereReihenfolge(ids) {
+  $("kinder-fehler").textContent = "";
+  const r = await api("POST", "api/eltern/kinder/reihenfolge", { kinder: ids });
+  if (!r.ok) {
+    await ladeKinder();  // back to the saved order
+    $("kinder-fehler").textContent = fehlerText(r);
+    return;
+  }
+  zeigeKinder(r.data);
+  melde("Reihenfolge gespeichert.");
+}
+
+function reihenfolgeKnoepfe(k, li) {
+  const griff = document.createElement("span");
+  griff.className = "griff"; griff.textContent = "⠿"; griff.title = "Ziehen zum Sortieren";
+  griff.setAttribute("aria-hidden", "true");  // the arrow buttons do the same
+  griff.addEventListener("pointerdown", (ev) => zieheKind(ev, li));
+  const platz = kinder.indexOf(k);
+  const pfeil = (richtung, zeichen, text) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "leise pfeil"; b.textContent = zeichen;
+    b.setAttribute("aria-label", `${k.name} ${text}`);
+    b.disabled = !kinder[platz + richtung];
+    b.addEventListener("click", async () => {
+      const ids = reihenfolge();
+      [ids[platz], ids[platz + richtung]] = [ids[platz + richtung], ids[platz]];
+      await speichereReihenfolge(ids);
+      // the list was drawn again: keep the keyboard on this child
+      const knoepfe = [...document.querySelectorAll(`#kinder-liste li[data-id="${k.id}"] .pfeil`)];
+      const gleicher = knoepfe[richtung < 0 ? 0 : 1];
+      (gleicher && !gleicher.disabled ? gleicher : knoepfe.find((x) => !x.disabled))?.focus();
+    });
+    return b;
+  };
+  return [griff, pfeil(-1, "↑", "nach oben"), pfeil(1, "↓", "nach unten")];
+}
+
+// Mouse and finger alike (pointer events). The neighbours move around the dragged row, so it never leaves
+// the page while it is held.
+function zieheKind(ev, li) {
+  if (ev.button !== 0 || document.querySelector("#kinder-liste .zieht")) return;
+  ev.preventDefault();
+  const vorher = reihenfolge();
+  li.classList.add("zieht");
+  const bewegen = (e) => {
+    if (e.pointerId !== ev.pointerId) return;
+    for (let n = li.previousElementSibling; n; n = li.previousElementSibling) {
+      const r = n.getBoundingClientRect();
+      if (e.clientY >= r.top + r.height / 2) break;
+      li.after(n);
+    }
+    for (let n = li.nextElementSibling; n; n = li.nextElementSibling) {
+      const r = n.getBoundingClientRect();
+      if (e.clientY <= r.top + r.height / 2) break;
+      li.before(n);
+    }
+  };
+  const fertig = (e) => {
+    if (e.pointerId !== ev.pointerId) return;
+    document.removeEventListener("pointermove", bewegen);
+    document.removeEventListener("pointerup", fertig);
+    document.removeEventListener("pointercancel", fertig);
+    li.classList.remove("zieht");
+    const ids = reihenfolge();
+    if (e.type === "pointercancel") ladeKinder();
+    else if (ids.join() !== vorher.join()) speichereReihenfolge(ids);
+  };
+  document.addEventListener("pointermove", bewegen);
+  document.addEventListener("pointerup", fertig);
+  document.addEventListener("pointercancel", fertig);
 }
 
 async function ladeKinder() {

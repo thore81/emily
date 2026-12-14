@@ -602,25 +602,95 @@ for (const taste of [sprechtaste, karteTaste, abfrageTaste]) {
 
 // Space bar = talk button, except while typing in the text field.
 document.addEventListener("keydown", (ev) => {
+  if (mein.open) return;  // „Mein Bereich“ lies above the conversation
   if (ev.code !== "Space" || ev.repeat || (document.activeElement && document.activeElement.tagName === "INPUT")) return;
   const fokus = document.activeElement;
   if (fokus && (fokus.tagName === "BUTTON" || fokus.tagName === "SUMMARY") && !TASTEN_TEXT.has(fokus)) return;
   druecken(ev);
 });
 document.addEventListener("keyup", (ev) => {
-  if (ev.code !== "Space" || (document.activeElement && document.activeElement.tagName === "INPUT")) return;
+  if (mein.open || ev.code !== "Space" || (document.activeElement && document.activeElement.tagName === "INPUT")) return;
   ev.preventDefault();
   loslassen();
 });
+
+// ---------- Mein Bereich (opened with the own avatar) ----------
+
+const mein = document.getElementById("mein");
+const ichKnopf = document.getElementById("ich");
+
+// The chosen picture, or the first letter of the name. Decoration: the name stands next to it or in the label.
+function avatarBild(kind) {
+  if (!kind.avatar) {
+    const s = document.createElement("span");
+    s.className = "avatar avatar-buchstabe";
+    s.setAttribute("aria-hidden", "true");
+    s.textContent = kind.name.slice(0, 1).toUpperCase();
+    return s;
+  }
+  const img = document.createElement("img");
+  img.className = "avatar";
+  img.src = `static/bilder/avatar_tier_${kind.avatar}.svg`;
+  img.alt = "";
+  return img;
+}
+
+function zeigeIch(kind) {
+  ichKnopf.replaceChildren(avatarBild(kind));
+  ichKnopf.setAttribute("aria-label", `Mein Bereich: ${kind.name}`);
+  ichKnopf.title = "Mein Bereich";
+  ichKnopf.hidden = false;
+}
+
+function zeigeAvatare(d) {
+  const bilder = [{ id: null, name: "Mein Buchstabe" }, ...d.avatare];
+  document.getElementById("mein-avatare").replaceChildren(...bilder.map((a) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-label", a.name);
+    b.setAttribute("aria-pressed", String(a.id === d.avatar));
+    b.append(avatarBild({ name: d.name, avatar: a.id }));
+    b.addEventListener("click", () => waehleAvatar(a.id, a.name));
+    li.append(b);
+    return li;
+  }));
+}
+
+async function oeffneMein() {
+  stoppeWiedergabe();
+  let r;
+  try {
+    const antwort = await holen("api/mein");
+    r = { ok: antwort.ok, data: await antwort.json() };
+  } catch (_) { r = { ok: false, data: {} }; }
+  const status = document.getElementById("mein-status");
+  status.textContent = r.ok ? "" : r.data.fehler || "Das hat nicht geklappt.";
+  document.getElementById("mein-titel").textContent = r.ok ? `Hallo ${r.data.name}!` : "Mein Bereich";
+  if (r.ok) zeigeAvatare(r.data);
+  if (!mein.open) mein.showModal();
+}
+
+async function waehleAvatar(id, name) {
+  const r = await post("api/mein/avatar", { avatar: id });
+  document.getElementById("mein-status").textContent = r.ok ? "Gespeichert." : r.data.fehler || "Das hat nicht geklappt.";
+  if (!r.ok) return;
+  zeigeIch(r.data);
+  zeigeAvatare(r.data);
+  document.querySelector(`#mein-avatare button[aria-label="${name}"]`).focus();  // the list was drawn again
+}
+
+ichKnopf.addEventListener("click", oeffneMein);
+document.getElementById("mein-zu").addEventListener("click", () => mein.close());
+mein.addEventListener("click", (ev) => { if (ev.target === mein) mein.close(); });  // tap beside it
 
 // ---------- Start ----------
 
 function setzeName(name, geschlecht) {
   NAME = name || "Emily";
-  // Picture by gender: girl (Emily) or boy (Aaron). Also the tab icon.
-  const bild = geschlecht === "junge" ? "static/aaron.svg" : "static/emily.svg";
+  // Picture by gender: girl (Emily) or boy (Aaron). The tab icon is always the logo.
+  const bild = geschlecht === "junge" ? "static/bilder/figur_portrait_aaron.svg" : "static/bilder/figur_portrait_emily.svg";
   document.querySelectorAll(".emily-bild").forEach((img) => { img.src = bild; });
-  document.querySelector('link[rel="icon"]').href = bild;
   document.getElementById("text-label").textContent = `Nachricht an ${NAME}`;
   document.title = NAME;
   document.getElementById("name").textContent = NAME;
@@ -762,7 +832,7 @@ function zeigeKartenbild(d) {
   fig.hidden = false;
   const { breite, hoehe, datei } = d.bild;
   svg.setAttribute("viewBox", `0 0 ${breite} ${hoehe}`);
-  const teile = [svgEl("image", { href: `static/karten/${datei}`, x: 0, y: 0, width: breite, height: hoehe })];
+  const teile = [svgEl("image", { href: `static/bilder/${datei}`, x: 0, y: 0, width: breite, height: hoehe })];
   const punkte = unterwegs.map((s) => `${s.ort.x},${s.ort.y}`);
   teile.push(svgEl("polyline", { points: punkte.join(" "), class: "kb-weg" }));
   const bis = unterwegs.findIndex((s) => s.status === "aktuell");
@@ -1119,6 +1189,16 @@ document.getElementById("demo-ende").addEventListener("click", async () => {
 });
 
 // ---------- Wer übt? ----------
+// Nobody is chosen yet: the logo instead of a figure, because each child has its own.
+function zeigeMarke() {
+  const bild = document.getElementById("kopf-bild");
+  bild.src = "static/bilder/marke_logo_emily.svg";
+  bild.alt = "EMILY-Logo";
+  document.getElementById("name").textContent = "EMILY";
+  document.getElementById("ki-hinweis").textContent = "EMILY ist eine KI, kein echter Mensch.";
+  document.title = "EMILY";
+}
+
 // With more than one child the page asks every time it is opened. The choice is a cookie of this
 // browser; after choosing, the page loads again so that nothing of the previous child stays on screen.
 const profilwahl = document.getElementById("profilwahl");
@@ -1136,18 +1216,18 @@ async function zeigeProfilwahl(st) {
   if (!profilwahl.hidden) return;
   stoppeWiedergabe();
   st = st || await holeStatus();
-  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte", "ki-hinweis"]) {
+  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte"]) {
     document.getElementById(id).hidden = true;
   }
   untertitelKnopf.hidden = true;
   wechseln.hidden = true;
-  if (st.name) setzeName(st.name, st.geschlecht);  // the heading shows the figure; the question stands below
-  document.title = NAME;
+  ichKnopf.hidden = true;
+  zeigeMarke();
   document.getElementById("profil-liste").replaceChildren(...(st.kinder || []).map((k) => {
     const li = document.createElement("li");
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = k.name;
+    b.append(avatarBild(k), k.name);
     b.addEventListener("click", () => waehleKind(k.id));
     li.append(b);
     return li;
@@ -1183,6 +1263,7 @@ async function init() {
   document.getElementById("demo-leiste").hidden = !st.demo;
   document.body.classList.toggle("demo", Boolean(st.demo));
   const ich = kinder.find((k) => k.id === st.kind);
+  if (!st.demo && ich) zeigeIch(ich);
   if (!st.demo && kinder.length > 1 && ich) {
     wechseln.hidden = false;
     wechseln.textContent = `${ich.name} · wechseln`;

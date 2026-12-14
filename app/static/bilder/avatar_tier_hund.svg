@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Hund">
+  <circle cx="60" cy="60" r="60" fill="#dbeaf5"/>
+  <ellipse cx="60" cy="64" rx="32" ry="33" fill="#d9a66b"/><ellipse cx="30" cy="58" rx="11" ry="24" fill="#8a5a34" transform="rotate(12 30 58)"/><ellipse cx="90" cy="58" rx="11" ry="24" fill="#8a5a34" transform="rotate(-12 90 58)"/><ellipse cx="60" cy="80" rx="19" ry="16" fill="#f6e2c6"/><circle cx="47" cy="58" r="5" fill="#2b2b2b"/><circle cx="48.5" cy="56.5" r="1.6" fill="#fff"/><circle cx="73" cy="58" r="5" fill="#2b2b2b"/><circle cx="74.5" cy="56.5" r="1.6" fill="#fff"/><ellipse cx="60" cy="72" rx="8" ry="6" fill="#2b2b2b"/><path d="M60 78v5c-3 5-9 4-10 1M60 83c3 5 9 4 10 1" fill="none" stroke="#2b2b2b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M55 88h10v5a5 5 0 0 1-10 0z" fill="#e98a86"/>
+</svg>

@@ -6,6 +6,7 @@ import re
 from pydantic import BaseModel, ConfigDict, Field
 
 from ... import llm as llm_mod
+from ...profile import MAX_PROFILE
 from ...store import FAMILIE_EINSTELLUNGEN, KIND_EINSTELLUNGEN, VORLAGEN
 
 NAME_RE = re.compile(r"^[A-Za-zÄÖÜäöüßÀ-ÿ][A-Za-zÄÖÜäöüßÀ-ÿ \-]{0,19}$")
@@ -174,6 +175,12 @@ class CharakterIn(BaseModel):
 class KindNameIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=20)
+
+
+class KinderReihenfolgeIn(BaseModel):
+    """The ids of all children in their new order."""
+    model_config = ConfigDict(extra="forbid")
+    kinder: list[str] = Field(min_length=1, max_length=MAX_PROFILE)
 
 
 # ---------- cleaning ----------

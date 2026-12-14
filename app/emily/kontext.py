@@ -21,6 +21,7 @@ from .store import ApiKeyStore, PinStore, SettingsStore
 
 if TYPE_CHECKING:
     from .dienste.abfrage import AbfrageRunden
+    from .dienste.kinderzugang import KinderZugang
     from .dienste.sitzungen import SessionStore
     from .dienste.sprache import TonSpeicher
 
@@ -76,6 +77,7 @@ class Kontext:
     pins: PinStore
     katalog: Katalog
     kinder: ProfilVerwaltung
+    kinder_zugang: KinderZugang
     sessions: SessionStore
     abfragen: AbfrageRunden
     toene: TonSpeicher

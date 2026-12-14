@@ -1,3 +1,5 @@
+<img src="app/static/bilder/marke_logo_emily.svg" alt="EMILY-Logo" width="96" height="96">
+
 # EMILY – Everyday Multilingual Interactive Learning for You
 
 EMILY ist ein Englischtrainer für Kinder ab der 5. Klasse, entstanden im Leiningerland. Das Kind spricht mit der KI-Figur **Emily**, hört ihre Antworten und sieht das Gespräch zusätzlich als Text. Emily ist ein freundliches, zweisprachiges Mädchen aus der Vorderpfalz. Sie spricht kindgerechtes British English und hilft mit kurzen Sätzen auf Deutsch.
@@ -79,7 +81,9 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S8, Pre-A1 bis C1). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
 * **Ohne Druck:** Kein Countdown, keine Punkte, keine Level. Ist das Tageslimit erreicht, verabschiedet sich Emily mit „Bis morgen!“.
-* **Wer übt heute?** Gibt es mehrere Kinder, tippt jedes beim Öffnen auf seinen Namen. Jedes hat seine eigene Reisekarte, sein Vokabelbuch und sein Tageslimit.
+* **Wer übt heute?** Gibt es mehrere Kinder, tippt jedes beim Öffnen auf seinen Namen und sein Bild. Jedes hat seine eigene Reisekarte, sein Vokabelbuch und sein Tageslimit.
+* **Mein Bereich:** Ein Tipp auf das eigene Bild oben rechts öffnet ihn. Dort sucht sich das Kind einen von elf gezeichneten Avataren im Manga-Stil aus, vom Ninja bis zum Werwolf. Ohne Wahl steht dort der Anfangsbuchstabe des Namens. Eigene Fotos lassen sich bewusst nicht hochladen.
+* **Eigene PIN:** In „Mein Bereich“ kann sich das Kind eine PIN mit 4 Ziffern geben, damit Geschwister nicht hineinkommen. Sie ist freiwillig.
 
 **Für die Eltern**
 * Bis zu 6 Kinder, jedes mit eigenem Lernweg, eigenen Wörtern, eigenem Schulstoff und Tageslimit.
@@ -451,10 +455,17 @@ Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der
 ### Mehrere Kinder
 
 * Bis zu 6 Kinder, angelegt unter **Einstellungen › Kinder**. Am Anfang gibt es ein Kind („Kind 1“); umbenennen geht dort auch.
+* **Reihenfolge:** Dort am Griff ⠿ ziehen (Maus oder Finger) oder die Pfeile ↑ ↓ nutzen. So stehen die Kinder dann auf der Kinderseite und im Dashboard. Die Familiensicherung behält die Reihenfolge.
 * Jedes Kind hat seine eigene Figur, seinen Lernstand, Lernweg, seine Wörter und sein Vokabelbuch, seinen Schulstoff, sein Tageslimit und seine Nutzungszahlen.
-* Für alle gelten dieselben Modelle, Ortsliste, Sperrliste, derselbe API-Schlüssel und dieselbe PIN.
+* Für alle gelten dieselben Modelle, Ortsliste, Sperrliste, derselbe API-Schlüssel und dieselbe Eltern-PIN.
 * Gibt es mehr als ein Kind, wählst du oben im Dashboard, wessen Daten du siehst.
-* Auf der Kinderseite fragt EMILY dann bei jedem Öffnen „Wer übt heute?“. Mit „wechseln“ oben kommt die Auswahl zurück. Bei nur einem Kind gibt es keine Auswahl.
+* Auf der Kinderseite fragt EMILY dann bei jedem Öffnen „Wer übt heute?“. Dort steht das EMILY-Logo; die Figur erscheint erst, wenn ein Kind gewählt ist. Mit „wechseln“ oben kommt die Auswahl zurück. Bei nur einem Kind gibt es keine Auswahl, außer es hat eine eigene PIN.
+* **PIN eines Kindes:**
+  * Das Kind legt sie selbst in „Mein Bereich“ an. Ändern und Entfernen geht nur mit der bisherigen PIN.
+  * EMILY fragt danach bei jedem Öffnen, nach jedem Wechsel und nach 10 Minuten ohne Eingabe. Solange Emily spricht oder antwortet, wird nicht gesperrt. Der Server prüft die PIN bei jeder Anfrage, nicht nur die Seite.
+  * Nach 5 falschen Versuchen ist der Bereich dieses Kindes 2 Minuten gesperrt.
+  * Vergessen? Unter **Einstellungen › Kinder** auf „PIN zurücksetzen“ klicken. Danach ist der Bereich ohne PIN offen, bis das Kind eine neue anlegt.
+  * Sie schützt vor Geschwistern, nicht vor den Eltern: Du siehst Lernstand und Einstellungen weiter. Die PIN selbst siehst du nie, nur dass es eine gibt.
 * Der Name dient nur zur Auswahl. Er bleibt lokal und geht nie an Claude.
 * Ein Kind löschen entfernt alle seine Daten endgültig. Das letzte Kind lässt sich nicht löschen.
 * Daten aus einer älteren Installation (ein Kind) übernimmt die App beim ersten Start von selbst als „Kind 1“.
@@ -649,7 +660,7 @@ Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboa
 | Ortsliste | Was die Figur über die Region wissen darf, eine Angabe pro Zeile. Fehlt etwas, sagt sie „I'm not sure.“ |
 | Sperrliste | Namen, zum Beispiel von Freunden, Geschwistern oder der Schule, einer pro Zeile. Sie werden vor jedem Aufruf der Claude API durch `[privat]` ersetzt. |
 
-**Kinder:** anlegen, umbenennen, löschen, siehe [Mehrere Kinder](#mehrere-kinder).
+**Kinder:** anlegen, umbenennen, sortieren, löschen, siehe [Mehrere Kinder](#mehrere-kinder).
 
 **Spracherkennung** (für alle Kinder): Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. Sie läuft immer lokal, unabhängig vom Sprachmodell.
 
@@ -691,7 +702,7 @@ EMILY ist für Claude gebaut und nur mit Claude geprüft. Der Code für OpenAI u
 
 * **Ganze Familie:** alle Kinder mit ihren Daten und Figuren und die Einstellungen in einer JSON-Datei. Einspielen ersetzt alles. Eine ältere Sicherung mit einer Figur für die ganze Familie gibt diese Figur jedem Kind.
 * **Ein Kind:** das Kind wählst du direkt in der Karte aus. Die Sicherung enthält nur seine Daten, mit seiner Figur. Einspielen ersetzt seine Daten (der Name bleibt) oder legt es als neues Kind an. Das geht auch mit einer älteren Sicherung (aus der Zeit vor den Profilen) oder einer Familiensicherung mit genau einem Kind.
-* Nie in der Sicherung: PIN, Wiederherstellungscode, API-Schlüssel.
+* Nie in der Sicherung: Eltern-PIN, PINs der Kinder, Wiederherstellungscode, API-Schlüssel.
 * Details unter [Sichern](#sichern).
 
 **Version:** Der Stand, mit dem die laufende App gebaut wurde: Tag (falls vorhanden), Commit-Nummer mit Link zu GitHub, Zweig und Datum. Wird beim Bauen aus dem Ordner `.git` gelesen, deshalb EMILY per `git clone` holen, nicht als ZIP. Nach `git pull` erst neu bauen, dann stimmt die Anzeige.
@@ -828,7 +839,7 @@ Gespeichert werden nur sprachliche Beobachtungen: Wörter, Strukturen, Fehlertyp
 
 ### Was bei Anthropic ankommt
 
-Für jede Antwort geht der Gesprächstext an die Claude-API, dazu Hinweise zu Stufe, Lernstand, Schulstoff und Figur. Arbeitsblatt-Bilder gehen einmal dorthin. Tonaufnahmen, die Namen der Kinderprofile und die PIN gehen nie dorthin.
+Für jede Antwort geht der Gesprächstext an die Claude-API, dazu Hinweise zu Stufe, Lernstand, Schulstoff und Figur. Arbeitsblatt-Bilder gehen einmal dorthin. Tonaufnahmen, die Namen der Kinderprofile und die PINs gehen nie dorthin.
 
 Laut Anthropic gilt für die API (Stand der Seiten: Juli und August 2026):
 
@@ -890,7 +901,8 @@ Je Kind im Ordner `kinder/<Kennung>/`:
 | Dateien | Inhalt |
 |---|---|
 | `zaehler.json`, `nutzung.json`, `uebungen.json`, `sprechen.json` | nur Zahlen pro Tag |
-| `einstellungen.json`, `lernstoff.json` | Einstellungen der Eltern für dieses Kind, Schulstoff |
+| `einstellungen.json`, `lernstoff.json` | Einstellungen der Eltern für dieses Kind und sein Avatar, Schulstoff |
+| `pin.json` | eigene PIN des Kindes, nur als scrypt-Hash (fehlt ohne PIN, nicht in der Sicherung) |
 | `charakter.json` | eigene Figur des Kindes (fehlt, solange Emily gilt) |
 | `lernstand.json` | Lernstand |
 | `lehrplan.json` | Stand auf dem Lernweg |
@@ -1057,13 +1069,13 @@ Die Sicherung aus dem Elternbereich ist das Backup für ein anderes Gerät:
 
 * Herunterladen nach größeren Änderungen (Charakter, Schulstoff) und sonst etwa einmal im Monat.
 * Es gibt sie für die ganze Familie und für ein einzelnes Kind (Elternbereich › Einstellungen).
-* Eine Familiensicherung einspielen ersetzt **alles** durch den Stand der Datei, auch die Liste der Kinder. Die PIN bleibt, wie sie ist.
-* Eine Kindersicherung ersetzt die Daten eines Kindes oder legt es neu an. Die anderen Kinder bleiben unberührt.
+* Eine Familiensicherung einspielen ersetzt **alles** durch den Stand der Datei, auch die Liste der Kinder. Die Eltern-PIN bleibt, wie sie ist. Kinder mit eigener PIN legen sie danach neu an.
+* Eine Kindersicherung ersetzt die Daten eines Kindes oder legt es neu an. Beim Ersetzen bleibt seine PIN. Die anderen Kinder bleiben unberührt.
 * Ältere Sicherungen (aus der Zeit vor den Profilen) lassen sich als Familie oder als ein Kind einspielen.
 * Beim Einspielen prüft EMILY jeden Bereich mit denselben Regeln wie die Formulare. Ist etwas ungültig, wird gar nichts geändert.
 * Die Datei enthält den Lernstand deiner Kinder. Lege sie dort ab, wo dein Kind sie nicht findet, und nicht in einen öffentlichen Cloud-Ordner.
 
-Nicht in der Sicherung sind die PIN, der Wiederherstellungscode, die Sprachmodelle (werden neu geladen) und Caddys Zertifikate. Gehen die Zertifikate verloren, zum Beispiel bei einem neuen NAS, verteilst du das Stammzertifikat einmal neu.
+Nicht in der Sicherung sind die PINs (Eltern und Kinder), der Wiederherstellungscode, die Sprachmodelle (werden neu geladen) und Caddys Zertifikate. Gehen die Zertifikate verloren, zum Beispiel bei einem neuen NAS, verteilst du das Stammzertifikat einmal neu.
 
 ### Alternative: Compose-Oberfläche von OMV
 
@@ -1251,6 +1263,7 @@ EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen la
 | Browser bietet kein Mikrofon an | Auf dem Rechner selbst `http://localhost/emily/`, auf anderen Geräten `https://<IP>/emily/` öffnen. Mikrofon in den Browser-Einstellungen erlauben. |
 | Erkennung ungenau | Im Elternbereich „genau (small)“ wählen. Nah am Mikrofon sprechen und die Taste erst nach dem Satz loslassen. |
 | PIN vergessen | Unter `/emily/eltern` „PIN vergessen?“ und den Wiederherstellungscode eingeben. Ohne Code: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen). |
+| Kind hat seine PIN vergessen | Im Elternbereich unter Einstellungen › Kinder „PIN zurücksetzen“. |
 | Elternbereich gesperrt | Nach 5 falschen PINs oder Codes 5 Minuten warten. |
 | Englische Wörter in deutschen Sätzen klingen deutsch | Die Figur soll sie in «» setzen. Fehlt das einmal, markiert die App Wörter aus der Wortliste selbst. Klingt es weiter seltsam, kurz notieren, welcher Satz es war. |
 | Browser warnt vor dem Zertifikat (`https://…/emily/`) | Stammzertifikat auf diesem Gerät installieren und den Browser ganz neu starten. Stimmt die Adresse in der Adresszeile genau mit `EMILY_HOST_IP` oder einem Namen aus `EMILY_HOST_NAMES` überein? |

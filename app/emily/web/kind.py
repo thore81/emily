@@ -23,6 +23,7 @@ from .abhaengig import (
     NICHT_BEREIT_TTS,
     NICHTS_GEHOERT,
     SPEECH_ERRORS,
+    ZUGANG_COOKIE,
     kind,
     kind_oder_none,
     kontext,
@@ -30,6 +31,7 @@ from .abhaengig import (
     loesche_sitzung,
     setze_kind,
     setze_sitzung,
+    setze_zugang,
     sitzung,
 )
 
@@ -42,6 +44,7 @@ AUDIO_PATH = "/api/sprache"
 class KindIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(pattern=ID_RE.pattern)
+    pin: str | None = Field(default=None, max_length=12)
 
 
 class StartIn(BaseModel):
@@ -73,7 +76,7 @@ async def status(request: Request):
         "name": figur["name"],
         "geschlecht": figur["geschlecht"],
         "max_zeichen": k.settings.max_input_chars,
-        "kinder": k.kinder.liste(),
+        "kinder": k.kinder.auswahl(),
         "kind": p.id if p is not None else None,
         "demo": bool(sess and sess.demo),
         "verlauf": sess.display if sess else [],
@@ -88,17 +91,29 @@ async def status(request: Request):
 
 @router.post("/api/kind")
 async def kind_waehlen(body: KindIn, request: Request):
-    """The child taps its name. A conversation of another child in this browser ends (Lernstand is written)."""
+    """The child taps its name and enters its PIN, if it has one. A conversation of another child in this browser
+    ends (Lernstand is written)."""
     k = kontext(request)
     p = k.profil(body.id)
     if p is None:
         raise Fehler(404, "Diesen Namen gibt es nicht mehr.")
+    await k.kinder_zugang.pruefe(p, body.pin)
     alt = k.sessions.get(request.cookies.get(COOKIE))
     resp = JSONResponse({"ok": True, "kind": p.id})
     if alt is not None and alt.profil != p.id:
         k.sessions.drop(alt.sid)
         loesche_sitzung(request, resp)
     setze_kind(request, resp, p)
+    setze_zugang(request, resp, p)
+    return resp
+
+
+@router.post("/api/kind/abmelden")
+async def kind_abmelden(request: Request):
+    """The page shows the choice again: a child with a PIN has to enter it anew. Its conversation is kept."""
+    kontext(request).kinder_zugang.schliesse(request.cookies.get(ZUGANG_COOKIE))
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(ZUGANG_COOKIE, path=kontext(request).settings.base_path + "/")
     return resp
 
 

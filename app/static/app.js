@@ -602,25 +602,161 @@ for (const taste of [sprechtaste, karteTaste, abfrageTaste]) {
 
 // Space bar = talk button, except while typing in the text field.
 document.addEventListener("keydown", (ev) => {
+  if (mein.open) return;  // „Mein Bereich“ lies above the conversation
   if (ev.code !== "Space" || ev.repeat || (document.activeElement && document.activeElement.tagName === "INPUT")) return;
   const fokus = document.activeElement;
   if (fokus && (fokus.tagName === "BUTTON" || fokus.tagName === "SUMMARY") && !TASTEN_TEXT.has(fokus)) return;
   druecken(ev);
 });
 document.addEventListener("keyup", (ev) => {
-  if (ev.code !== "Space" || (document.activeElement && document.activeElement.tagName === "INPUT")) return;
+  if (mein.open || ev.code !== "Space" || (document.activeElement && document.activeElement.tagName === "INPUT")) return;
   ev.preventDefault();
   loslassen();
 });
+
+// ---------- Mein Bereich (opened with the own avatar) ----------
+
+const mein = document.getElementById("mein");
+const ichKnopf = document.getElementById("ich");
+
+// The chosen picture, or the first letter of the name. Decoration: the name stands next to it or in the label.
+function avatarBild(kind) {
+  if (!kind.bild) {
+    const s = document.createElement("span");
+    s.className = "avatar avatar-buchstabe";
+    s.setAttribute("aria-hidden", "true");
+    s.textContent = kind.name.slice(0, 1).toUpperCase();
+    return s;
+  }
+  const img = document.createElement("img");
+  img.className = "avatar";
+  img.src = `static/bilder/${kind.bild}`;
+  img.alt = "";
+  return img;
+}
+
+function zeigeIch(kind) {
+  ichKnopf.replaceChildren(avatarBild(kind));
+  ichKnopf.setAttribute("aria-label", `Mein Bereich: ${kind.name}`);
+  ichKnopf.title = "Mein Bereich";
+  ichKnopf.hidden = false;
+}
+
+function zeigeAvatare(d) {
+  const bilder = [{ id: null, name: "Mein Buchstabe" }, ...d.avatare];
+  document.getElementById("mein-avatare").replaceChildren(...bilder.map((a) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-label", a.name);
+    b.setAttribute("aria-pressed", String(a.id === d.avatar));
+    b.append(avatarBild({ name: d.name, bild: a.bild }));
+    b.addEventListener("click", () => waehleAvatar(a.id, a.name));
+    li.append(b);
+    return li;
+  }));
+}
+
+async function oeffneMein() {
+  stoppeWiedergabe();
+  let r;
+  try {
+    const antwort = await holen("api/mein");
+    r = { ok: antwort.ok, data: await antwort.json() };
+  } catch (_) { r = { ok: false, data: {} }; }
+  const status = document.getElementById("mein-status");
+  status.textContent = r.ok ? "" : r.data.fehler || "Das hat nicht geklappt.";
+  document.getElementById("mein-titel").textContent = r.ok ? `Hallo ${r.data.name}!` : "Mein Bereich";
+  if (r.ok) { zeigeAvatare(r.data); zeigePin(r.data.pin); }
+  if (!mein.open && profilwahl.hidden) mein.showModal();
+}
+
+async function waehleAvatar(id, name) {
+  const r = await post("api/mein/avatar", { avatar: id });
+  document.getElementById("mein-status").textContent = r.ok ? "Gespeichert." : r.data.fehler || "Das hat nicht geklappt.";
+  if (!r.ok) return;
+  zeigeIch(r.data);
+  zeigeAvatare(r.data);
+  document.querySelector(`#mein-avatare button[aria-label="${name}"]`).focus();  // the list was drawn again
+}
+
+// The own PIN: optional, 4 digits, set by the child. The parents can only reset it.
+const PIN_OK = /^[0-9]{4}$/;
+const pinForm = document.getElementById("pin-form");
+let pinDa = false;
+let pinEntfernen = false;
+
+function zeigePin(da) {
+  pinDa = da;
+  pinForm.hidden = true;
+  pinForm.reset();
+  document.getElementById("pin-fehler").textContent = "";
+  document.getElementById("pin-wahl").hidden = false;
+  document.getElementById("pin-text").textContent = da
+    ? "Du hast eine PIN. Nur wer sie kennt, kommt in deinen Bereich."
+    : "Mit einer PIN kommt niemand anderes in deinen Bereich. Du musst keine haben. Deine Eltern können sie zurücksetzen und sehen weiter, was du lernst.";
+  document.getElementById("pin-aendern").textContent = da ? "PIN ändern" : "PIN anlegen";
+  document.getElementById("pin-weg").hidden = !da;
+}
+
+function oeffnePinForm(entfernen) {
+  pinEntfernen = entfernen;
+  pinForm.reset();
+  document.getElementById("mein-status").textContent = "";
+  document.getElementById("pin-fehler").textContent = "";
+  document.getElementById("pin-text").textContent = entfernen ? "Danach ist dein Bereich ohne PIN offen." : "Denk dir 4 Ziffern aus, die nur du kennst.";
+  document.getElementById("pin-wahl").hidden = true;
+  document.getElementById("pin-alt-zeile").hidden = !pinDa;
+  document.querySelectorAll(".pin-neu-zeile").forEach((z) => { z.hidden = entfernen; });
+  document.getElementById("pin-speichern").textContent = entfernen ? "PIN entfernen" : "Speichern";
+  pinForm.hidden = false;
+  pinForm.scrollIntoView({ block: "nearest" });
+  document.getElementById(pinDa ? "pin-alt" : "pin-neu").focus();
+}
+
+async function speicherePin(ev) {
+  ev.preventDefault();
+  const meldung = document.getElementById("pin-fehler");
+  const [alt, neu, neu2] = ["pin-alt", "pin-neu", "pin-neu2"].map((id) => document.getElementById(id));
+  const fehler = (text, feld) => { meldung.textContent = text; feld.focus(); feld.select(); };
+  if (pinDa && !PIN_OK.test(alt.value)) { fehler("Gib zuerst deine bisherige PIN ein.", alt); return; }
+  if (!pinEntfernen && !PIN_OK.test(neu.value)) { fehler("Deine PIN braucht genau 4 Ziffern.", neu); return; }
+  if (!pinEntfernen && neu.value !== neu2.value) { fehler("Die beiden neuen PINs sind nicht gleich.", neu2); return; }
+  const r = await post("api/mein/pin", { alt: pinDa ? alt.value : null, neu: pinEntfernen ? null : neu.value });
+  if (!r.ok) {
+    fehler(r.data.fehler || "Das hat nicht geklappt.", pinDa ? alt : neu);
+    return;
+  }
+  zeigePin(r.data.pin);
+  zeigeAbmelden(r.data.name, r.data.pin);
+  document.getElementById("mein-status").textContent = r.data.pin ? "Deine PIN ist gespeichert. Merk sie dir gut!" : "Du hast keine PIN mehr.";
+  document.getElementById("pin-aendern").focus();
+}
+
+document.getElementById("pin-aendern").addEventListener("click", () => oeffnePinForm(false));
+document.getElementById("pin-weg").addEventListener("click", () => oeffnePinForm(true));
+document.getElementById("pin-abbrechen").addEventListener("click", () => {
+  zeigePin(pinDa);
+  document.getElementById("mein-status").textContent = "";
+  document.getElementById("pin-aendern").focus();
+});
+pinForm.addEventListener("submit", speicherePin);
+document.querySelectorAll(".pin-feld").forEach((f) => f.addEventListener("input", () => {
+  const ziffern = f.value.replace(/[^0-9]/g, "");
+  if (ziffern !== f.value) f.value = ziffern;
+}));
+
+ichKnopf.addEventListener("click", oeffneMein);
+document.getElementById("mein-zu").addEventListener("click", () => mein.close());
+mein.addEventListener("click", (ev) => { if (ev.target === mein) mein.close(); });  // tap beside it
 
 // ---------- Start ----------
 
 function setzeName(name, geschlecht) {
   NAME = name || "Emily";
-  // Picture by gender: girl (Emily) or boy (Aaron). Also the tab icon.
-  const bild = geschlecht === "junge" ? "static/aaron.svg" : "static/emily.svg";
+  // Picture by gender: girl (Emily) or boy (Aaron). The tab icon is always the logo.
+  const bild = geschlecht === "junge" ? "static/bilder/figur_portrait_aaron.svg" : "static/bilder/figur_portrait_emily.svg";
   document.querySelectorAll(".emily-bild").forEach((img) => { img.src = bild; });
-  document.querySelector('link[rel="icon"]').href = bild;
   document.getElementById("text-label").textContent = `Nachricht an ${NAME}`;
   document.title = NAME;
   document.getElementById("name").textContent = NAME;
@@ -762,7 +898,7 @@ function zeigeKartenbild(d) {
   fig.hidden = false;
   const { breite, hoehe, datei } = d.bild;
   svg.setAttribute("viewBox", `0 0 ${breite} ${hoehe}`);
-  const teile = [svgEl("image", { href: `static/karten/${datei}`, x: 0, y: 0, width: breite, height: hoehe })];
+  const teile = [svgEl("image", { href: `static/bilder/${datei}`, x: 0, y: 0, width: breite, height: hoehe })];
   const punkte = unterwegs.map((s) => `${s.ort.x},${s.ort.y}`);
   teile.push(svgEl("polyline", { points: punkte.join(" "), class: "kb-weg" }));
   const bis = unterwegs.findIndex((s) => s.status === "aktuell");
@@ -1119,6 +1255,16 @@ document.getElementById("demo-ende").addEventListener("click", async () => {
 });
 
 // ---------- Wer übt? ----------
+// Nobody is chosen yet: the logo instead of a figure, because each child has its own.
+function zeigeMarke() {
+  const bild = document.getElementById("kopf-bild");
+  bild.src = "static/bilder/marke_logo_emily.svg";
+  bild.alt = "EMILY-Logo";
+  document.getElementById("name").textContent = "EMILY";
+  document.getElementById("ki-hinweis").textContent = "EMILY ist eine KI, kein echter Mensch.";
+  document.title = "EMILY";
+}
+
 // With more than one child the page asks every time it is opened. The choice is a cookie of this
 // browser; after choosing, the page loads again so that nothing of the previous child stays on screen.
 const profilwahl = document.getElementById("profilwahl");
@@ -1134,33 +1280,88 @@ async function holeStatus() {
 
 async function zeigeProfilwahl(st) {
   if (!profilwahl.hidden) return;
+  profilwahl.hidden = false;  // first: the requests below may end up here again
   stoppeWiedergabe();
-  st = st || await holeStatus();
-  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte", "ki-hinweis"]) {
+  if (mein.open) mein.close();
+  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte"]) {
     document.getElementById(id).hidden = true;
   }
   untertitelKnopf.hidden = true;
   wechseln.hidden = true;
-  if (st.name) setzeName(st.name, st.geschlecht);  // the heading shows the figure; the question stands below
-  document.title = NAME;
+  ichKnopf.hidden = true;
+  zeigeMarke();
+  // From here on a child with a PIN has to enter it again, whoever opens this page.
+  await post("api/kind/abmelden", {});
+  st = st || await holeStatus();
   document.getElementById("profil-liste").replaceChildren(...(st.kinder || []).map((k) => {
     const li = document.createElement("li");
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = k.name;
-    b.addEventListener("click", () => waehleKind(k.id));
+    b.append(avatarBild(k), k.name);
+    if (k.pin) {
+      const schloss = document.createElement("span");
+      schloss.className = "schloss";
+      schloss.textContent = "🔒";
+      schloss.setAttribute("role", "img");
+      schloss.setAttribute("aria-label", "mit PIN");
+      b.append(schloss);
+    }
+    b.addEventListener("click", () => (k.pin ? zeigePinFrage(k) : waehleKind(k.id)));
     li.append(b);
     return li;
   }));
-  profilwahl.hidden = false;
+  zeigePinFrage(null);
 }
 
-async function waehleKind(id) {
-  const r = await post("api/kind", { id });
+// ---- the PIN of the child that was tapped ----
+const pinFrage = document.getElementById("pin-frage");
+const pinFeld = document.getElementById("pin-feld");
+let pinKind = null;
+
+function zeigePinFrage(k) {
+  pinKind = k;
+  pinFrage.hidden = !k;
+  document.getElementById("profil-liste").hidden = Boolean(k);
+  document.getElementById("profilwahl-titel").textContent = k ? `Hallo ${k.name}!` : "Wer übt heute?";
+  document.getElementById("profil-status").textContent = "";
+  pinFeld.value = "";
+  if (!k) return;
+  document.getElementById("pin-bild").replaceChildren(avatarBild(k));
+  pinFeld.focus();
+}
+
+async function pruefePin() {
+  if (!pinKind || pinFeld.disabled) return;
+  if (!PIN_OK.test(pinFeld.value)) {
+    document.getElementById("profil-status").textContent = "Deine PIN hat 4 Ziffern.";
+    pinFeld.focus();
+    return;
+  }
+  const k = pinKind;
+  pinFeld.disabled = true;
+  await waehleKind(k.id, pinFeld.value);
+  pinFeld.disabled = false;
+  pinFeld.value = "";
+  if (pinKind === k) pinFeld.focus();
+}
+
+pinFrage.addEventListener("submit", (ev) => { ev.preventDefault(); pruefePin(); });
+pinFeld.addEventListener("input", () => { if (PIN_OK.test(pinFeld.value)) pruefePin(); });  // the 4th digit: go
+document.getElementById("pin-zurueck").addEventListener("click", () => {
+  zeigePinFrage(null);
+  document.querySelector("#profil-liste button")?.focus();
+});
+
+async function waehleKind(id, pin) {
+  const r = await post("api/kind", pin ? { id, pin } : { id });
+  if (!r.ok && r.data.pin && pin) {  // wrong PIN, or too many tries
+    document.getElementById("profil-status").textContent = r.data.fehler;
+    return;
+  }
   if (!r.ok) {
-    document.getElementById("profil-status").textContent = r.data.fehler || "Das hat nicht geklappt.";
     profilwahl.hidden = true;  // shown again with the current names
     await zeigeProfilwahl();
+    document.getElementById("profil-status").textContent = r.data.fehler || "Das hat nicht geklappt.";
     return;
   }
   sessionStorage.setItem(GEWAEHLT_KEY, "1");
@@ -1169,23 +1370,63 @@ async function waehleKind(id) {
 
 wechseln.addEventListener("click", () => zeigeProfilwahl());
 
+// With several children, or for an only child with a PIN: back to the choice (and to the PIN).
+let mehrere = false;
+function zeigeAbmelden(name, pin) {
+  mitPin = Boolean(pin);
+  wechseln.hidden = !mehrere && !pin;
+  wechseln.textContent = mehrere ? `${name} · wechseln` : "Abmelden";
+}
+
+// ---- nobody there: a child with a PIN is closed after 10 minutes without a touch or a key ----
+// Only real input counts, not the page's own requests. The conversation itself is kept by the server for a while.
+const SPERRE_MS = 10 * 60 * 1000;
+let mitPin = false;
+let letzteEingabe = Date.now();
+
+const niemandDa = () => mitPin && profilwahl.hidden && Date.now() - letzteEingabe >= SPERRE_MS;
+
+async function sperre() {
+  await zeigeProfilwahl();
+  document.getElementById("profil-status").textContent = "Hier war eine Weile niemand. Wer übt weiter?";
+}
+
+function pruefeUntaetig() {
+  const laeuft = beschaeftigt || tasteGedrueckt || (!player.paused && !player.ended);  // an answer, a recording, the voice
+  if (niemandDa() && !laeuft) sperre();
+}
+
+for (const art of ["pointerdown", "keydown", "wheel", "touchmove"]) {
+  document.addEventListener(art, (ev) => {
+    if (niemandDa()) {  // e.g. the device slept: the first touch only closes, it must not press anything
+      if (ev.cancelable) ev.preventDefault();
+      ev.stopImmediatePropagation();
+      sperre();
+    }
+    letzteEingabe = Date.now();
+  }, { capture: true, passive: false });
+}
+setInterval(pruefeUntaetig, 15000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pruefeUntaetig(); });
+
 async function init() {
   aktualisiereZaehler();
   const st = await holeStatus();
   const kinder = st.kinder || [];
   const gerade = sessionStorage.getItem(GEWAEHLT_KEY) === "1";
   sessionStorage.removeItem(GEWAEHLT_KEY);
-  if (!st.demo && (kinder.length > 1 && !gerade || !st.kind)) {
+  const ich = kinder.find((k) => k.id === st.kind);
+  if (!st.demo && ((kinder.length > 1 || ich?.pin) && !gerade || !ich)) {
     await zeigeProfilwahl(st);
     return;
   }
   setzeName(st.name, st.geschlecht);
   document.getElementById("demo-leiste").hidden = !st.demo;
   document.body.classList.toggle("demo", Boolean(st.demo));
-  const ich = kinder.find((k) => k.id === st.kind);
-  if (!st.demo && kinder.length > 1 && ich) {
-    wechseln.hidden = false;
-    wechseln.textContent = `${ich.name} · wechseln`;
+  if (!st.demo && ich) {
+    mehrere = kinder.length > 1;
+    zeigeIch(ich);
+    zeigeAbmelden(ich.name, ich.pin);
   }
   const standard = st.untertitel !== false;
   untertitelKey = `untertitel:${st.kind}:${standard ? 1 : 0}`;

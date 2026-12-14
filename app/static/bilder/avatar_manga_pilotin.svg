@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Pilotin">
+  <clipPath id="rund"><circle cx="60" cy="60" r="60"/></clipPath>
+  <g clip-path="url(#rund)">
+  <rect width="120" height="120" fill="#cfe6fb"/>
+  <path d="M14 122c2-20 18-28 46-28s44 8 46 28z" fill="#e9edf5" stroke="#2a2233" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28 108l14-6M92 108l-14-6" stroke="#f4743b" stroke-width="5" stroke-linecap="round"/>
+  <path d="M60 12C32 12 22 32 24 58c1 22 8 38 18 48 12 6 24 6 36 0 10-10 17-26 18-48 2-26-8-46-36-46z" fill="#7b4bb3" stroke="#2a2233" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M33 56c0 20 10 32 27 40 17-8 27-20 27-40 0-34-54-34-54 0z" fill="#e3b48c" stroke="#2a2233" stroke-width="2"/>
+  <path d="M40.5 63c1-8 14-8 15 0 0 8-3 12-7.5 12s-7.5-4-7.5-12z" fill="#fff"/>
+  <ellipse cx="48" cy="66" rx="5.4" ry="8" fill="#9a5a20"/>
+  <ellipse cx="48" cy="70" rx="3.8" ry="3.6" fill="#f2b65c"/>
+  <ellipse cx="48" cy="65.5" rx="2.4" ry="4" fill="#2a2233"/>
+  <circle cx="45.8" cy="61.8" r="2.1" fill="#fff"/>
+  <circle cx="50.4" cy="69.5" r="1.1" fill="#fff"/>
+  <path d="M39 63c1-4 4-7 9-7s7 2 8 6" fill="none" stroke="#2a2233" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M44 75.2h6" stroke="#2a2233" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M64.5 63c1-8 14-8 15 0 0 8-3 12-7.5 12s-7.5-4-7.5-12z" fill="#fff"/>
+  <ellipse cx="72" cy="66" rx="5.4" ry="8" fill="#9a5a20"/>
+  <ellipse cx="72" cy="70" rx="3.8" ry="3.6" fill="#f2b65c"/>
+  <ellipse cx="72" cy="65.5" rx="2.4" ry="4" fill="#2a2233"/>
+  <circle cx="69.8" cy="61.8" r="2.1" fill="#fff"/>
+  <circle cx="74.4" cy="69.5" r="1.1" fill="#fff"/>
+  <path d="M81 63c-1-4 -4-7 -9-7s-7 2 -8 6" fill="none" stroke="#2a2233" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M76 75.2h-6" stroke="#2a2233" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M40 51q7-4 13 1.5M80 51q-7-4-13 1.5" fill="none" stroke="#4a2d20" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M60 76l-1.5 3" stroke="#c48f67" stroke-width="2" stroke-linecap="round"/>
+  <path d="M54 85q7 4 13-2" fill="none" stroke="#2a2233" stroke-width="2" stroke-linecap="round"/>
+  <path d="M31 64c-3-28 8-44 29-44s32 16 29 44c-3-16-13-25-29-25s-26 9-29 25z" fill="#8f5fca" stroke="#2a2233" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M36 100c8 8 16 10 24 10s16-2 24-10c-4 12-12 18-24 18s-20-6-24-18z" fill="#8f5fca" stroke="#2a2233" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M28 70c2 12 6 20 12 27M92 70c-2 12-6 20-12 27" fill="none" stroke="#5c348c" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M25 36c22-12 48-12 70 0" fill="none" stroke="#2a2233" stroke-width="7"/>
+  <path d="M37 24c8-4 18-4 21 1v9c-3 6-16 7-21 2-3-4-3-9 0-12zM83 24c-8-4-18-4-21 1v9c3 6 16 7 21 2 3-4 3-9 0-12z" fill="#ffb43c" stroke="#2a2233" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M42 32l6-6M67 32l6-6" stroke="#fff1c9" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

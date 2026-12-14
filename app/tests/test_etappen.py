@@ -194,7 +194,7 @@ def _mit_karte(stationen: int) -> dict:
     def ort(i: int) -> dict:
         return {"name": f"Ort {i}", "x": 10 + i * 20, "y": 20 + i * 10, "schrift": "r", "text": f"Satz {i}."}
 
-    daten["etappen"]["5"].update(bild={"datei": "leiningerland.svg", "breite": 480, "hoehe": 540},
+    daten["etappen"]["5"].update(bild={"datei": "karte_region_leiningerland.svg", "breite": 480, "hoehe": 540},
                                  orte=[ort(i) for i in range(stationen)], rueckblick_ort=ort(stationen))
     return daten
 
@@ -222,8 +222,8 @@ def test_a_drawn_map_has_one_place_per_station(tmp_path):
     reise = pruefe_reise(_mit_karte(n))
     assert isinstance(reise, dict)
     k = karte(store.get(), KAT, reise=reise)
-    assert k["bild"]["datei"] == "leiningerland.svg"
-    assert (Path(__file__).resolve().parents[1] / "static" / "karten" / k["bild"]["datei"]).is_file()
+    assert k["bild"]["datei"] == "karte_region_leiningerland.svg"
+    assert (Path(__file__).resolve().parents[1] / "static" / "bilder" / k["bild"]["datei"]).is_file()
     assert k["stationen"][0]["einordnung"] and k["stationen"][0]["ort"] is None  # station 0 has no place
     orte = [s["ort"] for s in k["stationen"][1:]]
     assert all(orte) and orte[-1]["name"] == f"Ort {n}" and orte[0]["name"] == "Ort 0"

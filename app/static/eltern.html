@@ -7,13 +7,13 @@
   <title>Elternbereich</title>
   <link rel="stylesheet" href="static/style.css">
   <link rel="stylesheet" href="static/eltern.css">
-  <link rel="icon" href="static/emily.svg" type="image/svg+xml">
+  <link rel="icon" href="static/bilder/marke_logo_emily.svg" type="image/svg+xml">
   <script src="static/eltern.js" defer></script>
 </head>
 <body class="eltern">
   <main class="eltern-seite">
     <header class="eltern-kopf">
-      <h1>Elternbereich</h1>
+      <h1><img class="logo" src="static/bilder/marke_logo_emily.svg" alt="" width="40" height="40">Elternbereich</h1>
       <nav id="kopf-nav" class="kopf-knoepfe" aria-label="Elternbereich" hidden>
         <button id="dashboard-knopf" type="button" class="leise" aria-label="Dashboard" title="Dashboard: Reiter des Kindes"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h5v-6h3v6h5V10"/></svg><span class="knopf-text">Dashboard</span></button>
         <button id="einstellungen-knopf" type="button" class="leise familie-knopf" aria-label="Einstellungen der Familie" title="Gilt für die ganze Familie: Schutz, Kinder, Sprachmodell, PIN, Sicherung"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.9 5.1 L10.3 2.1 L13.7 2.1 L14.1 5.1 L15.4 5.6 L17.8 3.8 L20.2 6.2 L18.4 8.6 L18.9 9.9 L21.9 10.3 L21.9 13.7 L18.9 14.1 L18.4 15.4 L20.2 17.8 L17.8 20.2 L15.4 18.4 L14.1 18.9 L13.7 21.9 L10.3 21.9 L9.9 18.9 L8.6 18.4 L6.2 20.2 L3.8 17.8 L5.6 15.4 L5.1 14.1 L2.1 13.7 L2.1 10.3 L5.1 9.9 L5.6 8.6 L3.8 6.2 L6.2 3.8 L8.6 5.6 Z"/><circle cx="12" cy="12" r="3"/></svg><span class="knopf-text">Einstellungen der Familie</span></button>
@@ -542,8 +542,12 @@
         <div class="karte">
           <h2>Kinder</h2>
           <p class="leise-text">Jedes Kind hat seine eigene Figur, seinen Lernstand, Lernweg, Wörter, Schulstoff, Zeitlimit
-            und Nutzungszahlen. Modelle, Ortsliste, Sperrliste, Schlüssel und PIN gelten für die ganze Familie.
+            und Nutzungszahlen. Modelle, Ortsliste, Sperrliste, Schlüssel und Eltern-PIN gelten für die ganze Familie.
             Gibt es mehr als ein Kind, fragt die Kinderseite bei jedem Öffnen, wer übt. Bis zu <span id="kinder-max">6</span> Kinder.</p>
+          <p id="reihenfolge-hinweis" class="leise-text" hidden>In dieser Reihenfolge stehen die Kinder auf der Kinderseite.
+            Zum Ändern am Griff ⠿ ziehen oder die Pfeile nutzen.</p>
+          <p class="leise-text">Jedes Kind kann sich auf der Kinderseite unter „Mein Bereich“ (Tipp auf sein Bild) eine eigene PIN
+            geben, damit Geschwister nicht hineinkommen. Hat es sie vergessen, setzt du sie hier zurück. Die PIN selbst siehst du nie.</p>
           <ul id="kinder-liste" class="kinder-liste"></ul>
           <form id="kind-neu-form" class="zeile" autocomplete="off">
             <label for="kind-neu" class="unsichtbar">Name des neuen Kindes</label>
@@ -569,7 +573,7 @@
         <div class="karte">
           <h2>Sichern und wiederherstellen</h2>
           <p class="leise-text">Eine JSON-Datei mit allem, was du eingegeben hast: Einstellungen, und für jedes Kind Figur,
-            Lernstand, Lernweg, Wörter, Schulstoff und Nutzungszahlen. Die PIN, der Wiederherstellungscode und der
+            Lernstand, Lernweg, Wörter, Schulstoff und Nutzungszahlen. Die PINs, der Wiederherstellungscode und der
             API-Schlüssel sind nicht dabei. Die Datei enthält den Lernstand deiner Kinder: Bewahre sie so auf, dass
             sie sie nicht finden.</p>
         </div>

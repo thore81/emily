@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import Settings, load_settings
 from .dienste import gespraech
 from .dienste.abfrage import AbfrageRunden
+from .dienste.kinderzugang import KinderZugang
 from .dienste.sitzungen import SessionStore
 from .dienste.sprache import TonSpeicher
 from .kontext import Fehler, Kontext, Uhr
@@ -56,6 +57,7 @@ def baue_kontext(s: Settings, llm: LLMClient | None, speech: SpeechClient | None
         pins=PinStore(s.data_dir, s.pin_hash),
         katalog=katalog,
         kinder=ProfilVerwaltung(s.data_dir, lambda: uhr.heute(), lambda: k.katalog),  # stores follow the Uhr
+        kinder_zugang=KinderZugang(uhr.jetzt),
         sessions=sessions,
         abfragen=AbfrageRunden(),
         toene=TonSpeicher(),

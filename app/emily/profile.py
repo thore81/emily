@@ -28,6 +28,7 @@ from .store import (
     CounterStore,
     ExerciseStore,
     Heute,
+    KinderPinStore,
     LernstandStore,
     MaterialStore,
     SettingsStore,
@@ -51,6 +52,17 @@ KIND_DATEIEN = ("lernstand.json", "lehrplan.json", "wiederholung.json", "lernsto
                 "zaehler.json", "uebungen.json", "sprechen.json", "vokabelbuch.json", "abfrage.json",
                 "vokabelbuch.alt.json", "abfrage.alt.json")
 
+# Avatars a child can choose: id -> (kind of picture, name). Drawn only, no uploads.
+AVATARE = {"ninja": ("manga", "Ninja"), "gamerin": ("manga", "Gamerin"), "magier": ("manga", "Magier"),
+           "skaterin": ("manga", "Skaterin"), "pilotin": ("manga", "Pilotin"), "cyborg": ("manga", "Cyborg"),
+           "kitsune": ("monster", "Kitsune"), "vampirin": ("monster", "Vampirin"), "werwolf": ("monster", "Werwolf"),
+           "oni": ("monster", "Oni"), "schatten": ("monster", "Schatten")}
+
+
+def avatar_bild(avatar: str | None) -> str | None:
+    """File name in app/static/bilder; None for the first letter of the name."""
+    return f"avatar_{AVATARE[avatar][0]}_{avatar}.svg" if avatar in AVATARE else None
+
 _lock = threading.Lock()
 
 
@@ -70,9 +82,14 @@ class Profil:
     uebungen: ExerciseStore
     sprechen: SprechStore
     charakter: CharacterStore
+    pin: KinderPinStore
 
     def kurz(self) -> dict:
         return {"id": self.id, "name": self.name}
+
+    def avatar(self) -> str | None:
+        a = self.einstellungen.get()["avatar"]
+        return a if isinstance(a, str) and a in AVATARE else None
 
 
 def pruefe_name(name: str) -> str | None:
@@ -155,6 +172,15 @@ class ProfilVerwaltung:
     def liste(self) -> list[dict]:
         return [{"id": p["id"], "name": p["name"]} for p in self._liste_lesen()["profile"]]
 
+    def auswahl(self) -> list[dict]:
+        """The children as the child page shows them: „Wer übt heute?“."""
+        return [{**p.kurz(), "avatar": p.avatar(), "bild": avatar_bild(p.avatar()),
+                 "pin": bool(p.pin.hash())} for p in self.alle()]
+
+    def fuer_eltern(self) -> list[dict]:
+        """The children as the parents' area lists them. The parents see that there is a PIN, never which."""
+        return [{**p.kurz(), "pin": bool(p.pin.hash())} for p in self.alle()]
+
     def hole(self, pid: str | None) -> Profil | None:
         if not pid or not ID_RE.match(pid):
             return None
@@ -193,6 +219,7 @@ class ProfilVerwaltung:
             uebungen=ExerciseStore(d, tz),
             sprechen=SprechStore(d, tz),
             charakter=CharacterStore(d),
+            pin=KinderPinStore(d),
         )
 
     def setze_katalog(self, katalog: Katalog) -> None:
@@ -234,6 +261,17 @@ class ProfilVerwaltung:
             self._liste_schreiben(data)
         return None
 
+    def sortieren(self, ids: list[str]) -> str | None:
+        """The order on the child page and in the parents' area. ids must name every child exactly once."""
+        with _lock:
+            data = self._liste_lesen()
+            nach_id = {p["id"]: p for p in data["profile"]}
+            if len(ids) != len(nach_id) or set(ids) != set(nach_id):
+                return "Die Liste der Kinder hat sich geändert. Bitte noch einmal sortieren."
+            data["profile"] = [nach_id[i] for i in ids]
+            self._liste_schreiben(data)
+        return None
+
     def loeschen(self, pid: str) -> str | None:
         """Remove a child with all its data (the folder is deleted). The last child cannot be deleted."""
         with _lock:
@@ -261,10 +299,14 @@ class ProfilVerwaltung:
         return [p for p in (self.hole(e["id"]) for e in neu) if p is not None]
 
     def leeren(self, pid: str) -> Profil | None:
-        """Restoring one child into an existing profile: its folder is emptied, the name stays."""
+        """Restoring one child into an existing profile: its folder is emptied, the name and the PIN stay."""
         with _lock:
             if not any(p["id"] == pid for p in self._liste_lesen()["profile"]):
                 return None
             self._cache.pop(pid, None)
+            pin = KinderPinStore(self.data_dir / ORDNER / pid).hash()
             shutil.rmtree(self.data_dir / ORDNER / pid, ignore_errors=True)
-        return self.hole(pid)
+        p = self.hole(pid)
+        if p is not None and pin:
+            p.pin.save(pin)
+        return p

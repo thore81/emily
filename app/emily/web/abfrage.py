@@ -14,7 +14,7 @@ from ..speech import SpeechError
 from ..store import DEFAULT_CHARAKTER
 from .abhaengig import NICHT_BEREIT_TTS, erkenne_kurz, kind, kontext, lies_audio, sitzung
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(kind)])  # also the routes that only name the round
 
 ABFRAGE_AUDIO_PATH = "/api/abfrage/antwort"  # the child's spoken answer, recognition only
 

@@ -143,6 +143,7 @@ KIND_EINSTELLUNGEN: dict[str, Any] = {
     "wort_einzeln": True,  # S1/S2: repeat a new English word on its own before explaining it
     "wortliste": True,  # show the session word list (and worksheet download) on the child page
     "abfrage_anzahl": 20,  # Vokabel-Abfrage: questions per round
+    "avatar": None,  # chosen by the child itself (profile.AVATARE); None = first letter of the name
 }
 
 
@@ -199,6 +200,25 @@ class PinStore:
             if code_hash is not None:
                 data["code"] = code_hash
             _write(self.path, {"pin": data["pin"], "code": data.get("code", "")})
+
+
+class KinderPinStore:
+    """The optional PIN of one child, only as a scrypt hash (pin.json in the child's folder). Never in a backup."""
+
+    def __init__(self, ordner: Path):
+        self.path = ordner / "pin.json"
+
+    def hash(self) -> str:
+        data = _read(self.path, {})
+        return str(data.get("pin") or "") if isinstance(data, dict) else ""
+
+    def save(self, pin_hash: str) -> None:
+        with _lock:
+            _write(self.path, {"pin": pin_hash})
+
+    def loeschen(self) -> None:
+        with _lock:
+            self.path.unlink(missing_ok=True)
 
 
 class ApiKeyStore:

@@ -42,7 +42,7 @@ async def uebersicht(request: Request, p: Profil = Depends(kind_fuer_eltern)):
     lernstand = p.lernstand.get()
     return {
         "kind": p.kurz(),
-        "kinder": k.kinder.liste(),
+        "kinder": k.kinder.fuer_eltern(),
         "heute": heute,
         "minuten_heute": int(p.usage.seconds_today() // 60),
         "limit_heute": zeit.limit_heute(k, p),

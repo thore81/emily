@@ -10,6 +10,7 @@ from ..speech import SpeechError
 
 COOKIE = "emily_sid"  # the child's conversation session
 KIND_COOKIE = "emily_kind"  # which child uses this browser now (no expiry: chosen again after closing it)
+ZUGANG_COOKIE = "emily_zugang"  # random key of a child with a PIN (emily.dienste.kinderzugang)
 SPEECH_ERRORS = {
     "dauer": (413, "Das war zu lang. Höchstens 30 Sekunden."),
     "groesse": (413, "Das war zu lang. Höchstens 30 Sekunden."),
@@ -26,15 +27,26 @@ def kontext(request: Request) -> Kontext:
 
 # ---------- the child page ----------
 
+def _offen(request: Request, p: Profil) -> bool:
+    """A child with a PIN is open only after it was entered here. The parents' demo needs no PIN of the child."""
+    if not p.pin.hash():
+        return True
+    sess = sitzung(request, p)
+    if sess is not None and sess.demo:
+        return True
+    return kontext(request).kinder_zugang.offen(request.cookies.get(ZUGANG_COOKIE), p.id)
+
+
 def kind_oder_none(request: Request) -> Profil | None:
-    """The child using this browser: the one chosen (cookie), or the only one there is."""
+    """The child using this browser: the one chosen (cookie), or the only one there is. None as long as its PIN
+    is missing: every route of the child page goes through here."""
     k = kontext(request)
     p = k.profil(request.cookies.get(KIND_COOKIE))
     if p is None:
         liste = k.kinder.liste()
         if len(liste) == 1:
             p = k.profil(liste[0]["id"])
-    return p
+    return p if p is not None and _offen(request, p) else None
 
 
 def kind(request: Request) -> Profil:
@@ -68,6 +80,18 @@ def setze_kind(request: Request, resp: Response, p: Profil) -> None:
     s = kontext(request).settings
     resp.set_cookie(KIND_COOKIE, p.id, httponly=True, samesite="strict", secure=s.cookie_secure,
                     path=s.base_path + "/")
+
+
+def setze_zugang(request: Request, resp: Response, p: Profil) -> None:
+    """Opens the child's area in this browser (the PIN was right, or was just set). Without a PIN no key."""
+    k = kontext(request)
+    s = k.settings
+    k.kinder_zugang.schliesse(request.cookies.get(ZUGANG_COOKIE))
+    if p.pin.hash():
+        resp.set_cookie(ZUGANG_COOKIE, k.kinder_zugang.oeffne(p.id), httponly=True, samesite="strict",
+                        secure=s.cookie_secure, path=s.base_path + "/")
+    else:
+        resp.delete_cookie(ZUGANG_COOKIE, path=s.base_path + "/")
 
 
 # ---------- uploads ----------

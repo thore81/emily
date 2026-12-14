@@ -15,7 +15,7 @@ from pathlib import Path
 FORMAT = "emily-reise"
 DATEI = Path(__file__).resolve().parent / "reise.json"
 _DATUM = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_BILD = re.compile(r"^[a-z0-9-]{1,40}\.svg$")
+_BILD = re.compile(r"^[a-z0-9_-]{1,60}\.svg$")
 _SCHRIFT = {"o", "u", "l", "r"}  # where the place name stands next to its dot: above, below, left, right
 
 

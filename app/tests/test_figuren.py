@@ -1,4 +1,5 @@
 """Two built-in characters: Emily (default, girl, female voice) and Aaron (boy, male voice)."""
+import re
 from pathlib import Path
 
 from emily.store import VORLAGEN
@@ -6,6 +7,8 @@ from emily.store import VORLAGEN
 from .conftest import eltern, start
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
+BILDER = STATIC / "bilder"
+LOGO = "static/bilder/marke_logo_emily.svg"
 
 
 def test_emily_is_default_with_female_voice(env):
@@ -56,7 +59,23 @@ def test_renaming_aaron_replaces_his_name_in_the_text(env):
 
 
 def test_pictures_exist():
-    assert (STATIC / "emily.svg").exists() and (STATIC / "aaron.svg").exists()
+    assert (BILDER / "figur_portrait_emily.svg").exists() and (BILDER / "figur_portrait_aaron.svg").exists()
+
+
+def test_all_pictures_lie_in_one_folder_with_speaking_names():
+    """<Kategorie>_<Typ>_<Variante>.svg (CLAUDE.md, Konventionen)."""
+    for bild in STATIC.rglob("*.svg"):
+        assert bild.parent == BILDER, bild
+        assert re.fullmatch(r"(avatar|figur|karte|marke)_[a-z]+_[a-z0-9-]+\.svg", bild.name), bild.name
+
+
+def test_every_page_carries_the_logo_and_the_child_page_starts_neutral():
+    assert (BILDER / "marke_logo_emily.svg").exists()
+    for seite in ("index", "eltern", "regeln", "didaktik", "impressum"):
+        html = (STATIC / f"{seite}.html").read_text(encoding="utf-8")
+        assert f'<link rel="icon" href="{LOGO}"' in html and f'src="{LOGO}"' in html
+    kopf = (STATIC / "index.html").read_text(encoding="utf-8").split("</header>")[0]
+    assert "figur_portrait" not in kopf and "EMILY ist eine KI" in kopf  # no figure before a child is chosen
 
 
 def test_reset_to_start_with_and_without_history(env):

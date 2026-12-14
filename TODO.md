@@ -43,7 +43,8 @@ Karte, Etappen, Reiserückblick (ohne Leistungsdruck), Extratour, frühere Etapp
   - Kartenbilder für die anderen Etappen (London, Schottland und Wales, Malta, …), wenn Klasse 5 sich bewährt.
   - Ob Emily den Ort der aktuellen Station im Gespräch aufgreifen soll (dann in den Prompt, mit Verhaltenstest).
 - Lernsimulation mit Kind- und Eltern-Agent über mehrere Wochen: Reiserückblick, Vorsprung und Extratour prüfen. Das Skript kann es jetzt (Karte, Abfrage, Vokabelbuch, Eltern-Steuerung; trocken ohne API geprüft), ein echter Lauf steht aus.
-- Ergebnisse von Verhaltenstest und Modellvergleich in der README auf den neuen Stand bringen.
+- Modellvergleich mit den heutigen 73 Fällen wiederholen (README und Elternbereich nennen noch den Vergleich mit 33 Fällen); nur mit Freigabe, er kostet API-Guthaben.
+- Hinweis zur Speicherdauer bei Anthropic (steht in der README) auch auf der Seite Sicherheitsregeln zeigen.
 - Fertig (13.12.2026): Emily wählt bei Wortübungen aus bis zu drei fälligen Wörtern das passende (`emily/uebung.py`); die App verbirgt eine verratene Lösung und eine zweite Frage; stellt das Kind selbst eine Frage, wartet die Übung einen Beitrag. Verhaltenstest: 66 von 73, Kinderschutz 13 von 13, Grundwerte 8 von 8, Politik 5 von 5 (ein Lauf). Offen:
   - Lernsimulation wiederholen, um die Übungen (zuletzt 2,0 bis 2,3 von 5) neu zu messen; nur mit Freigabe, sie kostet API-Guthaben.
   - Gibt die App ein einzelnes Wort fest vor, fehlt manchmal die Überleitung (`lp-check`).

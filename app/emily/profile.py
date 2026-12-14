@@ -52,10 +52,16 @@ KIND_DATEIEN = ("lernstand.json", "lehrplan.json", "wiederholung.json", "lernsto
                 "zaehler.json", "uebungen.json", "sprechen.json", "vokabelbuch.json", "abfrage.json",
                 "vokabelbuch.alt.json", "abfrage.alt.json")
 
-# Avatars a child can choose (app/static/bilder/avatar_tier_<id>.svg). Drawn only, no uploads.
-AVATARE = {"fuchs": "Fuchs", "eule": "Eule", "katze": "Katze", "hund": "Hund", "hase": "Hase", "panda": "Panda",
-           "frosch": "Frosch", "pinguin": "Pinguin", "loewe": "Löwe", "krake": "Krake", "drache": "Drache",
-           "schildkroete": "Schildkröte"}
+# Avatars a child can choose: id -> (kind of picture, name). Drawn only, no uploads.
+AVATARE = {"ninja": ("manga", "Ninja"), "gamerin": ("manga", "Gamerin"), "magier": ("manga", "Magier"),
+           "skaterin": ("manga", "Skaterin"), "pilotin": ("manga", "Pilotin"), "cyborg": ("manga", "Cyborg"),
+           "kitsune": ("monster", "Kitsune"), "vampirin": ("monster", "Vampirin"), "werwolf": ("monster", "Werwolf"),
+           "oni": ("monster", "Oni"), "schatten": ("monster", "Schatten")}
+
+
+def avatar_bild(avatar: str | None) -> str | None:
+    """File name in app/static/bilder; None for the first letter of the name."""
+    return f"avatar_{AVATARE[avatar][0]}_{avatar}.svg" if avatar in AVATARE else None
 
 _lock = threading.Lock()
 
@@ -168,7 +174,8 @@ class ProfilVerwaltung:
 
     def auswahl(self) -> list[dict]:
         """The children as the child page shows them: „Wer übt heute?“."""
-        return [{**p.kurz(), "avatar": p.avatar(), "pin": bool(p.pin.hash())} for p in self.alle()]
+        return [{**p.kurz(), "avatar": p.avatar(), "bild": avatar_bild(p.avatar()),
+                 "pin": bool(p.pin.hash())} for p in self.alle()]
 
     def fuer_eltern(self) -> list[dict]:
         """The children as the parents' area lists them. The parents see that there is a PIN, never which."""

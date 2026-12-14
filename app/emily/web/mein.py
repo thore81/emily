@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..kontext import Fehler
-from ..profile import AVATARE, Profil
+from ..profile import AVATARE, Profil, avatar_bild
 from .abhaengig import kind, kontext, setze_zugang, sitzung
 
 log = logging.getLogger("emily")
@@ -35,8 +35,8 @@ def mein_kind(request: Request, p: Profil = Depends(kind)) -> Profil:
 
 
 def _mein(p: Profil) -> dict:
-    return {"name": p.name, "avatar": p.avatar(), "pin": bool(p.pin.hash()),
-            "avatare": [{"id": a, "name": n} for a, n in AVATARE.items()]}
+    return {"name": p.name, "avatar": p.avatar(), "bild": avatar_bild(p.avatar()), "pin": bool(p.pin.hash()),
+            "avatare": [{"id": a, "name": n, "bild": avatar_bild(a)} for a, (_, n) in AVATARE.items()]}
 
 
 @router.get("/api/mein")

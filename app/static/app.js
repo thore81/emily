@@ -621,7 +621,7 @@ const ichKnopf = document.getElementById("ich");
 
 // The chosen picture, or the first letter of the name. Decoration: the name stands next to it or in the label.
 function avatarBild(kind) {
-  if (!kind.avatar) {
+  if (!kind.bild) {
     const s = document.createElement("span");
     s.className = "avatar avatar-buchstabe";
     s.setAttribute("aria-hidden", "true");
@@ -630,7 +630,7 @@ function avatarBild(kind) {
   }
   const img = document.createElement("img");
   img.className = "avatar";
-  img.src = `static/bilder/avatar_tier_${kind.avatar}.svg`;
+  img.src = `static/bilder/${kind.bild}`;
   img.alt = "";
   return img;
 }
@@ -650,7 +650,7 @@ function zeigeAvatare(d) {
     b.type = "button";
     b.setAttribute("aria-label", a.name);
     b.setAttribute("aria-pressed", String(a.id === d.avatar));
-    b.append(avatarBild({ name: d.name, avatar: a.id }));
+    b.append(avatarBild({ name: d.name, bild: a.bild }));
     b.addEventListener("click", () => waehleAvatar(a.id, a.name));
     li.append(b);
     return li;

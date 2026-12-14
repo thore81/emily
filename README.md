@@ -82,7 +82,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S8, Pre-A1 bis C1). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
 * **Ohne Druck:** Kein Countdown, keine Punkte, keine Level. Ist das Tageslimit erreicht, verabschiedet sich Emily mit „Bis morgen!“.
 * **Wer übt heute?** Gibt es mehrere Kinder, tippt jedes beim Öffnen auf seinen Namen und sein Bild. Jedes hat seine eigene Reisekarte, sein Vokabelbuch und sein Tageslimit.
-* **Mein Bereich:** Ein Tipp auf das eigene Bild oben rechts öffnet ihn. Dort sucht sich das Kind einen Avatar aus zwölf gezeichneten Tieren aus. Ohne Wahl steht dort der Anfangsbuchstabe des Namens. Eigene Fotos lassen sich bewusst nicht hochladen.
+* **Mein Bereich:** Ein Tipp auf das eigene Bild oben rechts öffnet ihn. Dort sucht sich das Kind einen von elf gezeichneten Avataren im Manga-Stil aus, vom Ninja bis zum Werwolf. Ohne Wahl steht dort der Anfangsbuchstabe des Namens. Eigene Fotos lassen sich bewusst nicht hochladen.
 * **Eigene PIN:** In „Mein Bereich“ kann sich das Kind eine PIN mit 4 Ziffern geben, damit Geschwister nicht hineinkommen. Sie ist freiwillig.
 
 **Für die Eltern**

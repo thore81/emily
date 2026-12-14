@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Fuchs">
-  <circle cx="60" cy="60" r="60" fill="#dcebdc"/>
-  <path d="M28 22l26 20-26 22zM92 22l-26 20 26 22z" fill="#d9692b"/><path d="M34 32l12 10-12 10zM86 32l-12 10 12 10z" fill="#5b3120"/><path d="M24 56c4-18 20-26 36-26s32 8 36 26c-4 22-22 42-36 42S28 78 24 56z" fill="#e67b35"/><path d="M24 57c12 0 26 8 36 41C42 96 28 78 24 57zM96 57c-12 0-26 8-36 41 18-2 32-19 36-41z" fill="#fff"/><circle cx="44" cy="60" r="5" fill="#2b2b2b"/><circle cx="45.5" cy="58.5" r="1.6" fill="#fff"/><circle cx="76" cy="60" r="5" fill="#2b2b2b"/><circle cx="77.5" cy="58.5" r="1.6" fill="#fff"/><ellipse cx="60" cy="92" rx="7" ry="5.5" fill="#2b2b2b"/>
-</svg>

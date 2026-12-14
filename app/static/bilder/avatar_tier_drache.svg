@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Drache">
-  <circle cx="60" cy="60" r="60" fill="#efe2f3"/>
-  <path d="M36 34l4-18 14 14zM84 34l-4-18-14 14z" fill="#f2c15b"/><path d="M60 12l8 16H52z" fill="#e0763f"/><ellipse cx="60" cy="60" rx="32" ry="31" fill="#4aa38f"/><ellipse cx="60" cy="80" rx="25" ry="17" fill="#7cc7b5"/><circle cx="46" cy="56" r="5" fill="#2b2b2b"/><circle cx="47.5" cy="54.5" r="1.6" fill="#fff"/><circle cx="74" cy="56" r="5" fill="#2b2b2b"/><circle cx="75.5" cy="54.5" r="1.6" fill="#fff"/><circle cx="52" cy="76" r="2.4" fill="#2f7565"/><circle cx="68" cy="76" r="2.4" fill="#2f7565"/><path d="M46 86c8 7 20 7 28 0" fill="none" stroke="#2f7565" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 88l4 6 3-5zM70 88l-4 6-3-5z" fill="#fff"/>
-</svg>

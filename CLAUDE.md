@@ -77,7 +77,7 @@ Grundsätze:
 ## Konventionen
 
 * Oberfläche, Dokumentation und Commit-Nachrichten auf Deutsch, Codekommentare auf Englisch.
-* Bilder liegen alle in `app/static/bilder/` und heißen `<kategorie>_<typ>_<variante>.svg`, klein geschrieben, ohne Umlaute, Bindestriche nur in der Variante. Kategorien: `avatar` (`avatar_tier_fuchs`), `figur` (`figur_portrait_emily`), `karte` (`karte_region_leiningerland`), `marke` (`marke_logo_emily`). Eine neue Kategorie kommt hier und in `tests/test_figuren.py` dazu.
+* Bilder liegen alle in `app/static/bilder/` und heißen `<kategorie>_<typ>_<variante>.svg`, klein geschrieben, ohne Umlaute, Bindestriche nur in der Variante. Kategorien: `avatar` (`avatar_manga_ninja`, `avatar_monster_oni`), `figur` (`figur_portrait_emily`), `karte` (`karte_region_leiningerland`), `marke` (`marke_logo_emily`). Eine neue Kategorie kommt hier und in `tests/test_figuren.py` dazu.
 * README-Texte: kurze Sätze, Aufzählungen statt Schachtelsätzen.
 * Laufzeithinweise an das Modell stehen in `app/emily/llm.py` (`PromptBuilder.system_blocks`, `AUFGABEN`). Was das Modell in einer Antwort tun muss, wird zusätzlich neben der Nachricht des Kindes wiederholt, aber nie neben der Begrüßung.
 * Infoseiten ohne PIN: Sicherheitsregeln, Didaktik, Impressum und Credits, mit derselben Fußzeile auf allen Seiten.

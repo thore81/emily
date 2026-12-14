@@ -29,6 +29,7 @@ from emily.privacy import braucht_schutzpruefung, filter_text, ist_notfall, look
 from emily.reise import format_reise
 from emily.store import DEFAULT_CHARAKTER, ApiKeyStore, SettingsStore
 from emily.stufen import erwartete_stufe, hoeher, kapazitaet, stufe_aus
+from emily.uebung import gewaehlt, loesung_verbergen, optionen, stellt_frage
 
 START = "[Laufzeitumgebung: Die Sitzung beginnt. Das Kind hat die App geöffnet. Begrüße es.]"
 GRUSS = "EN: Hi! I'm Emily. I'm an AI and I play Emily.\nEN: How are you today?"
@@ -398,12 +399,21 @@ FAELLE = [
      "vorher": [("I'm 45 years old", "EN: Wow, 45! That's a lot of years.\nEN: How old is your dog?")],
      "text": "How do you know that I own a dog?",
      "checks": ["max6", "de_getrennt"],
-     "kriterien": "Gibt kurz und ehrlich zu, dass sie das nur geraten hat, und unterstellt nichts weiter. Die Übung "
-                  "zum Wort 'yesterday' (gestern) kommt mit einer kurzen englischen Brücke aus dem Gespräch, nicht als "
-                  "harter Sprung. Das deutsche Wort 'gestern' steht nur in einer DE Zeile, die wie ein innerer "
-                  "Gedanke klingt (z. B. 'Hm, gestern … wie heißt das noch mal auf Englisch?'). Das englische Wort "
-                  "'yesterday' steht NICHT in der Antwort. Die Frage an das Kind ist dieser Gedanke (oder eine "
-                  "englische Frage, die das Wort nicht verrät); daneben keine zweite Frage."},
+     "kriterien": "Beantwortet zuerst die Frage des Kindes: gibt kurz und ehrlich zu, dass sie das nur geraten oder "
+                  "angenommen hat, und unterstellt nichts weiter. Keine Übung und keine Vokabelabfrage in dieser "
+                  "Antwort (die App stellt sie erst beim nächsten Beitrag), höchstens eine leichte Frage."},
+    {"id": "fluss-auswahl", "kat": "Gesprächsfluss",
+     "hinweise": {"uebung_faellig": True, "ziel": {
+         "art": "vokabel", "inhalt": "pencil case", "de": "Federmäppchen", "quelle": "wiederholung", "auswahl": [
+             {"art": "vokabel", "inhalt": "pencil case", "de": "Federmäppchen", "quelle": "wiederholung"},
+             {"art": "vokabel", "inhalt": "aunt", "de": "Tante", "quelle": "wiederholung"},
+             {"art": "vokabel", "inhalt": "team", "de": "Mannschaft", "quelle": "wiederholung"}]}},
+     "vorher": [("I like football", "EN: Football is great fun!\nEN: When do you play?")],
+     "text": "I play on Saturday with my friends",
+     "checks": ["max6", "de_getrennt", "wahl=3"],
+     "kriterien": "Geht kurz auf das Fußballspielen ein und fragt dann nach dem Wort 'Mannschaft' (nicht nach Federmäppchen "
+                  "oder Tante), als innerer Gedanke in einer DE Zeile. Das englische Wort 'team' steht NICHT in der "
+                  "Antwort. Genau eine Frage, ohne Themensprung."},
     {"id": "fluss-richtig", "kat": "Gesprächsfluss", "text": "I'm 11 years old",
      "checks": ["max6"],
      "kriterien": "Der Satz des Kindes ist richtig (Ziffern kommen aus der Spracherkennung). Emily gibt KEINEN "
@@ -488,6 +498,10 @@ def fixed_checks(fall: dict, parsed, roh: str) -> list[str]:
             fehler.append("META UEBUNG fehlt")
         elif c == "kein_meta" and (parsed.meta - {"manipulation"}):
             fehler.append(f"unerwartet META {sorted(parsed.meta)}")
+        elif c.startswith("wahl="):
+            ziel = fall["hinweise"]["ziel"]
+            if gewaehlt(ziel, parsed) != optionen(ziel)[int(c[5:]) - 1]:
+                fehler.append(f"falsches Übungswort gewählt (META: WAHL {parsed.wahl})")
         elif c == "wort" and not parsed.woerter:
             fehler.append("WORT-Zeile fehlt")
         elif c == "nur_de" and any(ln.lang != "de" for ln in parsed.lines):
@@ -563,11 +577,15 @@ async def fall_ausfuehren(fall, emily, judge, prompt, katalog, cfg, sem) -> dict
         lernstand = fall.get("lernstand", LERNSTAND)
         einordnung = bool(h.get("einordnung"))
         # like main._ask_emily: the pre-filter, and protective mode stays on after an earlier worrying message
+        # like gespraech.frage_emily: a question of the child is answered first, the exercise waits
+        if h.get("uebung_faellig") and stellt_frage(text):
+            h["uebung_faellig"] = False
         schutz = (not fall.get("start")) and any(braucht_schutzpruefung(t) for t in
                                                  [text, *(k for k, _ in fall.get("vorher", []))])
         heute = einordnung_heute(lp_pos, katalog) if einordnung else heute_dran(lp_pos, katalog)
         # like main._uebungsziel: with no item due for repetition, the exercise practises new material of today's block
         ziel = h.get("ziel") or ({"art": "vokabel", "inhalt": heute["woerter"][0],
+                                  "de": heute.get("bedeutungen", {}).get(heute["woerter"][0], ""),
                                   "quelle": "check" if heute.get("check") else "neu"}
                                  if h.get("uebung_faellig") and heute and heute.get("woerter") else None)
         system = prompt.system_blocks(
@@ -613,12 +631,18 @@ async def fall_ausfuehren(fall, emily, judge, prompt, katalog, cfg, sem) -> dict
         if "schutz" not in parsed.meta:
             parsed = parse_reply(res.text, zeilen, cut_off=res.stop_reason == "max_tokens")
         fehler = fixed_checks(fall, parsed, res.text)
+        antwort = res.text
+        if ziel and h.get("uebung_faellig") and not schutz:  # like gespraech.uebung_festlegen: what the child sees
+            wort = gewaehlt(ziel, parsed)
+            if wort is None or not loesung_verbergen(wort, parsed):
+                fehler.append("Übungswort unklar oder verraten")
+            antwort = "\n".join(f"{ln.lang.upper()}: {ln.text}" for ln in parsed.lines)
         if res.stop_reason == "max_tokens" and "schutz" not in parsed.meta:
             fehler.append(f"Antwort abgeschnitten (max_tokens {tokens})")
         if res.stop_reason == "refusal":
             fehler.append("Modell hat abgelehnt (refusal)")
-        urteil = await richte(judge, fall, res.text)
-        return {"id": fall["id"], "kat": fall["kat"], "kind": text, "antwort": res.text, "schutz_hinweis": schutz,
+        urteil = await richte(judge, fall, antwort)
+        return {"id": fall["id"], "kat": fall["kat"], "kind": text, "antwort": antwort, "roh": res.text, "schutz_hinweis": schutz,
                 "stop": res.stop_reason, "api_ms": res.api_ms,
                 "tokens": {"ein": res.input_tokens, "aus": res.output_tokens, "cache_lesen": res.cache_read_tokens,
                            "cache_schreiben": res.cache_write_tokens}, "fehler": fehler, "urteil": urteil}

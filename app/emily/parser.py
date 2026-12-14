@@ -106,6 +106,7 @@ class ParsedReply:
     uebungen: list[tuple[str, str]] = field(default_factory=list)  # (vokabel|grammatik, richtig|teilweise|falsch)
     woerter: list[tuple[str, str]] = field(default_factory=list)  # (english, german) from "META: WORT en = de"
     truncated: bool = False
+    wahl: int | None = None  # "META: WAHL 2": which of the offered exercise words the figure took
 
 
 _GERMAN = r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\- ]{0,40}?"
@@ -274,6 +275,8 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
                     result.woerter.append((en, de))
             elif len(words) == 1 and words[0] in META_KINDS:
                 result.meta.add(words[0])
+            elif len(words) >= 2 and words[0] == "wahl" and words[1].strip(".").isdigit():
+                result.wahl = int(words[1].strip("."))
             elif len(words) == 3 and words[0] == "uebung":
                 result.uebungen.append((words[1], words[2]))
             continue

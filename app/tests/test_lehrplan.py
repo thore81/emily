@@ -356,13 +356,15 @@ def test_hints_name_todays_occasion_and_words(env):
     start(client)
     heute = heute_dran(app.state.kontext.kinder.standard().lehrplan.get(), app.state.kontext.katalog)
     anlass = heute["anlaesse"][0]
+    fake.replies = ["EN: a", "EN: b\nMETA: WAHL 1", "EN: c", "EN: d"]
     assert "EINSTIEG" in fake.calls[-1][0][1]["text"] and anlass in fake.calls[-1][0][1]["text"]
     texte = []
     for _ in range(4):
         client.post("/api/chat", json={"text": "hi"})
         texte.append(fake.calls[-1][0][1]["text"])
     assert "EINSTIEG" not in texte[0]
-    assert "UEBUNG_FAELLIG" in texte[1] and f'NEUES Wort "{heute["woerter"][0]}"' in texte[1]  # today's words
+    assert "UEBUNG_FAELLIG" in texte[1] and "NEUES Wort" in texte[1]
+    assert all(f'"{w}"' in texte[1] for w in heute["woerter"][:3])  # today's words to choose from
     assert "UEBUNG_AUSWERTEN" in texte[2] and heute["woerter"][0] in texte[2]
     assert "LEHRPLAN_ZURUECK" in texte[3] and anlass in texte[3]
 

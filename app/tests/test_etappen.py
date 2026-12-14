@@ -153,6 +153,7 @@ def test_stage_check_exercises_recall_the_whole_stage(env):
     _am_ende(store)
     store.weiter(HEUTE)
     start(client)
+    fake.replies = ["EN: Cool!", "EN: Nice!\nDE: Hm … wie heißt das noch mal auf Englisch?\nMETA: WAHL 1"]
     for t in ["hi", "I like football"]:
         client.post("/api/chat", json={"text": t})
     hinweis = fake.calls[-1][0][1]["text"]

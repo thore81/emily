@@ -462,7 +462,7 @@ Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der
 * Auf der Kinderseite fragt EMILY dann bei jedem Öffnen „Wer übt heute?“. Dort steht das EMILY-Logo; die Figur erscheint erst, wenn ein Kind gewählt ist. Mit „wechseln“ oben kommt die Auswahl zurück. Bei nur einem Kind gibt es keine Auswahl, außer es hat eine eigene PIN.
 * **PIN eines Kindes:**
   * Das Kind legt sie selbst in „Mein Bereich“ an. Ändern und Entfernen geht nur mit der bisherigen PIN.
-  * EMILY fragt danach bei jedem Öffnen und nach jedem Wechsel. Der Server prüft die PIN bei jeder Anfrage, nicht nur die Seite.
+  * EMILY fragt danach bei jedem Öffnen, nach jedem Wechsel und nach 10 Minuten ohne Eingabe. Solange Emily spricht oder antwortet, wird nicht gesperrt. Der Server prüft die PIN bei jeder Anfrage, nicht nur die Seite.
   * Nach 5 falschen Versuchen ist der Bereich dieses Kindes 2 Minuten gesperrt.
   * Vergessen? Unter **Einstellungen › Kinder** auf „PIN zurücksetzen“ klicken. Danach ist der Bereich ohne PIN offen, bis das Kind eine neue anlegt.
   * Sie schützt vor Geschwistern, nicht vor den Eltern: Du siehst Lernstand und Einstellungen weiter. Die PIN selbst siehst du nie, nur dass es eine gibt.

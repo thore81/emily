@@ -17,7 +17,7 @@ from ..profile import Profil
 
 MAX_FEHLER = 5
 SPERRE_SEKUNDEN = 120
-GUELTIG_SEKUNDEN = 12 * 3600  # without any request
+GUELTIG_SEKUNDEN = 30 * 60  # without any request; the page itself closes after 10 minutes without input (app.js)
 FALSCH = "Das war nicht die richtige PIN. Versuch es noch einmal."
 GESPERRT = "Das waren zu viele Versuche. Warte bitte 2 Minuten, dann geht es weiter."
 

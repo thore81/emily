@@ -1283,9 +1283,6 @@ async function zeigeProfilwahl(st) {
   profilwahl.hidden = false;  // first: the requests below may end up here again
   stoppeWiedergabe();
   if (mein.open) mein.close();
-  // From here on a child with a PIN has to enter it again, whoever opens this page.
-  await post("api/kind/abmelden", {});
-  st = st || await holeStatus();
   for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte"]) {
     document.getElementById(id).hidden = true;
   }
@@ -1293,6 +1290,9 @@ async function zeigeProfilwahl(st) {
   wechseln.hidden = true;
   ichKnopf.hidden = true;
   zeigeMarke();
+  // From here on a child with a PIN has to enter it again, whoever opens this page.
+  await post("api/kind/abmelden", {});
+  st = st || await holeStatus();
   document.getElementById("profil-liste").replaceChildren(...(st.kinder || []).map((k) => {
     const li = document.createElement("li");
     const b = document.createElement("button");
@@ -1373,9 +1373,41 @@ wechseln.addEventListener("click", () => zeigeProfilwahl());
 // With several children, or for an only child with a PIN: back to the choice (and to the PIN).
 let mehrere = false;
 function zeigeAbmelden(name, pin) {
+  mitPin = Boolean(pin);
   wechseln.hidden = !mehrere && !pin;
   wechseln.textContent = mehrere ? `${name} · wechseln` : "Abmelden";
 }
+
+// ---- nobody there: a child with a PIN is closed after 10 minutes without a touch or a key ----
+// Only real input counts, not the page's own requests. The conversation itself is kept by the server for a while.
+const SPERRE_MS = 10 * 60 * 1000;
+let mitPin = false;
+let letzteEingabe = Date.now();
+
+const niemandDa = () => mitPin && profilwahl.hidden && Date.now() - letzteEingabe >= SPERRE_MS;
+
+async function sperre() {
+  await zeigeProfilwahl();
+  document.getElementById("profil-status").textContent = "Hier war eine Weile niemand. Wer übt weiter?";
+}
+
+function pruefeUntaetig() {
+  const laeuft = beschaeftigt || tasteGedrueckt || (!player.paused && !player.ended);  // an answer, a recording, the voice
+  if (niemandDa() && !laeuft) sperre();
+}
+
+for (const art of ["pointerdown", "keydown", "wheel", "touchmove"]) {
+  document.addEventListener(art, (ev) => {
+    if (niemandDa()) {  // e.g. the device slept: the first touch only closes, it must not press anything
+      if (ev.cancelable) ev.preventDefault();
+      ev.stopImmediatePropagation();
+      sperre();
+    }
+    letzteEingabe = Date.now();
+  }, { capture: true, passive: false });
+}
+setInterval(pruefeUntaetig, 15000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") pruefeUntaetig(); });
 
 async function init() {
   aktualisiereZaehler();

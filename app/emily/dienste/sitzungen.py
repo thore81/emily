@@ -22,7 +22,8 @@ class Session:
     exercises_given: int = 0
     exercise_scored: bool = True  # result of the last exercise already counted
     schutz_folge: bool = False  # a protective answer was given in this session (prompt section 7)
-    uebung_ziel: dict | None = None  # what the last exercise practised ({art, inhalt, quelle, de})
+    # What the last exercise practised ({art, inhalt, quelle, de}); None: it cannot be told (uebung.gewaehlt).
+    uebung_ziel: dict | None = None
     geuebt: set = field(default_factory=set)  # repetition keys practised in this session
     child_turns: int = 0
     seconds: float = 0.0  # counted usage of this session (for dauer_min in the Lernstand)

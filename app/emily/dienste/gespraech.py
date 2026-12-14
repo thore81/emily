@@ -14,12 +14,13 @@ from ..kontext import Kontext
 from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format_lehrplan, heute_dran, wort_im_katalog
 from ..lernstand import END_MESSAGE, merge_session
 from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort, ist_politisch
-from ..parser import Line, answer_word, parse_reply, sieht_deutsch, wortfrage
+from ..parser import Line, ParsedReply, answer_word, parse_reply, sieht_deutsch, wortfrage
 from ..privacy import braucht_schutzpruefung, filter_text, ist_notfall, looks_like_manipulation
 from ..profile import Profil
 from ..reise import format_reise
 from ..store import WiederholStore
 from ..stufen import erwartete_stufe, hoeher, kapazitaet
+from ..uebung import ANGEBOT, UEBERGANGEN_MAX, abrufbar, enthaelt, gewaehlt, loesung_verbergen, optionen, stellt_frage
 from . import zeit
 from .sitzungen import Session
 
@@ -155,56 +156,99 @@ def abschluss_planen(k: Kontext, sess: Session) -> None:
 
 # ---------- exercises ----------
 
-def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: dict | None) -> dict | None:
+def _angebot(liste: list[dict], quelle: str) -> dict | None:
+    """Target of a vocabulary exercise from the candidates, the most urgent first. With more than one the figure
+    chooses ("auswahl") what fits the conversation; a word passed over too often is set."""
+    ziele = [{"art": "vokabel", "inhalt": x["inhalt"], "quelle": quelle, **({"de": x["de"]} if x.get("de") else {})}
+             for x in liste[:ANGEBOT]]
+    if not ziele:
+        return None
+    if len(ziele) == 1 or liste[0].get("uebergangen", 0) >= UEBERGANGEN_MAX:
+        return ziele[0]
+    return {**ziele[0], "auswahl": ziele}
+
+
+def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: dict | None,
+                text: str = "") -> dict | None:
     """What the next exercise practises: vocabulary and grammar alternate (interleaving); due items from the
-    repetition store come first (spaced retrieval), then new material from Schulstoff and today's block."""
+    repetition store come first (spaced retrieval), then new material from Schulstoff and today's block.
+    Words that were just said are no recall and wait; a word the child has just asked for may come at once.
+    The session is not changed: see uebung_festlegen."""
     store = p.wiederholung
     art = ("vokabel", "grammatik")[sess.exercises_given % 2]
     andere = "grammatik" if art == "vokabel" else "vokabel"
     bedeutungen = (heute or {}).get("bedeutungen", {})
-    ziel = None
+
+    gesagt = " ".join([text, *(ln.text for ln in sess.reply_lines)])
+
+    def tauglich(x: dict) -> bool:
+        return (abrufbar(x["inhalt"], x.get("de") or "")
+                and not enthaelt(text if x.get("buch") else gesagt, x["inhalt"]))
+
+    def offen(a: str, inhalte: list[str]) -> list[str]:
+        return [x for x in inhalte if WiederholStore._key(a, x) not in sess.geuebt]
+
     if heute is not None and heute.get("check"):
         # Look back at the end of a stage: its open items from memory (known ones too), nothing else between.
-        vorrat = {"vokabel": heute.get("woerter", []), "grammatik": heute.get("grammatik", [])}
+        vorrat = {"vokabel": offen("vokabel", heute.get("woerter", [])),
+                  "grammatik": offen("grammatik", heute.get("grammatik", []))}
         for a in (art, andere):
-            kandidat = next((x for x in vorrat[a] if WiederholStore._key(a, x) not in sess.geuebt), None)
-            if kandidat:
-                ziel = {"art": a, "inhalt": kandidat, "quelle": "check"}
-                if a == "vokabel" and bedeutungen.get(kandidat):
-                    ziel["de"] = bedeutungen[kandidat]
-                break
-        if ziel:
-            sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
-        return ziel
+            if a == "grammatik" and vorrat[a]:
+                return {"art": a, "inhalt": vorrat[a][0], "quelle": "check"}
+            woerter = [{"inhalt": x, "de": bedeutungen.get(x, "")} for x in vorrat[a]] if a == "vokabel" else []
+            # Every item of the stage has to come up, so unsuitable ones only wait while there are others.
+            ziel = _angebot([x for x in woerter if tauglich(x)] or woerter[:1], "check")
+            if ziel:
+                return ziel
+        return None
+    sperre = sess.geuebt | {key for key, x in store.all().items() if x["art"] == "vokabel" and not tauglich(x)}
     if art == "vokabel" and sess.vokabelbuch_n < VOKABELBUCH_PRO_SITZUNG:
-        v = store.buch_dran({x.split("|", 1)[1] for x in sess.geuebt if x.startswith("vokabel|")})
-        if v:
-            ziel = {"art": "vokabel", "inhalt": v["en"], "de": v["de"], "quelle": "vokabelbuch"}
-            sess.vokabelbuch_n += 1
-    for a in (art, andere) if ziel is None else ():
-        f = store.naechstes(a, ausser=sess.geuebt)
-        if f:
-            ziel = {"art": a, "inhalt": f["inhalt"], "quelle": "wiederholung"}
-            if a == "vokabel" and f.get("de"):
-                ziel["de"] = f["de"]
-            break
+        ziel = _angebot(store.kandidaten("vokabel", sperre, ANGEBOT, buch=True), "vokabelbuch")
+        if ziel:
+            return ziel
+    for a in (art, andere):
+        faellig = store.kandidaten(a, sperre, ANGEBOT if a == "vokabel" else 1)
+        if faellig:
+            return (_angebot(faellig, "wiederholung") if a == "vokabel"
+                    else {"art": a, "inhalt": faellig[0]["inhalt"], "quelle": "wiederholung"})
+    stoff = {v["en"]: v.get("de") or "" for v in lernstoff.get("vokabeln", [])}
+    neu = {"vokabel": (list(stoff), (heute or {}).get("woerter", [])),
+           "grammatik": ([g["thema"] for g in lernstoff.get("grammatik", [])], (heute or {}).get("grammatik", []))}
+    for a in (art, andere):
+        # Schulstoff before the course: no choice between the two, or the school's words would wait.
+        schule, kurs = ([x for x in offen(a, quelle) if not store.bekannt(a, x)] for quelle in neu[a])
+        frisch = schule or kurs
+        if frisch:
+            return (_angebot([{"inhalt": x, "de": stoff.get(x) or bedeutungen.get(x, "")} for x in frisch], "neu")
+                    if a == "vokabel" else {"art": a, "inhalt": frisch[0], "quelle": "neu"})
+    return None
+
+
+def uebung_verwerfen(sess: Session) -> None:
+    """The exercise was not asked (no answer, protective answer) or gave its solution away: nothing to score."""
+    sess.uebung_ziel = None
+    sess.exercise_scored = True
+
+
+def uebung_festlegen(p: Profil, sess: Session, parsed: ParsedReply) -> None:
+    """After the reply: which of the offered words was practised, and is it still a recall?"""
+    angebot = sess.uebung_ziel
+    if not angebot:
+        return
+    ziel = gewaehlt(angebot, parsed)
     if ziel is None:
-        neu = {"vokabel": [v["en"] for v in lernstoff.get("vokabeln", [])] + (heute or {}).get("woerter", []),
-               "grammatik": [g["thema"] for g in lernstoff.get("grammatik", [])]
-               + (heute or {}).get("grammatik", [])}
-        for a in (art, andere):
-            kandidat = next((x for x in neu[a] if WiederholStore._key(a, x) not in sess.geuebt
-                             and not store.bekannt(a, x)), None)
-            if kandidat:
-                ziel = {"art": a, "inhalt": kandidat, "quelle": "neu"}
-                de = next((v.get("de") for v in lernstoff.get("vokabeln", []) if v["en"] == kandidat), "")
-                de = de or bedeutungen.get(kandidat, "")
-                if a == "vokabel" and de:
-                    ziel["de"] = de
-                break
-    if ziel:
-        sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
-    return ziel
+        log.info("uebung wahl_unklar")  # the exercise counts for the course, but for no word
+        sess.uebung_ziel = None
+        return
+    if not sess.demo and ziel["inhalt"] != angebot["inhalt"]:
+        p.wiederholung.uebergehen("vokabel", angebot["inhalt"])
+    sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
+    if ziel["quelle"] == "vokabelbuch":
+        sess.vokabelbuch_n += 1
+    sess.uebung_ziel = ziel
+    if not loesung_verbergen(ziel, parsed):
+        log.info("uebung loesung_verraten")
+        uebung_verwerfen(sess)
 
 
 # ---------- word lists ----------
@@ -327,13 +371,15 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     oben = sprachstand.hoch(arbeits)
     # Many short retrieval exercises: the first on the 2nd child turn, then on every 3rd (prompt section 12a).
     # Never an exercise in an answer that may have to protect the child (prompt section 7).
+    # A question of the child is answered first: the exercise waits, but only one turn.
+    abstand = (3 if oben else 2) if sess.exercises_given == 0 else 5 if oben else 3
     due = (has_material and child_turn and not schutz and not einordnung and not ABSCHIED.search(user_text)
-           and sess.turns_since_exercise >= ((3 if oben else 2) if sess.exercises_given == 0 else 5 if oben else 3))
+           and sess.turns_since_exercise >= abstand + (1 if stellt_frage(user_text) else 0))
     heute = einordnung_heute(lehrplan, k.katalog) if einordnung else heute_dran(lehrplan, k.katalog)
     # The child answers the exercise of the last reply: the result line must not be forgotten.
     auswerten = child_turn and not sess.exercise_scored and sess.turns_since_exercise == 1
     if due:
-        sess.uebung_ziel = uebungsziel(k, p, sess, lernstoff, heute)
+        sess.uebung_ziel = uebungsziel(k, p, sess, lernstoff, heute, user_text)
     # A political topic: the figure never gives an own view (prompt section 7a).
     politisch = ist_politisch(user_text, *(ln.text for ln in sess.reply_lines), *(heute or {}).get("anlaesse", []),
                               *(heute or {}).get("woerter", []))
@@ -402,10 +448,14 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         paar = erfragtes_paar(k, p, frage, [], []) if frage and not schutz and not sess.demo else None
         if paar:
             ins_vokabelbuch(k, p, paar)
+        if due:
+            uebung_verwerfen(sess)
         return FALLBACK_LINES["error"]
 
     if result.stop_reason == "refusal":
         log.info("chat api_ms=%d stop=refusal", result.api_ms)
+        if due:
+            uebung_verwerfen(sess)
         return FALLBACK_LINES["refusal"]
 
     cut_off = result.stop_reason == "max_tokens"
@@ -413,13 +463,17 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     paare = tuple((w["en"], w["de"]) for w in sess.woerter)
     paare += tuple((v["en"], v["de"]) for v in p.wiederholung.buch_aktiv(20))
     paare += tuple((v["en"], v["de"]) for v in lernstoff.get("vokabeln", []) if v.get("de"))
-    if sess.uebung_ziel and sess.uebung_ziel.get("de"):
-        paare += ((sess.uebung_ziel["inhalt"], sess.uebung_ziel["de"]),)
+    if sess.uebung_ziel:
+        paare += tuple((x["inhalt"], x["de"]) for x in optionen(sess.uebung_ziel) if x.get("de"))
     parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off, paare=paare)
     if "schutz" not in parsed.meta:  # only a protective answer may be longer than usual
         parsed = parse_reply(result.text, zeilen, cut_off=cut_off, paare=paare)
     elif child_turn:  # a "META: SCHUTZ" in the greeting is a slip of the model: the child said nothing yet
         sess.schutz_folge = True
+    if due and "schutz" in parsed.meta:
+        uebung_verwerfen(sess)
+    elif due:
+        uebung_festlegen(p, sess, parsed)
     if "schutz" not in parsed.meta:
         erfragt: list[tuple[str, str]] = []
         if frage:

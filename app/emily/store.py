@@ -499,6 +499,7 @@ class WiederholStore:
             e.setdefault("buch", False)
             e.setdefault("seit", None)
         e.setdefault("hoch_am", None)
+        e.setdefault("uebergangen", 0)
         return e
 
     def neu(self, art: str, inhalt: str, sofort: bool = False, de: str = "") -> None:
@@ -538,6 +539,7 @@ class WiederholStore:
                 e["falsch"] += 1
                 e["faellig"] = heute.isoformat()  # another short unit later today may try again
             e["zuletzt"] = heute.isoformat()
+            e["uebergangen"] = 0
             self._save(data)
 
     def neue_woerter(self, woerter: list[dict]) -> int:
@@ -588,6 +590,24 @@ class WiederholStore:
         if begonnen and sum(1 for k in ausser if k.startswith(f"{art}|")) % 2 == 0:
             return min(begonnen, key=lambda v: (v.get("faellig") or "", -v["box"]))
         return min(faellig, key=lambda v: (v["box"], v.get("faellig") or "", v.get("seit") or ""), default=None)
+
+    def kandidaten(self, art: str, ausser: set[str], n: int, buch: bool = False) -> list[dict]:
+        """Up to n due items, most urgent first (see naechstes)."""
+        out: list[dict] = []
+        ausser = set(ausser)
+        while len(out) < n and (v := self.naechstes(art, ausser, buch)) is not None:
+            out.append(v)
+            ausser.add(self._key(art, v["inhalt"]))
+        return out
+
+    def uebergehen(self, art: str, inhalt: str) -> None:
+        """The figure was offered this item and took another one that fits the conversation better."""
+        with _lock:
+            data = self._data()
+            e = data.get(self._key(art, inhalt))
+            if e is not None:
+                e["uebergangen"] = e.get("uebergangen", 0) + 1
+                self._save(data)
 
     def zuerst_fragen(self) -> list[str]:
         """Due words (lower case) for the Vokabel-Abfrage, begun ones first."""
@@ -716,7 +736,8 @@ class WiederholStore:
                  "faellig": v.get("faellig") if _is_day(v.get("faellig")) else None,
                  "richtig": _count(v.get("richtig", 0)), "falsch": _count(v.get("falsch", 0)),
                  "zuletzt": v.get("zuletzt") if _is_day(v.get("zuletzt")) else None,
-                 "hoch_am": v.get("hoch_am") if _is_day(v.get("hoch_am")) else None}
+                 "hoch_am": v.get("hoch_am") if _is_day(v.get("hoch_am")) else None,
+                 "uebergangen": _count(v.get("uebergangen", 0))}
             if v["art"] == "vokabel":
                 e.update(de=self._sauber(v.get("de")), buch=bool(v.get("buch")) and bool(self._sauber(v.get("de"))),
                          seit=v.get("seit") if _is_day(v.get("seit")) else None)

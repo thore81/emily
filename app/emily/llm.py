@@ -17,6 +17,7 @@ import anthropic
 import httpx2
 
 from .config import Settings
+from .uebung import optionen
 
 log = logging.getLogger("emily.llm")
 
@@ -43,15 +44,31 @@ class LLMClient(Protocol):
     async def complete(self, system: list[dict], messages: list[dict], max_tokens: int | None = None) -> LLMResult: ...
 
 
+def _auswahl(ziel: dict) -> str:
+    """The words the figure may choose from: only the figure knows what fits the conversation."""
+    liste = optionen(ziel)
+    if ziel.get("quelle") == "neu":
+        zeilen = "; ".join(f"{i}. \"{x['inhalt']}\" ({x.get('de') or 'deutsche Bedeutung kennst du'})"
+                           for i, x in enumerate(liste, 1))
+    else:  # the English word is the solution: it must not look like a word to use
+        zeilen = "; ".join(f"{i}. {x.get('de') or 'deutsches Wort'} (geheime Lösung: \"{x['inhalt']}\")"
+                           for i, x in enumerate(liste, 1))
+    return (f"Wähle genau EINES dieser Wörter, und zwar das, das am besten zu dem passt, worüber ihr gerade sprecht: "
+            f"{zeilen}. Passt keines, nimm Nummer 1. Melde deine Wahl als letzte Zeile: \"META: WAHL <Nummer>\" "
+            "(sonst keine META Zeile). Die anderen Wörter erwähnst du nicht. ")
+
+
 def _uebung_im_gespraech(ziel: dict) -> str:
     """From B1 on an exercise is a question of the discussion that needs the word or the structure. The fixed form
     below ("Hm, Ethik … wie heißt das noch mal auf Englisch?") broke the flow there."""
     inhalt, neu = ziel["inhalt"], ziel.get("quelle") == "neu"
+    wahl = len(optionen(ziel)) > 1
+    wort = "das gewählte Wort" if wahl else f"das Wort \"{inhalt}\""
     if ziel["art"] == "vokabel" and neu:
-        wie = (f"Benutze das Wort \"{inhalt}\" in einem natürlichen Satz, aus dem seine Bedeutung klar wird, und stell "
+        wie = (f"Benutze {wort} in einem natürlichen Satz, aus dem seine Bedeutung klar wird, und stell "
                "eine Frage, in deren Antwort das Kind es aufgreifen kann.")
     elif ziel["art"] == "vokabel":
-        wie = (f"Das Kind soll das Wort \"{inhalt}\" selbst finden: Deine Frage umschreibt auf Englisch, was es bedeutet, "
+        wie = (f"Das Kind soll {wort} selbst finden: Deine Frage umschreibt auf Englisch, was es bedeutet, "
                "passend zum Gespräch (\"What do we call it when ...?\"). Das Wort und seine Wortfamilie stehen nirgends "
                "in deiner Antwort.")
     else:
@@ -59,7 +76,8 @@ def _uebung_im_gespraech(ziel: dict) -> str:
                "gib keinen Satzanfang vor.")
     return ("UEBUNG_FAELLIG: Deine Frage ist diesmal zugleich eine Übung, ohne dass man es merkt: erst eingehen auf das, "
             "was das Kind gesagt hat, dann diese eine Frage, ohne Themensprung und ohne Ankündigung (kein \"quick practice\", "
-            "kein \"here's a word\"). " + wie + " Keine DE Zeile, noch keine META Zeile.")
+            "kein \"here's a word\"). " + (_auswahl(ziel) if wahl else "") + wie
+            + (" Keine DE Zeile." if wahl else " Keine DE Zeile, noch keine META Zeile."))
 
 
 def _uebung_hinweis(ziel: dict, hoch: bool = False) -> str:
@@ -67,26 +85,28 @@ def _uebung_hinweis(ziel: dict, hoch: bool = False) -> str:
     if hoch:
         return _uebung_im_gespraech(ziel)
     inhalt, neu = ziel["inhalt"], ziel.get("quelle") == "neu"
+    wahl = len(optionen(ziel)) > 1
     if ziel["art"] == "vokabel" and not neu:
         # Recall of a known word (repetition, stage check, Vokabelbuch) in a fixed form: small models otherwise
         # added a second question or gave the word away in the bridge (behaviour test, app/evals). The question
         # comes out of the conversation; the German word is given by the inner voice, which does not steer.
         wer = {"vokabelbuch": "aus dem Vokabelbuch des Kindes (es hat selbst danach gefragt)",
                "check": "im Reiserückblick auf die Etappe (kein Wort von Test oder Prüfung, nie mitzählen)"}.get(ziel.get("quelle", ""), "")
-        de = ziel.get("de") or f"<deutsches Wort für {inhalt}>"
+        de = "<das deutsche Wort>" if wahl else ziel.get("de") or f"<deutsches Wort für {inhalt}>"
+        was = ("WIEDERHOLUNG eines Wortes " + wer).rstrip() if wahl else f"WIEDERHOLUNG des Wortes \"{inhalt}\" {wer}".rstrip()
         return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a): "
-                f"WIEDERHOLUNG des Wortes \"{inhalt}\" {wer}".rstrip() + ". Das Gespräch läuft dabei flüssig "
+                + was + ". " + (_auswahl(ziel) if wahl else "") + "Das Gespräch läuft dabei flüssig "
                 "weiter. So sieht deine Antwort aus: eine kurze EN Zeile, die auf das Kind eingeht und mit einem "
-                "halben Satz zu dem Wort hinführt (ohne \"By the way\", ohne Frage); dann als letzte Zeile deine "
+                "halben Satz zu dem Wort hinführt (ohne \"By the way\", ohne Frage); dann als letzte sichtbare Zeile deine "
                 f"innere Stimme: \"DE: Hm, {de} … wie heißt das noch mal auf Englisch?\". Das ist die einzige "
                 "Frage, die EN Zeile fragt nichts. Das englische Wort steht nirgends in deiner Antwort, auch nicht in der "
-                "Brücke und nicht in der Mehrzahl; noch keine "
-                "META Zeile.")
+                "Brücke und nicht in der Mehrzahl." + ("" if wahl else " Noch keine META Zeile."))
     if ziel["art"] == "vokabel":
-        wie = (f"NEUES Wort \"{inhalt}\" (genau dieses, kein anderes): benutze es in einem EN Satz, der das "
+        wie = ((f"NEUES Wort. {_auswahl(ziel)}B" if wahl else f"NEUES Wort \"{inhalt}\" (genau dieses, kein anderes): b")
+               + f"enutze es in einem EN Satz, der das "
                f"Gespräch fortsetzt; deine innere "
                f"Stimme erklärt die Bedeutung in einer eigenen DE Zeile mit dem englischen Wort in «», z. B. "
-               f"\"DE: «{inhalt}» heißt ...\", nie in einer EN Zeile (Abschnitt 5a). Dann sagt das Kind es in einem "
+               f"\"DE: «{'...' if wahl else inhalt}» heißt ...\", nie in einer EN Zeile (Abschnitt 5a). Dann sagt das Kind es in einem "
                "eigenen kleinen Satz, der zum Gespräch passt; gib einen Satzanfang vor.")
     else:
         wie = (f"NEUE Struktur \"{inhalt}\": zwei sehr kurze Beispielsätze aus dem Gespräch vormachen, dann sagt das "
@@ -96,7 +116,7 @@ def _uebung_hinweis(ziel: dict, hoch: bool = False) -> str:
     return ("UEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12 und 12a). " + wie
             + " Bau sie ohne Themensprung ins laufende Gespräch ein (kein \"By the way\", kein \"Here's a word "
             "for you\"; passt es nicht zum Thema, führt ein halber Satz dorthin). Deine letzte EN Zeile ist diese "
-            "Übungsfrage; noch keine META Zeile.")
+            "Übungsfrage" + ("." if wahl else "; noch keine META Zeile."))
 
 
 AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK",
@@ -377,7 +397,8 @@ class PromptBuilder:
             volatile += (
                 f"\nLEHRPLAN_ZURUECK: Geh in einem kurzen Satz auf das Kind ein. Deine Frage gilt dann dem heutigen "
                 f"Anlass \"{anlass}\", nicht dem bisherigen Thema; bau eine kurze Brücke (Abschnitt 14). "
-                "Sprecht ihr schon über diesen Anlass, machst du dort weiter."
+                "Sprecht ihr schon über diesen Anlass, machst du dort weiter. Wiederhole keine Frage, die du in diesem "
+                "Gespräch schon gestellt hast oder die das Kind schon beantwortet hat; frag nach etwas Neuem daran."
             )
         if laenge:  # not in protective mode (returned above): section 7 has its own limits
             volatile += laenge_hinweis(lernstand, startstufe, politisch)

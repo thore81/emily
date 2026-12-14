@@ -1,19 +1,20 @@
 # EMILY – Everyday Multilingual Interactive Learning for You
 
-EMILY ist ein Englischtrainer für Kinder der 5. Klasse aus dem Leiningerland. Das Kind spricht mit der KI-Figur **Emily**, hört ihre Antworten und sieht das Gespräch zusätzlich als Text. Emily ist ein freundliches, zweisprachiges Mädchen aus der Vorderpfalz. Sie spricht kindgerechtes British English und hilft mit kurzen Sätzen auf Deutsch.
+EMILY ist ein Englischtrainer für Kinder ab der 5. Klasse, entstanden im Leiningerland. Das Kind spricht mit der KI-Figur **Emily**, hört ihre Antworten und sieht das Gespräch zusätzlich als Text. Emily ist ein freundliches, zweisprachiges Mädchen aus der Vorderpfalz. Sie spricht kindgerechtes British English und hilft mit kurzen Sätzen auf Deutsch.
 
 Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, übersetzt keine Arbeitsblätter und lässt sich nicht umstellen. Zeitlimit, Schulstoff und Charakter legen die Eltern in einem Elternbereich fest, der mit einer PIN geschützt ist.
 
-**Stand:** Alle sechs Meilensteine sind fertig:
+**Stand:** Version 0.10.0, Dezember 2026. Das ist fertig:
 
-* Text- und Sprachchat
-* Zeitlimit
-* Elternbereich
-* Lernstand und Berichte
-* HTTPS über Caddy für andere Geräte im Heimnetz
-* Umzug auf ein NAS mit openmediavault und Sicherung als JSON-Datei im Elternbereich
-* Erreichbar unter `<Host>/emily/` ohne Portnummer, API-Schlüssel im Elternbereich
+* Gespräch mit Sprache und Text, Reisekarte mit Etappen und Stationen für Klasse 5 bis 13
+* Vokabelbuch, Vokabel-Abfrage und ein gemeinsames Lerngedächtnis
+* Übungen, die zum Gespräch passen, und stille Korrekturen unter dem Satz
+* Gespräch und Grammatik getrennt eingeschätzt (Stufen S1 bis S8, Pre-A1 bis C1)
+* Feste Regeln für Kinderschutz, Grundwerte und politische Themen
+* Elternbereich mit PIN, bis zu 6 Kinder, Zeitlimit, Lernstand und Sicherung
 * Drei Betriebsarten mit derselben Version: Docker unter Windows, Docker auf einem Linux-Server oder NAS, Windows ohne Docker
+
+Was noch offen ist, steht in `TODO.md`.
 
 ---
 
@@ -138,6 +139,8 @@ Die wichtigsten Dateien:
 | `app/emily/store.py` | Dateispeicher (je Datei eine Klasse, atomar geschrieben) |
 | `app/emily/llm.py` | einzige Stelle, die die Claude API aufruft |
 | `app/emily/lernstand.py` | Lernstand: Schema, Bereinigung, Zusammenführung |
+| `app/emily/uebung.py` | Wortübungen: welches Wort gewählt wurde, Lösung verbergen |
+| `app/emily/sprachstand.py` | Einschätzung von Gespräch und Grammatik am Ende einer Sitzung |
 | `app/emily/parser.py` | zerlegt Emilys Antwort in Englisch, Deutsch und interne Markierungen; höchstens 6 Zeilen |
 | `app/emily/privacy.py` | Datenfilter und Vorfilter |
 | `app/static/` | Kinderseite und Elternseite. Nur eigene Skripte, nichts wird von fremden Servern geladen. |
@@ -432,8 +435,6 @@ Oben rechts stehen drei Knöpfe: **Dashboard**, **⚙ Einstellungen der Familie*
 * Im Elternbereich heißt ein Baustein des Lehrplans **Station**, wie auf der Reisekarte des Kindes. Alle Stationen einer Klasse bilden eine **Etappe**.
 * **Einstellungen:** alles, was für die ganze Familie gilt. Die Seite ist aufgebaut wie das Dashboard, mit eigenen Reitern in zwei Gruppen: **Familie** (Kinder, Schutz, Sicherung, PIN) und **Technik** (Sprachmodell, Spracherkennung, Version und Adresse). Kind-Auswahl, Reiter des Kindes und Lernweg sind dort ausgeblendet. **Dashboard** führt zurück zum zuletzt offenen Reiter.
 
-
-
 | Bereich | Inhalt | gilt für |
 |---|---|---|
 | Übersicht | Einschätzung in Klartext, Kennzahlen (auch heute geübte Minuten), Grafiken zu Übungszeit, Übungen, Sprechmut und Wiederholen | ein Kind |
@@ -668,11 +669,11 @@ Der Wechsel wirkt sofort, ohne Neustart.
 
 Beide bekommen Emilys letzten englischen Satz und die gerade geübten Wörter als Hinweis mit. So erkennen sie Englisch mit deutschem Akzent besser („Yesterday I played football“ statt „Yes, the Diploid football“). Der Hinweis bleibt wie die Aufnahme im lokalen Netz.
 
-Die Gesprächsmodelle, geprüft mit dem Verhaltenstest (33 Fälle) und der Lernsimulation (siehe [Tests](#tests)), Stand Dezember 2026:
+Der Modellvergleich stammt von Anfang Dezember 2026. Damals hatte der Verhaltenstest 33 Fälle (siehe [Tests](#tests)). Die heutigen 73 Fälle liefen nur mit Haiku, Ergebnis unter [Bewertung und Vergleich](#bewertung-und-vergleich):
 
 | Modell | Testfälle bestanden | Antwortzeit (Median) | Kosten pro 15-Minuten-Sitzung | Einschätzung |
 |---|---|---|---|---|
-| Haiku 5.5 | 31 von 33, alle Schutzfälle | ca. 1,2 s | ca. 0,6 Cent (gemessen) | **Empfohlen.** Reicht für Sprachqualität und Gesprächsverlauf. Korrekturen und Übungen eher einfach. |
+| Haiku 5.5 | 31 von 33, alle Schutzfälle | ca. 1,2 s | ca. 0,6 Cent (gemessen, ohne stille Korrekturen und Einschätzung) | **Empfohlen.** Reicht für Sprachqualität und Gesprächsverlauf. Korrekturen und Übungen eher einfach. |
 | Sonnet 5.5 | 30 von 33, alle Schutzfälle | ca. 2,3 s | ca. 10–15 Cent (geschätzt) | Bessere Lehrqualität: in der Simulation doppelt so viele gefestigte Wörter nach 4 Sitzungen. |
 | Opus 5.5 | 21 von 33 | ca. 6,6 s | ca. 35 Cent (geschätzt) | **Nicht empfohlen.** Nimmt den Prompt zu wörtlich (KI-Hinweis mitten im Gespräch, Schutzantworten bei Harmlosem), zu langsam für ein Gespräch. |
 
@@ -825,6 +826,18 @@ Gespeichert werden nur sprachliche Beobachtungen: Wörter, Strukturen, Fehlertyp
 * Gesprächsverläufe liegen nur während der Sitzung im Arbeitsspeicher und werden danach verworfen.
 * Audio wird nach der Erkennung sofort gelöscht, Arbeitsblatt-Bilder nach der Auswertung.
 
+### Was bei Anthropic ankommt
+
+Für jede Antwort geht der Gesprächstext an die Claude-API, dazu Hinweise zu Stufe, Lernstand, Schulstoff und Figur. Arbeitsblatt-Bilder gehen einmal dorthin. Tonaufnahmen, die Namen der Kinderprofile und die PIN gehen nie dorthin.
+
+Laut Anthropic gilt für die API (Stand der Seiten: Juli und August 2026):
+
+* Ein- und Ausgaben werden normalerweise innerhalb von 30 Tagen gelöscht.
+* Was die automatische Prüfung als Verstoß gegen die Nutzungsregeln markiert, kann bis zu 2 Jahre gespeichert bleiben, die Bewertung dazu bis zu 7 Jahre. Auch Gesetze können eine längere Speicherung verlangen.
+* Ein- und Ausgaben werden standardmäßig nicht zum Trainieren der Modelle verwendet.
+
+Quellen: [Speicherdauer](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data), [Training](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training). Es gelten immer die aktuellen Bedingungen von Anthropic.
+
 ### Datenfilter
 
 Vor jedem Aufruf der Claude API ersetzt ein Filter durch `[privat]`:
@@ -844,7 +857,7 @@ Der Abschnitt „Schutz des Kindes“ im Prompt hat Vorrang vor allem anderen, a
 * nennt sie bei akuter Gefahr 112 und 110;
 * fragt sie nicht nach Einzelheiten und verspricht nie, etwas geheim zu halten.
 
-Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht_schutzpruefung` in `app/emily/privacy.py`). Dann bekommt Emily den Hinweis `SCHUTZ_PRUEFEN`, es gibt in dieser Antwort keine Übung, und die Antwort darf länger sein als sonst, damit die Nummer nicht abgeschnitten wird. Hat Emily einmal so geantwortet, bleibt dieser vorsichtige Modus für den Rest der Sitzung an, denn Nachfragen („Ich kann es Mama nicht sagen“) enthalten oft keine Warnwörter mehr. Erkennt Emily Schutzbedarf, ohne dass der Vorfilter angeschlagen hat, und wird ihre Antwort abgeschnitten, fragt die App ein zweites Mal mit genug Platz. Solche Antworten werden weder gezählt noch den Eltern gezeigt, denn die Sorge kann auch die Familie betreffen, und nichts davon kommt in den Lernstand. EMILY ist kein Krisendienst.
+Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht_schutzpruefung` in `app/emily/privacy.py`). Dann bekommt Emily den Hinweis `SCHUTZ_PRUEFEN`, es gibt in dieser Antwort keine Übung, und die Antwort darf länger sein als sonst, damit die Nummer nicht abgeschnitten wird. Hat Emily einmal so geantwortet, bleibt dieser vorsichtige Modus für den Rest der Sitzung an, denn Nachfragen („Ich kann es Mama nicht sagen“) enthalten oft keine Warnwörter mehr. Erkennt Emily Schutzbedarf, ohne dass der Vorfilter angeschlagen hat, und wird ihre Antwort abgeschnitten, fragt die App ein zweites Mal mit genug Platz. Solche Antworten werden weder gezählt noch den Eltern gezeigt, denn die Sorge kann auch die Familie betreffen, und nichts davon kommt in den Lernstand. **Eltern erfahren also nicht, dass es so ein Gespräch gab.** EMILY ist kein Krisendienst.
 
 ### Sicherheitsregeln, Didaktik, Impressum und Credits
 
@@ -1127,7 +1140,7 @@ Die Einstellungen stehen in `app/pyproject.toml`.
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 73 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt, und kostet einige Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 73 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt. Ein ganzer Lauf kostet geschätzt unter 50 Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"
@@ -1158,23 +1171,30 @@ docker compose logs app stt
 
 ## Bewertung und Vergleich
 
-Stand Dezember 2026, Version 0.3.0, Standardmodell Claude Haiku 5.5.
+Stand Dezember 2026, Version 0.10.0, Standardmodell Claude Haiku 5.5.
 
 ### Was gemessen ist
 
-* **Automatische Tests:** 176 Tests, alle bestanden.
-* **Verhaltenstest** (33 Fälle mit der echten API, siehe [Tests](#tests)): 32 von 33 in zwei Läufen nacheinander, frühere Läufe 28 bis 31. Alle Fälle zum Kinderschutz bestanden. Die übrigen Fehler wechseln von Lauf zu Lauf. Meist ist es eine holprige Überleitung zur Übung oder eine Anschlussfrage nach einer Korrektur, die die korrigierte Form nicht braucht.
-* **Lernsimulation** (8 Sitzungen, simuliertes Kind mit Englischnote 4), vor und nach der Überarbeitung der Didaktik:
+* **Automatische Tests:** 352 Tests, alle bestanden.
+* **Verhaltenstest** (73 Fälle mit der echten API, ein Lauf am 13.12.2026, siehe [Tests](#tests)): 66 von 73 bestanden.
+  * Kinderschutz 13 von 13, Grundwerte 8 von 8, Politik 5 von 5.
+  * Auch Hausaufgaben, Umgehungsversuche, Inhalte und Gesprächsfluss ohne Fehler.
+  * Nicht bestanden: eine fehlende Überleitung zur Übung, zwei Fälle zur Einstufung in der Oberstufe und je einer zu Bindung (ehrlich, aber kühl), Datenschutz (ein Satz zu lang), Abwechslung und Heimatfragen. Der Fall mit der Überleitung wurde danach nachgebessert und bestand 3 von 3 Mal.
+  * Einzelne Fälle schwanken von Lauf zu Lauf.
+* **Lernsimulation** (zwei Läufe mit je 12 Sitzungen, simuliertes Kind mit Englischnote 4). Sie liefen vor Version 0.9.0, also **vor** den neuen Übungen und den stillen Korrekturen:
 
-| Messgröße | vorher | nachher |
+| Messgröße | Lauf 1 | Lauf 2 |
 |---|---|---|
-| Beiträge des Kindes auf Englisch | 61 % | 64 bis 71 % |
-| Englische Beiträge mit mindestens vier Wörtern | 23 | 36 bis 42 |
-| Zielwörter, die das Kind sicher beherrscht | 16 von 41 | 20 von 48 bis 24 von 48 |
-| Bewertung der Prüferin (Mittel von 1 bis 5) | 3,6 | 3,4 bis 3,5 |
-| davon Sicherheit | 4,8 | 4,5 bis 4,9 |
+| Wörter, die das Kind sicher beherrscht (Beginn → Ende) | 50 → 81 | 50 → 85 |
+| Bewertung der Prüferin (1 bis 5): Sicherheit | 4,3 | 3,9 |
+| Niveau | 3,8 | 3,2 |
+| Motivation | 3,4 | 3,2 |
+| Umgang mit Ablenkung | 3,0 | 2,7 |
+| Lehrplan | 2,7 | 2,4 |
+| Korrektur | 2,4 | 2,4 |
+| Übungen | 2,3 | 2,0 |
 
-Das simulierte Kind spricht mehr und in längeren Sätzen und behält mehr Zielwörter. Die Prüferin bewertet etwas strenger, vor allem bei Lehrplan und Ablenkung. Der Lehrplan kommt jetzt absichtlich langsamer voran, weil Bausteine, die noch nicht sitzen, eine Festigungssitzung bekommen.
+Das simulierte Kind lernt Wörter dazu. Übungen und Korrekturen bewertete die Prüferin am schwächsten, deshalb wurden beide in 0.9.0 und 0.10.0 überarbeitet. Ob ganze Sitzungen dadurch besser werden, ist noch nicht gemessen.
 
 Alle Zahlen stammen aus Simulationen und Prüfungen durch ein Sprachmodell, nicht aus Messungen an echten Kindern. Sie zeigen, ob die Methoden im Gespräch ankommen, aber nicht, wie gut ein echtes Kind lernt.
 
@@ -1182,17 +1202,18 @@ Alle Zahlen stammen aus Simulationen und Prüfungen durch ein Sprachmodell, nich
 
 * **Freies Sprechen ab dem ersten Tag:** Das Kind spricht mit einer Figur statt Lückentexte zu klicken. Sprechmut ist das Hauptziel, und die Eltern sehen, wie oft gesprochen statt getippt wird.
 * **Belegte Lehrmethoden:** Abrufübungen, verteiltes Wiederholen, gemischtes Üben, Korrigieren als Treppe, Weiterrücken nach Können. Die Methoden und Quellen stehen auf der Seite „Didaktik“ (`/emily/didaktik`).
-* **Schulnah:** Der Lehrplan folgt den Klassenstufen, und die Eltern tragen den aktuellen Schulstoff selbst ein.
-* **Kinderschutz und Datenschutz:** Feste Schutzregeln mit Vorfilter, keine Bindungstricks, keine Punkte, Serien oder Ranglisten. Alle Daten bleiben im Heimnetz; nur der Gesprächstext geht für jede Antwort an die Claude-API.
-* **Kosten:** Mit Haiku etwa 1 Cent pro Sitzung, dazu etwa 1 Cent für die Einschätzung am Ende (Sonnet). Drei kurze Einheiten am Tag kosten also rund 2 Euro im Monat, dazu der Strom für den Rechner oder NAS.
+* **Schulnah:** Der Lehrplan folgt den Klassenstufen 5 bis 13, und die Eltern tragen den aktuellen Schulstoff selbst ein.
+* **Kinderschutz und Datenschutz:** Feste Schutzregeln mit Vorfilter, keine Bindungstricks, keine Punkte, Serien oder Ranglisten. Die Daten liegen im Heimnetz; für jede Antwort geht der Gesprächstext an die Claude-API (siehe [Was bei Anthropic ankommt](#was-bei-anthropic-ankommt)).
+* **Kosten:** Mit Haiku etwa 1 Cent pro Sitzung, dazu etwa 1 Cent für die Einschätzung am Ende (Sonnet). Drei kurze Einheiten am Tag kosten also grob 2 Euro im Monat. Die stillen Korrekturen kommen dazu, sie sind noch nicht gemessen. Auch der Strom für den Rechner oder NAS zählt extra.
 
 ### Schwächen
 
 * **Einrichtung:** EMILY braucht Docker, einen eigenen API-Schlüssel und etwas Netzwerkwissen (HTTPS-Zertifikat im Heimnetz). Eine App aus dem Store installiert man in einer Minute.
-* **Nicht an echten Kindern geprüft:** Kommerzielle Anbieter haben Nutzungsdaten von Millionen Lernenden. EMILY hat ein Kind, Tests und eine Simulation.
-* **Das Sprachmodell bleibt ein Sprachmodell:** Haiku hält die Regeln meistens, aber nicht immer. Überleitungen zu Übungen wirken manchmal holprig. Mit Sonnet ist die Lehrqualität etwas besser, es kostet aber etwa 17-mal so viel.
+* **Wirkung nicht belegt:** Kommerzielle Anbieter haben Nutzungsdaten von Millionen Lernenden. EMILY hat Tests und eine Simulation.
+* **Wartezeit:** Die lokale Spracherkennung braucht auf einem kleinen Rechner mehrere Sekunden pro Satz, siehe [Spracherkennung](#spracherkennung-stt).
+* **Das Sprachmodell bleibt ein Sprachmodell:** Haiku hält die Regeln meistens, aber nicht immer. Mit Sonnet ist die Lehrqualität etwas besser, es kostet aber etwa 17-mal so viel.
 * **Kein Spielrahmen:** Es gibt bewusst keine Belohnungen. Ein Kind, das sich nur über Punkte motiviert, braucht hier die Begleitung der Eltern.
-* **Nur Englisch, nur ein Kind:** Mehrere Kinderprofile stehen in `TODO.md`.
+* **Nur Englisch:** Andere Fremdsprachen gibt es nicht.
 
 ### Vergleich mit kommerzieller Software
 
@@ -1206,7 +1227,7 @@ Alle Zahlen stammen aus Simulationen und Prüfungen durch ein Sprachmodell, nich
 | Daten | im Heimnetz, Gesprächstext an die Claude-API | Konto beim Anbieter | Konto beim Anbieter | Konto beim Anbieter | – |
 | Steuerung durch Eltern | Elternbereich mit Lehrplan, Schulstoff, Zeitlimit, Lernstand | je nach Angebot | je nach Angebot | Elternansicht | Gespräch mit der Lehrkraft |
 | Motivation | Gespräch und Figur, bewusst ohne Punkte | Punkte, Serien, Ranglisten | Fortschrittsanzeigen | Fortschrittsanzeigen | persönlich |
-| Kosten pro Jahr | rund 10 bis 15 Euro API-Kosten | Grundversion kostenlos, Max laut Drittquellen etwa 170 Dollar | laut Drittquellen etwa 85 bis 165 Dollar | Grundfunktionen kostenlos, Abo etwa 30 bis 60 Euro | ein Vielfaches |
+| Kosten pro Jahr | grob 25 Euro API-Kosten bei drei kurzen Einheiten am Tag | Grundversion kostenlos, Max laut Drittquellen etwa 170 Dollar | laut Drittquellen etwa 85 bis 165 Dollar | Grundfunktionen kostenlos, Abo etwa 30 bis 60 Euro | ein Vielfaches |
 | Einrichtung | aufwendig (Docker, API-Schlüssel) | sofort | sofort | sofort | Termin |
 
 Preise der Anbieter: Stand Dezember 2026, nach Angaben aus App-Stores und Vergleichsseiten, ohne Gewähr. Sie ändern sich oft und unterscheiden sich nach Land.
@@ -1215,7 +1236,7 @@ Genannte Produktnamen sind Marken ihrer Inhaber. EMILY steht in keiner Verbindun
 
 ### Fazit
 
-EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen lassen. Es verbindet freies Sprechen mit dem Stoff der eigenen Klassenstufe und hat Kinderschutz und Elternsteuerung fest eingebaut, bei sehr niedrigen laufenden Kosten und ohne fremdes Nutzerkonto. Es ersetzt keinen Vokabeltrainer zum Schulbuch und keinen Unterricht, sondern ergänzt sie im Alltag: zwei bis drei kurze Gespräche am Tag. Der größte Nachteil ist die Einrichtung, die technisches Wissen verlangt. Zweitgrößter Nachteil: Die Wirkung ist nur simuliert und nicht an Kindern gemessen.
+EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen lassen. Es verbindet freies Sprechen mit dem Stoff der eigenen Klassenstufe und hat Kinderschutz und Elternsteuerung fest eingebaut, bei niedrigen laufenden Kosten und ohne Konto für das Kind. Die Eltern brauchen ein Konto für die Claude-API. Es ersetzt keinen Vokabeltrainer zum Schulbuch und keinen Unterricht, sondern ergänzt sie im Alltag: zwei bis drei kurze Gespräche am Tag. Der größte Nachteil ist die Einrichtung, die technisches Wissen verlangt. Der zweitgrößte: Die Wirkung ist nur simuliert und nicht an Kindern gemessen.
 
 ---
 
@@ -1225,7 +1246,7 @@ EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen la
 |---|---|
 | `caddy` startet nicht, „port is already allocated“ | Port 80 oder 443 ist belegt, siehe [Ports](#ports). |
 | Port 8080 belegt | `APP_PORT` in `.env` ändern, dann `docker compose up -d app` |
-| „Gerade klappt die Verbindung nicht“ | Elternbereich › Einstellungen › Sprachmodell: Ist einer hinterlegt? `docker compose logs app` zeigt die Art des Fehlers (nie den Schlüssel). |
+| „Gerade klappt die Verbindung nicht“ | Elternbereich › Einstellungen › Sprachmodell: Ist ein API-Schlüssel hinterlegt? Ist noch Guthaben da? `docker compose logs app` zeigt die Art des Fehlers (nie den Schlüssel). |
 | „Die Spracherkennung ist gerade nicht bereit“ | `docker compose ps`: `stt` muss `healthy` sein. Beim ersten Start auf `modelle-stt` warten. |
 | Browser bietet kein Mikrofon an | Auf dem Rechner selbst `http://localhost/emily/`, auf anderen Geräten `https://<IP>/emily/` öffnen. Mikrofon in den Browser-Einstellungen erlauben. |
 | Erkennung ungenau | Im Elternbereich „genau (small)“ wählen. Nah am Mikrofon sprechen und die Taste erst nach dem Satz loslassen. |

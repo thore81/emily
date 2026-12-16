@@ -99,4 +99,4 @@ async def abfrage_merken(id: str, body: MerkenIn, request: Request):
     p = k.profil(r.profil) if r is not None else None
     if r is None or p is None:
         raise Fehler(404, "Diese Runde ist vorbei.")
-    return {"neu": runden.merken(p, r, body.en)}
+    return runden.merken(p, r, body.en)

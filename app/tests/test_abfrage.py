@@ -220,9 +220,11 @@ def test_a_tapped_word_goes_into_the_vokabelbuch(env):
     merken = lambda en: client.post("/api/abfrage/merken", params={"id": d["id"]}, json={"en": en})  # noqa: E731
     assert merken(offen).status_code == 404  # the open question gives nothing away
     client.post("/api/abfrage/text", params={"id": d["id"]}, json={"weiss_nicht": True})
-    assert merken("Try").json() == {"neu": True}
-    assert merken("try").json() == {"neu": False}
-    assert merken(offen).json() == {"neu": True}
+    assert merken("Try").json() == {"en": "try", "de": "Versuch; versuchen", "neu": True}
+    assert merken("try").json()["neu"] is False
+    assert merken(offen).json()["neu"] is True
+    assert client.get("/api/vokabel/ton", params={"en": "try"}).status_code == 200  # read out once
+    assert app.state.kontext.speech.spoken[-1][1] == "try"
     assert merken("elephant").status_code == 404
     buch = {w["en"]: w["de"] for w in kind.wiederholung.buch()["ueben"]}
     assert buch == {"try": "Versuch; versuchen", offen: {"rubber": "Radiergummi", "dog": "Hund"}[offen]}

@@ -1157,7 +1157,22 @@ function abfWortKnopf(text, en) {
       if (w.textContent.toLowerCase() === text.toLowerCase()) w.classList.add("gemerkt");
     });
     b.classList.add("gemerkt");
-    abfStatus(data.neu ? `«${en}» steht jetzt in deinem Vokabelbuch.` : `«${en}» steht schon in deinem Vokabelbuch.`);
+    abfStatus("");
+    // Once: the meaning under the bubble, and the word in the figure's English voice.
+    const blase = b.closest(".blase");
+    let zeile = blase.querySelector(".abf-uebersetzung");
+    if (!zeile) {
+      zeile = document.createElement("p");
+      zeile.className = "abf-uebersetzung";
+      blase.appendChild(zeile);
+    }
+    const en_ = document.createElement("span");
+    en_.lang = "en-GB";
+    en_.textContent = data.en;
+    zeile.replaceChildren(en_, ` = ${data.de}`,
+      data.neu ? " · jetzt in deinem Vokabelbuch" : " · steht schon in deinem Vokabelbuch");
+    stoppeWiedergabe();
+    hoereWort(data.en);
   });
   return b;
 }

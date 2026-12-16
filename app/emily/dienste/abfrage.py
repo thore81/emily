@@ -94,9 +94,9 @@ def offen(k: Kontext, rid: str) -> tuple[AbfrageRunde, Profil]:
     return r, p
 
 
-def merken(p: Profil, r: AbfrageRunde, en: str) -> bool:
+def merken(p: Profil, r: AbfrageRunde, en: str) -> dict:
     """The child taps a word of the round: a word of the figure's sentences, or a word it was asked (only once it
-    answered, so the open question gives nothing away). True if it is new in the Vokabelbuch."""
+    answered, so the open question gives nothing away). Returns the pair and whether it is new in the Vokabelbuch."""
     if r.demo:
         raise Fehler(403, "Das geht im Demo-Modus nicht.")
     en = en.strip().replace("’", "'").lower()
@@ -106,7 +106,7 @@ def merken(p: Profil, r: AbfrageRunde, en: str) -> bool:
         raise Fehler(404, "Dieses Wort kenne ich nicht.")
     neu = not p.wiederholung.im_buch(paar[0])
     p.wiederholung.buch_aufnehmen(*paar)
-    return neu
+    return {"en": paar[0], "de": paar[1], "neu": neu}
 
 
 def schritt(k: Kontext, p: Profil, r: AbfrageRunde, ergebnis: str, gehoert: str) -> dict:

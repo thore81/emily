@@ -693,6 +693,10 @@ class WiederholStore:
         offen.sort(key=lambda v: v.get("seit") or "", reverse=True)
         return [{"en": v["inhalt"], "de": v["de"]} for v in offen[:n]]
 
+    def im_buch(self, en: str) -> bool:
+        e = self._data().get(self._key("vokabel", en))
+        return bool(e and e.get("buch"))
+
     def buch(self) -> dict:
         """The Vokabelbuch for the child and the parents: words to practise and words that sit."""
         data = sorted((v for v in self._data().values() if v.get("buch")),

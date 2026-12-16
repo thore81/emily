@@ -34,6 +34,16 @@ SAETZE = {
     "weiss_nicht": ["No problem. It's {w}.", "That's okay. The word is {w}."],
 }
 ENDE = "That's the end of this round. Well done!"
+# Every word of the figure's fixed sentences with its meaning here: the child may tap any of them and put it in
+# its Vokabelbuch (no Claude needed). A test checks that no word is missing.
+GLOSSAR = {
+    "almost": "fast", "close": "nah dran", "done": "gemacht (well done: gut gemacht)", "end": "Ende",
+    "good": "gut", "great": "toll", "is": "ist", "it": "es", "it's": "es ist", "like": "wie", "listen": "hör zu",
+    "nearly": "beinahe", "nice": "schön", "no": "kein, nein", "not": "nicht", "of": "von", "okay": "in Ordnung",
+    "perfect": "perfekt", "problem": "Problem", "quite": "ganz", "right": "richtig", "round": "Runde",
+    "say": "sagen", "that": "das", "that's": "das ist", "the": "der, die, das", "this": "dies, diese",
+    "try": "Versuch; versuchen", "well": "gut (well done: gut gemacht)", "word": "Wort", "yes": "ja",
+}
 NICHTS = "Ich habe nichts gehört. Halte die Taste beim Sprechen gedrückt."
 
 
@@ -42,10 +52,15 @@ def bewerte(antwort: str, wort: str) -> str:
     return vergleiche(antwort, wort)
 
 
+def form(wort: str) -> str:
+    """The form of a word the figure says: the first if there are several ("mum / mom")."""
+    return re.split(r"[/;,]", wort)[0].strip() or wort
+
+
 def satz(ergebnis: str, wort: str, rng: random.Random | None = None) -> str:
     """The figure's English answer; the word as given (first form if there are several)."""
     rng = rng or _ZUFALL
-    zeige = re.split(r"[/;,]", wort)[0].strip() or wort
+    zeige = form(wort)
     vorlage = rng.choice(SAETZE[ergebnis])
     if "! {w}" in vorlage:  # a new sentence: "Great! Dog."
         zeige = zeige[:1].upper() + zeige[1:]

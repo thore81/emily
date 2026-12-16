@@ -94,6 +94,21 @@ def offen(k: Kontext, rid: str) -> tuple[AbfrageRunde, Profil]:
     return r, p
 
 
+def merken(p: Profil, r: AbfrageRunde, en: str) -> dict:
+    """The child taps a word of the round: a word of the figure's sentences, or a word it was asked (only once it
+    answered, so the open question gives nothing away). Returns the pair and whether it is new in the Vokabelbuch."""
+    if r.demo:
+        raise Fehler(403, "Das geht im Demo-Modus nicht.")
+    en = en.strip().replace("’", "'").lower()
+    wort = next((f for f in r.fragen[:r.nr] if f["en"].lower() == en), None)
+    paar = (wort["en"], wort["de"]) if wort else (en, abfrage.GLOSSAR[en]) if en in abfrage.GLOSSAR else None
+    if paar is None:
+        raise Fehler(404, "Dieses Wort kenne ich nicht.")
+    neu = not p.wiederholung.im_buch(paar[0])
+    p.wiederholung.buch_aufnehmen(*paar)
+    return {"en": paar[0], "de": paar[1], "neu": neu}
+
+
 def schritt(k: Kontext, p: Profil, r: AbfrageRunde, ergebnis: str, gehoert: str) -> dict:
     """Score the current question, answer in English, move on. A word that was not right comes again later in
     the round. Only the first answer to a word in a round goes to the memory: it is the real retrieval, a second
@@ -109,5 +124,5 @@ def schritt(k: Kontext, p: Profil, r: AbfrageRunde, ergebnis: str, gehoert: str)
     r.nr += 1
     log.info("abfrage ergebnis=%s", ergebnis)  # never the words themselves
     return {"ergebnis": ergebnis, "gehoert": filter_text(gehoert, k.sperrliste()) if gehoert else "",
-            "en": wort["en"], "satz": r.satz, "frage": r.frage(), "fertig": r.fertig,
+            "en": wort["en"], "form": abfrage.form(wort["en"]), "satz": r.satz, "frage": r.frage(), "fertig": r.fertig,
             "ende_satz": abfrage.ENDE if r.fertig else ""}

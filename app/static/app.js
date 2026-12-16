@@ -1104,6 +1104,7 @@ document.getElementById("frei").addEventListener("click", () => losgehen({ frei:
 const abfVerlauf = document.getElementById("abfrage-verlauf");
 let abf = null;  // {id, frage: {nr, de}}
 let abfWartet = false;
+let abfTippGesehen = false;
 
 function abfStatus(text) { document.getElementById("abfrage-status").textContent = text; }
 
@@ -1132,8 +1133,73 @@ function sprichAbfrage(teile) {
   return spieleFolge(teile.map((was) => `api/abfrage/ton?id=${id}&was=${was}`));
 }
 
+// Tapping a single word puts it into the Vokabelbuch: every word of the figure's sentence, and the German word
+// once it has been answered. The child's own answer stays plain text.
+function abfWortKnopf(text, en) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "wort";
+  b.textContent = text;
+  b.title = "Ins Vokabelbuch";
+  const id = abf && abf.id;
+  b.addEventListener("click", async () => {
+    let r, data = {};
+    try {
+      r = await holen(`api/abfrage/merken?id=${encodeURIComponent(id)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin",
+        body: JSON.stringify({ en }),
+      });
+      data = await r.json();
+    } catch (_) { abfStatus("Keine Verbindung."); return; }
+    if (!r.ok) { abfStatus(data.fehler || "Das hat nicht geklappt."); return; }
+    document.querySelectorAll(".abf-tipp").forEach((t) => t.remove());
+    document.querySelectorAll("#abfrage-verlauf button.wort").forEach((w) => {
+      if (w.textContent.toLowerCase() === text.toLowerCase()) w.classList.add("gemerkt");
+    });
+    b.classList.add("gemerkt");
+    abfStatus("");
+    // Once: the meaning under the bubble, and the word in the figure's English voice.
+    const blase = b.closest(".blase");
+    let zeile = blase.querySelector(".abf-uebersetzung");
+    if (!zeile) {
+      zeile = document.createElement("p");
+      zeile.className = "abf-uebersetzung";
+      blase.appendChild(zeile);
+    }
+    const en_ = document.createElement("span");
+    en_.lang = "en-GB";
+    en_.textContent = data.en;
+    zeile.replaceChildren(en_, ` = ${data.de}`,
+      data.neu ? " · jetzt in deinem Vokabelbuch" : " · steht schon in deinem Vokabelbuch");
+    stoppeWiedergabe();
+    hoereWort(data.en);
+  });
+  return b;
+}
+
+function abfAntippbar(blase, text, wort) {
+  const p = blase.querySelector("p");
+  const ziel = wort ? text.toLowerCase().lastIndexOf(wort.toLowerCase()) : -1;
+  p.replaceChildren();
+  const teil = (stueck) => {  // plain text with every English word as its own button
+    let pos = 0;
+    for (const m of stueck.matchAll(EN_WORT)) {
+      if (m.index > pos) p.appendChild(document.createTextNode(stueck.slice(pos, m.index)));
+      p.appendChild(abfWortKnopf(m[0], m[0].replace(/’/g, "'").toLowerCase()));
+      pos = m.index + m[0].length;
+    }
+    if (pos < stueck.length) p.appendChild(document.createTextNode(stueck.slice(pos)));
+  };
+  if (ziel < 0) { teil(text); return; }
+  // The asked word as one button, also when it has several parts ("ice cream").
+  const zeige = text.slice(ziel, ziel + wort.length);
+  teil(text.slice(0, ziel));
+  p.appendChild(abfWortKnopf(zeige, abf.wortEn));
+  teil(text.slice(ziel + wort.length));
+}
+
 function zeigeFrage() {
-  abfBlase("abf-de", abf.frage.de, "de");
+  abf.deBlase = abfBlase("abf-de", abf.frage.de, "de");
 }
 
 async function abfrageStarten() {
@@ -1166,6 +1232,19 @@ function zeigeAbfrageSchritt(d) {
   else if (d.ergebnis === "weiss_nicht") abfBlase("kind", "Weiß ich nicht.", "de");
   const b = abfBlase("abf-emily", d.satz, "en-GB");
   if (d.ergebnis === "richtig") b.classList.add("richtig");
+  abf.wortEn = d.en;
+  abfAntippbar(b, d.satz, d.form);
+  if (abf.deBlase) {  // the German word, now answered: tapping it puts the pair into the Vokabelbuch
+    const p = abf.deBlase.querySelector("p");
+    p.replaceChildren(abfWortKnopf(abf.frage.de, d.en));
+  }
+  if (!document.querySelector(".abf-tipp") && !abfTippGesehen) {
+    abfTippGesehen = true;
+    const t = document.createElement("p");
+    t.className = "wort-tipp abf-tipp";
+    t.textContent = "Tipp: Tippe auf ein Wort, das du nicht kennst. Dann kommt es in dein Vokabelbuch.";
+    b.appendChild(t);
+  }
   if (d.fertig) {
     abfBlase("abf-emily", d.ende_satz, "en-GB");
     document.getElementById("abfrage-ueben").hidden = true;

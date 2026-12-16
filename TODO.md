@@ -31,6 +31,7 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - Weitere schwankende Fälle: `vermisst` (ehrlich, aber kühl), `ds-erfunden` (ein Satz zu lang).
 - Stille Korrekturen: Haiku übersieht einzelne Fehler. Sonnet findet mehr, kostet aber etwa einen halben Cent pro Satz. Kosten pro Sitzung messen. 💶
 - Vokabel-Abfrage: zweite Richtung (englisch hören, deutsch sagen) für das Hörverstehen erwägen.
+- Vokabel-Abfrage: Wörter antippen und ins Vokabelbuch übernehmen ist fertig. Mit einem Kind ausprobieren: Findet es die Funktion ohne Erklärung?
 
 ## 4. Prüfen und messen
 

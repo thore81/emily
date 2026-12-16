@@ -19,6 +19,11 @@ router = APIRouter(dependencies=[Depends(kind)])  # also the routes that only na
 ABFRAGE_AUDIO_PATH = "/api/abfrage/antwort"  # the child's spoken answer, recognition only
 
 
+class MerkenIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    en: str = Field(min_length=1, max_length=60)
+
+
 class AbfrageTextIn(BaseModel):
     """A typed answer in the Vokabel-Abfrage, or "I don't know"."""
     model_config = ConfigDict(extra="forbid")
@@ -84,3 +89,14 @@ async def abfrage_text(id: str, body: AbfrageTextIn, request: Request):
         raise Fehler(422, "Schreib das englische Wort.")
     ergebnis = "weiss_nicht" if body.weiss_nicht else abfrage.bewerte(text, r.fragen[r.nr]["en"])
     return runden.schritt(k, p, r, ergebnis, "" if body.weiss_nicht else text)
+
+
+@router.post("/api/abfrage/merken")
+async def abfrage_merken(id: str, body: MerkenIn, request: Request):
+    """A tapped word goes into the child's Vokabelbuch (also after the round has ended)."""
+    k = kontext(request)
+    r = k.abfragen.hole(id, k.uhr.jetzt())
+    p = k.profil(r.profil) if r is not None else None
+    if r is None or p is None:
+        raise Fehler(404, "Diese Runde ist vorbei.")
+    return {"neu": runden.merken(p, r, body.en)}

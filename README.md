@@ -6,7 +6,7 @@ EMILY ist ein Englischtrainer für Kinder ab der 5. Klasse, entstanden im Leinin
 
 Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, übersetzt keine Arbeitsblätter und lässt sich nicht umstellen. Zeitlimit, Schulstoff und Charakter legen die Eltern in einem Elternbereich fest, der mit einer PIN geschützt ist.
 
-**Stand:** Version 0.10.0, Dezember 2026. Das ist fertig:
+**Stand:** Version 0.11.0, Dezember 2026. Das ist fertig:
 
 * Gespräch mit Sprache und Text, Reisekarte mit Etappen und Stationen für Klasse 5 bis 13
 * Vokabelbuch, Vokabel-Abfrage und ein gemeinsames Lerngedächtnis
@@ -72,6 +72,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Die Wörter kommen aus vier Quellen, zufällig gemischt: dem Vokabelbuch, dem Schulstoff (Vokabeln mit deutscher Bedeutung), den Stationen des Lernwegs, die das Kind schon erreicht hat (die Lehrpläne bringen zu jedem Wort die deutsche Bedeutung mit), und den neuen Wörtern aus dem Gespräch, deren Bedeutung die Figur am Ende der Sitzung notiert hat. Spätere Stationen kommen nicht dran: Abfragen hilft nur bei Wörtern, die das Kind schon kennengelernt hat.
   * Die Figur antwortet auf Englisch mit dem Wort: Lob, wenn es stimmt („Great! Dog.“), „Almost!“, wenn bei Wörtern ab vier Buchstaben einer abweicht, sonst das richtige Wort („Good try! The word is dog.“). „Weiß ich nicht“ geht auch.
   * Ein Wort, das nicht geklappt hat, kommt in derselben Runde ein paar Wörter später noch einmal.
+  * Jedes einzelne Wort in der Antwort der Figur lässt sich antippen und kommt dann ins Vokabelbuch, zum Beispiel „try“ aus „Good try!“. Das abgefragte Wort und das deutsche Wort gehen auch, das deutsche erst nach der Antwort. Die Bedeutungen der festen Sätze stehen in der App, Claude wird nicht gefragt.
   * Eine Runde hat 20 Wörter, einstellbar im Elternbereich (5 bis 50). Bei wenigen Wörtern ist sie kürzer: Jedes Wort kommt höchstens dreimal. Danach geht es mit „Noch eine Runde“ beliebig oft weiter.
   * Die erste Antwort zu jedem Wort einer Runde zählt im Lerngedächtnis („Almost!“ wie halb richtig). Wörter, die sitzen, kommen seltener, aber weiter ab und zu. Das Kind sieht keine Zähler.
   * Nur die lokale Spracherkennung hört zu (Englisch, mit allen Wörtern der Runde als Hinweis, nicht nur dem richtigen). Claude wird nicht gefragt. Die Zeit zählt nicht zum Tageslimit; eine Runde geht auch noch, wenn die Zeit um ist.

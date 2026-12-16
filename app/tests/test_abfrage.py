@@ -199,3 +199,32 @@ def test_due_words_come_first_when_not_all_fit():
     assert len(fragen) == 8 and set(zuerst[:6]) <= fragen  # three of four places for the most urgent words
     # a small list still gives every word its turn
     assert {f["en"] for f in runde(woerter[:5], set(), 8, random.Random(1), zuerst=["w0"])} == {f"w{i}" for i in range(5)}
+
+
+def test_every_word_of_the_figures_sentences_has_a_meaning():
+    import re
+
+    from emily.abfrage import ENDE, GLOSSAR, SAETZE
+    saetze = [s.replace("{w}", "") for liste in SAETZE.values() for s in liste] + [ENDE]
+    woerter = {w.lower() for s in saetze for w in re.findall(r"[A-Za-z][A-Za-z']*[A-Za-z]", s)}
+    assert woerter <= set(GLOSSAR), woerter - set(GLOSSAR)
+
+
+def test_a_tapped_word_goes_into_the_vokabelbuch(env):
+    client, fake, app = env
+    kind = app.state.kontext.kinder.standard()
+    kind.lernstoff.save({"vokabeln": [{"en": "rubber", "de": "Radiergummi"}, {"en": "dog", "de": "Hund"}],
+                         "themen": [], "grammatik": []})
+    d = _start(client)
+    offen = {"Radiergummi": "rubber", "Hund": "dog"}[d["frage"]["de"]]
+    merken = lambda en: client.post("/api/abfrage/merken", params={"id": d["id"]}, json={"en": en})  # noqa: E731
+    assert merken(offen).status_code == 404  # the open question gives nothing away
+    client.post("/api/abfrage/text", params={"id": d["id"]}, json={"weiss_nicht": True})
+    assert merken("Try").json() == {"neu": True}
+    assert merken("try").json() == {"neu": False}
+    assert merken(offen).json() == {"neu": True}
+    assert merken("elephant").status_code == 404
+    buch = {w["en"]: w["de"] for w in kind.wiederholung.buch()["ueben"]}
+    assert buch == {"try": "Versuch; versuchen", offen: {"rubber": "Radiergummi", "dog": "Hund"}[offen]}
+    assert client.post("/api/abfrage/merken", params={"id": "vorbei"}, json={"en": "try"}).status_code == 404
+    assert not fake.calls

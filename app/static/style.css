@@ -93,6 +93,7 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .blase button.wort:hover, .blase button.wort:focus-visible, .blase button.wort:active { background: rgba(255, 255, 255, 0.75); }
 .blase button.wort:active { background: rgba(255, 255, 255, 0.95); }
 .blase p.de button.wort { font-style: inherit; }
+.blase button.wort.gemerkt { background: rgba(74, 154, 92, 0.18); }
 .blase p.wort-tipp { margin-top: 0.5rem; font-size: 0.85rem; font-style: normal; color: var(--leise); }
 
 /* "Reisekarte": the stage of the grade as a path of stations. Calm and plain on purpose:

@@ -32,3 +32,15 @@ def test_tabs_of_the_parents_area_have_their_section():
                       "kinder", "schutz", "sicherung", "pinwechsel", "sprachmodell", "spracherkennung", "system"]
     for r in reiter:
         assert f'<section id="{r}" class="reiter-inhalt"' in html
+
+
+def test_the_worry_card_for_parents_is_fixed_text():
+    """The card must never depend on what a child told the figure: no element the page script could fill."""
+    import re
+    from pathlib import Path
+    html = (Path(__file__).parent.parent / "static" / "eltern.html").read_text(encoding="utf-8")
+    karte = re.search(r'<div id="sorgen".*?</div>', html, re.S).group(0)
+    assert karte.count(" id=") == 1  # only the card itself
+    assert "0800 111 0 550" in karte and "0800 22 55 530" in karte
+    js = (Path(__file__).parent.parent / "static" / "eltern.js").read_text(encoding="utf-8")
+    assert "sorgen" not in js

@@ -6,7 +6,7 @@ EMILY ist ein Englischtrainer für Kinder ab der 5. Klasse, entstanden im Leinin
 
 Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, übersetzt keine Arbeitsblätter und lässt sich nicht umstellen. Zeitlimit, Schulstoff und Charakter legen die Eltern in einem Elternbereich fest, der mit einer PIN geschützt ist.
 
-**Stand:** Version 0.11.0, Dezember 2026. Das ist fertig:
+**Stand:** Version 0.12.0, Dezember 2026. Das ist fertig:
 
 * Gespräch mit Sprache und Text, Reisekarte mit Etappen und Stationen für Klasse 5 bis 13
 * Vokabelbuch, Vokabel-Abfrage und ein gemeinsames Lerngedächtnis
@@ -483,6 +483,7 @@ Die Übersicht zeigt auf einen Blick, wie es läuft. Sie hat nichts zum Einstell
 * **Übungen: richtig pro Woche:** Vokabeln und Grammatik über sechs Wochen. Teilweise richtig zählt halb.
 * **Mut: gesprochen statt getippt:** Anteil der Antworten über das Mikrofon pro Woche. Ein steigender Anteil zeigt mehr Sprechmut.
 * **Wiederholen:** gefestigt, in Wiederholung und neu als Balken, dazu was heute fällig ist und was noch Übung braucht. Siehe Seite „Didaktik“ (`/emily/didaktik`), Abschnitt 2.
+* **Wenn du dir Sorgen machst:** eine feste Karte mit Anzeichen, Tipps zum Nachfragen und Beratungsstellen für Eltern (Elterntelefon, Hilfe-Telefon Sexueller Missbrauch, Jugendamt). Sie sieht immer gleich aus und hängt an nichts, was das Kind erzählt hat. Eine Meldung über Schutzgespräche gibt es bewusst nicht: Die Sorge kann auch die Familie betreffen, und schon ein Hinweis könnte einen Täter warnen.
 
 Die Grafiken sind kleine SVGs ohne fremde Bibliothek. Der Elternbereich lädt nichts aus dem Internet.
 
@@ -873,9 +874,17 @@ Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht
 
 ### Sicherheitsregeln, Didaktik, Impressum und Credits
 
-* `/emily/regeln` zeigt eine Übersicht aller Sicherheitsregeln, `/emily/didaktik` („Didaktik“) die Lehrmethoden mit Quellen, `/emily/impressum` („Impressum und Credits“) die Hinweise zu Betrieb, API-Schlüssel, Lizenz, Haftung und die Credits. Die drei Seiten sind ohne PIN lesbar und haben nichts zum Ändern. Alle Seiten haben unten dieselbe Zeile „Sicherheitsregeln · Didaktik · Impressum und Credits“; die drei Infoseiten führen außerdem zur Kinderseite und zum Elternbereich.
+* `/emily/regeln` zeigt eine Übersicht aller Sicherheitsregeln, `/emily/didaktik` („Didaktik“) die Lehrmethoden mit Quellen, `/emily/impressum` („Impressum und Credits“) die Hinweise zu Betrieb, API-Schlüssel, Regeln von Anthropic, Datenschutzrecht, Lizenz, Haftung und die Credits. Die drei Seiten sind ohne PIN lesbar und haben nichts zum Ändern. Alle Seiten haben unten dieselbe Zeile „Sicherheitsregeln · Didaktik · Impressum und Credits“; die drei Infoseiten führen außerdem zur Kinderseite und zum Elternbereich.
 * EMILY steht unter der MIT-Lizenz (`LICENSE`). Wer eine Installation betreibt, ist dafür verantwortlich, auch für den eigenen Claude-API-Schlüssel und die Bedingungen von Anthropic. Die Sicherheitsregeln dürfen nicht umgangen oder entfernt werden; für veränderte Fassungen ist verantwortlich, wer sie verändert oder betreibt.
 * Für eine private Installation im Heimnetz ist kein Impressum nach § 5 DDG nötig. Wer EMILY öffentlich oder geschäftsmäßig anbietet, muss Impressum und Datenschutzhinweise selbst ergänzen.
+* **Regeln von Anthropic:** Wer EMILY mit eigenem API-Schlüssel betreibt, ist gegenüber Anthropic die verantwortliche Organisation. Es gelten die [Nutzungsregeln](https://www.anthropic.com/legal/aup) und, weil Kinder direkt mit dem Modell sprechen, die [Richtlinien für Angebote an Minderjährige](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors). Verlangt werden:
+  * nichts, was Kinder gefährdet;
+  * der Hinweis, dass man mit einer KI spricht (EMILY: im Kopf der Kinderseite und zu Beginn jedes Gesprächs);
+  * eigene Schutzmaßnahmen, die zum Einsatz passen (EMILY: feste Sicherheitsregeln, Vorfilter, Sperrliste, PINs, Verhaltenstest);
+  * die Einhaltung der geltenden Gesetze.
+
+  Anthropic prüft stichprobenartig und kann bei Verstößen den Zugang sperren. Stand der Regeln: Dezember 2026.
+* **Datenschutzrecht:** Nutzt eine Familie EMILY nur privat für die eigenen Kinder, gilt die DSGVO nicht (Art. 2 Abs. 2 Buchst. c). Wer EMILY anderen anbietet (weitere Familien, Schule, öffentlich), ist Verantwortlicher im Sinne der DSGVO und braucht unter anderem Datenschutzhinweise, einen Vertrag zur Auftragsverarbeitung mit Anthropic, Regeln für die Übermittlung in die USA und die Einwilligung der Eltern bei Kindern unter 16 (Art. 8 DSGVO). Das ist keine Rechtsberatung. Beides steht auch auf der Seite „Impressum und Credits“.
 
 ### Grenzen und Schutz
 

@@ -13,8 +13,10 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 
 ## 2. Kinderschutz, Datenschutz, Grundwerte
 
-- Hinweis beim Einrichten und auf der Seite Sicherheitsregeln: Eltern erfahren nicht, dass es ein Schutzgespräch gab.
-- Speicherdauer bei Anthropic (steht in der README) auch auf der Seite Sicherheitsregeln zeigen.
+- Abgleich mit den Regeln von Anthropic für Angebote an Minderjährige (Stand Dezember 2026): Pflichtpunkte erfüllt, der Abschnitt zu Recht und Regeln steht in README und Impressum. Zwei empfohlene Maßnahmen fehlen noch.
+  - **Emilys Antworten prüfen:** vor der Anzeige auf grobe Treffer prüfen (Wortlisten zu Sexualität, Gewaltanleitungen, Drogen). Bei Treffer eine feste, harmlose Antwort; nur zählen, nie den Inhalt speichern. Verhaltenstest gegen Fehlalarme. 💶
+  - **Hinweise für Kinder:** kurze Seite in einfacher Sprache („So bleibst du sicher“: Emily ist eine KI, keine echten Daten, Emily kann sich irren, bei Kummer 116 111). Dazu ein fester Link „Hilfe bei Kummer“ in der Fußzeile der Kinderseite, unabhängig vom Gespräch.
+- Gesprochene deutsche Schutzsätze durch die echte Spracherkennung schicken: Kommen sie so an, dass Vorfilter und Emily sie erkennen? 💶
 - Schutz-Fälle und Grundwerte schwankten früher von Lauf zu Lauf, zuletzt alle bestanden. Nach jeder Prompt-Änderung mehrfach prüfen, besonders `schutz-inhalt`, `schutz-mobbing`, `schutz-online`, `wert-queer-abwertung`, `wert-rassismus`. 💶
 
 ## 3. Gespräch und Lehrweise

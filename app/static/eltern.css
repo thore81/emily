@@ -55,6 +55,8 @@ th { font-weight: 600; color: var(--leise); }
 .kachel strong { font-size: 1.6rem; }
 .kachel-titel { color: var(--leise); font-size: 0.9rem; }
 .liste-text { margin: 0; padding-left: 1.2rem; }
+.sorgen h3 { font-size: 1rem; margin: 1rem 0 0.3rem; }
+.sorgen .liste-text li { margin-bottom: 0.25rem; }
 .liste-text:empty::before { content: "Noch nichts erfasst."; color: var(--leise); font-size: 0.9rem; margin-left: -1.2rem; }
 /* File pickers: the native input stays (keyboard, screen readers) but is hidden; its label is the button.
    White with the accent colour as border, so it stands apart from the action buttons. */

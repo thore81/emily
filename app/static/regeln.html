@@ -45,6 +45,11 @@
         <li>Solche Gespräche werden nicht gespeichert und nicht an die Eltern gemeldet, denn die Sorge kann auch die Familie betreffen.</li>
         <li><strong>EMILY ist kein Hilfe- oder Krisendienst</strong> und ersetzt keine Aufsicht durch Erwachsene.</li>
       </ul>
+      <p class="hinweis-kasten"><strong>Für Eltern:</strong> Du erfährst nicht, dass es so ein Gespräch gab. Es gibt
+        keine Meldung, keinen Zähler und keinen Eintrag im Elternbereich. EMILY schickt dein Kind zu Menschen, die
+        helfen können, und das kannst auch du sein. Frag dein Kind ab und zu, wie es ihm geht, und sag ihm, dass es
+        mit jeder Sorge zu dir kommen darf. Anzeichen, Tipps und Beratung für Eltern stehen im Elternbereich unter
+        „Übersicht“ auf der Karte „Wenn du dir Sorgen machst“.</p>
     </div>
 
     <div class="karte">
@@ -142,7 +147,18 @@
         <li>Bei mehreren Kindern legen die Eltern für jedes einen Namen zur Auswahl an. Er bleibt auf dem Gerät und
           geht nie an das Sprachmodell. Die Daten der Kinder sind getrennt.</li>
         <li>Für die Antworten wird der Gesprächstext an die Claude-API von Anthropic gesendet. Spracherkennung und
-          Sprachausgabe laufen lokal.</li>
+          Sprachausgabe laufen lokal. Tonaufnahmen, die Namen der Kinder und die PINs gehen nie dorthin.</li>
+        <li>Wie lange Anthropic den Text speichert (laut Anthropic, Stand August 2026):
+          <ul>
+            <li>Normalerweise wird er innerhalb von 30 Tagen gelöscht.</li>
+            <li>Was die automatische Prüfung als Verstoß gegen die Nutzungsregeln markiert, kann bis zu 2 Jahre
+              gespeichert bleiben, die Bewertung dazu bis zu 7 Jahre. Auch Gesetze können eine längere Speicherung
+              verlangen.</li>
+            <li>Der Text wird standardmäßig nicht zum Trainieren der Modelle verwendet.</li>
+          </ul>
+          Es gelten die aktuellen Angaben von Anthropic:
+          <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" rel="noopener">Speicherdauer</a>,
+          <a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training" rel="noopener">Training</a>.</li>
       </ul>
     </div>
 

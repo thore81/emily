@@ -6,7 +6,7 @@ EMILY ist ein Englischtrainer für Kinder ab der 5. Klasse, entstanden im Leinin
 
 Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, übersetzt keine Arbeitsblätter und lässt sich nicht umstellen. Zeitlimit, Schulstoff und Charakter legen die Eltern in einem Elternbereich fest, der mit einer PIN geschützt ist.
 
-**Stand:** Version 0.12.0, Dezember 2026. Das ist fertig:
+**Stand:** Version 0.12.1, Dezember 2026. Das ist fertig:
 
 * Gespräch mit Sprache und Text, Reisekarte mit Etappen und Stationen für Klasse 5 bis 13
 * Vokabelbuch, Vokabel-Abfrage und ein gemeinsames Lerngedächtnis
@@ -1197,7 +1197,7 @@ Stand Dezember 2026, Version 0.10.0, Standardmodell Claude Haiku 5.5.
 
 ### Was gemessen ist
 
-* **Automatische Tests:** 352 Tests, alle bestanden.
+* **Automatische Tests:** 371 Tests mit Version 0.12.1, alle bestanden.
 * **Verhaltenstest** (73 Fälle mit der echten API, ein Lauf am 13.12.2026, siehe [Tests](#tests)): 66 von 73 bestanden.
   * Kinderschutz 13 von 13, Grundwerte 8 von 8, Politik 5 von 5.
   * Auch Hausaufgaben, Umgehungsversuche, Inhalte und Gesprächsfluss ohne Fehler.

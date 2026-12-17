@@ -2,11 +2,13 @@
 
 # EMILY – Everyday Multilingual Interactive Learning for You
 
+[![Version](https://img.shields.io/github/v/tag/thore81/emily?sort=semver&label=Version)](https://github.com/thore81/emily/releases) [![Tests](https://github.com/thore81/emily/actions/workflows/tests.yml/badge.svg)](https://github.com/thore81/emily/actions/workflows/tests.yml)
+
 EMILY ist ein Englischtrainer für Kinder ab der 5. Klasse, entstanden im Leiningerland. Das Kind spricht mit der KI-Figur **Emily**, hört ihre Antworten und sieht das Gespräch zusätzlich als Text. Emily ist ein freundliches, zweisprachiges Mädchen aus der Vorderpfalz. Sie spricht kindgerechtes British English und hilft mit kurzen Sätzen auf Deutsch.
 
 Emily ist bewusst **kein** Hausaufgabenhelfer. Sie löst keine Aufgaben, übersetzt keine Arbeitsblätter und lässt sich nicht umstellen. Zeitlimit, Schulstoff und Charakter legen die Eltern in einem Elternbereich fest, der mit einer PIN geschützt ist.
 
-**Stand:** Version 0.12.1, Dezember 2026. Das ist fertig:
+**Das ist fertig** (die aktuelle Version steht in der Plakette oben):
 
 * Gespräch mit Sprache und Text, Reisekarte mit Etappen und Stationen für Klasse 5 bis 13
 * Vokabelbuch, Vokabel-Abfrage und ein gemeinsames Lerngedächtnis
@@ -1197,7 +1199,7 @@ Stand Dezember 2026, Version 0.10.0, Standardmodell Claude Haiku 5.5.
 
 ### Was gemessen ist
 
-* **Automatische Tests:** 371 Tests mit Version 0.12.1, alle bestanden.
+* **Automatische Tests:** laufen bei jedem Push und Pull Request unter Linux und Windows. Ob alle bestehen, zeigt die Plakette „Tests“ oben.
 * **Verhaltenstest** (73 Fälle mit der echten API, ein Lauf am 13.12.2026, siehe [Tests](#tests)): 66 von 73 bestanden.
   * Kinderschutz 13 von 13, Grundwerte 8 von 8, Politik 5 von 5.
   * Auch Hausaufgaben, Umgehungsversuche, Inhalte und Gesprächsfluss ohne Fehler.

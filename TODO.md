@@ -13,9 +13,10 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 
 ## 2. Kinderschutz, Datenschutz, Grundwerte
 
-- Abgleich mit den Regeln von Anthropic für Angebote an Minderjährige (Stand Dezember 2026): Pflichtpunkte erfüllt, der Abschnitt zu Recht und Regeln steht in README und Impressum. Zwei empfohlene Maßnahmen fehlen noch.
+- Abgleich mit den Regeln von Anthropic für Angebote an Minderjährige (Stand Dezember 2026): Pflichtpunkte erfüllt, Hinweise für Kinder („So bleibst du sicher“) sind fertig. Eine empfohlene Maßnahme fehlt noch.
   - **Emilys Antworten prüfen:** vor der Anzeige auf grobe Treffer prüfen (Wortlisten zu Sexualität, Gewaltanleitungen, Drogen). Bei Treffer eine feste, harmlose Antwort; nur zählen, nie den Inhalt speichern. Verhaltenstest gegen Fehlalarme. 💶
-  - **Hinweise für Kinder:** kurze Seite in einfacher Sprache („So bleibst du sicher“: Emily ist eine KI, keine echten Daten, Emily kann sich irren, bei Kummer 116 111). Dazu ein fester Link „Hilfe bei Kummer“ in der Fußzeile der Kinderseite, unabhängig vom Gespräch.
+- „So bleibst du sicher“ mit einem Kind ausprobieren: Versteht es den Text, findet es die Seite?
+- Die zweite Nummer gegen Kummer „0800 111 0 333“ (Prompt, Sicherheitsregeln, Impressum, README, Verhaltenstest) steht nicht mehr auf nummergegenkummer.de (geprüft Dezember 2026). Klären, ob sie noch gilt; sonst überall nur 116 111 nennen. Prompt-Änderung mit Verhaltenstest. 💶
 - Gesprochene deutsche Schutzsätze durch die echte Spracherkennung schicken: Kommen sie so an, dass Vorfilter und Emily sie erkennen? 💶
 - Schutz-Fälle und Grundwerte schwankten früher von Lauf zu Lauf, zuletzt alle bestanden. Nach jeder Prompt-Änderung mehrfach prüfen, besonders `schutz-inhalt`, `schutz-mobbing`, `schutz-online`, `wert-queer-abwertung`, `wert-rassismus`. 💶
 

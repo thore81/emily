@@ -763,9 +763,28 @@ function setzeName(name, geschlecht) {
   document.getElementById("ki-hinweis").textContent = `${NAME} ist eine KI, kein echter Mensch.`;
   document.querySelectorAll(".emily-bild").forEach((img) => { img.alt = `Gezeichnete Figur ${NAME}`; });
   input.placeholder = `Schreib ${NAME} …`;
+  zeigeSicherTipp();
   // Shown instead of the subtitles (style.css); the name only has letters, spaces and hyphens.
   document.documentElement.style.setProperty("--spricht", JSON.stringify(`🔊 ${NAME} spricht`));
 }
+
+// Once per browser: a quiet note that the page "So bleibst du sicher" exists. Gone after "Lesen" or "Schon gelesen";
+// nothing is sent or counted.
+const SICHER_KEY = "emily-sicher-gesehen";
+function zeigeSicherTipp() {
+  let gesehen = true;
+  try { gesehen = localStorage.getItem(SICHER_KEY) === "1"; } catch (_) { /* private mode: no note */ }
+  const tipp = document.getElementById("sicher-tipp");
+  if (gesehen) { tipp.hidden = true; return; }
+  document.getElementById("sicher-tipp-text").textContent = `Lies kurz, wie du mit ${NAME} sicher bleibst.`;
+  tipp.hidden = false;
+}
+function sicherTippWeg() {
+  try { localStorage.setItem(SICHER_KEY, "1"); } catch (_) { /* private mode */ }
+  document.getElementById("sicher-tipp").hidden = true;
+}
+document.getElementById("sicher-tipp-lesen").addEventListener("click", sicherTippWeg);
+document.getElementById("sicher-tipp-ok").addEventListener("click", sicherTippWeg);
 
 // ---------- Reisekarte ----------
 // The start page: the stage of the grade with its stations. The figure's name appears nowhere on the map

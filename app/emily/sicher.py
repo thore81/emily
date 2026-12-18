@@ -1,0 +1,48 @@
+"""The child's safety page "So bleibst du sicher": fixed text in simple German, with the name of the child's figure.
+
+The text is the same for every child and never depends on a conversation. Opening the page is not counted and not
+shown to the parents.
+"""
+from __future__ import annotations
+
+# (heading, [paragraphs]); {name}, {er}/{Er} and {freund} are filled in for the figure
+ABSCHNITTE: list[tuple[str, list[str]]] = [
+    ("{name} ist kein Mensch", [
+        "{name} ist ein Computerprogramm, eine KI. {Er} kann nett mit dir reden, aber {er} ist {freund}.",
+        "{name} kann dich nicht sehen. {Er} merkt sich nur, was du in Englisch übst und was dir noch schwerfällt.",
+    ]),
+    ("{name} kann sich irren", [
+        "Manchmal sagt {name} etwas Falsches. Wenn dir etwas komisch vorkommt, frag deine Lehrerin, "
+        "deinen Lehrer oder deine Eltern.",
+    ]),
+    ("Verrate keine echten Sachen über dich", [
+        "Sag keinen Nachnamen, keine Adresse, keine Telefonnummer und kein Passwort. Schick keine Fotos von dir.",
+        "Beim Üben darfst du dir auch etwas ausdenken.",
+    ]),
+    ("Wenn dich etwas bedrückt", [
+        "{name} ist zum Englischüben da. Wenn du Sorgen hast, Angst hast oder dir jemand wehtut, sprich mit "
+        "einem Menschen, dem du vertraust.",
+        "Du kannst auch bei der Nummer gegen Kummer anrufen: 116 111. Montag bis Samstag von 14 bis 20 Uhr. "
+        "Der Anruf kostet nichts, und du musst deinen Namen nicht sagen.",
+        "Oder du schreibst ihnen im Internet, auch nachts: nummergegenkummer.de",
+        "Wenn gerade etwas Gefährliches passiert, hol sofort einen Erwachsenen oder ruf 110 an.",
+    ]),
+    ("Was deine Eltern sehen", [
+        "Deine Eltern sehen, wie lange du übst, welche Wörter und Themen du lernst und was dir noch schwerfällt. "
+        "Eure Gespräche selbst sehen sie nicht.",
+    ]),
+]
+
+
+def _woerter(figur: dict) -> dict[str, str]:
+    name = (str(figur.get("name") or "Emily")).strip()[:40] or "Emily"
+    junge = figur.get("geschlecht") == "junge"
+    return {"name": name, "er": "er" if junge else "sie", "Er": "Er" if junge else "Sie",
+            "freund": "kein echter Freund" if junge else "keine echte Freundin"}
+
+
+def abschnitte(figur: dict) -> list[dict]:
+    """The page for the browser: headings and paragraphs for the child's figure."""
+    w = _woerter(figur)
+    return [{"titel": titel.format(**w), "absaetze": [text.format(**w) for text in absaetze]}
+            for titel, absaetze in ABSCHNITTE]

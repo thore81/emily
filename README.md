@@ -876,13 +876,21 @@ Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht
 
 ### Sicherheitsregeln, Didaktik, Impressum und Credits
 
-* `/emily/regeln` zeigt eine Übersicht aller Sicherheitsregeln, `/emily/didaktik` („Didaktik“) die Lehrmethoden mit Quellen, `/emily/impressum` („Impressum und Credits“) die Hinweise zu Betrieb, API-Schlüssel, Regeln von Anthropic, Datenschutzrecht, Lizenz, Haftung und die Credits. Die drei Seiten sind ohne PIN lesbar und haben nichts zum Ändern. Alle Seiten haben unten dieselbe Zeile „Sicherheitsregeln · Didaktik · Impressum und Credits“; die drei Infoseiten führen außerdem zur Kinderseite und zum Elternbereich.
+* `/emily/sicher` („So bleibst du sicher“) ist für Kinder, in einfacher Sprache:
+  * Die Figur ist eine KI und kann sich irren.
+  * Keine echten Daten verraten.
+  * Bei Kummer mit einem vertrauten Menschen reden oder die Nummer gegen Kummer 116 111 anrufen (Mo–Sa 14–20 Uhr, auch online), bei Gefahr 110.
+  * Was die Eltern sehen und was nicht.
+  * Die Seite nennt die Figur des Kindes beim Namen.
+  * Ruhig gestaltet, ohne Notfallknopf. Das Öffnen wird nicht gezählt und nicht an die Eltern gemeldet.
+  * Auf der Kinderseite erscheint einmal pro Browser ein leiser Hinweis auf die Seite.
+* `/emily/regeln` zeigt eine Übersicht aller Sicherheitsregeln, `/emily/didaktik` („Didaktik“) die Lehrmethoden mit Quellen, `/emily/impressum` („Impressum und Credits“) die Hinweise zu Betrieb, API-Schlüssel, Regeln von Anthropic, Datenschutzrecht, Lizenz, Haftung und die Credits. Diese Seiten sind ohne PIN lesbar und haben nichts zum Ändern. Alle Seiten haben unten dieselbe Zeile „So bleibst du sicher · Sicherheitsregeln · Didaktik · Impressum und Credits“; die drei Infoseiten führen außerdem zur Kinderseite und zum Elternbereich.
 * EMILY steht unter der MIT-Lizenz (`LICENSE`). Wer eine Installation betreibt, ist dafür verantwortlich, auch für den eigenen Claude-API-Schlüssel und die Bedingungen von Anthropic. Die Sicherheitsregeln dürfen nicht umgangen oder entfernt werden; für veränderte Fassungen ist verantwortlich, wer sie verändert oder betreibt.
 * Für eine private Installation im Heimnetz ist kein Impressum nach § 5 DDG nötig. Wer EMILY öffentlich oder geschäftsmäßig anbietet, muss Impressum und Datenschutzhinweise selbst ergänzen.
 * **Regeln von Anthropic:** Wer EMILY mit eigenem API-Schlüssel betreibt, ist gegenüber Anthropic die verantwortliche Organisation. Es gelten die [Nutzungsregeln](https://www.anthropic.com/legal/aup) und, weil Kinder direkt mit dem Modell sprechen, die [Richtlinien für Angebote an Minderjährige](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors). Verlangt werden:
   * nichts, was Kinder gefährdet;
   * der Hinweis, dass man mit einer KI spricht (EMILY: im Kopf der Kinderseite und zu Beginn jedes Gesprächs);
-  * eigene Schutzmaßnahmen, die zum Einsatz passen (EMILY: feste Sicherheitsregeln, Vorfilter, Sperrliste, PINs, Verhaltenstest);
+  * eigene Schutzmaßnahmen, die zum Einsatz passen (EMILY: feste Sicherheitsregeln, Vorfilter, Sperrliste, PINs, Hinweise für Kinder, Verhaltenstest);
   * die Einhaltung der geltenden Gesetze.
 
   Anthropic prüft stichprobenartig und kann bei Verstößen den Zugang sperren. Stand der Regeln: Dezember 2026.

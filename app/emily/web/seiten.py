@@ -10,7 +10,9 @@ router = APIRouter()
 
 SEITEN = {"/": "index.html", "/eltern": "eltern.html",
           # read-only information: safety rules, teaching methods, legal notes and credits
-          "/regeln": "regeln.html", "/didaktik": "didaktik.html", "/impressum": "impressum.html"}
+          "/regeln": "regeln.html", "/didaktik": "didaktik.html", "/impressum": "impressum.html",
+          # for the child, in simple language
+          "/sicher": "sicher.html"}
 
 
 def _seite(datei: str):

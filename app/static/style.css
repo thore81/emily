@@ -281,3 +281,21 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
   background: var(--emily); font-size: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 .sicher-tipp[hidden] { display: none; }
 .sicher-tipp span { flex: 1; min-width: 12rem; }
+
+/* Mein Kleiderschrank: pieces lie on top of the avatar (same drawing area) */
+.avatar-angezogen { position: relative; overflow: hidden; }
+.avatar-angezogen img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kleider { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.75rem; }
+.kleider[hidden] { display: none; }
+.kleider-oben { display: flex; align-items: center; gap: 1rem; }
+#kleider-bild { flex: none; }
+#kleider-bild .avatar { width: 8rem; height: 8rem; }
+.kleider-sagt p { margin: 0; }
+.kleider-sagt .kleider-satz { font-weight: 600; margin-bottom: 0.35rem; }
+.kleider-sagt .kleider-tipp { font-weight: 600; color: var(--akzent); }
+.kleider-teile { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: 0.6rem; }
+.kleider-teile li { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 0.5rem; border: 2px solid var(--rand); border-radius: 0.9rem; background: var(--karte); }
+.kleider-teile li.an { border-color: var(--akzent); }
+.kleid { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 1.05rem; cursor: pointer; }
+.kleid img { width: 4.5rem; height: 2.7rem; }
+.kleid:focus-visible { outline: 3px solid #f0b429; outline-offset: 2px; }

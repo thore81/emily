@@ -13,6 +13,7 @@ import logging
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ValidationError
 
+from ...kleidung import pruefe as pruefe_kleidung
 from ...kontext import Fehler, Kontext
 from ...lernstand import clean_file
 from ...profile import AVATARE, MAX_PROFILE, Profil, pruefe_name
@@ -50,6 +51,7 @@ def kind_daten(k: Kontext, p: Profil) -> dict:
     return {
         "name": p.name,
         "avatar": p.avatar(),
+        "kleidung": p.kleidung(),
         "charakter": p.charakter.get(),
         "einstellungen": einst,
         "lernstoff": p.lernstoff.get(),
@@ -139,6 +141,7 @@ def _pruefe_kind(roh, sperrliste: list[str], alt: bool = False, figur=None) -> d
         tage[key] = wert
     avatar = roh.get("avatar")  # older backups have none, newer ones may know more pictures
     return {"name": name, "avatar": avatar if isinstance(avatar, str) and avatar in AVATARE else None,
+            "kleidung": pruefe_kleidung(roh["kleidung"]) if "kleidung" in roh else None,  # None: an older backup
             "charakter": _pruefe_figur(roh.get("charakter", figur)),
             "einstellungen": kind_werte(_modell(KindEinstellungenIn, roh.get("einstellungen"), "Einstellungen")),
             "lernstoff": lernstoff_werte(_modell(LernstoffIn, roh.get("lernstoff"), "Schulstoff")),
@@ -186,7 +189,8 @@ def schreibe_kind(p: Profil, werte: dict) -> None:
             p.charakter.reset()
         else:
             p.charakter.save(VORLAGEN[vorlage] if vorlage else figur)
-    p.einstellungen.save({**werte["einstellungen"], "ausnahme_datum": None, "avatar": werte["avatar"]})
+    p.einstellungen.save({**werte["einstellungen"], "ausnahme_datum": None, "avatar": werte["avatar"],
+                          "kleidung": werte["kleidung"]})
     p.lernstoff.save(werte["lernstoff"])
     if werte["lehrplan"] is not None:
         p.lehrplan.save(werte["lehrplan"])
@@ -254,6 +258,8 @@ async def sicherung_kind_import(request: Request, ziel: str = Query(pattern="^(e
         if werte["charakter"] is None:  # an older child backup without a figure: the child keeps its own
             werte["charakter"] = alt.charakter.get()
         werte["avatar"] = werte["avatar"] or alt.avatar()  # a backup without avatar: the child keeps its own
+        if werte["kleidung"] is None:
+            werte["kleidung"] = alt.kleidung()
         k.sessions.verwerfe_profil(alt.id)
         p = k.kinder.leeren(alt.id)
     assert p is not None

@@ -171,6 +171,23 @@
       </div>
       <h3>Mein Bild</h3>
       <ul id="mein-avatare" class="avatar-wahl"></ul>
+      <!-- The child says in English what its avatar should wear. No prices, nothing to unlock, nothing counted. -->
+      <h3>Mein Kleiderschrank</h3>
+      <p id="kleider-leise" class="pin-leise"></p>
+      <div id="kleider" class="kleider" hidden>
+        <div class="kleider-oben">
+          <span id="kleider-bild"></span>
+          <div id="kleider-sagt" class="kleider-sagt" aria-live="polite"></div>
+        </div>
+        <button id="kleider-taste" class="sprechtaste" type="button">Gedrückt halten und auf Englisch sagen</button>
+        <form id="kleider-form" class="eingabe" autocomplete="off">
+          <label for="kleider-text" class="unsichtbar">Auf Englisch schreiben, was du anziehen möchtest</label>
+          <input id="kleider-text" type="text" maxlength="120" placeholder="… oder schreiben" spellcheck="false" lang="en">
+          <button type="submit">OK</button>
+        </form>
+        <p id="kleider-status" class="hinweis" role="status"></p>
+        <ul id="kleider-teile" class="kleider-teile"></ul>
+      </div>
       <h3>Meine PIN</h3>
       <p id="pin-text" class="pin-leise"></p>
       <div id="pin-wahl" class="pin-knoepfe">

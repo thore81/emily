@@ -447,8 +447,9 @@ input.addEventListener("input", aktualisiereZaehler);
 const messung = { start: 0 };
 const karteTaste = document.getElementById("karte-taste");
 const abfrageTaste = document.getElementById("abfrage-taste");
+const kleiderTaste = document.getElementById("kleider-taste");
 // The label of each button (its nodes), put back after the recording.
-const TASTEN_TEXT = new Map([sprechtaste, karteTaste, abfrageTaste].map((t) => [t, [...t.childNodes]]));
+const TASTEN_TEXT = new Map([sprechtaste, karteTaste, abfrageTaste, kleiderTaste].map((t) => [t, [...t.childNodes]]));
 let aktiveTaste = sprechtaste;
 
 // Status line under the button in use (the map never shows the figure's name).
@@ -459,6 +460,7 @@ function status(text) {
     return;
   }
   document.getElementById(aktiveTaste === karteTaste ? "karte-status"
+    : aktiveTaste === kleiderTaste ? "kleider-status"
     : aktiveTaste === abfrageTaste ? "abfrage-status" : "hinweis").textContent = text;
 }
 
@@ -491,7 +493,7 @@ function gibMikrofonFrei() {
 }
 
 async function aufnahmeStarten() {
-  if (beschaeftigt || recorder || (beendet && !abfrageAnsicht)) return;
+  if (beschaeftigt || recorder || (beendet && !abfrageAnsicht && aktiveTaste !== kleiderTaste)) return;
   if (!navigator.mediaDevices || !window.MediaRecorder) {
     status(aktiveTaste === karteTaste ? "Dieses Gerät kann hier nicht aufnehmen. Tippe auf eine Station."
       : aktiveTaste === sprechtaste ? `Dieses Gerät kann hier nicht aufnehmen. Schreib ${NAME} doch.`
@@ -523,7 +525,7 @@ async function aufnahmeStarten() {
   aktiveTaste.classList.add("aktiv");
   const wortTaste = aktiveTaste.classList.contains("vb-mikro") || aktiveTaste === abfrageTaste;
   aktiveTaste.textContent = wortTaste ? "Ich höre zu …" : "Ich höre zu … loslassen zum Senden";
-  status(wortTaste ? "Sag das Wort und lass dann los." : aktiveTaste === karteTaste ? "Ich höre zu …" : `${NAME} hört zu …`);
+  status(wortTaste ? "Sag das Wort und lass dann los." : aktiveTaste === karteTaste || aktiveTaste === kleiderTaste ? "Ich höre zu …" : `${NAME} hört zu …`);
   maxTimer = setTimeout(aufnahmeBeenden, MAX_SEKUNDEN * 1000 - 300);
 }
 
@@ -548,6 +550,7 @@ async function sendeAufnahme() {
   if (aktiveTaste === karteTaste) { await sendeKarte(blob, typ); return; }
   if (aktiveTaste.classList.contains("vb-mikro")) { await sendeVokabel(aktiveTaste, blob, typ); return; }
   if (aktiveTaste === abfrageTaste) { await sendeAbfrage(blob, typ); return; }
+  if (aktiveTaste === kleiderTaste) { await sendeKleidung(blob, typ); return; }
   messung.start = performance.now();
   setzeBeschaeftigt(true, `${NAME} denkt nach …`);
   try {
@@ -590,7 +593,7 @@ function loslassen() {
   aufnahmeBeenden();
 }
 
-for (const taste of [sprechtaste, karteTaste, abfrageTaste]) {
+for (const taste of [sprechtaste, karteTaste, abfrageTaste, kleiderTaste]) {
   taste.addEventListener("pointerdown", (ev) => {
     taste.setPointerCapture(ev.pointerId);
     druecken(ev, taste);
@@ -632,7 +635,17 @@ function avatarBild(kind) {
   img.className = "avatar";
   img.src = `static/bilder/${kind.bild}`;
   img.alt = "";
-  return img;
+  if (!kind.kleidung || !kind.kleidung.length) return img;
+  // What the avatar wears lies on top of it: same drawing area, cut to the same circle.
+  const s = document.createElement("span");
+  s.className = "avatar avatar-angezogen";
+  s.append(...[kind.bild, ...kind.kleidung].map((b) => {
+    const i = document.createElement("img");
+    i.src = `static/bilder/${b}`;
+    i.alt = "";
+    return i;
+  }));
+  return s;
 }
 
 function zeigeIch(kind) {
@@ -667,7 +680,7 @@ async function oeffneMein() {
   const status = document.getElementById("mein-status");
   status.textContent = r.ok ? "" : r.data.fehler || "Das hat nicht geklappt.";
   document.getElementById("mein-titel").textContent = r.ok ? `Hallo ${r.data.name}!` : "Mein Bereich";
-  if (r.ok) { zeigeAvatare(r.data); zeigePin(r.data.pin); }
+  if (r.ok) { zeigeAvatare(r.data); zeigeSchrank(r.data); sagtKleidung(""); zeigePin(r.data.pin); }
   if (!mein.open && profilwahl.hidden) mein.showModal();
 }
 
@@ -677,8 +690,110 @@ async function waehleAvatar(id, name) {
   if (!r.ok) return;
   zeigeIch(r.data);
   zeigeAvatare(r.data);
+  zeigeSchrank(r.data);
+  sagtKleidung("");
   document.querySelector(`#mein-avatare button[aria-label="${name}"]`).focus();  // the list was drawn again
 }
+
+// The wardrobe: the child says in English what it would like to wear ("I'd like the red hat."). Recognition and
+// fixed rules only, no Claude. A tap on a piece speaks the sentence; taking off is one tap.
+const AUSSCHNITT = { hut: "10,0,100,55", brille: "25,40,70,52", schal: "25,80,70,44" };
+
+function zeigeSchrank(d) {
+  const s = d.schrank;
+  document.getElementById("kleider").hidden = !s.offen;
+  document.getElementById("kleider-leise").textContent = s.offen
+    ? "Sag auf Englisch, was du anziehen möchtest. Tippe auf ein Teil, dann hörst du den Satz."
+    : `Den Kleiderschrank gibt es zum Ausprobieren bisher für: ${s.fuer.join(" und ")}.`;
+  if (!s.offen) return;
+  document.getElementById("kleider-bild").replaceChildren(avatarBild(d));
+  document.getElementById("kleider-teile").replaceChildren(...s.teile.map((t) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "kleid";
+    b.title = "Satz anhören";
+    const img = document.createElement("img");
+    img.src = `static/bilder/${t.bild}#svgView(viewBox(${AUSSCHNITT[t.platz]}))`;
+    img.alt = "";
+    const name = document.createElement("span");
+    name.lang = "en";
+    name.textContent = t.name;
+    b.append(img, name);
+    b.addEventListener("click", () => {
+      sagtKleidung("", t.wunsch);
+      spieleFolge([`api/mein/kleidung/ton?teil=${t.id}`]);
+    });
+    li.append(b);
+    if (s.an[t.platz] === t.id) {
+      li.className = "an";
+      const aus = document.createElement("button");
+      aus.type = "button";
+      aus.className = "klein-knopf";
+      aus.textContent = "Ausziehen";
+      aus.setAttribute("aria-label", `Ausziehen: ${t.name}`);
+      aus.addEventListener("click", () => zieheAus(t.platz));
+      li.append(aus);
+    }
+    return li;
+  }));
+}
+
+// The English answer, and the whole sentence to try next time.
+function sagtKleidung(satz, tipp, gehoert) {
+  const zeilen = [];
+  const zeile = (klasse, text, lang) => {
+    const p = document.createElement("p");
+    p.className = klasse;
+    p.textContent = text;
+    if (lang) p.lang = lang;
+    zeilen.push(p);
+  };
+  if (satz) zeile("kleider-satz", satz, "en");
+  if (tipp) { zeile("pin-leise", satz ? "So klingt der ganze Satz:" : "Sag es so:"); zeile("kleider-tipp", tipp, "en"); }
+  if (gehoert) zeile("pin-leise", `Gehört: „${gehoert}“`);
+  document.getElementById("kleider-sagt").replaceChildren(...zeilen);
+}
+
+function kleidungAntwort(r) {
+  document.getElementById("kleider-status").textContent = r.ok ? "" : r.data.fehler || "Das hat nicht geklappt.";
+  if (!r.ok) return;
+  zeigeIch(r.data.mein);
+  zeigeAvatare(r.data.mein);
+  zeigeSchrank(r.data.mein);
+  sagtKleidung(r.data.satz, r.data.tipp, r.data.gehoert);
+}
+
+async function sendeKleidung(blob, typ) {
+  status("Einen Moment …");
+  kleiderTaste.disabled = true;
+  let r;
+  try {
+    const antwort = await holen("api/mein/kleidung/sprache", {
+      method: "POST", headers: { "Content-Type": typ.split(";")[0] }, credentials: "same-origin", body: blob,
+    });
+    r = { ok: antwort.ok, data: await antwort.json() };
+  } catch (_) { r = { ok: false, data: { fehler: "Keine Verbindung." } }; }
+  kleiderTaste.disabled = false;
+  kleidungAntwort(r);
+}
+
+async function zieheAus(platz) {
+  const r = await post("api/mein/kleidung/aus", { platz });
+  if (!r.ok) { kleidungAntwort(r); return; }
+  kleidungAntwort({ ok: true, data: { mein: r.data, satz: "" } });
+  document.getElementById("kleider-text").focus({ preventScroll: true });
+}
+
+document.getElementById("kleider-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const feld = document.getElementById("kleider-text");
+  const text = feld.value.trim();
+  if (!text) return;
+  const r = await post("api/mein/kleidung/text", { text });
+  if (r.ok) feld.value = "";
+  kleidungAntwort(r);
+});
 
 // The own PIN: optional, 4 digits, set by the child. The parents can only reset it.
 const PIN_OK = /^[0-9]{4}$/;

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="green glasses">
+  <path d="M37 64l-6-3M83 64l6-3" stroke="#2f9e4f" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="47.5" cy="66" r="11" fill="#fff" fill-opacity="0.18" stroke="#2f9e4f" stroke-width="3.5"/>
+  <circle cx="72.5" cy="66" r="11" fill="#fff" fill-opacity="0.18" stroke="#2f9e4f" stroke-width="3.5"/>
+  <path d="M58 63.5q2-2 4 0" fill="none" stroke="#2f9e4f" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M40 61q2-4 5-5M65 61q2-4 5-5" fill="none" stroke="#b9f0c4" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

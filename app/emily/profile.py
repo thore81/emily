@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from . import kleidung
 from .lehrplan import Katalog, LehrplanStore
 from .store import (
     FAMILIE_EINSTELLUNGEN,
@@ -90,6 +91,16 @@ class Profil:
     def avatar(self) -> str | None:
         a = self.einstellungen.get()["avatar"]
         return a if isinstance(a, str) and a in AVATARE else None
+
+    def kleidung(self) -> dict[str, str]:
+        """Everything the child has put on; kept when it changes to an avatar without a wardrobe."""
+        return kleidung.pruefe(self.einstellungen.get()["kleidung"])
+
+    def avatar_daten(self) -> dict:
+        """The avatar with the pieces to draw on top of it, in drawing order."""
+        a = self.avatar()
+        an = self.kleidung() if a in kleidung.ANZIEHBAR else {}
+        return {"avatar": a, "bild": avatar_bild(a), "kleidung": [kleidung.bild(t) for t in an.values()]}
 
 
 def pruefe_name(name: str) -> str | None:
@@ -174,8 +185,7 @@ class ProfilVerwaltung:
 
     def auswahl(self) -> list[dict]:
         """The children as the child page shows them: „Wer übt heute?“."""
-        return [{**p.kurz(), "avatar": p.avatar(), "bild": avatar_bild(p.avatar()),
-                 "pin": bool(p.pin.hash())} for p in self.alle()]
+        return [{**p.kurz(), **p.avatar_daten(), "pin": bool(p.pin.hash())} for p in self.alle()]
 
     def fuer_eltern(self) -> list[dict]:
         """The children as the parents' area lists them. The parents see that there is a PIN, never which."""

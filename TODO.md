@@ -11,6 +11,12 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - Mit echten Geschwistern ausprobieren: Stört die Auswahl (mit PIN) bei jedem Öffnen? Kommen die Kinder mit der PIN zurecht?
 - Reihenfolge per Finger auf einem echten Handy oder Tablet ziehen (bisher nur simuliert).
 
+- **Kleiderschrank für den Avatar** (Versuch: Gamerin und Magier, 6 Teile). Das Kind zieht an, was es auf Englisch sagt („I'd like the red hat.“). Alles ist von Anfang an da.
+  - Mit einem Kind ausprobieren: Macht es Spaß? Sagt es ganze Sätze oder nur „red hat“? Versteht die Spracherkennung die Sätze?
+  - Danach entscheiden: alle elf Avatare (Teile an Ohren, Hörner und Kopfschmuck anpassen) und mehr Teile, oder wieder entfernen.
+  - Später erwägen: unangekündigte Andenken von der Reisekarte. Sie gehen nie verloren und hängen nicht an Übungstagen.
+  - Bewusst nicht: Marktplatz, Währung, Preise, gesperrte Teile, Belohnung für Übungstage (keine Punkte, keine Serien).
+
 ## 2. Kinderschutz, Datenschutz, Grundwerte
 
 - Abgleich mit den Regeln von Anthropic für Angebote an Minderjährige (Stand Dezember 2026): Pflichtpunkte erfüllt, Hinweise für Kinder („So bleibst du sicher“) sind fertig. Eine empfohlene Maßnahme fehlt noch.

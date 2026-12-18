@@ -66,7 +66,7 @@ def test_all_pictures_lie_in_one_folder_with_speaking_names():
     """<Kategorie>_<Typ>_<Variante>.svg (CLAUDE.md, Konventionen)."""
     for bild in STATIC.rglob("*.svg"):
         assert bild.parent == BILDER, bild
-        assert re.fullmatch(r"(avatar|figur|karte|marke)_[a-z]+_[a-z0-9-]+\.svg", bild.name), bild.name
+        assert re.fullmatch(r"(avatar|figur|karte|kleidung|marke)_[a-z]+_[a-z0-9-]+\.svg", bild.name), bild.name
 
 
 def test_every_page_carries_the_logo_and_the_child_page_starts_neutral():

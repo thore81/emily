@@ -7,11 +7,13 @@ from fastapi.responses import JSONResponse, Response
 from .abfrage import ABFRAGE_AUDIO_PATH
 from .karte import KARTE_AUDIO_PATH
 from .kind import AUDIO_PATH
+from .mein import KLEIDER_AUDIO_PATH
 from .vokabelbuch import VOKABEL_AUDIO_PATH
 
 # Only the voice endpoints accept audio, only the parents' worksheet endpoint accepts images; everything else
 # is JSON.
-AUDIO_PATHS = frozenset({AUDIO_PATH, KARTE_AUDIO_PATH, VOKABEL_AUDIO_PATH, ABFRAGE_AUDIO_PATH})
+AUDIO_PATHS = frozenset({AUDIO_PATH, KARTE_AUDIO_PATH, VOKABEL_AUDIO_PATH, ABFRAGE_AUDIO_PATH,
+                         KLEIDER_AUDIO_PATH})
 IMAGE_PATH = "/api/eltern/arbeitsblatt"
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav"}
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}

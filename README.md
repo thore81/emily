@@ -86,6 +86,11 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * **Ohne Druck:** Kein Countdown, keine Punkte, keine Level. Ist das Tageslimit erreicht, verabschiedet sich Emily mit „Bis morgen!“.
 * **Wer übt heute?** Gibt es mehrere Kinder, tippt jedes beim Öffnen auf seinen Namen und sein Bild. Jedes hat seine eigene Reisekarte, sein Vokabelbuch und sein Tageslimit.
 * **Mein Bereich:** Ein Tipp auf das eigene Bild oben rechts öffnet ihn. Dort sucht sich das Kind einen von elf gezeichneten Avataren im Manga-Stil aus, vom Ninja bis zum Werwolf. Ohne Wahl steht dort der Anfangsbuchstabe des Namens. Eigene Fotos lassen sich bewusst nicht hochladen.
+* **Kleiderschrank (Versuch):** Für zwei Avatare, Gamerin und Magier, gibt es Hüte, Brillen und Schals.
+  * Das Kind sagt oder schreibt auf Englisch, was es möchte: „I'd like the red hat.“ Dann trägt der Avatar den Hut.
+  * Auch „red hat“ zählt. Darunter steht dann der ganze Satz. Ein Tipp auf ein Teil spricht ihn vor.
+  * Alles ist von Anfang an da: keine Preise, keine Punkte, nichts zum Freischalten.
+  * Das prüfen Spracherkennung und feste Regeln, nicht Claude. Es kostet nichts und zählt nicht zum Tageslimit.
 * **Eigene PIN:** In „Mein Bereich“ kann sich das Kind eine PIN mit 4 Ziffern geben, damit Geschwister nicht hineinkommen. Sie ist freiwillig.
 
 **Für die Eltern**
@@ -921,7 +926,7 @@ Je Kind im Ordner `kinder/<Kennung>/`:
 | Dateien | Inhalt |
 |---|---|
 | `zaehler.json`, `nutzung.json`, `uebungen.json`, `sprechen.json` | nur Zahlen pro Tag |
-| `einstellungen.json`, `lernstoff.json` | Einstellungen der Eltern für dieses Kind und sein Avatar, Schulstoff |
+| `einstellungen.json`, `lernstoff.json` | Einstellungen der Eltern für dieses Kind, sein Avatar und dessen Kleidung, Schulstoff |
 | `pin.json` | eigene PIN des Kindes, nur als scrypt-Hash (fehlt ohne PIN, nicht in der Sicherung) |
 | `charakter.json` | eigene Figur des Kindes (fehlt, solange Emily gilt) |
 | `lernstand.json` | Lernstand |

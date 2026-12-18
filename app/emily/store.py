@@ -144,6 +144,7 @@ KIND_EINSTELLUNGEN: dict[str, Any] = {
     "wortliste": True,  # show the session word list (and worksheet download) on the child page
     "abfrage_anzahl": 20,  # Vokabel-Abfrage: questions per round
     "avatar": None,  # chosen by the child itself (profile.AVATARE); None = first letter of the name
+    "kleidung": None,  # what the avatar wears, place -> piece (emily.kleidung); chosen by the child itself
 }
 
 

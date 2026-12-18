@@ -71,9 +71,9 @@ def test_rules_and_legal_pages_are_public_and_read_only(env):
     info = client.get("/impressum")
     assert info.status_code == 200 and "MIT-Lizenz" in info.text and "keiner Verbindung zu Anthropic" in info.text
     assert "<form" not in info.text and "<input" not in info.text and "<script" not in info.text
-    # The same footer on all five pages; the info pages lead back to both areas.
-    fuss = '<p class="info-links"><a href="regeln">Sicherheitsregeln</a> · <a href="didaktik">Didaktik</a> · <a href="impressum">Impressum und Credits</a></p>'
-    for seite in ("/", "/eltern", "/regeln", "/didaktik", "/impressum"):
+    # The same footer on all six pages; the info pages lead back to both areas.
+    fuss = '<p class="info-links"><a href="sicher">So bleibst du sicher</a> · <a href="regeln">Sicherheitsregeln</a> · <a href="didaktik">Didaktik</a> · <a href="impressum">Impressum und Credits</a></p>'
+    for seite in ("/", "/eltern", "/regeln", "/didaktik", "/impressum", "/sicher"):
         assert fuss in client.get(seite).text, seite
     didaktik = client.get("/didaktik")
     assert didaktik.status_code == 200 and "Weiter erst, wenn es sitzt" in didaktik.text

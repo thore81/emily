@@ -81,4 +81,4 @@ Grundsätze:
 * README-Texte: kurze Sätze, Aufzählungen statt Schachtelsätzen.
 * In der README stehen keine Versionsnummern und keine Zählwerte, die sich mit jedem Release ändern (aktuelle Version, Zahl der Tests). Das zeigen die Plaketten oben. Messergebnisse bleiben, aber immer mit Datum und der Version, mit der gemessen wurde.
 * Laufzeithinweise an das Modell stehen in `app/emily/llm.py` (`PromptBuilder.system_blocks`, `AUFGABEN`). Was das Modell in einer Antwort tun muss, wird zusätzlich neben der Nachricht des Kindes wiederholt, aber nie neben der Begrüßung.
-* Infoseiten ohne PIN: Sicherheitsregeln, Didaktik, Impressum und Credits, mit derselben Fußzeile auf allen Seiten.
+* Infoseiten ohne PIN: So bleibst du sicher (für Kinder), Sicherheitsregeln, Didaktik, Impressum und Credits, mit derselben Fußzeile auf allen Seiten.

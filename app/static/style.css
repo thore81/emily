@@ -267,3 +267,17 @@ a:not(.knopf):not(.klein-knopf) { color: var(--leise); text-decoration: underlin
 .blase.abf-emily.richtig { border-color: #4a9a5c; }
 .abfrage-knoepfe { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; margin: 0.5rem 0; }
 .abfrage-ende { display: flex; justify-content: center; }
+
+/* "So bleibst du sicher": the child's safety page. Calm look like the rest of the child page, no alarm colours. */
+.sicher-seite { max-width: 46rem; margin: 0 auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.sicher-seite h1 { margin: 0; font-size: 1.8rem; }
+.sicher-inhalt { display: flex; flex-direction: column; gap: 0.75rem; }
+.sicher-karte { background: var(--karte); border: 1px solid var(--rand); border-radius: 1rem; padding: 0.75rem 1rem; }
+.sicher-karte h2 { margin: 0; font-size: 1.3rem; }
+.sicher-karte p { margin: 0.5rem 0 0; }
+.sicher-seite .fuss { margin: 0; text-align: center; }
+/* One-time note on the child page that the safety page exists */
+.sicher-tipp { margin: 0; padding: 0.5rem 0.75rem; border: 1px solid var(--rand); border-radius: 0.75rem;
+  background: var(--emily); font-size: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.sicher-tipp[hidden] { display: none; }
+.sicher-tipp span { flex: 1; min-width: 12rem; }

@@ -17,7 +17,9 @@ from emily.web.sicherheit import AUDIO_PATHS
 from .conftest import PIN_HASH, FakeLLM, FakeSpeech, eltern, start
 
 # Child routes that work before a child is chosen. A new route belongs here only if it shows nothing of a child.
-OFFEN = {"/api/status", "/api/kind", "/api/kind/abmelden", "/api/demo/ende", "/api/sitzung/ende"}
+OFFEN = {"/api/status", "/api/kind", "/api/kind/abmelden", "/api/demo/ende", "/api/sitzung/ende",
+         # the safety page for children: fixed text, open to everyone (without the PIN in the default figure's name)
+         "/api/sicher"}
 
 
 class TestUhr(Uhr):
@@ -82,6 +84,9 @@ def test_without_the_pin_every_route_of_the_child_stays_closed(fam):
     st = client.get("/api/status").json()
     assert st["kind"] is None and st["verlauf"] == [] and st["woerter"] == []
     assert {x["name"]: x["pin"] for x in st["kinder"]} == {"Lena": True, "Ben": False}
+    # The safety page for children stays open, but shows only the default figure, nothing of Lena's own
+    sicher = client.get("/api/sicher")
+    assert sicher.status_code == 200 and sicher.json()["name"] == "Emily"
 
 
 def test_the_right_pin_opens_only_this_child(fam):

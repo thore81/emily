@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from . import abfrage, eltern, karte, kind, mein, seiten, vokabelbuch
+from . import abfrage, eltern, karte, kind, mein, seiten, sicher, vokabelbuch
 
 router = APIRouter()
-for _modul in (seiten, kind, mein, karte, vokabelbuch, abfrage, eltern):
+for _modul in (seiten, kind, mein, karte, vokabelbuch, abfrage, sicher, eltern):
     router.include_router(_modul.router)

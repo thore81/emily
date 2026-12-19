@@ -150,27 +150,33 @@ $("abmelden").addEventListener("click", async () => {
 
 // ---------- Reiter ----------
 
-// Two views: the Dashboard (child selection, the tabs of one child, the Lernweg on the side) and the
-// Einstellungen of the whole family (nothing of a single child is shown there).
+// Three views: the Dashboard (child selection, the tabs of one child, the Lernweg on the side), Familie and
+// Einstellungen (the technical side). The last two hold for the whole family and show nothing of a single child.
 const laden = { uebersicht: ladeUebersicht, heute: ladeHeute, lernweg: ladeLernweg, woerter: ladeWoerter,
   schulstoff: ladeSchulstoff, figur: ladeCharakter, lernstand: ladeLernstand };
-const FAMILIE = ["kinder", "schutz", "sicherung", "pinwechsel", "sprachmodell", "spracherkennung", "system"];
-FAMILIE.forEach((r) => { laden[r] = ladeEinstellungen; });
+const ANSICHTEN = {
+  familie: ["kinder", "schutz", "sicherung", "pinwechsel"],
+  einstellungen: ["sprachmodell", "spracherkennung", "system"],
+};
+const ALLE_KINDER = Object.values(ANSICHTEN).flat();
+const ansichtVon = (reiter) => Object.keys(ANSICHTEN).find((a) => ANSICHTEN[a].includes(reiter)) || "dashboard";
+ALLE_KINDER.forEach((r) => { laden[r] = ladeEinstellungen; });
 let aktiverReiter = "uebersicht";
-let dashboardReiter = "uebersicht";  // the tab the Dashboard button returns to
-let familieReiter = "kinder";        // the same for the Einstellungen
+// The tab each button in the header returns to.
+const zuletzt = { dashboard: "uebersicht", familie: "kinder", einstellungen: "sprachmodell" };
 let modellBereit = true;
 
 async function zeigeReiter(ziel) {
-  const einstellungen = FAMILIE.includes(ziel);
-  // One load fills all tabs of the Einstellungen: moving between them keeps what is typed but not saved yet.
-  const geladen = einstellungen && ziel !== aktiverReiter && FAMILIE.includes(aktiverReiter);
+  const ansicht = ansichtVon(ziel);
+  // One load fills all tabs of Familie and Einstellungen: moving between them keeps what is typed but not saved yet.
+  const geladen = ansicht !== "dashboard" && ziel !== aktiverReiter && ALLE_KINDER.includes(aktiverReiter);
   aktiverReiter = ziel;
-  if (einstellungen) familieReiter = ziel; else dashboardReiter = ziel;
-  $("bereich").classList.toggle("modus-einstellungen", einstellungen);
-  for (const [knopf, an] of [["dashboard-knopf", !einstellungen], ["einstellungen-knopf", einstellungen]]) {
-    $(knopf).classList.toggle("aktiv", an);
-    if (an) $(knopf).setAttribute("aria-current", "page"); else $(knopf).removeAttribute("aria-current");
+  zuletzt[ansicht] = ziel;
+  $("bereich").dataset.ansicht = ansicht;
+  for (const a of Object.keys(zuletzt)) {
+    const knopf = $(`${a}-knopf`);
+    knopf.classList.toggle("aktiv", a === ansicht);
+    if (a === ansicht) knopf.setAttribute("aria-current", "page"); else knopf.removeAttribute("aria-current");
   }
   document.querySelectorAll("[data-reiter]").forEach((k) => k.classList.toggle("aktiv", k.dataset.reiter === ziel));
   const reiterKnopf = document.querySelector(`[data-reiter="${ziel}"]`);
@@ -180,13 +186,13 @@ async function zeigeReiter(ziel) {
   meldung.textContent = "";
   zeigeModellHinweis();
   if (!geladen) await laden[ziel]();
-  if (!einstellungen && ziel !== "lernweg") await ladeLehrplan();  // the Lernweg on the side shows the chosen child
+  if (ansicht === "dashboard" && ziel !== "lernweg") await ladeLehrplan();  // the Lernweg on the side shows the chosen child
 }
 
 document.querySelectorAll("[data-reiter]").forEach((knopf) => {
   knopf.addEventListener("click", () => zeigeReiter(knopf.dataset.reiter));
 });
-$("dashboard-knopf").addEventListener("click", () => zeigeReiter(dashboardReiter));
+Object.keys(zuletzt).forEach((a) => $(`${a}-knopf`).addEventListener("click", () => zeigeReiter(zuletzt[a])));
 
 // Narrow screens: the tabs fold into a menu behind the ☰ button, which names the open tab.
 function menueZu(ausser = null) {
@@ -202,11 +208,10 @@ document.querySelectorAll(".menue-knopf").forEach((knopf) => knopf.addEventListe
 }));
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") menueZu(); });
 document.addEventListener("click", (ev) => menueZu(ev.target.closest(".reiter")));
-$("einstellungen-knopf").addEventListener("click", () => zeigeReiter(familieReiter));
 
-// Without a working model the figure cannot answer: say so on every tab of the Einstellungen.
+// Without a working model the figure cannot answer: say so on every tab of Familie and Einstellungen.
 function zeigeModellHinweis() {
-  $("modell-fehlt").hidden = modellBereit || !FAMILIE.includes(aktiverReiter) || aktiverReiter === "sprachmodell";
+  $("modell-fehlt").hidden = modellBereit || !ALLE_KINDER.includes(aktiverReiter) || aktiverReiter === "sprachmodell";
 }
 $("modell-fehlt-knopf").addEventListener("click", () => zeigeReiter("sprachmodell"));
 
@@ -921,7 +926,7 @@ $("sk-datei").addEventListener("change", () => {
   $("sk-fehler").textContent = "";
 });
 
-// The child of the backup card in the Einstellungen (independent of the child chosen in the Dashboard).
+// The child of the backup card in Familie (independent of the child chosen in the Dashboard).
 function zeigeSicherungKind(id) {
   const sel = $("sk-kind");
   sel.replaceChildren(...kinder.map((k) => new Option(k.name, k.id)));

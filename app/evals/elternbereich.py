@@ -90,8 +90,9 @@ SCHEMA = {
 
 REITER_NAMEN = {"uebersicht": "Übersicht", "heute": "Zeit und Kinderseite", "lernweg": "Lernweg", "woerter": "Wörter",
                 "schulstoff": "Schulstoff", "figur": "Figur", "lernstand": "Lernstand",
-                **{k: f"{n} (Einstellungen der Familie, Knopf oben rechts)" for k, n in {
-                    "kinder": "Kinder", "schutz": "Schutz", "sicherung": "Sicherung", "pinwechsel": "PIN",
+                **{k: f"{n} (Familie, Knopf oben rechts)" for k, n in {
+                    "kinder": "Kinder", "schutz": "Schutz", "sicherung": "Sicherung", "pinwechsel": "PIN"}.items()},
+                **{k: f"{n} (Einstellungen, Knopf oben rechts)" for k, n in {
                     "sprachmodell": "Sprachmodell", "spracherkennung": "Spracherkennung",
                     "system": "Version und Adresse"}.items()}}
 NUR_ANMELDUNG = {"einrichtung", "anmeldung", "zuruecksetzen", "code-anzeige"}

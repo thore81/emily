@@ -4,14 +4,17 @@ Hier steht nur, was noch offen ist. Fertiges steht in den [Releases](https://git
 
 💶 = braucht echte API-Aufrufe und damit Guthaben. Nur mit Freigabe.
 
-## Als Nächstes: Umzug auf den Jetson
+## Als Nächstes: Spracherkennung auf den Jetson
 
-- Vorab klären: welches Modell, wie viel Speicher, welche JetPack-Version.
-- Zuerst alles unverändert zum Laufen bringen: Docker-Images für ARM64 bauen, Spracherkennung `small` auf der CPU.
-- Danach die Spracherkennung auf die GPU holen (siehe Abschnitt 5) und die Wartezeit pro Satz vorher und nachher messen.
-- Daten mit der Sicherung aus dem Elternbereich übertragen.
-- HTTPS im Heimnetz prüfen, sonst geht das Mikrofon auf Handy und Tablet nicht.
-- Den Jetson in README und CLAUDE.md als Betriebsart beschreiben.
+Ziel: App, Daten, HTTPS und Sprachausgabe bleiben auf dem NAS, der Jetson übernimmt die Spracherkennung. Claude bleibt vorerst das Sprachmodell.
+
+1. **Messen:** Jetson-Modell, Speicher und JetPack-Version klären. Spracherkennung dort einzeln testen (siehe Abschnitt 5) und die Wartezeit pro Satz vergleichen. Lohnt es sich nicht, entfällt der Rest.
+2. **Verbindung absichern:** geheimer Schlüssel und Verschlüsselung, denn es geht um Kinderstimmen im Heimnetz. Die App warnt, wenn beide Geräte verschiedene Versionen haben. Ersatz auf dem NAS erwägen, falls der Jetson aus ist.
+3. **Installation nach Rollen:** `install.sh` fragt „Alles“ (Standard), „Hauptserver“ oder „Nur Spracherkennung“. Mehr Aufteilungen gibt es bewusst nicht.
+4. **Server im Browser einstellen:** Der Elternbereich ist dafür schon in Dashboard, Familie und Einstellungen geteilt. Unter „Einstellungen“ kommen Adresse und Schlüssel der Spracherkennung, Verbindungstest, Version und Antwortzeit dazu.
+   - Nur Adressen im Heimnetz, erst testen und dann speichern, Schlüssel nie anzeigen, nichts davon in die Sicherung.
+   - Bewusst nicht: Dienste starten oder installieren.
+5. **Später:** lokales Sprachmodell über Ollama (siehe Abschnitt 9), erst nach bestandenem Verhaltenstest. 💶
 
 ## 1. Auswahlseite und Kinderzugang
 
@@ -22,7 +25,7 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 
 - **Kleiderschrank für den Avatar** (alle elf Avatare, 6 Teile). Das Kind zieht an, was es auf Englisch sagt („I'd like the red hat.“). Alles ist von Anfang an da.
   - Mit einem Kind ausprobieren: Macht es Spaß? Sagt es ganze Sätze oder nur „red hat“? Versteht die Spracherkennung die Sätze?
-  - Zurückgestellt bis nach dem Umzug auf den Jetson: neue Teile als eigenes Paket, unabhängig von der App gepflegt. Bevorzugter Weg: ZIP-Datei im Elternbereich hochladen (mit PIN), jedes Bild wird geprüft. Offen: Schutz gegen Änderungen (Prüfsumme oder Signatur).
+  - Zurückgestellt bis nach der Arbeit am Jetson: neue Teile als eigenes Paket, unabhängig von der App gepflegt. Bevorzugter Weg: ZIP-Datei im Elternbereich hochladen (mit PIN), jedes Bild wird geprüft. Offen: Schutz gegen Änderungen (Prüfsumme oder Signatur).
   - Später erwägen: unangekündigte Andenken von der Reisekarte. Sie gehen nie verloren und hängen nicht an Übungstagen.
   - Bewusst nicht: Marktplatz, Währung, Preise, gesperrte Teile, Belohnung für Übungstage (keine Punkte, keine Serien).
 

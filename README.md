@@ -261,7 +261,7 @@ Steht in `.env` noch eine Zeile `EMILY_ELTERN_PIN_HASH=scrypt:…` (ältere Inst
 
 Früher wurde die PIN per Kommandozeile erzeugt und als `EMILY_ELTERN_PIN_HASH` in `.env` eingetragen (`docker compose run --rm --no-deps app python -m emily.pin`). Das funktioniert weiter. Eine im Browser angelegte oder geänderte PIN hat aber Vorrang.
 
-Für so eine PIN gibt es noch keinen Wiederherstellungscode. Ändere sie einmal unter **Einstellungen › PIN** (sie darf gleich bleiben), dann bekommst du einen Code. Danach kannst du die Zeile in `.env` leeren.
+Für so eine PIN gibt es noch keinen Wiederherstellungscode. Ändere sie einmal unter **Familie › PIN** (sie darf gleich bleiben), dann bekommst du einen Code. Danach kannst du die Zeile in `.env` leeren.
 </details>
 
 Über HTTP erlauben Browser das Mikrofon nur auf `localhost`. Deshalb liefert Caddy Emily über HTTP nur an `localhost` aus und leitet alle anderen Adressen auf HTTPS um.
@@ -441,11 +441,13 @@ Melde dich unter `/emily/eltern` mit der PIN an. Auf der Kinderseite führt der 
 * Nach 5 falschen PINs (oder Wiederherstellungscodes) ist die Anmeldung 5 Minuten gesperrt.
 * PIN vergessen: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen).
 
-Oben rechts stehen drei Knöpfe: **Dashboard**, **⚙ Einstellungen der Familie** (gestrichelt umrandet) und **Abmelden**.
+Oben rechts stehen vier Knöpfe: **Dashboard**, **Familie**, **⚙ Einstellungen** und **Abmelden**.
 
 * **Dashboard:** die Auswahl des Kindes, sieben Reiter für dieses Kind und daneben sein Lernweg. Die Reiter sind in zwei Gruppen geteilt: **Ansehen** (Übersicht, Lernstand) und **Einstellen** (Zeit und Kinderseite, Lernweg, Wörter, Schulstoff, Figur).
 * Im Elternbereich heißt ein Baustein des Lehrplans **Station**, wie auf der Reisekarte des Kindes. Alle Stationen einer Klasse bilden eine **Etappe**.
-* **Einstellungen:** alles, was für die ganze Familie gilt. Die Seite ist aufgebaut wie das Dashboard, mit eigenen Reitern in zwei Gruppen: **Familie** (Kinder, Schutz, Sicherung, PIN) und **Technik** (Sprachmodell, Spracherkennung, Version und Adresse). Kind-Auswahl, Reiter des Kindes und Lernweg sind dort ausgeblendet. **Dashboard** führt zurück zum zuletzt offenen Reiter.
+* **Familie:** was für alle Kinder gilt, mit den Reitern Kinder, Schutz, Sicherung und PIN.
+* **Einstellungen:** die Technik von EMILY, mit den Reitern Sprachmodell, Spracherkennung, Version und Adresse. Im Alltag brauchst du sie nicht.
+* In „Familie“ und „Einstellungen“ sind Kind-Auswahl, Reiter des Kindes und Lernweg ausgeblendet. Jeder Knopf führt zurück zum zuletzt offenen Reiter seines Bereichs. Alle Bereiche öffnet dieselbe PIN.
 
 | Bereich | Inhalt | gilt für |
 |---|---|---|
@@ -456,13 +458,14 @@ Oben rechts stehen drei Knöpfe: **Dashboard**, **⚙ Einstellungen der Familie*
 | Wörter | alle Wörter mit ihrem Stand, Vokabelbuch | ein Kind |
 | Schulstoff | eigene Vokabeln, Themen, Grammatik, Arbeitsblatt einlesen | ein Kind |
 | Figur | Standardfigur, Name und Charakter, Zurücksetzen | ein Kind |
-| Einstellungen (Knopf oben) | Schutz (Ortsliste, Sperrliste), Kinder, Spracherkennung, Sprachmodell mit API-Schlüssel, Adresse, PIN, Sicherung, Version | die Familie |
+| Familie (Knopf oben) | Kinder, Schutz (Ortsliste, Sperrliste), Sicherung, PIN | alle Kinder |
+| Einstellungen (Knopf oben) | Sprachmodell mit API-Schlüssel, Spracherkennung, Version und Adresse | alle Kinder |
 
 Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der Lernweg des gewählten Kindes.
 
 ### Mehrere Kinder
 
-* Bis zu 6 Kinder, angelegt unter **Einstellungen › Kinder**. Am Anfang gibt es ein Kind („Kind 1“); umbenennen geht dort auch.
+* Bis zu 6 Kinder, angelegt unter **Familie › Kinder**. Am Anfang gibt es ein Kind („Kind 1“); umbenennen geht dort auch.
 * **Reihenfolge:** Dort am Griff ⠿ ziehen (Maus oder Finger) oder die Pfeile ↑ ↓ nutzen. So stehen die Kinder dann auf der Kinderseite und im Dashboard. Die Familiensicherung behält die Reihenfolge.
 * Jedes Kind hat seine eigene Figur, seinen Lernstand, Lernweg, seine Wörter und sein Vokabelbuch, seinen Schulstoff, sein Tageslimit und seine Nutzungszahlen.
 * Für alle gelten dieselben Modelle, Ortsliste, Sperrliste, derselbe API-Schlüssel und dieselbe Eltern-PIN.
@@ -472,7 +475,7 @@ Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der
   * Das Kind legt sie selbst in „Mein Bereich“ an. Ändern und Entfernen geht nur mit der bisherigen PIN.
   * EMILY fragt danach bei jedem Öffnen, nach jedem Wechsel und nach 10 Minuten ohne Eingabe. Solange Emily spricht oder antwortet, wird nicht gesperrt. Der Server prüft die PIN bei jeder Anfrage, nicht nur die Seite.
   * Nach 5 falschen Versuchen ist der Bereich dieses Kindes 2 Minuten gesperrt.
-  * Vergessen? Unter **Einstellungen › Kinder** auf „PIN zurücksetzen“ klicken. Danach ist der Bereich ohne PIN offen, bis das Kind eine neue anlegt.
+  * Vergessen? Unter **Familie › Kinder** auf „PIN zurücksetzen“ klicken. Danach ist der Bereich ohne PIN offen, bis das Kind eine neue anlegt.
   * Sie schützt vor Geschwistern, nicht vor den Eltern: Du siehst Lernstand und Einstellungen weiter. Die PIN selbst siehst du nie, nur dass es eine gibt.
 * Der Name dient nur zur Auswahl. Er bleibt lokal und geht nie an Claude.
 * Ein Kind löschen entfernt alle seine Daten endgültig. Das letzte Kind lässt sich nicht löschen.
@@ -526,7 +529,7 @@ Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
 * Übungen: richtig / teilweise / falsch;
 * gesprochen / getippt: wie oft das Kind über das Mikrofon geantwortet hat.
 
-Den Lernstand kannst du als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Einstellungen › Sicherung**.
+Den Lernstand kannst du als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Familie › Sicherung**.
 
 Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 
@@ -658,9 +661,15 @@ Was die Figur über das Kind weiß, steht im Reiter **Lernstand**.
 
 **Gesprächsinhalte** speichert EMILY grundsätzlich nicht, deshalb gibt es auch keinen Export des Gesprächsverlaufs. Die Figur kennt aus früheren Sitzungen nur, was im Lernstand steht (Lernthemen, Wörter, Fehlerarten). Das ist Absicht: Datensparsamkeit beim Kind und eine lose Bindung an die Figur. Emily darf kurz an Gelerntes anknüpfen („Last time you learned 'goal'.“), sagt aber nie, dass sie das Kind vermisst, und bittet nie um Geheimnisse.
 
-### Einstellungen
+### Familie und Einstellungen
 
-Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboard** und **Abmelden**. Auf schmalen Bildschirmen (Handy, kleines Tablet) zeigen die drei Knöpfe nur Symbole: Haus für Dashboard, Zahnrad für Einstellungen, Kreuz für Abmelden. Die Reiter liegen dann im Dashboard und in den Einstellungen hinter dem Menüknopf ☰, der den offenen Reiter nennt. Alles hier gilt für die ganze Familie. Die Version steht unter **Version und Adresse**. Fehlt ein funktionierender API-Schlüssel, weist jeder Reiter der Einstellungen darauf hin und führt mit einem Knopf zum Sprachmodell.
+Die Knöpfe **Familie** und **⚙ Einstellungen** stehen oben rechts neben **Dashboard**. Alles dort gilt für alle Kinder.
+
+* Auf schmalen Bildschirmen (Handy, kleines Tablet) zeigen die vier Knöpfe nur Symbole: Haus für Dashboard, zwei Personen für Familie, Zahnrad für Einstellungen, Kreuz für Abmelden.
+* Die Reiter liegen dann hinter dem Menüknopf ☰, der den offenen Reiter nennt.
+* Fehlt ein funktionierender API-Schlüssel, weist jeder Reiter in beiden Bereichen darauf hin und führt mit einem Knopf zum Sprachmodell.
+
+Unter **Familie**:
 
 **Schutz: Ortsliste und Sperrliste** (für alle Kinder):
 
@@ -670,6 +679,8 @@ Der Knopf **⚙ Einstellungen der Familie** steht oben rechts zwischen **Dashboa
 | Sperrliste | Namen, zum Beispiel von Freunden, Geschwistern oder der Schule, einer pro Zeile. Sie werden vor jedem Aufruf der Claude API durch `[privat]` ersetzt. |
 
 **Kinder:** anlegen, umbenennen, sortieren, löschen, siehe [Mehrere Kinder](#mehrere-kinder).
+
+Unter **Einstellungen**:
 
 **Spracherkennung** (für alle Kinder): Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. Sie läuft immer lokal, unabhängig vom Sprachmodell.
 
@@ -954,7 +965,7 @@ Für eine Neuinstallation auf einem Linux-Server oder NAS ohne bisherige Daten g
 
 ### 1. Sicherung herunterladen
 
-Auf dem Windows-Rechner im Elternbereich: **Einstellungen › Sicherung › Sicherung der Familie herunterladen**. Du bekommst eine Datei `emily-sicherung-JJJJ-MM-TT.json`.
+Auf dem Windows-Rechner im Elternbereich: **Familie › Sicherung › Sicherung der Familie herunterladen**. Du bekommst eine Datei `emily-sicherung-JJJJ-MM-TT.json`.
 
 Danach EMILY auf dem Windows-Rechner beenden, damit nicht zwei Emilys mit getrenntem Lernstand laufen:
 
@@ -1026,7 +1037,7 @@ Das alte Stammzertifikat vom Windows-Rechner kannst du auf den Geräten danach l
 1. Auf einem Gerät `https://<IP-des-NAS>/emily/eltern` öffnen (oder `https://emily.lan/emily/eltern`).
 2. Eine Eltern-PIN anlegen und den neuen Wiederherstellungscode aufbewahren. Der alte Code gilt hier nicht.
 3. **Einstellungen › Sprachmodell**: Schlüssel eintragen.
-4. **Einstellungen › Sicherung**: unter „Ganze Familie“ die Datei auswählen und **Einspielen** klicken.
+4. **Familie › Sicherung**: unter „Ganze Familie“ die Datei auswählen und **Einspielen** klicken.
 
 Danach sind Einstellungen, Charakter, Schulstoff, Lernstand und Nutzungszahlen wie vorher. Lösche die Sicherungsdatei, wenn du sie nicht mehr brauchst, oder bewahre sie sicher auf.
 
@@ -1093,7 +1104,7 @@ Solange EMILY so auf einer alten Version steht, aktualisiert `emily-up` nicht. M
 Die Sicherung aus dem Elternbereich ist das Backup für ein anderes Gerät:
 
 * Herunterladen nach größeren Änderungen (Charakter, Schulstoff) und sonst etwa einmal im Monat.
-* Es gibt sie für die ganze Familie und für ein einzelnes Kind (Elternbereich › Einstellungen).
+* Es gibt sie für die ganze Familie und für ein einzelnes Kind (Elternbereich › Familie › Sicherung).
 * Eine Familiensicherung einspielen ersetzt **alles** durch den Stand der Datei, auch die Liste der Kinder. Die Eltern-PIN bleibt, wie sie ist. Kinder mit eigener PIN legen sie danach neu an.
 * Eine Kindersicherung ersetzt die Daten eines Kindes oder legt es neu an. Beim Ersetzen bleibt seine PIN. Die anderen Kinder bleiben unberührt.
 * Ältere Sicherungen (aus der Zeit vor den Profilen) lassen sich als Familie oder als ein Kind einspielen.
@@ -1288,7 +1299,7 @@ EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen la
 | Browser bietet kein Mikrofon an | Auf dem Rechner selbst `http://localhost/emily/`, auf anderen Geräten `https://<IP>/emily/` öffnen. Mikrofon in den Browser-Einstellungen erlauben. |
 | Erkennung ungenau | Im Elternbereich „genau (small)“ wählen. Nah am Mikrofon sprechen und die Taste erst nach dem Satz loslassen. |
 | PIN vergessen | Unter `/emily/eltern` „PIN vergessen?“ und den Wiederherstellungscode eingeben. Ohne Code: siehe [Öffnen und Eltern-PIN anlegen](#4-öffnen-eltern-pin-anlegen-api-schlüssel-eintragen). |
-| Kind hat seine PIN vergessen | Im Elternbereich unter Einstellungen › Kinder „PIN zurücksetzen“. |
+| Kind hat seine PIN vergessen | Im Elternbereich unter Familie › Kinder „PIN zurücksetzen“. |
 | Elternbereich gesperrt | Nach 5 falschen PINs oder Codes 5 Minuten warten. |
 | Englische Wörter in deutschen Sätzen klingen deutsch | Die Figur soll sie in «» setzen. Fehlt das einmal, markiert die App Wörter aus der Wortliste selbst. Klingt es weiter seltsam, kurz notieren, welcher Satz es war. |
 | Browser warnt vor dem Zertifikat (`https://…/emily/`) | Stammzertifikat auf diesem Gerät installieren und den Browser ganz neu starten. Stimmt die Adresse in der Adresszeile genau mit `EMILY_HOST_IP` oder einem Namen aus `EMILY_HOST_NAMES` überein? |

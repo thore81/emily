@@ -1312,4 +1312,5 @@ EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen la
 ## Projektunterlagen
 
 * `docs/archiv/`: der ursprüngliche Bauauftrag und der erste Systemprompt (Version 3.2, Stand 05.12.2026). Nur zur Geschichte des Projekts; App und Prompt haben sich seitdem weit davon entfernt.
+* `docs/projekte/`: Pläne für spätere Großprojekte. Sie beschreiben Vorhaben, nicht den heutigen Stand. Den Überblick gibt `TODO.md`.
 * Aktuell gelten `app/prompt/systemprompt.txt`, die Didaktikseite (`app/static/didaktik.html`) und die Sicherheitsregeln (`app/static/regeln.html`).

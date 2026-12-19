@@ -1,20 +1,34 @@
 # Offene Aufgaben
 
-Hier steht nur, was noch offen ist. Fertiges steht in den [Releases](https://github.com/thore81/emily/releases) und in der Git-Historie. Sortiert nach Kategorien, das Wichtigste zuerst.
+Hier steht nur, was noch offen ist. Fertiges steht in den [Releases](https://github.com/thore81/emily/releases) und in der Git-Historie. Das Wichtigste zuerst.
 
 💶 = braucht echte API-Aufrufe und damit Guthaben. Nur mit Freigabe.
 
-## Als Nächstes: Spracherkennung auf den Jetson
+**So ist die Liste aufgebaut**
+- **Als Nächstes:** woran gerade gearbeitet wird.
+- **Abschnitte 1 bis 8:** laufende Aufgaben, jede für sich machbar.
+- **Großprojekte (GP-…):** zurückgestellte Vorhaben mit eigenem Plan in `docs/projekte/`. Sie beginnen nur, wenn es ausdrücklich gesagt wird. Aufgaben aus den anderen Abschnitten, die dort mitgelöst werden, tragen die Markierung **[GP-1]**. Sie dürfen auch vorher einzeln erledigt werden.
 
-Ziel: App, Daten, HTTPS und Sprachausgabe bleiben auf dem NAS, der Jetson übernimmt die Spracherkennung. Claude bleibt vorerst das Sprachmodell.
+## Als Nächstes: Umzug auf den Jetson
 
-1. **Messen:** Jetson-Modell, Speicher und JetPack-Version klären. Spracherkennung dort einzeln testen (siehe Abschnitt 5) und die Wartezeit pro Satz vergleichen. Lohnt es sich nicht, entfällt der Rest.
-2. **Verbindung absichern:** geheimer Schlüssel und Verschlüsselung, denn es geht um Kinderstimmen im Heimnetz. Die App warnt, wenn beide Geräte verschiedene Versionen haben. Ersatz auf dem NAS erwägen, falls der Jetson aus ist.
-3. **Installation nach Rollen:** `install.sh` fragt „Alles“ (Standard), „Hauptserver“ oder „Nur Spracherkennung“. Mehr Aufteilungen gibt es bewusst nicht.
-4. **Server im Browser einstellen:** Der Elternbereich ist dafür schon in Dashboard, Familie und Einstellungen geteilt. Unter „Einstellungen“ kommen Adresse und Schlüssel der Spracherkennung, Verbindungstest, Version und Antwortzeit dazu.
-   - Nur Adressen im Heimnetz, erst testen und dann speichern, Schlüssel nie anzeigen, nichts davon in die Sicherung.
-   - Bewusst nicht: Dienste starten oder installieren.
-5. **Später:** lokales Sprachmodell über Ollama (siehe Abschnitt 9), erst nach bestandenem Verhaltenstest. 💶
+Ziel: EMILY läuft auf dem Jetson so wie bisher, alles auf einem Gerät, Gespräche mit Claude. Danach wird dort eine bessere Spracherkennung getestet. Das ist **nicht** GP-1.
+
+1. **Umziehen** (ohne Codeänderung geplant):
+   - Anleitung in der README, Abschnitt „Umzug auf den NAS“: Sicherung laden, `git clone`, `sudo bash install.sh`, Sicherung einspielen.
+   - Alle Python-Pakete und Images gibt es für ARM64 (geprüft am 19.12.2026). Auf einem Jetson gebaut und gestartet wurde EMILY noch nie.
+   - Vorher prüfen: JetPack-Version, freier Speicher, Docker mit Compose, freie Ports 80 und 443, feste Adresse.
+   - Geschafft, wenn: Gespräch mit Mikrofon vom Handy, Lernstand übernommen, `emily-up` läuft durch. Die alte Installation bleibt aus, aber erhalten, bis das sicher ist.
+   - README um Besonderheiten des Jetson ergänzen, falls es welche gibt.
+2. **Bisherige Spracherkennung messen:** `base` und `small` auf der CPU des Jetson, Dauer pro Satz. Vergleichswert für Schritt 3.
+3. **Bessere Spracherkennung testen** (mit Grafikeinheit):
+   - Whisper `large-v3-turbo`, daneben NVIDIA Parakeet oder Canary (müssen Englisch und Deutsch können).
+   - faster-whisper braucht dort ein CTranslate2 mit CUDA, alternativ whisper.cpp. Eigenes Dockerfile, gleiche HTTP-Schnittstelle.
+   - Die Auswahl im Elternbereich lässt bisher nur `base` und `small` zu (`web/eltern/modelle.py`, `eltern.html`, `eltern.js`).
+   - Windows und normaler Docker-Betrieb bleiben bei `small` auf der CPU.
+   - Geschafft, wenn: schneller oder deutlich genauer als `small`, mit denselben Aufnahmen verglichen.
+4. **Ollama auf dem Jetson** testet der Benutzer getrennt, ohne EMILY. Modell, Antwortzeit und Kontextlänge notieren, das hilft später bei GP-1. EMILY und Ollama teilen sich den Speicher: Spracherkennung nicht messen, während ein Modell geladen ist.
+
+Änderungen am Code laufen weiter über Git (Zweig, Pull Request), nie direkt in `/opt/emily`. Sonst kann `emily-up` beim nächsten Update abbrechen.
 
 ## 1. Auswahlseite und Kinderzugang
 
@@ -25,14 +39,14 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 
 - **Kleiderschrank für den Avatar** (alle elf Avatare, 6 Teile). Das Kind zieht an, was es auf Englisch sagt („I'd like the red hat.“). Alles ist von Anfang an da.
   - Mit einem Kind ausprobieren: Macht es Spaß? Sagt es ganze Sätze oder nur „red hat“? Versteht die Spracherkennung die Sätze?
-  - Zurückgestellt bis nach der Arbeit am Jetson: neue Teile als eigenes Paket, unabhängig von der App gepflegt. Bevorzugter Weg: ZIP-Datei im Elternbereich hochladen (mit PIN), jedes Bild wird geprüft. Offen: Schutz gegen Änderungen (Prüfsumme oder Signatur).
+  - Zurückgestellt: neue Teile als eigenes Paket, unabhängig von der App gepflegt. Bevorzugter Weg: ZIP-Datei im Elternbereich hochladen (mit PIN), jedes Bild wird geprüft. Offen: Schutz gegen Änderungen (Prüfsumme oder Signatur).
   - Später erwägen: unangekündigte Andenken von der Reisekarte. Sie gehen nie verloren und hängen nicht an Übungstagen.
   - Bewusst nicht: Marktplatz, Währung, Preise, gesperrte Teile, Belohnung für Übungstage (keine Punkte, keine Serien).
 
 ## 2. Kinderschutz, Datenschutz, Grundwerte
 
 - Abgleich mit den Regeln von Anthropic für Angebote an Minderjährige (Stand Dezember 2026): Pflichtpunkte erfüllt, Hinweise für Kinder („So bleibst du sicher“) sind fertig. Eine empfohlene Maßnahme fehlt noch.
-  - **Emilys Antworten prüfen:** vor der Anzeige auf grobe Treffer prüfen (Wortlisten zu Sexualität, Gewaltanleitungen, Drogen). Bei Treffer eine feste, harmlose Antwort; nur zählen, nie den Inhalt speichern. Verhaltenstest gegen Fehlalarme. 💶
+  - **[GP-1] Emilys Antworten prüfen:** vor der Anzeige auf grobe Treffer prüfen (Wortlisten zu Sexualität, Gewaltanleitungen, Drogen). Bei Treffer eine feste, harmlose Antwort; nur zählen, nie den Inhalt speichern. Verhaltenstest gegen Fehlalarme. 💶
 - „So bleibst du sicher“ mit einem Kind ausprobieren: Versteht es den Text, findet es die Seite?
 - Die zweite Nummer gegen Kummer „0800 111 0 333“ (Prompt, Sicherheitsregeln, Impressum, README, Verhaltenstest) steht nicht mehr auf nummergegenkummer.de (geprüft Dezember 2026). Klären, ob sie noch gilt; sonst überall nur 116 111 nennen. Prompt-Änderung mit Verhaltenstest. 💶
 - Gesprochene deutsche Schutzsätze durch die echte Spracherkennung schicken: Kommen sie so an, dass Vorfilter und Emily sie erkennen? 💶
@@ -62,7 +76,7 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
   - Stimmt die Einschätzung von Gespräch und Grammatik? Mit dem Urteil von Lehrkräften vergleichen.
 - Lernsimulation mit 2 x 12 Sitzungen wiederholen (`SIM_SEED` 7 und 21): Wirken die neuen Übungen (vorher 2,0 bis 2,3 von 5), und ist der Stau bei den Wiederholungen weg? 💶
 - Lernsimulation über mehrere Wochen (Reiserückblick, Vorsprung, Extratour) und mit einem Oberstufen-Kind. 💶
-- Modellvergleich mit allen 73 Fällen wiederholen. README und Elternbereich nennen noch den Vergleich mit 33 Fällen. 💶
+- **[GP-1]** Modellvergleich mit allen 73 Fällen wiederholen. README und Elternbereich nennen noch den Vergleich mit 33 Fällen. 💶
 - `lernsimulation.py`: Der Kind-Agent tippt nur, „gesprochen“ bleibt immer 0.
 - mypy prüft nur das Paket `emily`, nicht die Skripte in `evals/`.
 
@@ -72,10 +86,7 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - `beam_size` 5 statt 1 prüfen: Genauigkeit gegen Dauer.
 - Deutsch gilt erst ab 90 % Sicherheit. An echten Aufnahmen prüfen (`p_en`/`p_de` im STT-Protokoll). Kurzes deutsches „Nein“ wird als „Nine“ erkannt.
 - Buchtitel und Namen („Fahrenheit 451“ wurde „Firefly 5.1“): Wörter und Themen der aktuellen Station als Hinweis mitgeben.
-- Jetson mit GPU:
-  - Whisper `large-v3-turbo` testen, daneben NVIDIA Parakeet oder Canary (müssen Englisch und Deutsch können).
-  - faster-whisper braucht dort ein selbst gebautes CTranslate2 mit CUDA, alternativ whisper.cpp.
-  - Eigenes Dockerfile, gleiche HTTP-Schnittstelle. Windows und normaler Docker-Betrieb bleiben bei `small` auf der CPU.
+- Bessere Modelle mit Grafikeinheit: siehe „Als Nächstes“, Schritt 3.
 
 ## 6. Reisekarte
 
@@ -101,7 +112,7 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
   - Hinweis im Elternbereich, wenn eine neue Version bereitsteht.
   - Darauf aufbauend ein Knopf „Aktualisieren“ (mit PIN), der vorher sichert. Er muss in allen drei Betriebsarten gehen.
 - Windows ohne Docker:
-  - Andere Geräte im Heimnetz: Caddy mit eigenem Zertifikat, Firewall-Regel, Anleitung.
+  - **[GP-1]** Andere Geräte im Heimnetz: Caddy mit eigenem Zertifikat, Firewall-Regel, Anleitung.
   - Autostart bei der Anmeldung und Symbol im Startmenü.
   - Installationsprogramm mit Python und Deinstallation. Ohne Code-Signatur warnt Windows vor unbekanntem Herausgeber.
 - Linux-Server:
@@ -110,12 +121,23 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
   - Alte EMILY-Images nach dem Update aufräumen (nur eigene, nie allgemeines `docker system prune`).
   - Deinstallieren, Daten nur auf ausdrückliche Nachfrage löschen.
 
-## 9. Andere Sprachmodelle (OpenAI, Ollama)
+## Großprojekt GP-1: Verteilter Betrieb und freie Wahl des KI-Anbieters
 
-Vorbereitet, aber abgeschaltet über `ANBIETER_FREI` in `app/emily/llm.py`. Zum Freischalten:
+**Status:** zurückgestellt, nicht begonnen. Start nur auf Ansage („Starte GP-1“).
+**Plan:** [docs/projekte/GP-1-verteilter-betrieb-und-ki-anbieter.md](docs/projekte/GP-1-verteilter-betrieb-und-ki-anbieter.md) mit Analyse, Anforderungen, Entscheidungen, Arbeitspaketen und Startprompt für einen neuen Chat.
 
-- `app/evals/verhalten.py` für andere Anbieter öffnen (die Prüferin bleibt Claude). Alle Fälle zu Kinderschutz und Grundwerten müssen je Modell bestehen, dazu die Lernsimulation. 💶
-- OpenAI: Standardmodell `gpt-5-mini`, `max_completion_tokens`, `reasoning_effort: low`, JSON-Schema mit `strict: false` und Bild-Analyse prüfen.
-- Ollama: Erreichbarkeit aus Docker (`host.docker.internal`, `OLLAMA_HOST=0.0.0.0`) und unter Windows, Antwortzeit auf dem NAS, geeignetes Modell, Bild-Analyse mit gemma3.
-- Dann Doku ergänzen: README, `.env.example`, `regeln.html`, `impressum.html`, `CLAUDE.md`. Vollständiger früherer Stand in Commit `12bab72`.
-- Empfehlung je Anbieter; nur geprüfte Modelle zur Wahl stellen.
+**Ziel:** App, Sprachdienste und Sprachmodell laufen auf einer, zwei oder drei Maschinen, bedient über den Browser auf jedem Endgerät. Das Sprachmodell kommt von Anthropic, OpenAI oder einem eigenen Server (Standard: Ollama).
+
+**Fest:** Sicherheitsregeln, Grundwerte, Didaktik und der bestehende Systemprompt bleiben unverändert. Prompts sind nie im Web änderbar. Kinder nutzen nur geprüfte Modelle.
+
+Die Stufen werden der Reihe nach abgearbeitet. Nach jedem Tor entscheidet der Benutzer, ob es weitergeht.
+
+- [ ] **Stufe I: Klären** (AP 1 bis 4, Tor 1 und 2). Fertig, wenn Anforderungen, Machbarkeit lokaler Modelle, Anbieterregeln und Architektur freigegeben sind.
+- [ ] **Stufe II: Schutz unabhängig vom Anbieter** (AP 5 bis 8). Fertig, wenn ungeprüfte Modelle kein Kind erreichen und der Verhaltenstest jeden Anbieter prüfen kann. 💶
+- [ ] **Stufe III: Verteilen** (AP 9 bis 14, Tor 3). Fertig, wenn App und Sprachdienste mit Claude auf zwei Geräten gesichert zusammenarbeiten.
+- [ ] **Stufe IV: Ollama und OpenAI** (AP 15 bis 19, Tor 4). Fertig, wenn jedes freigeschaltete Modell alle Fälle zu Kinderschutz und Grundwerten besteht. 💶
+- [ ] **Stufe V: Abschließen** (AP 20 bis 22). Fertig, wenn Impressum und Infoseiten stimmen und alle Verteilungen abgenommen sind.
+
+**Größte Hürden** (Einzelheiten im Plan):
+- OpenAI verlangt für jüngere Kinder eine genehmigte Verarbeitung ohne Datenspeicherung. Ohne sie bleibt OpenAI für Kinder gesperrt.
+- Emilys Anweisungen brauchen etwa 25.000 Token. Ollama nimmt auf kleinen Geräten nur 4.096 als Standard, dann könnten Schutzregeln fehlen.

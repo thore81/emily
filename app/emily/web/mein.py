@@ -53,8 +53,7 @@ def mein_kind(request: Request, p: Profil = Depends(kind)) -> Profil:
 
 def _mein(p: Profil) -> dict:
     return {"name": p.name, **p.avatar_daten(), "pin": bool(p.pin.hash()),
-            "schrank": {"offen": p.avatar() in kleidung.ANZIEHBAR, "an": p.kleidung(), "teile": kleidung.liste(),
-                        "fuer": [AVATARE[a][1] for a in kleidung.ANZIEHBAR]},
+            "schrank": {"offen": p.avatar() is not None, "an": p.kleidung(), "teile": kleidung.liste()},
             "avatare": [{"id": a, "name": n, "bild": avatar_bild(a)} for a, (_, n) in AVATARE.items()]}
 
 
@@ -72,8 +71,8 @@ async def avatar_waehlen(body: AvatarIn, p: Profil = Depends(mein_kind)):
 
 
 def _anziehen(p: Profil, text: str) -> dict:
-    if p.avatar() not in kleidung.ANZIEHBAR:
-        raise Fehler(409, "Für dieses Bild gibt es noch keinen Kleiderschrank.")
+    if p.avatar() is None:
+        raise Fehler(409, "Such dir zuerst ein Bild aus.")
     r = kleidung.verstehe(text, p.kleidung())
     if r["geaendert"]:
         p.einstellungen.save({"kleidung": r["an"]})

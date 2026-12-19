@@ -93,14 +93,13 @@ class Profil:
         return a if isinstance(a, str) and a in AVATARE else None
 
     def kleidung(self) -> dict[str, str]:
-        """Everything the child has put on; kept when it changes to an avatar without a wardrobe."""
+        """Everything the child has put on; kept when it changes its avatar."""
         return kleidung.pruefe(self.einstellungen.get()["kleidung"])
 
     def avatar_daten(self) -> dict:
         """The avatar with the pieces to draw on top of it, in drawing order."""
         a = self.avatar()
-        an = self.kleidung() if a in kleidung.ANZIEHBAR else {}
-        return {"avatar": a, "bild": avatar_bild(a), "kleidung": [kleidung.bild(t) for t in an.values()]}
+        return {"avatar": a, "bild": avatar_bild(a), "kleidung": kleidung.ebenen(a, self.kleidung())}
 
 
 def pruefe_name(name: str) -> str | None:

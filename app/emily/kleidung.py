@@ -11,7 +11,18 @@ import re
 PLAETZE = {"schal": "scarf", "brille": "glasses", "hut": "hat"}  # in drawing order; one thing per place
 FARBEN = {"rot": "red", "blau": "blue", "gruen": "green", "schwarz": "black", "gelb": "yellow"}
 TEILE = ("hut-rot", "hut-blau", "brille-schwarz", "brille-gruen", "schal-rot", "schal-gelb")
-ANZIEHBAR = ("gamerin", "magier")  # trial: avatars the pieces are drawn for
+
+# The pieces are drawn for a usual head. Where an avatar differs: place -> (right, down, size) in the 120 x 120 grid,
+# grown from the middle. Any new piece at that place fits at once.
+SITZ: dict[str, dict[str, tuple[float, float, float]]] = {
+    "skaterin": {"hut": (0, 4, 1.05)},
+    "kitsune": {"brille": (0, -3, 1.1)},
+    "vampirin": {"brille": (0, -3, 1.1)},
+    "oni": {"brille": (0, -3, 1.1)},
+    "werwolf": {"brille": (0, -9, 1.3), "hut": (0, -4, 1)},
+    "schatten": {"hut": (0, -2, 1.08)},
+}
+VORN = {"kitsune": "hut", "werwolf": "hut", "oni": "hut"}  # ears and horns come through the piece at this place
 
 BEISPIEL = "I'd like the red hat."
 HINWEIS_STT = "I'd like the red hat. Can I have the green glasses, please? I'd like the yellow scarf. Blue, black."
@@ -33,6 +44,21 @@ _BEGLEITER = re.compile(rf"\b(?:the|a|my|this|that|your|these|those) (?:{'|'.joi
 def bild(teil: str) -> str:
     """File name in app/static/bilder."""
     return f"kleidung_{teil.replace('-', '_')}.svg"
+
+
+def ebenen(avatar: str | None, an: dict[str, str]) -> list[str]:
+    """The pictures to draw on top of the avatar, in this order. Without an avatar (first letter) there are none."""
+    if avatar is None:
+        return []
+    bilder = []
+    for platz, teil in an.items():
+        x, y, g = SITZ.get(avatar, {}).get(platz, (0, 0, 1))
+        feld = [60 - (60 + x) / g, 60 - (60 + y) / g, 120 / g, 120 / g]
+        passt = "" if (x, y, g) == (0, 0, 1) else f"#svgView(viewBox({','.join(f'{v:.2f}' for v in feld)}))"
+        bilder.append(bild(teil) + passt)
+        if VORN.get(avatar) == platz:
+            bilder.append(f"avatar_vorn_{avatar}.svg")
+    return bilder
 
 
 def name(teil: str) -> str:

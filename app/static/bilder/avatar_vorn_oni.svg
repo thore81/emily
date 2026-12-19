@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Hörner">
+  <clipPath id="krempe"><path d="M0 0h120v32c-14-3-24 5-60 5s-46-8-60-5z"/></clipPath>
+  <g clip-path="url(#krempe)">
+  <path d="M37 30C28 24 26 13 31 3c2 9 8 14 17 18zM83 30c9-6 11-17 6-27-2 9-8 14-17 18z" fill="#f4dfb0" stroke="#17121f" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M33 20l9-4M87 20l-9-4M31 13l4-2M89 13l-4-2" stroke="#b98a48" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -4,6 +4,15 @@ Hier steht nur, was noch offen ist. Fertiges steht in den [Releases](https://git
 
 💶 = braucht echte API-Aufrufe und damit Guthaben. Nur mit Freigabe.
 
+## Als Nächstes: Umzug auf den Jetson
+
+- Vorab klären: welches Modell, wie viel Speicher, welche JetPack-Version.
+- Zuerst alles unverändert zum Laufen bringen: Docker-Images für ARM64 bauen, Spracherkennung `small` auf der CPU.
+- Danach die Spracherkennung auf die GPU holen (siehe Abschnitt 5) und die Wartezeit pro Satz vorher und nachher messen.
+- Daten mit der Sicherung aus dem Elternbereich übertragen.
+- HTTPS im Heimnetz prüfen, sonst geht das Mikrofon auf Handy und Tablet nicht.
+- Den Jetson in README und CLAUDE.md als Betriebsart beschreiben.
+
 ## 1. Auswahlseite und Kinderzugang
 
 Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
@@ -11,9 +20,9 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - Mit echten Geschwistern ausprobieren: Stört die Auswahl (mit PIN) bei jedem Öffnen? Kommen die Kinder mit der PIN zurecht?
 - Reihenfolge per Finger auf einem echten Handy oder Tablet ziehen (bisher nur simuliert).
 
-- **Kleiderschrank für den Avatar** (Versuch: Gamerin und Magier, 6 Teile). Das Kind zieht an, was es auf Englisch sagt („I'd like the red hat.“). Alles ist von Anfang an da.
+- **Kleiderschrank für den Avatar** (alle elf Avatare, 6 Teile). Das Kind zieht an, was es auf Englisch sagt („I'd like the red hat.“). Alles ist von Anfang an da.
   - Mit einem Kind ausprobieren: Macht es Spaß? Sagt es ganze Sätze oder nur „red hat“? Versteht die Spracherkennung die Sätze?
-  - Danach entscheiden: alle elf Avatare (Teile an Ohren, Hörner und Kopfschmuck anpassen) und mehr Teile, oder wieder entfernen.
+  - Zurückgestellt bis nach dem Umzug auf den Jetson: neue Teile als eigenes Paket, unabhängig von der App gepflegt. Bevorzugter Weg: ZIP-Datei im Elternbereich hochladen (mit PIN), jedes Bild wird geprüft. Offen: Schutz gegen Änderungen (Prüfsumme oder Signatur).
   - Später erwägen: unangekündigte Andenken von der Reisekarte. Sie gehen nie verloren und hängen nicht an Übungstagen.
   - Bewusst nicht: Marktplatz, Währung, Preise, gesperrte Teile, Belohnung für Übungstage (keine Punkte, keine Serien).
 

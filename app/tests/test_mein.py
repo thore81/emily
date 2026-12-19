@@ -30,7 +30,7 @@ def _avatare(client):
 
 def test_every_avatar_has_its_picture():
     assert avatar_bild("ninja") == "avatar_manga_ninja.svg" and avatar_bild(None) is avatar_bild("hase") is None
-    assert {f.name for f in BILDER.glob("avatar_*.svg")} == {avatar_bild(a) for a in AVATARE}
+    assert {f.name for f in BILDER.glob("avatar_*.svg") if "_vorn_" not in f.name} == {avatar_bild(a) for a in AVATARE}
 
 
 def test_a_child_chooses_its_own_avatar(tmp_path):

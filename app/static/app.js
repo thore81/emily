@@ -704,7 +704,7 @@ function zeigeSchrank(d) {
   document.getElementById("kleider").hidden = !s.offen;
   document.getElementById("kleider-leise").textContent = s.offen
     ? "Sag auf Englisch, was du anziehen möchtest. Tippe auf ein Teil, dann hörst du den Satz."
-    : `Den Kleiderschrank gibt es zum Ausprobieren bisher für: ${s.fuer.join(" und ")}.`;
+    : "Such dir oben ein Bild aus, dann kannst du es anziehen.";
   if (!s.offen) return;
   document.getElementById("kleider-bild").replaceChildren(avatarBild(d));
   document.getElementById("kleider-teile").replaceChildren(...s.teile.map((t) => {

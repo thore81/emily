@@ -20,7 +20,20 @@ def _text(client, text):
 
 def test_every_piece_has_its_picture_and_every_avatar_exists():
     assert {f.name for f in BILDER.glob("kleidung_*.svg")} == {kleidung.bild(t) for t in kleidung.TEILE}
-    assert set(kleidung.ANZIEHBAR) <= set(AVATARE)
+    assert set(kleidung.SITZ) | set(kleidung.VORN) <= set(AVATARE)
+    assert {f.name for f in BILDER.glob("avatar_vorn_*.svg")} == {f"avatar_vorn_{a}.svg" for a in kleidung.VORN}
+
+
+def test_pieces_fit_every_avatar():
+    an = {"schal": "schal-rot", "brille": "brille-gruen", "hut": "hut-rot"}
+    assert kleidung.ebenen("magier", an) == [kleidung.bild(t) for t in an.values()]
+    assert kleidung.ebenen("werwolf", {"hut": "hut-rot"}) == [
+        "kleidung_hut_rot.svg#svgView(viewBox(0.00,4.00,120.00,120.00))", "avatar_vorn_werwolf.svg"]  # ears in front
+    assert kleidung.ebenen("werwolf", {"schal": "schal-rot"}) == ["kleidung_schal_rot.svg"]
+    for a in AVATARE:
+        for b in kleidung.ebenen(a, an):
+            assert (BILDER / b.split("#")[0]).is_file()
+    assert kleidung.ebenen(None, an) == []
 
 
 @pytest.mark.parametrize("satz", ["I'd like the red hat.", "Can I have the red hat, please?", "I’m wearing a red hat"])
@@ -53,7 +66,7 @@ def test_taking_off_and_changing_in_one_sentence():
 
 def test_the_child_dresses_its_avatar(env):
     client, fake, app = env
-    assert _text(client, "I'd like the red hat").status_code == 409  # no avatar with a wardrobe yet
+    assert _text(client, "I'd like the red hat").status_code == 409  # only the first letter, no avatar yet
     client.post("/api/mein/avatar", json={"avatar": "magier"})
     assert client.get("/api/mein").json()["schrank"]["offen"]
     app.state.kontext.speech.transcript = "I'd like the yellow scarf."
@@ -62,8 +75,9 @@ def test_the_child_dresses_its_avatar(env):
     _text(client, "I'd like the red hat")
     # in drawing order, and also on „Wer übt heute?“
     assert client.get("/api/status").json()["kinder"][0]["kleidung"] == ["kleidung_schal_gelb.svg", "kleidung_hut_rot.svg"]
-    # another avatar: nothing drawn, nothing lost
-    assert client.post("/api/mein/avatar", json={"avatar": "oni"}).json()["kleidung"] == []
+    # another avatar wears the same; the first letter wears nothing, and nothing is lost
+    assert len(client.post("/api/mein/avatar", json={"avatar": "oni"}).json()["kleidung"]) == 3  # with its horns
+    assert client.post("/api/mein/avatar", json={"avatar": None}).json()["kleidung"] == []
     assert len(client.post("/api/mein/avatar", json={"avatar": "gamerin"}).json()["kleidung"]) == 2
     assert client.post("/api/mein/kleidung/aus", json={"platz": "hut"}).json()["kleidung"] == ["kleidung_schal_gelb.svg"]
     assert client.get("/api/mein/kleidung/ton", params={"teil": "hut-rot"}).status_code == 200

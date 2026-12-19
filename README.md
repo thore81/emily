@@ -86,7 +86,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * **Ohne Druck:** Kein Countdown, keine Punkte, keine Level. Ist das Tageslimit erreicht, verabschiedet sich Emily mit „Bis morgen!“.
 * **Wer übt heute?** Gibt es mehrere Kinder, tippt jedes beim Öffnen auf seinen Namen und sein Bild. Jedes hat seine eigene Reisekarte, sein Vokabelbuch und sein Tageslimit.
 * **Mein Bereich:** Ein Tipp auf das eigene Bild oben rechts öffnet ihn. Dort sucht sich das Kind einen von elf gezeichneten Avataren im Manga-Stil aus, vom Ninja bis zum Werwolf. Ohne Wahl steht dort der Anfangsbuchstabe des Namens. Eigene Fotos lassen sich bewusst nicht hochladen.
-* **Kleiderschrank (Versuch):** Für zwei Avatare, Gamerin und Magier, gibt es Hüte, Brillen und Schals.
+* **Kleiderschrank:** Für alle Avatare gibt es Hüte, Brillen und Schals.
   * Das Kind sagt oder schreibt auf Englisch, was es möchte: „I'd like the red hat.“ Dann trägt der Avatar den Hut.
   * Auch „red hat“ zählt. Darunter steht dann der ganze Satz. Ein Tipp auf ein Teil spricht ihn vor.
   * Alles ist von Anfang an da: keine Preise, keine Punkte, nichts zum Freischalten.

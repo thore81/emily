@@ -1124,7 +1124,15 @@ Empfehlung: EMILY wie oben per SSH bauen und starten. In der OMV-Oberfläche sie
 
 ### NVIDIA Jetson
 
-Auf einem Jetson Orin (JetPack 7.2 oder neuer) läuft EMILY wie auf einem NAS, mit denselben Schritten. Dazu kann die Spracherkennung die Grafikeinheit nutzen. **Noch nicht auf einem Jetson getestet.**
+Auf einem Jetson Orin (JetPack 7.2 oder neuer) läuft EMILY wie auf einem NAS, mit denselben Schritten. Dazu kann die Spracherkennung die Grafikeinheit nutzen. Getestet auf einem Jetson Orin Nano Developer Kit mit JetPack 7.2.1.
+
+Gemessen am 21.12.2026 (Zweig `dev-stt-gpu`, nach v0.15.0), Leistungsmodus MAXN SUPER, Dauer der Erkennung pro Satz:
+
+| Wahl | Dauer |
+|---|---|
+| `small` auf dem Prozessor (6 Threads) | 6,7 s bis 9,2 s |
+| `small` auf der Grafikeinheit | 1,9 s bei 20 s Sprache |
+| `large-v3-turbo` auf der Grafikeinheit | 3,6 s bis 4,3 s |
 
 * Die Eltern wählen im Elternbereich, ob die Spracherkennung auf dem Prozessor oder auf der Grafikeinheit läuft.
 * Für die Grafikeinheit baut EMILY ein eigenes Image (`stt/Dockerfile.jetson`) mit CTranslate2 für CUDA. Der Code der Spracherkennung ist derselbe.
@@ -1145,7 +1153,8 @@ sudo systemctl restart docker
 
 Besonderheiten:
 
-* Der erste Bau dauert etwa eine Stunde, weil CTranslate2 auf dem Jetson übersetzt wird. Danach geht es schnell, solange sich `stt/Dockerfile.jetson` nicht ändert.
+* Der erste Bau dauert etwa eine Stunde: CTranslate2 wird auf dem Jetson übersetzt, und die CUDA-Bibliotheken sind mehrere GB groß. Danach geht es schnell, solange sich `stt/Dockerfile.jetson` nicht ändert.
+* Bricht der Download von `large-v3-turbo` ab (Fehler „CAS Client Error“ von Hugging Face), hilft meist ein zweiter Versuch: `cd /opt/emily && sudo docker compose up -d`.
 * Im Container läuft CUDA 12.9. CTranslate2 lässt sich noch nicht mit CUDA 13 bauen. Der Treiber von JetPack 7.2 (CUDA 13) führt es trotzdem aus.
 * Modelle auf Prozessor und Grafikeinheit teilen sich den Arbeitsspeicher (8 GB beim Orin Nano). Läuft daneben Ollama, wird es mit `large-v3-turbo` eng.
 * Eine Sicherung mit „Grafikeinheit“ lässt sich auf einem Gerät ohne Grafikeinheit einspielen. Dort nimmt die Spracherkennung dasselbe Modell auf dem Prozessor.

@@ -21,10 +21,14 @@ Ziel: EMILY läuft auf dem Jetson so wie bisher, alles auf einem Gerät, Gesprä
    - 4 Threads: 8,0 s bei 1,6 s Aufnahme, 8,9 s bei 8,9 s Aufnahme.
    - 6 Threads: 6,7 s bei 1,5 s, 8,8 s bei 7,7 s, 9,2 s bei 14,7 s. Also etwa 6 s fest pro Satz, kaum abhängig von der Länge.
    - MAXN SUPER ist gesetzt, noch nicht gemessen.
-3. **Spracherkennung auf der Grafikeinheit** (Zweig `dev-stt-gpu`, in Arbeit):
+3. **Spracherkennung auf der Grafikeinheit** (Zweig `dev-stt-gpu`, läuft; `small@cuda` ist bisher der beste Kompromiss):
    - Eltern wählen im Elternbereich Prozessor oder Grafikeinheit; die Liste kommt vom STT-Dienst. Werte wie `small@cuda`.
    - Eigenes Image `stt/Dockerfile.jetson` (CTranslate2 aus dem Quellcode, CUDA 12.9 im Container), eingeschaltet über `docker-compose.jetson.yml` und `COMPOSE_FILE` in `.env`. `install.sh` erkennt den Jetson.
    - Noch nie auf dem Jetson gebaut. Risiken: CUDA 12.9 auf dem Treiber von JetPack 7.2, Zugriff auf `/dev/nvmap` als Benutzer 10001, Speicher.
+   - Läuft seit 21.12.2026 auf dem Jetson (MAXN SUPER). Erste Messung:
+     - `small@cuda`: 1,9 s bei 20,3 s Aufnahme (CPU: 9,2 s bei 14,7 s). Kurze Sätze noch nicht gemessen.
+     - `large-v3-turbo@cuda`: 3,6 s bei 0,8 s, 4,1 s bei 15,4 s, 4,3 s bei 20,3 s. Auch hier etwa 3,5 s fest pro Satz.
+   - Noch offen: mehr Messungen mit kurzen Sätzen, Genauigkeit mit einer echten Kinderstimme vergleichen, dann Standard festlegen.
    - Geschafft, wenn: `small@cuda` deutlich schneller als `small` auf der CPU, mit denselben Aufnahmen verglichen; `large-v3-turbo@cuda` gemessen.
    - Ausweichweg, falls CTranslate2 nicht läuft: whisper.cpp mit CUDA.
    - Erster Bau (21.12.2026) scheiterte: CTranslate2 4.9 liest `CMAKE_CUDA_ARCHITECTURES`, nicht `CUDA_ARCH_LIST`; ohne Angabe baute nvcc für eine alte Architektur (Fehler „f16 … requires sm_53“). Jetzt `87` (Orin).

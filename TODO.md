@@ -13,19 +13,21 @@ Hier steht nur, was noch offen ist. Fertiges steht in den [Releases](https://git
 
 Ziel: EMILY läuft auf dem Jetson so wie bisher, alles auf einem Gerät, Gespräche mit Claude. Danach wird dort eine bessere Spracherkennung getestet. Das ist **nicht** GP-1.
 
-1. **Umziehen** (ohne Codeänderung geplant):
-   - Anleitung in der README, Abschnitt „Umzug auf den NAS“: Sicherung laden, `git clone`, `sudo bash install.sh`, Sicherung einspielen.
-   - Alle Python-Pakete und Images gibt es für ARM64 (geprüft am 19.12.2026). Auf einem Jetson gebaut und gestartet wurde EMILY noch nie.
-   - Vorher prüfen: JetPack-Version, freier Speicher, Docker mit Compose, freie Ports 80 und 443, feste Adresse.
-   - Geschafft, wenn: Gespräch mit Mikrofon vom Handy, Lernstand übernommen, `emily-up` läuft durch. Die alte Installation bleibt aus, aber erhalten, bis das sicher ist.
-   - README um Besonderheiten des Jetson ergänzen, falls es welche gibt.
-2. **Bisherige Spracherkennung messen:** `base` und `small` auf der CPU des Jetson, Dauer pro Satz. Vergleichswert für Schritt 3.
-3. **Bessere Spracherkennung testen** (mit Grafikeinheit):
-   - Whisper `large-v3-turbo`, daneben NVIDIA Parakeet oder Canary (müssen Englisch und Deutsch können).
-   - faster-whisper braucht dort ein CTranslate2 mit CUDA, alternativ whisper.cpp. Eigenes Dockerfile, gleiche HTTP-Schnittstelle.
-   - Die Auswahl im Elternbereich lässt bisher nur `base` und `small` zu (`web/eltern/modelle.py`, `eltern.html`, `eltern.js`).
+1. **Umziehen:** EMILY läuft seit 21.12.2026 auf dem Jetson (JetPack 7.2.1, Firmware 39.2.1, NVMe-SSD). Noch offen:
+   - Sicherung der bisherigen Installation einspielen, alte Installation danach beenden (aber erhalten).
+   - Netzwerkkabel und feste Adresse, dann `EMILY_HOST_IP` in `/opt/emily/.env` anpassen.
+   - Geschafft, wenn: Gespräch mit Mikrofon vom Handy, Lernstand übernommen, `emily-up` läuft durch.
+2. **Bisherige Spracherkennung gemessen** (21.12.2026, v0.15.0, `small` auf der CPU, 25 W):
+   - 4 Threads: 8,0 s bei 1,6 s Aufnahme, 8,9 s bei 8,9 s Aufnahme.
+   - 6 Threads: 6,7 s bei 1,5 s, 8,8 s bei 7,7 s, 9,2 s bei 14,7 s. Also etwa 6 s fest pro Satz, kaum abhängig von der Länge.
+   - MAXN SUPER ist gesetzt, noch nicht gemessen.
+3. **Spracherkennung auf der Grafikeinheit** (Zweig `dev-stt-gpu`, in Arbeit):
+   - Eltern wählen im Elternbereich Prozessor oder Grafikeinheit; die Liste kommt vom STT-Dienst. Werte wie `small@cuda`.
+   - Eigenes Image `stt/Dockerfile.jetson` (CTranslate2 aus dem Quellcode, CUDA 12.9 im Container), eingeschaltet über `docker-compose.jetson.yml` und `COMPOSE_FILE` in `.env`. `install.sh` erkennt den Jetson.
+   - Noch nie auf dem Jetson gebaut. Risiken: CUDA 12.9 auf dem Treiber von JetPack 7.2, Zugriff auf `/dev/nvmap` als Benutzer 10001, Speicher.
+   - Geschafft, wenn: `small@cuda` deutlich schneller als `small` auf der CPU, mit denselben Aufnahmen verglichen; `large-v3-turbo@cuda` gemessen.
+   - Ausweichweg, falls CTranslate2 nicht läuft: whisper.cpp mit CUDA.
    - Windows und normaler Docker-Betrieb bleiben bei `small` auf der CPU.
-   - Geschafft, wenn: schneller oder deutlich genauer als `small`, mit denselben Aufnahmen verglichen.
 4. **Ollama auf dem Jetson** testet der Benutzer getrennt, ohne EMILY. Modell, Antwortzeit und Kontextlänge notieren, das hilft später bei GP-1. EMILY und Ollama teilen sich den Speicher: Spracherkennung nicht messen, während ein Modell geladen ist.
 
 Änderungen am Code laufen weiter über Git (Zweig, Pull Request), nie direkt in `/opt/emily`. Sonst kann `emily-up` beim nächsten Update abbrechen.
@@ -83,6 +85,7 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 ## 5. Spracherkennung
 
 - Wartezeit verkürzen: heute 5 bis 8 s pro Satz mit `small`.
+  - Etwa 6 s davon sind fest, unabhängig von der Länge der Aufnahme. Vermutlich rechnet Whisper den Encoder zweimal über 30 s: einmal für `detect_language`, einmal für `transcribe` (`stt/server.py`). Nur einmal rechnen würde alle Betriebsarten beschleunigen. Prüfen und messen.
 - `beam_size` 5 statt 1 prüfen: Genauigkeit gegen Dauer.
 - Deutsch gilt erst ab 90 % Sicherheit. An echten Aufnahmen prüfen (`p_en`/`p_de` im STT-Protokoll). Kurzes deutsches „Nein“ wird als „Nine“ erkannt.
 - Buchtitel und Namen („Fahrenheit 451“ wurde „Firefly 5.1“): Wörter und Themen der aktuellen Station als Hinweis mitgeben.

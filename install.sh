@@ -37,6 +37,36 @@ port_fragen() {
 
 setzen() { sed -i "s|^$1=.*|$1=$2|" "$3"; }
 
+# sets a setting, also one that is missing or only commented out in the file
+eintragen() {
+  if grep -q "^$1=" "$3"; then setzen "$1" "$2" "$3"; else printf '%s=%s\n' "$1" "$2" >> "$3"; fi
+}
+
+# NVIDIA Jetson: speech recognition also on the graphics unit (docker-compose.jetson.yml).
+# Also for an existing .env, but only once: a COMPOSE_FILE line means it was decided already.
+jetson() {
+  local env=$ZIEL/.env gid
+  [ -e /etc/nv_tegra_release ] || return 0
+  grep -q '^COMPOSE_FILE=' "$env" && return 0
+  echo "== NVIDIA Jetson erkannt"
+  if ! docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia; then
+    echo "Die NVIDIA-Laufzeit für Docker fehlt, die Spracherkennung bleibt auf dem Prozessor."
+    echo "Einrichten (README, Abschnitt „NVIDIA Jetson“), danach install.sh noch einmal starten:"
+    echo "  sudo apt install -y nvidia-container && sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker"
+    return 0
+  fi
+  [ "$(frage "  Spracherkennung auch auf der Grafikeinheit? (j/n)" "j")" = "j" ] || {
+    eintragen COMPOSE_FILE docker-compose.yml "$env"   # decided: processor only
+    return 0
+  }
+  gid=$(stat -c %g /dev/nvmap 2>/dev/null || echo 44)
+  eintragen COMPOSE_FILE docker-compose.yml:docker-compose.jetson.yml "$env"
+  eintragen STT_MODELS_CUDA small,large-v3-turbo "$env"
+  eintragen STT_MODEL small@cuda "$env"
+  eintragen STT_GPU_GID "$gid" "$env"
+  echo "Eingetragen. Der erste Bau dauert auf dem Jetson etwa eine Stunde (CTranslate2 mit CUDA)."
+}
+
 env_anlegen() {
   local ip namen https http app kerne neu
   ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n 1)
@@ -112,6 +142,7 @@ main() {
     env_anlegen
   fi
   chmod 600 "$ZIEL/.env"
+  jetson
 
   echo "== Befehl emily-up"
   # A small file in /usr/local/bin instead of an alias in .bashrc: works for every user and with sudo.

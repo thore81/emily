@@ -5,6 +5,7 @@ Audio is passed through in memory only and never stored. Only timings are logged
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import dataclass
 from typing import Protocol
@@ -15,6 +16,8 @@ import httpx2
 log = logging.getLogger("emily.speech")
 
 STT_KONTEXT_MAX = 300  # characters; Whisper's prompt is short (at most 224 tokens)
+# A choice of the speech recognition: model, "@cuda" for the graphics unit (only where the stt service offers it)
+STT_WAHL_RE = r"^(base|small|large-v3-turbo)(@cuda)?$"
 
 
 @dataclass
@@ -37,6 +40,7 @@ class SpeechClient(Protocol):
     async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None,
                          kontext: str = "", sprache: str = "") -> Transcript: ...
     async def speak(self, lang: str, text: str, stimme: str = "w") -> bytes: ...
+    async def stt_auswahl(self) -> list[str] | None: ...
 
 
 def join_wavs(parts: list[bytes], pause_ms: int = 60) -> bytes:
@@ -101,6 +105,18 @@ class HttpSpeech:
         d = r.json()
         return Transcript(d.get("text", ""), d.get("sprache"), float(d.get("sekunden", 0)),
                           int((time.perf_counter() - t0) * 1000))
+
+    async def stt_auswahl(self) -> list[str] | None:
+        """The choices the stt service offers (e.g. ["base", "small", "small@cuda"]), None if it is not reachable."""
+        try:
+            r = await self.client.get(f"{self.stt_url}/healthz", timeout=3.0)
+            modelle = r.json().get("modelle") if r.status_code == 200 else None
+        except Exception as e:
+            log.warning("stt_auswahl_error type=%s", type(e).__name__)
+            return None
+        if not isinstance(modelle, list):
+            return None
+        return [m for m in modelle if isinstance(m, str) and re.match(STT_WAHL_RE, m)]
 
     async def speak(self, lang: str, text: str, stimme: str = "w") -> bytes:
         """stimme: "w" (female) or "m" (male), from the character's gender."""

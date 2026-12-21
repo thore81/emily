@@ -31,7 +31,7 @@ Was noch offen ist, steht in `TODO.md`.
 5. [Elternbereich](#elternbereich)
 6. [Einstellungen in `.env`](#einstellungen-in-env)
 7. [Zeitlimit, Lernstand, Datenschutz](#zeitlimit-lernstand-datenschutz)
-8. [Umzug auf den NAS](#umzug-auf-den-nas)
+8. [Umzug auf den NAS](#umzug-auf-den-nas), [NVIDIA Jetson](#nvidia-jetson)
 9. [Netzwerk-Checkliste](#netzwerk-checkliste)
 10. [Tests](#tests)
 11. [Bewertung und Vergleich](#bewertung-und-vergleich)
@@ -682,7 +682,7 @@ Unter **Familie**:
 
 Unter **Einstellungen**:
 
-**Spracherkennung** (für alle Kinder): Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. Sie läuft immer lokal, unabhängig vom Sprachmodell.
+**Spracherkennung** (für alle Kinder): Wahl zwischen „genau“ (small) und „schnell“ (base), Details darunter. Sie läuft immer lokal, unabhängig vom Sprachmodell. Auf einem [NVIDIA Jetson](#nvidia-jetson) stehen zusätzlich die Modelle auf der Grafikeinheit zur Wahl, auch „sehr genau“ (large-v3-turbo).
 
 **Sprachmodell** (für alle Kinder): Modell und API-Schlüssel in einer Karte.
 
@@ -799,6 +799,9 @@ Nach einer Änderung an diesen Werten: `docker compose up -d app caddy`.
 | `STT_MODELS` | `base,small` | Modelle, die im Elternbereich zur Wahl stehen. Alle werden geladen, zusammen etwa 700 MB Arbeitsspeicher. |
 | `STT_LANGUAGE` | leer | Leer heißt: Sprache automatisch erkennen, nur Englisch oder Deutsch. Deutsch gilt nur, wenn die Erkennung sehr sicher ist (ab 90 %); Englisch mit deutschem Akzent wird sonst oft als Deutsch erkannt. `en` erzwingt Englisch. |
 | `STT_THREADS` | `4` | CPU-Threads für die Erkennung |
+| `STT_MODELS_CUDA` | leer | Nur [NVIDIA Jetson](#nvidia-jetson): Modelle auf der Grafikeinheit, zum Beispiel `small,large-v3-turbo`. Im Elternbereich heißen sie „… · Grafikeinheit“, in `STT_MODEL` zum Beispiel `small@cuda`. |
+| `STT_CUDA_COMPUTE` | `float16` | Nur Jetson: Rechengenauigkeit auf der Grafikeinheit |
+| `STT_GPU_GID` | `44` | Nur Jetson: Gruppe, der die Grafikeinheit gehört (`stat -c %g /dev/nvmap`). Setzt `install.sh`. |
 
 Gemessen auf einem Intel i5-6500T mit 4 Kernen (vergleichbar mit einem N100):
 
@@ -1118,6 +1121,34 @@ Nicht in der Sicherung sind die PINs (Eltern und Kinder), der Wiederherstellungs
 Das Plugin openmediavault-compose kann Stacks auch in der Weboberfläche verwalten (**Dienste › Compose › Dateien**, Knöpfe Up, Down, Pull). **Das ist nicht getestet.** Laut OMV-Dokumentation legt das Plugin jede Compose-Datei als `<name>/<name>.yml` mit `<name>.env` in seinem eigenen Ordner ab. EMILY braucht aber die Unterordner aus dem Repository (`app`, `stt`, `tts`, `caddy`) zum Bauen und für die `Caddyfile`. Ob das Plugin das mitmacht, ist dort nicht beschrieben.
 
 Empfehlung: EMILY wie oben per SSH bauen und starten. In der OMV-Oberfläche siehst du die Container trotzdem unter **Dienste › Compose › Container**.
+
+### NVIDIA Jetson
+
+Auf einem Jetson Orin (JetPack 7.2 oder neuer) läuft EMILY wie auf einem NAS, mit denselben Schritten. Dazu kann die Spracherkennung die Grafikeinheit nutzen. **Noch nicht auf einem Jetson getestet.**
+
+* Die Eltern wählen im Elternbereich, ob die Spracherkennung auf dem Prozessor oder auf der Grafikeinheit läuft.
+* Für die Grafikeinheit baut EMILY ein eigenes Image (`stt/Dockerfile.jetson`) mit CTranslate2 für CUDA. Der Code der Spracherkennung ist derselbe.
+* Eingeschaltet wird das über `docker-compose.jetson.yml`. `install.sh` erkennt den Jetson, fragt nach und trägt in `.env` ein:
+  * `COMPOSE_FILE=docker-compose.yml:docker-compose.jetson.yml`
+  * `STT_MODELS_CUDA=small,large-v3-turbo`
+  * `STT_MODEL=small@cuda`
+  * `STT_GPU_GID=…`
+* Bei einer vorhandenen `.env` fragt `install.sh` einmal nach. `COMPOSE_FILE=docker-compose.yml` heißt: nur der Prozessor.
+
+Vorher einmal die NVIDIA-Laufzeit für Docker und Docker Compose einrichten:
+
+```sh
+sudo apt update && sudo apt install -y nvidia-container docker-compose-v2 git
+sudo nvidia-ctk runtime configure --runtime=docker
+sudo systemctl restart docker
+```
+
+Besonderheiten:
+
+* Der erste Bau dauert etwa eine Stunde, weil CTranslate2 auf dem Jetson übersetzt wird. Danach geht es schnell, solange sich `stt/Dockerfile.jetson` nicht ändert.
+* Im Container läuft CUDA 12.9. CTranslate2 lässt sich noch nicht mit CUDA 13 bauen. Der Treiber von JetPack 7.2 (CUDA 13) führt es trotzdem aus.
+* Modelle auf Prozessor und Grafikeinheit teilen sich den Arbeitsspeicher (8 GB beim Orin Nano). Läuft daneben Ollama, wird es mit `large-v3-turbo` eng.
+* Eine Sicherung mit „Grafikeinheit“ lässt sich auf einem Gerät ohne Grafikeinheit einspielen. Dort nimmt die Spracherkennung dasselbe Modell auf dem Prozessor.
 
 ---
 

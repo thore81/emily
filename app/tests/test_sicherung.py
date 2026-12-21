@@ -123,6 +123,22 @@ def test_import_restores_everything_on_a_new_installation(tmp_path):
     c2.__exit__(None, None, None)
 
 
+def test_backup_of_a_jetson_moves_to_a_computer_without_graphics_unit(tmp_path):
+    """The choice "small@cuda" travels with the backup; elsewhere the stt service uses small on the processor."""
+    jetson = _app(tmp_path / "jetson")
+    c1 = _client_mit_pin(jetson)
+    _fuelle(c1)
+    assert c1.post("/api/eltern/einstellungen", json={"stt_modell": "small@cuda"}).status_code == 200
+    sicherung = c1.get("/api/eltern/sicherung").content
+    c1.__exit__(None, None, None)
+
+    nas = _app(tmp_path / "nas")
+    c2 = _client_mit_pin(nas)
+    assert _post(c2, "/api/eltern/sicherung", sicherung).status_code == 200
+    assert nas.state.kontext.config.get()["stt_modell"] == "small@cuda"
+    c2.__exit__(None, None, None)
+
+
 def test_import_rejects_bad_files_and_writes_nothing(tmp_path):
     app = _app(tmp_path)
     client = _client_mit_pin(app)

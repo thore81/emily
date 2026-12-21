@@ -646,13 +646,33 @@ async function ladeUebersicht() {
     : "";
 }
 
+// Speech recognition: the page lists base and small on the processor. Where the stt service also offers the
+// graphics unit (Jetson), the list is rebuilt from what the service reports.
+const STT_NAMEN = { base: "schnell (base)", small: "genau (small)", "large-v3-turbo": "sehr genau (large-v3-turbo)" };
+
+async function zeigeSpracherkennung(gewaehlt) {
+  const feld = $("stt-modell");
+  const r = await api("GET", "api/eltern/spracherkennung");
+  const auswahl = (r.ok && r.data.auswahl) || [];
+  if (auswahl.some((w) => w.endsWith("@cuda"))) {
+    feld.replaceChildren(...auswahl.map((w) => {
+      const [name, geraet] = w.split("@");
+      return new Option(`${STT_NAMEN[name] || name} · ${geraet === "cuda" ? "Grafikeinheit" : "Prozessor"}`, w);
+    }));
+  }
+  if (![...feld.options].some((o) => o.value === gewaehlt)) {
+    feld.add(new Option(`${gewaehlt}: auf diesem Gerät nicht verfügbar, es gilt der Standard`, gewaehlt));
+  }
+  feld.value = gewaehlt;
+}
+
 async function ladeEinstellungen() {
   await ladeKinder();
   const d = await holeUebersicht();
   if (!d) return;
   zeigeVersion(d.version);
   const e = d.einstellungen;
-  $("stt-modell").value = e.stt_modell || "small";
+  await zeigeSpracherkennung(e.stt_modell || "small");
   $("modell-standard").textContent = `Standard aus .env (${e.modell_standard || "–"})`;
   $("modell").value = e.modell || "";
   const namen = { claude: "Claude", openai: "OpenAI", ollama: "Ollama" };

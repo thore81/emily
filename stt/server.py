@@ -4,6 +4,9 @@ Audio arrives as bytes, is decoded in memory to 16 kHz mono PCM with PyAV and pa
 PyAV brings its own FFmpeg libraries, so no ffmpeg program is needed (Docker and Windows alike). It is called
 directly, not through faster_whisper.decode_audio, which passes an argument newer PyAV versions reject.
 Nothing is written to disk; the bytes are dropped after recognition. Only timings are logged.
+
+Every choice is "<model>" (processor) or "<model>@cuda" (graphics unit). The graphics unit is used only where
+STT_MODELS_CUDA names models (the Jetson image, stt/Dockerfile.jetson); everywhere else nothing changes.
 """
 from __future__ import annotations
 
@@ -25,11 +28,24 @@ from faster_whisper.vad import VadOptions
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("stt")
 
+CUDA = "@cuda"
+
+
+def _liste(name: str, standard: str) -> list[str]:
+    return [m.strip() for m in os.environ.get(name, standard).split(",") if m.strip()]
+
+
+# All choices the parents may make in the parents' area. All are downloaded and kept loaded.
+MODELS_CPU = _liste("STT_MODELS", "base,small")
+MODELS_CUDA = _liste("STT_MODELS_CUDA", "")  # empty = no graphics unit
+CUDA_COMPUTE = os.environ.get("STT_CUDA_COMPUTE", "float16")
+CHOICES = MODELS_CPU + [m + CUDA for m in MODELS_CUDA]
 MODEL = os.environ.get("STT_MODEL", "small")  # default; the parents can switch per request
-# All models that may be chosen in the parents' area. All are downloaded and kept loaded.
-MODELS = [m.strip() for m in os.environ.get("STT_MODELS", "base,small").split(",") if m.strip()]
-if MODEL not in MODELS:
-    MODELS.append(MODEL)
+if MODEL not in CHOICES:
+    MODEL = MODEL.removesuffix(CUDA)
+    if MODEL not in CHOICES:
+        CHOICES.append(MODEL)
+        MODELS_CPU.append(MODEL)
 LANGUAGE = os.environ.get("STT_LANGUAGE", "") or None  # empty = auto-detect (multilingual models only)
 THREADS = int(os.environ.get("STT_THREADS", "4"))
 MODEL_DIR = os.environ.get("STT_MODEL_DIR", "/models/whisper")
@@ -44,15 +60,27 @@ _models: dict = {}
 def download() -> None:
     """Run once by the 'modelle' init service (the only one with internet access)."""
     from faster_whisper import download_model
-    for name in MODELS:
+    for name in dict.fromkeys(MODELS_CPU + MODELS_CUDA):
         download_model(name, cache_dir=MODEL_DIR)
+
+
+def choice(wanted: str) -> str:
+    """The choice to use for a request: a choice this service does not offer (e.g. "small@cuda" from the
+    backup of a Jetson) falls back to the same model on the processor, else to the default."""
+    if wanted in CHOICES:
+        return wanted
+    return wanted.removesuffix(CUDA) if wanted.removesuffix(CUDA) in CHOICES else MODEL
 
 
 def model(name: str = MODEL):
     if name not in _models:
         from faster_whisper import WhisperModel
-        _models[name] = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=THREADS,
-                                     download_root=MODEL_DIR, local_files_only=True)
+        if name.endswith(CUDA):
+            _models[name] = WhisperModel(name.removesuffix(CUDA), device="cuda", compute_type=CUDA_COMPUTE,
+                                         download_root=MODEL_DIR, local_files_only=True)
+        else:
+            _models[name] = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=THREADS,
+                                         download_root=MODEL_DIR, local_files_only=True)
     return _models[name]
 
 
@@ -87,7 +115,7 @@ def run(audio: np.ndarray, language: str, name: str, kontext: str = "") -> str:
 
 @asynccontextmanager
 async def lifespan(_app):
-    for name in MODELS:
+    for name in CHOICES:
         model(name)
     yield
 
@@ -118,7 +146,7 @@ def decode(data: bytes) -> np.ndarray:
 
 @app.get("/healthz")
 def healthz():
-    return {"ok": all(m in _models for m in MODELS), "modelle": MODELS, "standard": MODEL}
+    return {"ok": all(m in _models for m in CHOICES), "modelle": CHOICES, "standard": MODEL}
 
 
 @app.post("/transcribe")
@@ -138,8 +166,7 @@ async def transcribe(request: Request):
         return JSONResponse({"fehler": "dauer"}, status_code=413)
     if seconds < 0.3:
         return {"text": "", "sprache": None, "sekunden": round(seconds, 2)}
-    name = request.headers.get("x-modell", "")
-    name = name if name in MODELS else MODEL
+    name = choice(request.headers.get("x-modell", ""))
     p_en = p_de = None
     vorgabe = request.headers.get("x-sprache", "")
     if vorgabe in ("en", "de"):  # the app knows the language (one English word of the Vokabelbuch)

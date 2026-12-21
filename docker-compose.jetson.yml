@@ -1,0 +1,21 @@
+# Addition for NVIDIA Jetson: speech recognition also on the graphics unit.
+# Switched on by install.sh on a Jetson with this line in .env (Docker Compose reads it itself):
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.jetson.yml
+# Needs the NVIDIA container runtime (README, "NVIDIA Jetson"). Everything else stays as in docker-compose.yml.
+
+services:
+  stt:
+    build:
+      context: ./stt
+      dockerfile: Dockerfile.jetson
+    image: emily-stt-jetson:latest
+    runtime: nvidia
+    # /dev/nvmap and the GPU devices belong to the group "video" of the host; the service runs as user 10001
+    group_add:
+      - "${STT_GPU_GID:-44}"
+
+  # Uses the image that stt builds. Building it twice at the same time fails ("already exists"),
+  # because exporting this large image takes minutes.
+  modelle-stt:
+    build: !reset null
+    image: emily-stt-jetson:latest

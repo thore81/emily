@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ... import llm as llm_mod
 from ...profile import MAX_PROFILE
+from ...speech import STT_WAHL_RE
 from ...store import FAMILIE_EINSTELLUNGEN, KIND_EINSTELLUNGEN, VORLAGEN
 
 NAME_RE = re.compile(r"^[A-Za-zÄÖÜäöüßÀ-ÿ][A-Za-zÄÖÜäöüßÀ-ÿ \-]{0,19}$")
@@ -61,7 +62,7 @@ class EinstellungenIn(BaseModel):
     # family
     ortsliste: list[str] | None = Field(default=None, max_length=30)
     sperrliste: list[str] | None = Field(default=None, max_length=50)
-    stt_modell: str | None = Field(default=None, pattern="^(base|small)$")
+    stt_modell: str | None = Field(default=None, pattern=STT_WAHL_RE)
     modell: str | None = Field(default=None, pattern=r"^claude-(haiku|sonnet|opus)-5-5$")
     anbieter: str | None = Field(default=None, pattern=ANBIETER_RE)
     openai_modell: str | None = Field(default=None, pattern=llm_mod.FREMDMODELL_RE)
@@ -74,7 +75,7 @@ class FamilieEinstellungenIn(BaseModel):
     model_config = ConfigDict(extra="ignore")  # older backups also hold child settings here
     ortsliste: list[str] = Field(max_length=30)
     sperrliste: list[str] = Field(max_length=50)
-    stt_modell: str = Field(default="small", pattern="^(base|small)$")
+    stt_modell: str = Field(default="small", pattern=STT_WAHL_RE)
     modell: str | None = Field(default=None, pattern=r"^claude-(haiku|sonnet|opus)-5-5$")
     anbieter: str | None = Field(default=None, pattern=ANBIETER_RE)
     openai_modell: str | None = Field(default=None, pattern=llm_mod.FREMDMODELL_RE)

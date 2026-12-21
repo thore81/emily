@@ -64,6 +64,7 @@ class FakeSpeech:
         self.error: str | None = None
         self.heard: list[bytes] = []
         self.spoken: list[tuple[str, str]] = []
+        self.auswahl: list[str] | None = ["base", "small"]
 
     async def transcribe(self, audio, content_type, modell=None, kontext="", sprache=""):
         self.kontext = kontext
@@ -73,6 +74,9 @@ class FakeSpeech:
         if self.error:
             raise SpeechError(self.error)
         return Transcript(self.transcript, "en", self.seconds, 7)
+
+    async def stt_auswahl(self):
+        return self.auswahl
 
     async def speak(self, lang, text, stimme="w"):
         self.spoken.append((lang, text))

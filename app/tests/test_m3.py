@@ -299,6 +299,22 @@ def test_stt_model_setting_passed_to_stt(env):
     assert app.state.kontext.speech.modell == "base"
     body["stt_modell"] = "large-v3"
     assert client.post("/api/eltern/einstellungen", json=body).status_code == 422
+    body["stt_modell"] = "small@gpu"
+    assert client.post("/api/eltern/einstellungen", json=body).status_code == 422
+    body["stt_modell"] = "large-v3-turbo@cuda"  # graphics unit (Jetson): passed on as it is
+    assert client.post("/api/eltern/einstellungen", json=body).status_code == 200
+    client.post("/api/sprache", content=b"x", headers={"content-type": "audio/webm"})
+    assert app.state.kontext.speech.modell == "large-v3-turbo@cuda"
+
+
+def test_spracherkennung_shows_what_the_stt_service_offers(env):
+    client, _, app = env
+    eltern(client)
+    assert client.get("/api/eltern/spracherkennung").json() == {"auswahl": ["base", "small"], "standard": "small"}
+    app.state.kontext.speech.auswahl = ["base", "small", "small@cuda", "large-v3-turbo@cuda"]
+    assert client.get("/api/eltern/spracherkennung").json()["auswahl"][-1] == "large-v3-turbo@cuda"
+    app.state.kontext.speech.auswahl = None  # stt not reachable: the page keeps its own list
+    assert client.get("/api/eltern/spracherkennung").json()["auswahl"] is None
 
 
 def test_daily_limit_from_env_until_the_parents_set_one(tmp_path, monkeypatch):

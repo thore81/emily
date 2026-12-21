@@ -16,6 +16,9 @@ x-stt-env: &stt-env
   STT_MODELS: ${STT_MODELS:-base,small}
   STT_LANGUAGE: ${STT_LANGUAGE:-}
   STT_THREADS: ${STT_THREADS:-4}
+  # graphics unit, only with docker-compose.jetson.yml (NVIDIA Jetson)
+  STT_MODELS_CUDA: ${STT_MODELS_CUDA:-}
+  STT_CUDA_COMPUTE: ${STT_CUDA_COMPUTE:-float16}
 
 x-tts-env: &tts-env
   TTS_VOICE_EN: ${TTS_VOICE_EN:-en_GB-cori-medium}

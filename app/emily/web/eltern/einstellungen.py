@@ -149,6 +149,14 @@ def _key_status(k: Kontext) -> dict:
             "geprueft": aktiver_anbieter(k) != "ollama"}
 
 
+@router.get("/api/eltern/spracherkennung")
+async def spracherkennung(request: Request):
+    """What the speech recognition offers on this computer (the graphics unit only where there is one)."""
+    k = kontext(request)
+    auswahl = await k.speech.stt_auswahl()
+    return {"auswahl": auswahl, "standard": k.settings.stt_default}
+
+
 @router.get("/api/eltern/sprachmodelle")
 async def sprachmodelle(request: Request, anbieter: str = Query(pattern="^(openai|ollama)$"),
                         url: str | None = Query(default=None, max_length=200, pattern=llm_mod.OLLAMA_URL_RE)):

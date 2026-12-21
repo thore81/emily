@@ -14,8 +14,8 @@ services:
     group_add:
       - "${STT_GPU_GID:-44}"
 
+  # Uses the image that stt builds. Building it twice at the same time fails ("already exists"),
+  # because exporting this large image takes minutes.
   modelle-stt:
-    build:
-      context: ./stt
-      dockerfile: Dockerfile.jetson
+    build: !reset null
     image: emily-stt-jetson:latest

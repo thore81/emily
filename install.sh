@@ -52,7 +52,7 @@ jetson() {
   if ! docker info --format '{{json .Runtimes}}' 2>/dev/null | grep -q nvidia; then
     echo "Die NVIDIA-Laufzeit für Docker fehlt, die Spracherkennung bleibt auf dem Prozessor."
     echo "Einrichten (README, Abschnitt „NVIDIA Jetson“), danach install.sh noch einmal starten:"
-    echo "  sudo apt install -y nvidia-container && sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker"
+    echo "  sudo apt install -y nvidia-container-toolkit && sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker"
     return 0
   fi
   [ "$(frage "  Spracherkennung auch auf der Grafikeinheit? (j/n)" "j")" = "j" ] || {

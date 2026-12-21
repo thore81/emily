@@ -27,6 +27,7 @@ Ziel: EMILY läuft auf dem Jetson so wie bisher, alles auf einem Gerät, Gesprä
    - Noch nie auf dem Jetson gebaut. Risiken: CUDA 12.9 auf dem Treiber von JetPack 7.2, Zugriff auf `/dev/nvmap` als Benutzer 10001, Speicher.
    - Geschafft, wenn: `small@cuda` deutlich schneller als `small` auf der CPU, mit denselben Aufnahmen verglichen; `large-v3-turbo@cuda` gemessen.
    - Ausweichweg, falls CTranslate2 nicht läuft: whisper.cpp mit CUDA.
+   - Erster Bau (21.12.2026) scheiterte: CTranslate2 4.9 liest `CMAKE_CUDA_ARCHITECTURES`, nicht `CUDA_ARCH_LIST`; ohne Angabe baute nvcc für eine alte Architektur (Fehler „f16 … requires sm_53“). Jetzt `87` (Orin).
    - Windows und normaler Docker-Betrieb bleiben bei `small` auf der CPU.
 4. **Ollama auf dem Jetson** testet der Benutzer getrennt, ohne EMILY. Modell, Antwortzeit und Kontextlänge notieren, das hilft später bei GP-1. EMILY und Ollama teilen sich den Speicher: Spracherkennung nicht messen, während ein Modell geladen ist.
 

@@ -1138,7 +1138,7 @@ Auf einem Jetson Orin (JetPack 7.2 oder neuer) läuft EMILY wie auf einem NAS, m
 Vorher einmal die NVIDIA-Laufzeit für Docker und Docker Compose einrichten:
 
 ```sh
-sudo apt update && sudo apt install -y nvidia-container docker-compose-v2 git
+sudo apt update && sudo apt install -y nvidia-container-toolkit docker-compose-v2 git
 sudo nvidia-ctk runtime configure --runtime=docker
 sudo systemctl restart docker
 ```

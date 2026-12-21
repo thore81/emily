@@ -10,8 +10,9 @@
 FROM nvidia/cuda:12.9.1-cudnn-devel-ubuntu24.04 AS bau
 
 ARG CT2_VERSION=4.9.2
-# 8.7 = Orin; more jobs than this need more memory than an Orin Nano has
-ARG CUDA_ARCH=8.7
+# 87 = Orin (sm_87); without it CMake builds for an old default architecture, which fails.
+# More jobs than this need more memory than an Orin Nano has.
+ARG CUDA_ARCH=87
 ARG JOBS=4
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,7 +20,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN git clone --depth 1 --branch v${CT2_VERSION} --recursive https://github.com/OpenNMT/CTranslate2.git /ct2
 WORKDIR /ct2/build
 RUN cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/ct2 \
-      -DWITH_CUDA=ON -DWITH_CUDNN=ON -DCUDA_DYNAMIC_LOADING=ON -DCUDA_ARCH_LIST=${CUDA_ARCH} \
+      -DWITH_CUDA=ON -DWITH_CUDNN=ON -DCUDA_DYNAMIC_LOADING=ON -DCMAKE_CUDA_ARCHITECTURES=${CUDA_ARCH} \
       -DWITH_MKL=OFF -DWITH_OPENBLAS=ON -DWITH_RUY=ON -DOPENMP_RUNTIME=COMP -DBUILD_CLI=OFF \
     && make -j${JOBS} && make install
 WORKDIR /ct2/python

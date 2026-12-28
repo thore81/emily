@@ -20,7 +20,8 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 # Tests and evals use long fixture lines freely.
 "tests/*" = ["E501"]
 "evals/*" = ["E501"]
-# Prompt texts, figure descriptions and regular expressions: splitting them would make them harder to read.
+# Prompt texts, figure descriptions, regular expressions and sound tables: splitting them would make them harder to read.
+"emily/lesarten.py" = ["E501"]
 "emily/llm.py" = ["E501"]
 "emily/parser.py" = ["E501"]
 "emily/sprachstand.py" = ["E501"]

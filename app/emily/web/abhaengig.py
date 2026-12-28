@@ -6,7 +6,7 @@ from fastapi import Request, Response
 from ..dienste.sitzungen import Session
 from ..kontext import Fehler, Kontext
 from ..profile import Profil
-from ..speech import SpeechError, Transcript
+from ..speech import Laute, SpeechError, Transcript
 
 COOKIE = "emily_sid"  # the child's conversation session
 KIND_COOKIE = "emily_kind"  # which child uses this browser now (no expiry: chosen again after closing it)
@@ -117,7 +117,7 @@ async def erkenne_kurz(k: Kontext, audio: bytes, ctype: str, kontext_text: str =
 
 
 async def erkenne_wort(k: Kontext, audio: bytes, ctype: str, kontext_text: str, sprache: str, leer: str,
-                       laute: tuple[str, str] | None = None) -> Transcript:
+                       laute: Laute | None = None) -> Transcript:
     """Like erkenne_kurz, with everything the speech recognition found out (laute: see emily.aussprache)."""
     if k.erkennung.locked():
         raise Fehler(429, "Einen Moment bitte.")

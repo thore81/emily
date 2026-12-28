@@ -93,8 +93,10 @@ async def vokabel_sprechen(en: str, request: Request, p: Profil = Depends(kind))
     wort = _bekanntes_wort(request, p, en)
     # The word as a hint: without it Whisper misses even well-said short words ("dog" -> "OK"); with it a near
     # miss passes ("dock"), a different word does not ("Tuesday" for "Thursday").
+    einzeln = aussprache.einzelwort(wort)
+    schrift = await k.speech.lautschrift(einzeln) if einzeln and einzeln not in aussprache.WOERTER else []
     tr = await erkenne_wort(k, audio, ctype, f"Say the word: {wort}.", "en", aussprache.NICHTS,
-                            laute=aussprache.laute(wort))
+                            laute=aussprache.laute(wort, schrift))
     urteil = aussprache.beurteile(tr.text, wort, tr.laut)
     # never the words themselves
     log.info("vokabel_sprechen stt_ms=%d gut=%s tipp=%s laut=%s", tr.ms, urteil.gut, urteil.tipp, tr.laut)

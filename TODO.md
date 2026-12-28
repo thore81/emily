@@ -96,10 +96,11 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - Buchtitel und Namen („Fahrenheit 451“ wurde „Firefly 5.1“): Wörter und Themen der aktuellen Station als Hinweis mitgeben.
 - Bessere Modelle mit Grafikeinheit: siehe „Als Nächstes“, Schritt 3.
 - **Aussprache in den Vokabelübungen** (Zweig `dev-aussprache`): lokale Lauterkennung, nie im Gespräch. Ziel ist „klingt richtig“, nicht perfekt; Akzent ist in Ordnung.
-  - Probeweise eingebaut für 20 Wörter, nur bei 🎤 im Vokabelbuch, ab Werk aus (`STT_LAUTE=an`). Gemessen mit einer erwachsenen Person: 2 von 50 guten Wörtern bemängelt, 22 von 40 deutschen Lesarten erkannt.
+  - Probeweise eingebaut, nur bei 🎤 im Vokabelbuch, ab Werk aus (`STT_LAUTE=an`). Gemessen mit einer erwachsenen Person: 2 von 50 guten Wörtern bemängelt, 22 von 40 deutschen Lesarten erkannt.
+  - Für alle anderen einzelnen Wörter entsteht die deutsche Lesart automatisch (`app/emily/lesarten.py`): 1 von 50 bemängelt, 20 von 40 erkannt, an denselben Aufnahmen. „council“ mit echter Stimme ausprobiert: klappt.
   - Noch offen: Aufnahmen von Kindern und weiteren Personen (`versuche/aussprache/`), dann Grenzwerte und Wortliste anpassen. Schwach: „climb“, „write“, „fruit“, „cupboard“.
   - Geschafft, wenn: höchstens 1 von 20 guten Aussprachen wird bemängelt, auch mit Akzent.
-  - Danach: mehr Wörter, eigene Aufnahme anhören und mit dem Vorbild vergleichen, auf dem Jetson messen, Schalter im Elternbereich.
+  - Danach: Wendungen aus mehreren Wörtern, genauere Tipps, eigene Aufnahme anhören und mit dem Vorbild vergleichen, auf dem Jetson messen, Schalter im Elternbereich.
 
 ## 6. Reisekarte
 

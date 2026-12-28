@@ -1,5 +1,5 @@
 """Listen to one word of the Vokabelbuch and say it: speech output and recognition only, no Claude, no points."""
-from emily.aussprache import GUT, NOCHMAL, klingt_wie
+from emily.aussprache import DEUTSCH, FAST, GUT, NOCHMAL, VERSTANDEN, klingt_wie
 
 WEBM = {"content-type": "audio/webm"}
 
@@ -37,7 +37,8 @@ def test_say_a_word_gets_a_friendly_fixed_sentence(env):
     vorher = app.state.kontext.kinder.standard().wiederholung.buch()
     app.state.kontext.speech.transcript = "Yesterday."
     r = client.post("/api/vokabel/sprechen", params={"en": "yesterday"}, content=b"x", headers=WEBM)
-    assert r.status_code == 200 and r.json()["gut"] and r.json()["satz"] == GUT
+    assert r.status_code == 200 and r.json()["gut"]
+    assert r.json()["satz"] == VERSTANDEN.format(wort="yesterday")  # nobody checked how it sounded
     assert app.state.kontext.speech.sprache == "en"  # one English word: no language detection
     assert app.state.kontext.speech.kontext == "Say the word: yesterday."
     app.state.kontext.speech.transcript = "Yes, the day."
@@ -53,12 +54,31 @@ def test_word_read_the_german_way_gets_one_tip(env):
     speech = app.state.kontext.speech
     speech.transcript, speech.laut = "Knife.", (-6.0, -1.0)
     d = client.post("/api/vokabel/sprechen", params={"en": "knife"}, content=b"x", headers=WEBM).json()
-    assert speech.laute == ("n aɪ f|v", "k n aɪ|iː f")
+    assert speech.laute == (["n aɪ f|v"], ["k n aɪ|iː f"])
     assert not d["gut"] and d["tipp"] and "Das k am Anfang hört man nicht." in d["satz"]
     speech.laut = None  # check switched off (default) or an older stt service
     d = client.post("/api/vokabel/sprechen", params={"en": "knife"}, content=b"x", headers=WEBM).json()
-    assert d["gut"] and not d["tipp"] and d["satz"] == GUT
+    assert d["gut"] and not d["tipp"] and d["satz"] == VERSTANDEN.format(wort="knife")
     assert not fake.calls
+
+
+def test_other_words_are_checked_with_automatic_readings(env):
+    client, _, app = env
+    speech = app.state.kontext.speech
+    for en, de in (("council", "Rat"), ("green card", "Aufenthaltserlaubnis")):
+        app.state.kontext.kinder.standard().wiederholung.buch_aufnehmen(en, de)
+    speech.transcript, speech.laut = "Council.", (-6.0, -1.0)
+
+    def sag(en):
+        return client.post("/api/vokabel/sprechen", params={"en": en}, content=b"x", headers=WEBM).json()
+    d = sag("council")
+    assert not d["gut"] and d["tipp"] and d["satz"] == FAST.format(tipp=DEUTSCH)
+    speech.laut = (4.0, -1.0)
+    assert sag("council")["satz"] == GUT
+    speech.transcript = "Green card."
+    assert sag("green card")["satz"] == VERSTANDEN.format(wort="green card") and speech.laute is None
+    speech.schrift, speech.transcript = {}, "Council."  # speech output not ready or older: no check, no error
+    assert sag("council")["satz"] == VERSTANDEN.format(wort="council") and speech.laute is None
 
 
 def test_say_an_unknown_word_is_refused(env):

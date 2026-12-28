@@ -79,6 +79,26 @@ versuche\aussprache\.venv\Scripts\python versuche\aussprache\auswerten.py
 * Schwach sind „climb“, „write“ und „fruit“ (deutsche Lesart kaum erkannt) und „cupboard“ (Gutes bemängelt).
 * Kinderstimmen fehlen noch.
 
+## Automatische Lesarten (28.12.2026, probeweise eingebaut)
+
+Statt einer Liste von Hand erzeugt `app/emily/lesarten.py` die deutsche Lesart aus der Schreibweise. Weil Kinder oft nur eine Stelle deutsch lesen („K-neif“), zählt auch jede einzelne Abweichung.
+
+Dieselben 90 Aufnahmen, dieselben Grenzwerte (`automatik.py`):
+
+| Lesarten | Gutes bemängelt | deutsche Lesart erkannt |
+|---|---|---|
+| von Hand | 2 von 50 | 22 von 40 |
+| automatisch, mit einzelnen Abweichungen | 1 von 50 | 20 von 40 |
+| automatisch, nur ganz deutsch gelesen | 1 von 50 | 18 von 40 |
+| espeak-ng mit deutscher Stimme | 1 von 50 | 12 von 40 |
+
+Jede Aufnahme gegen die 19 anderen Testwörter geprüft: 29 Tipps und 17-mal „Klingt gut!“ in 1710 Vergleichen.
+
+93 andere Wörter, einmalig von EMILYs eigenen Stimmen gesprochen: 74 haben eine deutsche Lesart. Gut gesprochen, mit und ohne Akzent, gab es 0 falsche Tipps in 148 Fällen. Deutsch gelesen kamen 30 Tipps in 74 Fällen. „council“ war nicht darunter.
+
+* Künstliche Stimmen sind nur ein grober Anhalt: Sie sprechen genau die Laute, mit denen verglichen wird.
+* Die Regeln entstanden mit Blick auf die 20 Testwörter. Mit neuen Aufnahmen kann das Ergebnis schlechter sein.
+
 ## Runde 1 (28.12.2026, verworfen)
 
 Die erste Fassung prüfte einzelne Laute an Wortpaaren (think/sink, west/vest, dog/dock). Mit 90 Aufnahmen einer Person wurden 7 von 44 richtigen Wörtern bemängelt und 17 von 46 Fehlern erkannt. Solche Feinheiten sind für Kinder ab Klasse 5 auch nicht wichtig.

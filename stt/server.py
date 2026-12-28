@@ -162,14 +162,14 @@ def decode(data: bytes) -> np.ndarray:
 
 
 def pruefe_laute(audio: np.ndarray, kopf: str) -> dict | None:
-    """Margin and fit (laute.py) for the sounds in the header x-laute: [accepted, German reading]. None = not checked:
+    """Margin and fit (laute.py) for the sounds in the header x-laute: [accepted, German readings]. None = not checked:
     the word is recognised as usual."""
     modell = _laute.get("modell")
     if not kopf or modell is None or len(audio) > LAUT_MAX_SECONDS * SR:
         return None
     try:
-        gut, lesart = json.loads(unquote(kopf))
-        abstand, passung = modell.bewerte(audio, gut, lesart)
+        gut, lesarten = json.loads(unquote(kopf))
+        abstand, passung = modell.bewerte(audio, gut, lesarten)
     except Exception as e:
         log.warning("laute_error type=%s", type(e).__name__)
         return None

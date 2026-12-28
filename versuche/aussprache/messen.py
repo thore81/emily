@@ -57,7 +57,7 @@ def main() -> None:
     ausgelassen, warm = 0, False
 
     def abstand(audio: np.ndarray, wort: dict) -> float:
-        return lautmodell.bewerte(audio, wort["ipa"], wort["lesart"]["ipa"])[0]
+        return lautmodell.bewerte(audio, [wort["ipa"]], [wort["lesart"]["ipa"]])[0]
 
     def sichern() -> None:
         ergebnis.sort(key=lambda m: m["id"])  # the takes of a person stay in order

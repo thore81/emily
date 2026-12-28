@@ -63,6 +63,7 @@ class FakeSpeech:
         self.seconds = 2.0
         self.error: str | None = None
         self.laut: tuple[float, float] | None = None  # check of the sounds (STT_LAUTE)
+        self.schrift = {"council": ["kˈaʊnsəl", "kˈaʊnsəl"]}  # sounds from the tts service
         self.heard: list[bytes] = []
         self.spoken: list[tuple[str, str]] = []
         self.auswahl: list[str] | None = ["base", "small"]
@@ -76,6 +77,9 @@ class FakeSpeech:
         if self.error:
             raise SpeechError(self.error)
         return Transcript(self.transcript, "en", self.seconds, 7, self.laut if laute else None)
+
+    async def lautschrift(self, wort):
+        return self.schrift.get(wort, [])
 
     async def stt_auswahl(self):
         return self.auswahl

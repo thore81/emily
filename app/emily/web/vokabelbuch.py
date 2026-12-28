@@ -13,7 +13,7 @@ from ..kontext import Fehler
 from ..privacy import filter_text
 from ..profile import Profil
 from ..speech import SpeechError
-from .abhaengig import NICHT_BEREIT_TTS, erkenne_kurz, kind, kontext, lies_audio, sitzung
+from .abhaengig import NICHT_BEREIT_TTS, erkenne_wort, kind, kontext, lies_audio, sitzung
 
 log = logging.getLogger("emily")
 router = APIRouter()
@@ -86,15 +86,17 @@ async def vokabel_ton(en: str, request: Request, p: Profil = Depends(kind)):
 @router.post(VOKABEL_AUDIO_PATH)
 async def vokabel_sprechen(en: str, request: Request, p: Profil = Depends(kind)):
     """The child says one word of its Vokabelbuch. Only speech recognition (English), no Claude, no points:
-    a fixed friendly sentence. Nothing is stored and the word's progress does not change."""
+    a fixed friendly sentence, with a tip if the word was clearly read the German way (emily.aussprache).
+    Nothing is stored and the word's progress does not change."""
     k = kontext(request)
     audio, ctype = await lies_audio(request)
     wort = _bekanntes_wort(request, p, en)
     # The word as a hint: without it Whisper misses even well-said short words ("dog" -> "OK"); with it a near
     # miss passes ("dock"), a different word does not ("Tuesday" for "Thursday").
-    text, ms = await erkenne_kurz(k, audio, ctype, kontext_text=f"Say the word: {wort}.", sprache="en",
-                                  leer=aussprache.NICHTS)
-    gut = aussprache.klingt_wie(text, wort)
-    log.info("vokabel_sprechen stt_ms=%d gut=%s", ms, gut)  # never the words themselves
-    return {"gehoert": filter_text(text, k.sperrliste()), "gut": gut,
-            "satz": aussprache.GUT if gut else aussprache.NOCHMAL}
+    tr = await erkenne_wort(k, audio, ctype, f"Say the word: {wort}.", "en", aussprache.NICHTS,
+                            laute=aussprache.laute(wort))
+    urteil = aussprache.beurteile(tr.text, wort, tr.laut)
+    # never the words themselves
+    log.info("vokabel_sprechen stt_ms=%d gut=%s tipp=%s laut=%s", tr.ms, urteil.gut, urteil.tipp, tr.laut)
+    return {"gehoert": filter_text(tr.text, k.sperrliste()), "gut": urteil.gut, "tipp": urteil.tipp,
+            "satz": urteil.satz}

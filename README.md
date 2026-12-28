@@ -70,6 +70,11 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Ältere Daten (`vokabelbuch.json`, `abfrage.json`) übernimmt die App beim ersten Start von selbst; die alten Dateien bleiben als `*.alt.json` liegen. Ältere Sicherungen lassen sich weiter einspielen.
   * **Anhören und nachsprechen:** Mit 🔊 spricht die englische Stimme ein Wort vor, beliebig oft (auch in der Wortliste neben dem Gespräch). Mit 🎤 hält das Kind die Taste gedrückt und sagt das Wort. Nur die lokale Spracherkennung hört zu, Claude wird nicht gefragt. Es kommt ein fester Satz zurück („Klingt gut!“ oder „Hör noch einmal hin …“), ohne Punkte; der Stand des Wortes ändert sich nicht.
   * Die Spracherkennung prüft, ob das Wort erkannt wurde, nicht wie sauber es klingt. Sie bekommt das Wort als Hinweis. Ein Buchstabe daneben geht bei Wörtern ab vier Buchstaben durch („color“ für „colour“), ein anderes Wort nicht („Tuesday“ für „Thursday“). Kürzere Wörter müssen genau stimmen, weil ein Buchstabe dort oft ein anderes Wort ergibt (cat, cut, hat). Dieselbe Regel gilt in der Vokabel-Abfrage.
+  * **Aussprache-Tipp (Probe, ab Werk aus):** Beim Nachsprechen erkennt EMILY, wenn eines von 20 Wörtern deutsch gelesen wurde, und gibt einen Tipp („Das k am Anfang hört man nicht.“).
+    * Ein deutscher Akzent ist in Ordnung. Im Zweifel gibt es keinen Tipp.
+    * Es gibt ihn nur bei 🎤 im Vokabelbuch und in der Wortliste, nie im Gespräch und nicht in der Vokabel-Abfrage.
+    * Alles läuft lokal. Einschalten: [`STT_LAUTE`](#spracherkennung-stt).
+    * Gemessen am 28.12.2026 (Entwicklungsstand nach v0.15.0) mit 90 Aufnahmen einer erwachsenen Person: 2 von 50 guten Wörtern bemängelt, 22 von 40 deutschen Lesarten erkannt. Kinderstimmen sind noch nicht gemessen.
 * **Vokabel-Abfrage:** Im aufgeklappten Vokabelbuch auf der Reisekarte startet das Kind eine Abfrage-Runde. Die deutsche Stimme sagt ein Wort, das Kind hält die Taste gedrückt und sagt es auf Englisch (oder schreibt es).
   * Die Wörter kommen aus vier Quellen, zufällig gemischt: dem Vokabelbuch, dem Schulstoff (Vokabeln mit deutscher Bedeutung), den Stationen des Lernwegs, die das Kind schon erreicht hat (die Lehrpläne bringen zu jedem Wort die deutsche Bedeutung mit), und den neuen Wörtern aus dem Gespräch, deren Bedeutung die Figur am Ende der Sitzung notiert hat. Spätere Stationen kommen nicht dran: Abfragen hilft nur bei Wörtern, die das Kind schon kennengelernt hat.
   * Die Figur antwortet auf Englisch mit dem Wort: Lob, wenn es stimmt („Great! Dog.“), „Almost!“, wenn bei Wörtern ab vier Buchstaben einer abweicht, sonst das richtige Wort („Good try! The word is dog.“). „Weiß ich nicht“ geht auch.
@@ -799,6 +804,7 @@ Nach einer Änderung an diesen Werten: `docker compose up -d app caddy`.
 | `STT_MODELS` | `base,small` | Modelle, die im Elternbereich zur Wahl stehen. Alle werden geladen, zusammen etwa 700 MB Arbeitsspeicher. |
 | `STT_LANGUAGE` | leer | Leer heißt: Sprache automatisch erkennen, nur Englisch oder Deutsch. Deutsch gilt nur, wenn die Erkennung sehr sicher ist (ab 90 %); Englisch mit deutschem Akzent wird sonst oft als Deutsch erkannt. `en` erzwingt Englisch. |
 | `STT_THREADS` | `4` | CPU-Threads für die Erkennung |
+| `STT_LAUTE` | leer | `an` schaltet den Aussprache-Tipp für 20 Wörter ein (Probe). Lädt einmalig ein zweites Modell (318 MB). Unter Windows ohne Docker danach `windows\installieren.ps1` noch einmal ausführen. |
 | `STT_MODELS_CUDA` | leer | Nur [NVIDIA Jetson](#nvidia-jetson): Modelle auf der Grafikeinheit, zum Beispiel `small,large-v3-turbo`. Im Elternbereich heißen sie „… · Grafikeinheit“, in `STT_MODEL` zum Beispiel `small@cuda`. |
 | `STT_CUDA_COMPUTE` | `float16` | Nur Jetson: Rechengenauigkeit auf der Grafikeinheit |
 | `STT_GPU_GID` | `44` | Nur Jetson: Gruppe, der die Grafikeinheit gehört (`stat -c %g /dev/nvmap`). Setzt `install.sh`. |

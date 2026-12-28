@@ -47,6 +47,20 @@ def test_say_a_word_gets_a_friendly_fixed_sentence(env):
     assert not fake.calls  # Claude is not asked
 
 
+def test_word_read_the_german_way_gets_one_tip(env):
+    client, fake, app = env
+    app.state.kontext.kinder.standard().wiederholung.buch_aufnehmen("knife", "Messer")
+    speech = app.state.kontext.speech
+    speech.transcript, speech.laut = "Knife.", (-6.0, -1.0)
+    d = client.post("/api/vokabel/sprechen", params={"en": "knife"}, content=b"x", headers=WEBM).json()
+    assert speech.laute == ("n aɪ f|v", "k n aɪ|iː f")
+    assert not d["gut"] and d["tipp"] and "Das k am Anfang hört man nicht." in d["satz"]
+    speech.laut = None  # check switched off (default) or an older stt service
+    d = client.post("/api/vokabel/sprechen", params={"en": "knife"}, content=b"x", headers=WEBM).json()
+    assert d["gut"] and not d["tipp"] and d["satz"] == GUT
+    assert not fake.calls
+
+
 def test_say_an_unknown_word_is_refused(env):
     client, _, app = env
     r = client.post("/api/vokabel/sprechen", params={"en": "dog"}, content=b"x", headers=WEBM)

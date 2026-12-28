@@ -1131,7 +1131,7 @@ async function sendeVokabel(taste, blob, typ) {
     status(data.fehler || "Das hat nicht geklappt.");
     return;
   }
-  status(data.gut ? data.satz : `${data.satz} (Ich habe „${data.gehoert}“ gehört.)`);
+  status(data.gut || data.tipp ? data.satz : `${data.satz} (Ich habe „${data.gehoert}“ gehört.)`);
 }
 
 // "Mein Vokabelbuch": words the child asked about. Plain list: no points, no counts (no pressure).

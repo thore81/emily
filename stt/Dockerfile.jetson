@@ -48,7 +48,7 @@ RUN ldconfig && python3 -m venv /venv \
     && useradd --system --uid 10001 --home /srv emily && mkdir -p /models/whisper /models/piper && chown -R emily /models
 # CTranslate2 loads cuBLAS and cuDNN at run time; they come from the pip packages above
 ENV LD_LIBRARY_PATH=/venv/lib/python3.12/site-packages/nvidia/cublas/lib:/venv/lib/python3.12/site-packages/nvidia/cudnn/lib:/venv/lib/python3.12/site-packages/nvidia/cuda_runtime/lib
-COPY server.py .
+COPY server.py laute.py ./
 USER emily
 EXPOSE 9000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=900s --retries=3 \

@@ -6,7 +6,7 @@ from fastapi import Request, Response
 from ..dienste.sitzungen import Session
 from ..kontext import Fehler, Kontext
 from ..profile import Profil
-from ..speech import SpeechError
+from ..speech import SpeechError, Transcript
 
 COOKIE = "emily_sid"  # the child's conversation session
 KIND_COOKIE = "emily_kind"  # which child uses this browser now (no expiry: chosen again after closing it)
@@ -112,12 +112,19 @@ async def erkenne_kurz(k: Kontext, audio: bytes, ctype: str, kontext_text: str =
                        leer: str = NICHTS_GEHOERT) -> tuple[str, int]:
     """Short answers without Claude (map, Vokabelbuch, Vokabel-Abfrage): one recognition at a time.
     Returns the text (shortened) and the recognition time in ms."""
+    tr = await erkenne_wort(k, audio, ctype, kontext_text, sprache, leer)
+    return tr.text, tr.ms
+
+
+async def erkenne_wort(k: Kontext, audio: bytes, ctype: str, kontext_text: str, sprache: str, leer: str,
+                       laute: tuple[str, str] | None = None) -> Transcript:
+    """Like erkenne_kurz, with everything the speech recognition found out (laute: see emily.aussprache)."""
     if k.erkennung.locked():
         raise Fehler(429, "Einen Moment bitte.")
     async with k.erkennung:
         try:
             tr = await k.speech.transcribe(audio, ctype, k.config.get().get("stt_modell"),
-                                           kontext=kontext_text, sprache=sprache)
+                                           kontext=kontext_text, sprache=sprache, laute=laute)
         except SpeechError as e:
             raise Fehler(*SPEECH_ERRORS.get(e.kind, SPEECH_ERRORS["nicht_bereit"])) from None
         finally:
@@ -127,4 +134,5 @@ async def erkenne_kurz(k: Kontext, audio: bytes, ctype: str, kontext_text: str =
     text = tr.text.strip()[:k.settings.max_input_chars]
     if not text:
         raise Fehler(422, leer)
-    return text, tr.ms
+    tr.text = text
+    return tr

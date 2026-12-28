@@ -1,0 +1,22 @@
+[
+  {"wort": "knife", "de": "Messer", "ipa": "n aɪ f|v", "lesart": {"ipa": "k n aɪ|iː f", "sprich": "Kneif", "tipp": "Das k am Anfang hört man nicht."}, "akzent": null},
+  {"wort": "island", "de": "Insel", "ipa": "aɪ l ə|ɛ|a n d|t", "lesart": {"ipa": "ɪ|iː s l a|ə n t|d", "sprich": "Islant", "tipp": "Das s hört man nicht. Das Wort beginnt wie „Ei“."}, "akzent": "Eilent"},
+  {"wort": "talk", "de": "reden", "ipa": "t ɔː|oː|ɔ k", "lesart": {"ipa": "t ɔ|a|ɔː l k", "sprich": "Tolk", "tipp": "Das l hört man nicht."}, "akzent": null},
+  {"wort": "listen", "de": "zuhören", "ipa": "l ɪ s ə|- n", "lesart": {"ipa": "l ɪ s t ə|- n", "sprich": "Listen", "tipp": "Das t hört man nicht."}, "akzent": null},
+  {"wort": "said", "de": "sagte", "ipa": "s ɛ|e|æ d|t", "lesart": {"ipa": "s eɪ|aɪ d|t", "sprich": "Seid", "tipp": "Es klingt kurz, fast wie „sedd“."}, "akzent": "Sett"},
+  {"wort": "bus", "de": "Bus", "ipa": "b ʌ|a|ɐ s", "lesart": {"ipa": "b ʊ|u|uː s", "sprich": "Buss", "tipp": "Das u klingt fast wie ein kurzes a."}, "akzent": null},
+  {"wort": "liked", "de": "mochte", "ipa": "l aɪ k t|d", "lesart": {"ipa": "l aɪ k ə|ɛ|ɪ t|d", "sprich": "Leiket", "tipp": "Das e in -ed hört man nicht."}, "akzent": null},
+  {"wort": "walk", "de": "gehen", "ipa": "w|v ɔː|oː|ɔ k", "lesart": {"ipa": "w|v ɔ|a|ɔː l k", "sprich": "Wolk", "tipp": "Das l hört man nicht."}, "akzent": "Wohk"},
+  {"wort": "write", "de": "schreiben", "ipa": "ɹ|r|ʁ aɪ t", "lesart": {"ipa": "v|w ɹ|r|ʁ aɪ t", "sprich": "Wreit", "tipp": "Das w hört man nicht."}, "akzent": "Reit"},
+  {"wort": "climb", "de": "klettern", "ipa": "k l aɪ m", "lesart": {"ipa": "k l aɪ|ɪ m b|p", "sprich": "Kleimb", "tipp": "Das b am Ende hört man nicht."}, "akzent": "Kleim"},
+  {"wort": "friend", "de": "Freund", "ipa": "f ɹ|r|ʁ ɛ|e n d|t", "lesart": {"ipa": "f ɹ|r|ʁ iː|i ə|- n t|d", "sprich": "Frihnt", "tipp": "Das i hört man nicht, es klingt wie ein kurzes e."}, "akzent": "Frent"},
+  {"wort": "fruit", "de": "Obst", "ipa": "f ɹ|r|ʁ uː|u t", "lesart": {"ipa": "f ɹ|r|ʁ uː|u|ʊ ɪ t", "sprich": "Fru-it", "tipp": "Das i hört man nicht, nur ein langes u."}, "akzent": "Fruht"},
+  {"wort": "one", "de": "eins", "ipa": "w|v ʌ|a|ɐ n", "lesart": {"ipa": "oː|ɔ|oʊ n ə|-", "sprich": "Ohne", "tipp": "Es beginnt mit w, wie in „what“."}, "akzent": "Wann"},
+  {"wort": "people", "de": "Leute", "ipa": "p iː|i p ə|- l", "lesart": {"ipa": "p e|eː|iː o|oː|ɔ p ə|- l", "sprich": "Pe-opel", "tipp": "Das o hört man nicht. Die erste Silbe klingt wie „pie“."}, "akzent": null},
+  {"wort": "hour", "de": "Stunde", "ipa": "aʊ ə|ɐ|ɚ", "lesart": {"ipa": "h aʊ ə|ɐ|ɚ", "sprich": "Hauer", "tipp": "Das h hört man nicht."}, "akzent": null},
+  {"wort": "cupboard", "de": "Schrank", "ipa": "k ʌ|a|ɐ b ə|ɛ d|t", "lesart": {"ipa": "k ʌ|a|ɐ p b ɔː|ɔ d|t", "sprich": "Kapp-bort", "tipp": "Das p hört man nicht, und das Ende ist ganz kurz."}, "akzent": "Kabbet"},
+  {"wort": "make", "de": "machen", "ipa": "m eɪ|eː|ɛ k", "lesart": {"ipa": "m a|aː|ɑː k ə", "sprich": "Mah-ke", "tipp": "Das a klingt wie „ej“, und das e am Ende ist stumm."}, "akzent": null},
+  {"wort": "name", "de": "Name", "ipa": "n eɪ|eː|ɛ m", "lesart": {"ipa": "n a|aː|ɑː m ə", "sprich": "Name", "tipp": "Das a klingt wie „ej“, und das e am Ende ist stumm."}, "akzent": null},
+  {"wort": "answer", "de": "Antwort", "ipa": "a|ɑː|æ n s ə|ɐ|ɚ", "lesart": {"ipa": "a|ɑː|æ n s v|w ə|ɐ|ɛ|ɚ", "sprich": "An-swer", "tipp": "Das w hört man nicht."}, "akzent": "Ahnser"},
+  {"wort": "school", "de": "Schule", "ipa": "s k uː|u l", "lesart": {"ipa": "ʃ uː|u l", "sprich": "Schuhl", "tipp": "Das ch klingt wie k."}, "akzent": null}
+]

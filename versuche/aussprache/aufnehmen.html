@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aussprachetest: Aufnahmen</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; color: #223; background: #f7f8fb; }
+  label { display: block; margin: 1rem 0; }
+  input, select, button { font: inherit; padding: .6rem 1rem; border-radius: .6rem; border: 1px solid #99a; }
+  button { background: #fff; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  .haupt { background: #1d5fa8; color: #fff; border-color: #1d5fa8; }
+  #wort { font-size: 4rem; font-weight: 700; line-height: 1.1; margin: 1.5rem 0 0; }
+  #sprechen { width: 100%; padding: 1.4rem; margin: 1.5rem 0; touch-action: none; user-select: none; }
+  #sprechen.an { background: #b3261e; border-color: #b3261e; }
+  #urteil button { margin: .3rem .3rem .3rem 0; }
+  #meldung { min-height: 1.5em; color: #b3261e; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Aussprachetest</h1>
+
+<form id="start">
+  <p>Die Aufnahmen bleiben auf diesem Computer. Bitte ein Kürzel verwenden, keinen Namen.</p>
+  <label>Kürzel (E1 für Erwachsene, K1 für Kinder)<br><input id="person" required pattern="[A-Z][0-9]{1,2}" maxlength="3" autocomplete="off"></label>
+  <label>Wer spricht?<br>
+    <select id="wer"><option value="vorgabe">Erwachsene: so sprechen, wie es dasteht (90 Aufnahmen)</option>
+      <option value="frei">Kind: Wörter einfach vorlesen (40 Aufnahmen)</option></select></label>
+  <label>Rauschfilter des Browsers<br>
+    <select id="filter"><option value="an">an (wie in EMILY)</option><option value="aus">aus</option></select></label>
+  <button class="haupt">Los geht’s</button>
+</form>
+
+<main id="aufnahme" hidden>
+  <p id="fortschritt"></p>
+  <p id="wort" lang="en"></p>
+  <p id="de"></p>
+  <p><strong id="hinweis"></strong></p>
+  <button id="sprechen" class="haupt" type="button">Halten und sprechen (oder Leertaste)</button>
+  <div id="urteil" hidden>
+    <p><strong>Wie klang es?</strong> Nach dem Klang entscheiden, nicht nach der Vorgabe.</p>
+    <audio id="ton" controls></audio><br>
+    <button data-urteil="richtig" type="button">Klingt richtig</button>
+    <button data-urteil="akzent" type="button">Akzent, aber gut verständlich</button>
+    <button data-urteil="lesart" type="button">Deutsch gelesen: <span id="lesart"></span></button>
+    <button data-urteil="anders" type="button">Anders falsch</button>
+    <button id="verwerfen" type="button">Unklar, noch einmal aufnehmen</button>
+  </div>
+</main>
+<p id="meldung" role="status"></p>
+
+<script>
+"use strict";
+const RUNDEN = 2;
+const $ = (id) => document.getElementById(id);
+let woerter, stand, person, filter, strom, recorder, teile, aktuell, aufnahme, halten = false, wartet = false;
+
+const typ = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]
+  .find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+
+$("start").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  person = $("person").value;
+  filter = $("filter").value;
+  try {
+    strom = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: filter === "an" },
+    });
+    woerter = await (await fetch("woerter.json")).json();
+    stand = await (await fetch(`stand?person=${person}&filter=${filter}`)).json();
+  } catch (err) {
+    $("meldung").textContent = "Das Mikrofon ist nicht bereit: " + err.message;
+    return;
+  }
+  const wirklich = strom.getAudioTracks()[0].getSettings().noiseSuppression;
+  $("meldung").textContent = wirklich !== undefined && wirklich !== (filter === "an")
+    ? "Achtung: Der Browser hat die Einstellung des Rauschfilters nicht übernommen." : "";
+  $("start").hidden = true;
+  $("aufnahme").hidden = false;
+  naechstes();
+});
+
+// Adults: every word right and read the German way, some with an accent. Children only see the word.
+function aufgaben() {
+  if ($("wer").value === "frei") return woerter.map((w) => ({ w, art: "frei", soll: RUNDEN }));
+  return woerter.flatMap((w) => [{ w, art: "richtig", soll: RUNDEN }, { w, art: "lesart", soll: RUNDEN },
+    ...(w.akzent ? [{ w, art: "akzent", soll: 1 }] : [])]);
+}
+
+const HINWEIS = {
+  frei: () => "",
+  richtig: () => "Bitte richtig sprechen",
+  lesart: (w) => `Bitte falsch sprechen, wie auf Deutsch gelesen: „${w.lesart.sprich}“`,
+  akzent: (w) => `Bitte mit deutlichem deutschem Akzent, etwa „${w.akzent}“`,
+};
+
+// The task with the fewest recordings comes next, in random order.
+function naechstes() {
+  const alle = aufgaben();
+  const n = (a) => stand[`${a.art}:${a.w.wort}`] || 0;
+  const fertig = alle.reduce((s, a) => s + Math.min(a.soll, n(a)), 0);
+  $("fortschritt").textContent = `${fertig} von ${alle.reduce((s, a) => s + a.soll, 0)}`;
+  $("urteil").hidden = true;
+  const unfertig = alle.filter((a) => n(a) < a.soll);
+  if (!unfertig.length) {
+    aktuell = null;
+    $("wort").textContent = "Fertig!";
+    $("hinweis").textContent = "";
+    $("de").textContent = "Danke. Das Fenster kann geschlossen werden.";
+    $("sprechen").hidden = true;
+    strom.getTracks().forEach((t) => t.stop());
+    return;
+  }
+  const min = Math.min(...unfertig.map(n));
+  const offen = unfertig.filter((a) => n(a) === min);
+  aktuell = offen[Math.floor(Math.random() * offen.length)];
+  $("wort").textContent = aktuell.w.wort;
+  $("de").textContent = aktuell.w.de;
+  $("hinweis").textContent = HINWEIS[aktuell.art](aktuell.w);
+  $("sprechen").disabled = false;
+}
+
+function anfangen() {
+  if (halten || !aktuell || $("sprechen").disabled) return;
+  halten = true;
+  teile = [];
+  recorder = new MediaRecorder(strom, typ ? { mimeType: typ } : undefined);
+  recorder.ondataavailable = (e) => { if (e.data.size) teile.push(e.data); };
+  recorder.onstop = () => {
+    aufnahme = new Blob(teile, { type: recorder.mimeType });
+    URL.revokeObjectURL($("ton").src);
+    $("ton").src = URL.createObjectURL(aufnahme);
+    $("lesart").textContent = `„${aktuell.w.lesart.sprich}“`;
+    $("urteil").hidden = false;
+    $("ton").play().catch(() => {});
+  };
+  recorder.start();
+  $("sprechen").classList.add("an");
+}
+
+function aufhoeren() {
+  if (!halten) return;
+  halten = false;
+  $("sprechen").classList.remove("an");
+  $("sprechen").disabled = true;
+  setTimeout(() => recorder.stop(), 200); // the end of the word counts (dog, dock)
+}
+
+$("sprechen").addEventListener("pointerdown", (e) => { $("sprechen").setPointerCapture(e.pointerId); anfangen(); });
+$("sprechen").addEventListener("pointerup", aufhoeren);
+$("sprechen").addEventListener("pointercancel", aufhoeren);
+document.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || $("aufnahme").hidden) return;
+  if (!$("urteil").hidden) return; // the space bar works the buttons then
+  e.preventDefault();
+  if (!e.repeat) anfangen();
+});
+document.addEventListener("keyup", (e) => {
+  if (e.code === "Space" && halten) { e.preventDefault(); aufhoeren(); }
+});
+
+async function speichern(urteil) {
+  if (wartet) return;
+  wartet = true;
+  try {
+    const q = new URLSearchParams({ person, filter, wort: aktuell.w.wort, art: aktuell.art, urteil });
+    const r = await fetch("aufnahme?" + q, { method: "POST", headers: { "X-Emily-Versuch": "1" }, body: aufnahme });
+    if (!r.ok) throw new Error((await r.json()).fehler);
+    const k = `${aktuell.art}:${aktuell.w.wort}`;
+    stand[k] = (stand[k] || 0) + 1;
+    $("meldung").textContent = "";
+    naechstes();
+  } catch (err) {
+    $("meldung").textContent = "Nicht gespeichert: " + err.message;
+  } finally {
+    wartet = false;
+  }
+}
+document.querySelectorAll("[data-urteil]").forEach((b) =>
+  b.addEventListener("click", () => speichern(b.dataset.urteil)));
+$("verwerfen").addEventListener("click", () => {
+  $("urteil").hidden = true;
+  $("sprechen").disabled = false;
+});
+</script>
+</body>
+</html>

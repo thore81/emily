@@ -26,9 +26,9 @@ Ziel: EMILY läuft auf dem Jetson so wie bisher, alles auf einem Gerät, Gesprä
    - Eigenes Image `stt/Dockerfile.jetson` (CTranslate2 aus dem Quellcode, CUDA 12.9 im Container), eingeschaltet über `docker-compose.jetson.yml` und `COMPOSE_FILE` in `.env`. `install.sh` erkennt den Jetson.
    - Noch nie auf dem Jetson gebaut. Risiken: CUDA 12.9 auf dem Treiber von JetPack 7.2, Zugriff auf `/dev/nvmap` als Benutzer 10001, Speicher.
    - Läuft seit 21.12.2026 auf dem Jetson (MAXN SUPER). Erste Messung:
-     - `small@cuda`: 1,9 s bei 20,3 s Aufnahme (CPU: 9,2 s bei 14,7 s). Kurze Sätze noch nicht gemessen.
+     - `small@cuda`: 1,0 s bei 1,9 s Aufnahme, 1,1 s bei 11,8 s, 1,9 s bei 20,3 s (CPU: 6,7 bis 9,2 s). Ausreißer 2,2 s beim ersten Satz nach einer Pause.
      - `large-v3-turbo@cuda`: 3,6 s bei 0,8 s, 4,1 s bei 15,4 s, 4,3 s bei 20,3 s. Auch hier etwa 3,5 s fest pro Satz.
-   - Noch offen: mehr Messungen mit kurzen Sätzen, Genauigkeit mit einer echten Kinderstimme vergleichen, dann Standard festlegen.
+   - Noch offen: Genauigkeit mit einer echten Kinderstimme vergleichen, erster Satz nach einer Pause, Speicher und Temperatur im Dauerbetrieb.
    - Geschafft, wenn: `small@cuda` deutlich schneller als `small` auf der CPU, mit denselben Aufnahmen verglichen; `large-v3-turbo@cuda` gemessen.
    - Ausweichweg, falls CTranslate2 nicht läuft: whisper.cpp mit CUDA.
    - Erster Bau (21.12.2026) scheiterte: CTranslate2 4.9 liest `CMAKE_CUDA_ARCHITECTURES`, nicht `CUDA_ARCH_LIST`; ohne Angabe baute nvcc für eine alte Architektur (Fehler „f16 … requires sm_53“). Jetzt `87` (Orin).
@@ -95,6 +95,11 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - Deutsch gilt erst ab 90 % Sicherheit. An echten Aufnahmen prüfen (`p_en`/`p_de` im STT-Protokoll). Kurzes deutsches „Nein“ wird als „Nine“ erkannt.
 - Buchtitel und Namen („Fahrenheit 451“ wurde „Firefly 5.1“): Wörter und Themen der aktuellen Station als Hinweis mitgeben.
 - Bessere Modelle mit Grafikeinheit: siehe „Als Nächstes“, Schritt 3.
+- **Aussprache in den Vokabelübungen** (Zweig `dev-aussprache`): lokale Lauterkennung, nie im Gespräch. Ziel ist „klingt richtig“, nicht perfekt; Akzent ist in Ordnung.
+  - Probeweise eingebaut für 20 Wörter, nur bei 🎤 im Vokabelbuch, ab Werk aus (`STT_LAUTE=an`). Gemessen mit einer erwachsenen Person: 2 von 50 guten Wörtern bemängelt, 22 von 40 deutschen Lesarten erkannt.
+  - Noch offen: Aufnahmen von Kindern und weiteren Personen (`versuche/aussprache/`), dann Grenzwerte und Wortliste anpassen. Schwach: „climb“, „write“, „fruit“, „cupboard“.
+  - Geschafft, wenn: höchstens 1 von 20 guten Aussprachen wird bemängelt, auch mit Akzent.
+  - Danach: mehr Wörter, eigene Aufnahme anhören und mit dem Vorbild vergleichen, auf dem Jetson messen, Schalter im Elternbereich.
 
 ## 6. Reisekarte
 

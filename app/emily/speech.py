@@ -4,6 +4,7 @@ Audio is passed through in memory only and never stored. Only timings are logged
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -26,6 +27,7 @@ class Transcript:
     sprache: str | None
     sekunden: float
     ms: int
+    laut: tuple[float, float] | None = None  # margin and fit of the sounds (stt/laute.py), only if asked for
 
 
 class SpeechError(Exception):
@@ -38,7 +40,8 @@ class SpeechError(Exception):
 
 class SpeechClient(Protocol):
     async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None,
-                         kontext: str = "", sprache: str = "") -> Transcript: ...
+                         kontext: str = "", sprache: str = "",
+                         laute: tuple[str, str] | None = None) -> Transcript: ...
     async def speak(self, lang: str, text: str, stimme: str = "w") -> bytes: ...
     async def stt_auswahl(self) -> list[str] | None: ...
 
@@ -81,10 +84,12 @@ class HttpSpeech:
         self.client = httpx2.AsyncClient(timeout=httpx2.Timeout(30.0, connect=3.0))
 
     async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None,
-                         kontext: str = "", sprache: str = "") -> Transcript:
+                         kontext: str = "", sprache: str = "",
+                         laute: tuple[str, str] | None = None) -> Transcript:
         """kontext: Emily's last English sentence and the words being practised; helps Whisper with
         children's accented English. Stays inside the local network like the audio.
-        sprache: "en" or "de" skips the language detection (one English word of the Vokabelbuch)."""
+        sprache: "en" or "de" skips the language detection (one English word of the Vokabelbuch).
+        laute: accepted sounds and German reading of that word; the stt service checks them if STT_LAUTE is on."""
         t0 = time.perf_counter()
         headers = {"content-type": content_type}
         if modell:
@@ -93,6 +98,8 @@ class HttpSpeech:
             headers["x-kontext"] = quote(kontext[:STT_KONTEXT_MAX])
         if sprache in ("en", "de"):
             headers["x-sprache"] = sprache
+        if laute:
+            headers["x-laute"] = quote(json.dumps(laute))
         try:
             r = await self.client.post(f"{self.stt_url}/transcribe", content=audio, headers=headers)
         except Exception as e:
@@ -103,8 +110,10 @@ class HttpSpeech:
             kind = r.json().get("fehler") if ist_json else None
             raise SpeechError(kind or "nicht_bereit")
         d = r.json()
+        laut = d.get("laute")
         return Transcript(d.get("text", ""), d.get("sprache"), float(d.get("sekunden", 0)),
-                          int((time.perf_counter() - t0) * 1000))
+                          int((time.perf_counter() - t0) * 1000),
+                          (float(laut["abstand"]), float(laut["passung"])) if laut else None)
 
     async def stt_auswahl(self) -> list[str] | None:
         """The choices the stt service offers (e.g. ["base", "small", "small@cuda"]), None if it is not reachable."""

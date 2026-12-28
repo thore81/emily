@@ -5,6 +5,9 @@ PyAV brings its own FFmpeg libraries, so no ffmpeg program is needed (Docker and
 directly, not through faster_whisper.decode_audio, which passes an argument newer PyAV versions reject.
 Nothing is written to disk; the bytes are dropped after recognition. Only timings are logged.
 
+With STT_LAUTE=an a second, small model (laute.py) also tells for a single word whether it sounds right or was read
+the German way. The app sends the sounds of the word (header x-laute); without the setting nothing changes.
+
 Every choice is "<model>" (processor) or "<model>@cuda" (graphics unit). The graphics unit is used only where
 STT_MODELS_CUDA names models (the Jetson image, stt/Dockerfile.jetson); everywhere else nothing changes.
 """
@@ -12,14 +15,17 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import logging
 import os
 import sys
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 from urllib.parse import unquote
 
 import av
+import laute
 import numpy as np
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -49,12 +55,16 @@ if MODEL not in CHOICES:
 LANGUAGE = os.environ.get("STT_LANGUAGE", "") or None  # empty = auto-detect (multilingual models only)
 THREADS = int(os.environ.get("STT_THREADS", "4"))
 MODEL_DIR = os.environ.get("STT_MODEL_DIR", "/models/whisper")
+LAUTE = os.environ.get("STT_LAUTE", "").strip().lower() == "an"  # check of the sounds of single words
+LAUT_DIR = Path(MODEL_DIR).parent / "laute"
+LAUT_MAX_SECONDS = 5.0  # one word; longer recordings are not checked
 MAX_BYTES = 2 * 1024 * 1024
 KONTEXT_MAX = 300  # characters of conversation context (header x-kontext)
 MAX_SECONDS = 30.0
 SR = 16000
 
 _models: dict = {}
+_laute: dict = {}
 
 
 def download() -> None:
@@ -62,6 +72,8 @@ def download() -> None:
     from faster_whisper import download_model
     for name in dict.fromkeys(MODELS_CPU + MODELS_CUDA):
         download_model(name, cache_dir=MODEL_DIR)
+    if LAUTE:
+        laute.laden(LAUT_DIR)
 
 
 def choice(wanted: str) -> str:
@@ -117,6 +129,11 @@ def run(audio: np.ndarray, language: str, name: str, kontext: str = "") -> str:
 async def lifespan(_app):
     for name in CHOICES:
         model(name)
+    if LAUTE:
+        try:
+            _laute["modell"] = laute.Lautmodell(LAUT_DIR, THREADS)
+        except Exception as e:  # e.g. not downloaded yet: speech recognition works without it
+            log.warning("laute_nicht_bereit type=%s", type(e).__name__)
     yield
 
 
@@ -144,9 +161,25 @@ def decode(data: bytes) -> np.ndarray:
     return np.concatenate(teile).astype(np.float32) / 32768.0
 
 
+def pruefe_laute(audio: np.ndarray, kopf: str) -> dict | None:
+    """Margin and fit (laute.py) for the sounds in the header x-laute: [accepted, German readings]. None = not checked:
+    the word is recognised as usual."""
+    modell = _laute.get("modell")
+    if not kopf or modell is None or len(audio) > LAUT_MAX_SECONDS * SR:
+        return None
+    try:
+        gut, lesarten = json.loads(unquote(kopf))
+        abstand, passung = modell.bewerte(audio, gut, lesarten)
+    except Exception as e:
+        log.warning("laute_error type=%s", type(e).__name__)
+        return None
+    return {"abstand": round(abstand, 2), "passung": round(passung, 2)}
+
+
 @app.get("/healthz")
 def healthz():
-    return {"ok": all(m in _models for m in CHOICES), "modelle": CHOICES, "standard": MODEL}
+    return {"ok": all(m in _models for m in CHOICES), "modelle": CHOICES, "standard": MODEL,
+            "laute": "modell" in _laute}
 
 
 @app.post("/transcribe")
@@ -177,11 +210,12 @@ async def transcribe(request: Request):
         lang = LANGUAGE
     kontext = unquote(request.headers.get("x-kontext", ""))[:KONTEXT_MAX]
     text = await asyncio.to_thread(run, audio, lang, name, kontext)
+    laut = await asyncio.to_thread(pruefe_laute, audio, request.headers.get("x-laute", ""))
     del audio
     log.info("stt ms=%d audio_s=%.1f lang=%s p_en=%s p_de=%s kontext=%d model=%s",
              (time.perf_counter() - t0) * 1000, seconds, lang, p_en and round(p_en, 2), p_de and round(p_de, 2),
              len(kontext), name)
-    return {"text": text, "sprache": lang, "sekunden": round(seconds, 2)}
+    return {"text": text, "sprache": lang, "sekunden": round(seconds, 2), "laute": laut}
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["download"]:

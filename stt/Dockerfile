@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_
 WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-deps -r requirements.txt && useradd --system --uid 10001 --home /srv emily && mkdir -p /models/whisper /models/piper && chown -R emily /models
-COPY server.py .
+COPY server.py laute.py ./
 USER emily
 EXPOSE 9000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=600s --retries=3 \

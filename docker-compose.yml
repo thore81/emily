@@ -16,6 +16,8 @@ x-stt-env: &stt-env
   STT_MODELS: ${STT_MODELS:-base,small}
   STT_LANGUAGE: ${STT_LANGUAGE:-}
   STT_THREADS: ${STT_THREADS:-4}
+  # check of the pronunciation of single words (trial), see .env.example
+  STT_LAUTE: ${STT_LAUTE:-}
   # graphics unit, only with docker-compose.jetson.yml (NVIDIA Jetson)
   STT_MODELS_CUDA: ${STT_MODELS_CUDA:-}
   STT_CUDA_COMPUTE: ${STT_CUDA_COMPUTE:-float16}

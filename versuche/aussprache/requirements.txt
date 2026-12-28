@@ -1,0 +1,2 @@
+# Only for messen.py: the packages of the speech recognition service, nothing else.
+-r ../../stt/requirements.txt

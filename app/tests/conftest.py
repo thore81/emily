@@ -62,18 +62,24 @@ class FakeSpeech:
         self.transcript = "Hello Emily"
         self.seconds = 2.0
         self.error: str | None = None
+        self.laut: tuple[float, float] | None = None  # check of the sounds (STT_LAUTE)
+        self.schrift = {"council": ["kˈaʊnsəl", "kˈaʊnsəl"]}  # sounds from the tts service
         self.heard: list[bytes] = []
         self.spoken: list[tuple[str, str]] = []
         self.auswahl: list[str] | None = ["base", "small"]
 
-    async def transcribe(self, audio, content_type, modell=None, kontext="", sprache=""):
+    async def transcribe(self, audio, content_type, modell=None, kontext="", sprache="", laute=None):
+        self.laute = laute
         self.kontext = kontext
         self.sprache = sprache
         self.heard.append(audio)
         self.modell = modell
         if self.error:
             raise SpeechError(self.error)
-        return Transcript(self.transcript, "en", self.seconds, 7)
+        return Transcript(self.transcript, "en", self.seconds, 7, self.laut if laute else None)
+
+    async def lautschrift(self, wort):
+        return self.schrift.get(wort, [])
 
     async def stt_auswahl(self):
         return self.auswahl

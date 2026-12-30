@@ -263,16 +263,271 @@ function zeigeEnde() {
   if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
   document.getElementById("gespraech").hidden = true;
   document.getElementById("karte").hidden = true;
+  document.getElementById("abschluss").hidden = true;
+  saetzeAnsicht = false;
+  abschlussOffen = null;
   zeigeEndeSeite();
 }
 
 // After the time is up the child may still practise words (that time does not count).
 function zeigeEndeSeite() {
   abfrageAnsicht = false;
-  for (const id of ["abfrage", "zur-karte", "woerter-box"]) document.getElementById(id).hidden = true;
+  for (const id of ["abfrage", "saetze", "zur-karte", "woerter-box"]) document.getElementById(id).hidden = true;
   document.getElementById("name").textContent = NAME;
   document.getElementById("ende").hidden = false;
+  if (abschlussOffen === null) pruefeAbschluss();
 }
+
+// ---------- Abschluss: das Gespräch speichern oder verwerfen ----------
+// The box stands on its own page after "Zur Karte", or on the end page when the time is up.
+
+let mitSaetzen = false; // there are own sentences to practise
+let abschlussOffen = null; // null: not asked yet (time is up), false: nothing to keep or already decided
+
+function zeigeAbschlussBox(ort) {
+  document.getElementById(ort).append(document.getElementById("abschluss-box"));
+  document.getElementById("abschluss-status").textContent = "";
+  document.getElementById("saetze-los").hidden = !mitSaetzen;
+  document.querySelector("#mitschrift-verwerfen strong").textContent = "Gespräch verwerfen";
+  document.querySelector("#mitschrift-verwerfen span").textContent = "Dann ist der Text weg. Was du gelernt hast, bleibt.";
+  abschlussOffen = true;
+}
+
+async function pruefeAbschluss() {
+  abschlussOffen = false;
+  const st = await holeStatus();
+  if (!st.mitschrift || st.demo) return;
+  mitSaetzen = Boolean(st.saetze);
+  zeigeAbschlussBox("ende-abschluss");
+  document.getElementById("ende-abschluss").hidden = false;
+}
+
+function zeigeAbschluss() {
+  ansicht("abschluss");
+  zeigeAbschlussBox("abschluss");
+}
+
+async function speichereMitschrift() {
+  const zeile = document.getElementById("abschluss-status");
+  const knopf = document.getElementById("mitschrift-speichern");
+  knopf.disabled = true;
+  zeile.textContent = "Einen Moment …";
+  try {
+    const r = await holen("api/mitschrift", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+    });
+    if (r.status === 404) {
+      zeile.textContent = "Das Gespräch ist nicht mehr da. Nach einer Pause wird es gelöscht.";
+    } else if (!r.ok || r.headers.get("content-type") !== "application/pdf") {
+      zeile.textContent = "Das hat nicht geklappt. Versuch es gleich nochmal.";
+    } else {
+      ladeHerunter(await r.blob(), "gespraech");
+      zeile.textContent = "Gespeichert. Du findest die Datei bei deinen Downloads.";
+      document.querySelector("#mitschrift-verwerfen strong").textContent = "Fertig";
+      document.querySelector("#mitschrift-verwerfen span").textContent = "Hier wird der Text gelöscht, deine Datei bleibt.";
+    }
+  } catch (_) {
+    zeile.textContent = "Keine Verbindung.";
+  }
+  knopf.disabled = false;
+}
+
+// Ends the session: the server throws the conversation away.
+async function beendeGespraech() {
+  const r = await post("api/sitzung/ende", {});
+  if (!r.ok) throw new Error(String(r.status));
+  abschlussOffen = false;
+  woerter = [];
+  zeigeWoerter([]);
+  verlauf.replaceChildren();
+  hinweis.textContent = "";
+}
+
+document.getElementById("mitschrift-speichern").addEventListener("click", speichereMitschrift);
+document.getElementById("mitschrift-verwerfen").addEventListener("click", async () => {
+  try {
+    await beendeGespraech();
+  } catch (_) {  // never pretend that it is gone
+    document.getElementById("abschluss-status").textContent = "Keine Verbindung. Versuch es gleich nochmal.";
+    return;
+  }
+  if (beendet) document.getElementById("ende-abschluss").hidden = true;
+  else await ladeKarte();
+});
+
+// ---------- Meine Sätze von heute ----------
+// Own sentences of the conversation: the child tries first, then the suggestion stands next to it. The attempts are
+// compared by the server, not by the model. This time does not count.
+
+let saetzeAnsicht = false;
+let saetze = [];
+let satzNr = 0;
+let satzWartet = false;
+let satzFertig = false; // the suggestion of this sentence is shown
+const saetzeTaste = document.getElementById("saetze-taste");
+const saetzeStatus = (t) => { document.getElementById("saetze-status").textContent = t; };
+
+function saetzeSperren(an) {
+  satzWartet = an;
+  for (const id of ["saetze-taste", "saetze-pruefen", "saetze-zeigen"]) document.getElementById(id).disabled = an;
+}
+
+function satzZeile(titel, teile, klasse) {
+  const p = document.createElement("p");
+  p.className = `saetze-zeile ${klasse || ""}`;
+  const t = document.createElement("small");
+  t.textContent = titel;
+  const satz = document.createElement("span");
+  satz.lang = "en-GB";
+  fuelleTeile(satz, teile);
+  p.append(t, satz);
+  return p;
+}
+
+// Words with a mark where they differ; plain text is one part.
+function fuelleTeile(ziel, teile) {
+  ziel.replaceChildren();
+  teile.forEach((t, i) => {
+    if (i) ziel.append(" ");
+    const w = document.createElement(t.neu ? "mark" : "span");
+    w.textContent = t.text;
+    ziel.append(w);
+  });
+}
+
+function saetzeErgebnis(...knoten) {
+  document.getElementById("saetze-ergebnis").replaceChildren(...knoten);
+}
+
+function saetzeText(text, klasse) {
+  const p = document.createElement("p");
+  p.className = klasse || "";
+  p.textContent = text;
+  return p;
+}
+
+function zeigeSatz() {
+  const da = satzNr < saetze.length;
+  satzFertig = false;
+  document.getElementById("saetze-satz").hidden = !da;
+  document.getElementById("saetze-ueben").hidden = !da;
+  document.getElementById("saetze-weiter").hidden = true;
+  document.getElementById("saetze-text").value = "";
+  document.getElementById("saetze-nr").textContent = da ? `Satz ${satzNr + 1} von ${saetze.length}` : "";
+  saetzeErgebnis();
+  saetzeStatus("");
+  if (da) fuelleTeile(document.getElementById("saetze-gesagt"), [{ text: saetze[satzNr].gesagt }]);
+}
+
+async function saetzeStarten() {
+  stoppeWiedergabe();
+  ansicht("saetze");
+  saetze = [];
+  satzNr = 0;
+  zeigeSatz();
+  saetzeSperren(true);
+  saetzeStatus(`${NAME} sucht ein paar Sätze aus …`);
+  let r;
+  try { r = await post("api/saetze/start", {}); } catch (_) { saetzeStatus("Keine Verbindung."); return; }
+  if (!saetzeAnsicht) return;  // went back meanwhile
+  if (!r.ok) { saetzeStatus(r.data.fehler || "Das hat nicht geklappt."); return; }
+  saetze = r.data.saetze;
+  zeigeSatz();
+  saetzeSperren(false);
+  if (!saetze.length) saetzeErgebnis(saetzeText("Heute habe ich keinen Satz gefunden, den du üben musst.", "saetze-frage"));
+}
+
+function zeigeVorschlag(d, text, eigener) {
+  satzFertig = true;
+  fuelleTeile(document.getElementById("saetze-gesagt"), d.gesagt);
+  document.getElementById("saetze-ueben").hidden = true;
+  const hoeren = document.createElement("button");
+  hoeren.type = "button";
+  hoeren.className = "klein-knopf";
+  hoeren.textContent = "🔊 Anhören";
+  const nr = satzNr;
+  hoeren.addEventListener("click", () => spieleFolge([`api/saetze/ton?nr=${nr}`]));
+  const knoten = [saetzeText(text, "saetze-frage")];
+  if (eigener) knoten.push(satzZeile("Dein Versuch", [{ text: eigener }]));
+  knoten.push(satzZeile("Vorschlag", d.besser, "vorschlag"), hoeren);
+  if (d.ergebnis !== "richtig") {
+    knoten.push(saetzeText("Oft gibt es mehrere richtige Sätze, und auch die App kann sich irren.", "saetze-leise"));
+  }
+  saetzeErgebnis(...knoten);
+  const weiter = document.getElementById("saetze-weiter");
+  weiter.textContent = satzNr + 1 < saetze.length ? "Nächster Satz" : "Fertig";
+  weiter.hidden = false;
+}
+
+function zeigeVersuch(d, text) {
+  if (d.ergebnis === "schutz") {  // not a sentence but a worry: a fixed answer, nothing is kept
+    document.getElementById("saetze-text").value = "";
+    saetzeErgebnis(...d.zeilen.map((z) => saetzeText(z, "saetze-hilfe")));
+  } else if (d.ergebnis === "gleich") {
+    fuelleTeile(document.getElementById("saetze-gesagt"), d.gesagt);
+    saetzeErgebnis(saetzeText("Das ist noch derselbe Satz. Schau ihn dir noch einmal genau an.", "saetze-frage"));
+  } else if (d.ergebnis === "richtig") {
+    zeigeVorschlag(d, "Genau so!");
+  } else {
+    zeigeVorschlag(d, "Vergleiche: Was ist anders?", text);
+  }
+}
+
+async function satzAnfrage(anfrage, danach) {
+  if (satzWartet || satzFertig) return;
+  const nr = satzNr;
+  saetzeSperren(true);
+  saetzeStatus("Einen Moment …");
+  try {
+    const r = await anfrage(nr);
+    const d = await r.json();
+    if (!saetzeAnsicht || nr !== satzNr) return;
+    saetzeStatus(r.ok ? "" : d.fehler || "Das hat nicht geklappt.");
+    if (r.ok) danach(d);
+  } catch (_) {
+    saetzeStatus("Keine Verbindung.");
+  } finally {
+    saetzeSperren(false);
+  }
+}
+
+const satzPost = (url, body) => holen(url, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
+
+function sendeSatz(blob, typ) {
+  return satzAnfrage((nr) => holen(`api/saetze/sprache?nr=${nr}`, {
+    method: "POST", headers: { "Content-Type": typ.split(";")[0] }, body: blob,
+  }), (d) => {
+    if (d.ergebnis === "gleich") saetzeStatus(`Gehört: „${d.gehoert}“`);
+    zeigeVersuch(d, d.gehoert);
+  });
+}
+
+function saetzeZurueck() {
+  if (recorder) return;
+  stoppeWiedergabe();
+  saetzeAnsicht = false;
+  if (beendet) zeigeEndeSeite();
+  else zeigeAbschluss();
+}
+
+document.getElementById("saetze-los").addEventListener("click", saetzeStarten);
+document.getElementById("saetze-zurueck").addEventListener("click", saetzeZurueck);
+document.getElementById("saetze-zeigen").addEventListener("click", () => {
+  satzAnfrage((nr) => satzPost("api/saetze/vorschlag", { nr }), (d) => zeigeVorschlag(d, "So geht es besser:"));
+});
+document.getElementById("saetze-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const text = document.getElementById("saetze-text").value.trim();
+  if (text) satzAnfrage((nr) => satzPost("api/saetze/text", { nr, text }), (d) => zeigeVersuch(d, text));
+});
+document.getElementById("saetze-weiter").addEventListener("click", () => {
+  stoppeWiedergabe();
+  satzNr += 1;
+  if (satzNr < saetze.length) zeigeSatz();
+  else saetzeZurueck();
+});
 
 function pruefeEnde(r) {
   if (r.status === 403 && r.data && r.data.ende) { zeigeEnde(); return true; }
@@ -280,7 +535,7 @@ function pruefeEnde(r) {
 }
 
 async function puls() {
-  if (beendet || abfrageAnsicht || kartenAnsicht || document.visibilityState !== "visible") return;
+  if (beendet || abschlussOffen || abfrageAnsicht || kartenAnsicht || document.visibilityState !== "visible") return;
   try {
     const r = await post("api/puls", {});
     if (!r.ok) return;
@@ -363,9 +618,13 @@ async function uebungsblatt() {
     hinweis.textContent = "Das Übungsblatt ging nicht. Lade die Seite neu.";
     return;
   }
+  ladeHerunter(await r.blob(), "woerter");
+}
+
+function ladeHerunter(blob, name) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(await r.blob());
-  a.download = `woerter-${new Date().toISOString().slice(0, 10)}.pdf`;
+  a.href = URL.createObjectURL(blob);
+  a.download = `${name}-${new Date().toISOString().slice(0, 10)}.pdf`;
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -449,7 +708,7 @@ const karteTaste = document.getElementById("karte-taste");
 const abfrageTaste = document.getElementById("abfrage-taste");
 const kleiderTaste = document.getElementById("kleider-taste");
 // The label of each button (its nodes), put back after the recording.
-const TASTEN_TEXT = new Map([sprechtaste, karteTaste, abfrageTaste, kleiderTaste].map((t) => [t, [...t.childNodes]]));
+const TASTEN_TEXT = new Map([sprechtaste, karteTaste, abfrageTaste, kleiderTaste, saetzeTaste].map((t) => [t, [...t.childNodes]]));
 let aktiveTaste = sprechtaste;
 
 // Status line under the button in use (the map never shows the figure's name).
@@ -461,6 +720,7 @@ function status(text) {
   }
   document.getElementById(aktiveTaste === karteTaste ? "karte-status"
     : aktiveTaste === kleiderTaste ? "kleider-status"
+    : aktiveTaste === saetzeTaste ? "saetze-status"
     : aktiveTaste === abfrageTaste ? "abfrage-status" : "hinweis").textContent = text;
 }
 
@@ -493,7 +753,7 @@ function gibMikrofonFrei() {
 }
 
 async function aufnahmeStarten() {
-  if (beschaeftigt || recorder || (beendet && !abfrageAnsicht && aktiveTaste !== kleiderTaste)) return;
+  if (beschaeftigt || recorder || (beendet && !abfrageAnsicht && !saetzeAnsicht && aktiveTaste !== kleiderTaste)) return;
   if (!navigator.mediaDevices || !window.MediaRecorder) {
     status(aktiveTaste === karteTaste ? "Dieses Gerät kann hier nicht aufnehmen. Tippe auf eine Station."
       : aktiveTaste === sprechtaste ? `Dieses Gerät kann hier nicht aufnehmen. Schreib ${NAME} doch.`
@@ -525,7 +785,7 @@ async function aufnahmeStarten() {
   aktiveTaste.classList.add("aktiv");
   const wortTaste = aktiveTaste.classList.contains("vb-mikro") || aktiveTaste === abfrageTaste;
   aktiveTaste.textContent = wortTaste ? "Ich höre zu …" : "Ich höre zu … loslassen zum Senden";
-  status(wortTaste ? "Sag das Wort und lass dann los." : aktiveTaste === karteTaste || aktiveTaste === kleiderTaste ? "Ich höre zu …" : `${NAME} hört zu …`);
+  status(wortTaste ? "Sag das Wort und lass dann los." : [karteTaste, kleiderTaste, saetzeTaste].includes(aktiveTaste) ? "Ich höre zu …" : `${NAME} hört zu …`);
   maxTimer = setTimeout(aufnahmeBeenden, MAX_SEKUNDEN * 1000 - 300);
 }
 
@@ -550,6 +810,7 @@ async function sendeAufnahme() {
   if (aktiveTaste === karteTaste) { await sendeKarte(blob, typ); return; }
   if (aktiveTaste.classList.contains("vb-mikro")) { await sendeVokabel(aktiveTaste, blob, typ); return; }
   if (aktiveTaste === abfrageTaste) { await sendeAbfrage(blob, typ); return; }
+  if (aktiveTaste === saetzeTaste) { await sendeSatz(blob, typ); return; }
   if (aktiveTaste === kleiderTaste) { await sendeKleidung(blob, typ); return; }
   messung.start = performance.now();
   setzeBeschaeftigt(true, `${NAME} denkt nach …`);
@@ -581,8 +842,9 @@ let tasteGedrueckt = false;
 function druecken(ev, taste) {
   if (ev) ev.preventDefault();
   if (recorder) return;
-  const neu = taste || (abfrageAnsicht ? abfrageTaste : kartenAnsicht ? karteTaste : sprechtaste);
+  const neu = taste || (saetzeAnsicht ? saetzeTaste : abfrageAnsicht ? abfrageTaste : kartenAnsicht ? karteTaste : sprechtaste);
   if (neu === abfrageTaste && (abfWartet || !abf)) return;
+  if (neu === saetzeTaste && (satzWartet || satzFertig || !saetze.length)) return;
   aktiveTaste = neu;
   tasteGedrueckt = true;
   aufnahmeStarten();
@@ -593,7 +855,7 @@ function loslassen() {
   aufnahmeBeenden();
 }
 
-for (const taste of [sprechtaste, karteTaste, abfrageTaste, kleiderTaste]) {
+for (const taste of [sprechtaste, karteTaste, abfrageTaste, kleiderTaste, saetzeTaste]) {
   taste.addEventListener("pointerdown", (ev) => {
     taste.setPointerCapture(ev.pointerId);
     druecken(ev, taste);
@@ -916,16 +1178,19 @@ function ansicht(modus) {
   const aufKarte = modus === "karte";
   kartenAnsicht = aufKarte;
   abfrageAnsicht = modus === "abfrage";
+  saetzeAnsicht = modus === "saetze";
   karte.hidden = !aufKarte;
   gespraech.hidden = modus !== "gespraech";
   document.getElementById("abfrage").hidden = !abfrageAnsicht;
   document.getElementById("ende").hidden = true;
+  document.getElementById("abschluss").hidden = modus !== "abschluss";
+  document.getElementById("saetze").hidden = !saetzeAnsicht;
   zurKarte.textContent = beendet ? "Fertig" : "Zur Karte";
   woerterBox.hidden = modus !== "gespraech" || !mitWortliste;
-  zurKarte.hidden = aufKarte || document.body.classList.contains("demo");
+  zurKarte.hidden = aufKarte || modus === "abschluss" || saetzeAnsicht || document.body.classList.contains("demo");
   untertitelKnopf.hidden = modus !== "gespraech";
   document.getElementById("ki-hinweis").hidden = modus !== "gespraech";  // only the conversation is AI
-  const titel = aufKarte ? "Reisekarte" : abfrageAnsicht ? "Vokabel-Abfrage" : NAME;
+  const titel = aufKarte ? "Reisekarte" : abfrageAnsicht ? "Vokabel-Abfrage" : modus === "abschluss" ? "Geschafft" : saetzeAnsicht ? "Meine Sätze" : NAME;
   document.getElementById("name").textContent = titel;
   document.title = titel;
 }
@@ -1454,11 +1719,11 @@ zurKarte.addEventListener("click", async () => {
     await ladeKarte();
     return;
   }
-  try { await post("api/sitzung/ende", {}); } catch (_) { /* the session also ends after a pause */ }
-  woerter = [];
-  zeigeWoerter([]);
-  verlauf.replaceChildren();
-  hinweis.textContent = "";
+  try {
+    const r = await post("api/sitzung/abschluss", {});
+    if (r.ok && r.data.mitschrift) { mitSaetzen = Boolean(r.data.saetze); zeigeAbschluss(); return; }
+    await beendeGespraech();
+  } catch (_) { /* the session also ends after a pause */ }
   await ladeKarte();
 });
 
@@ -1496,7 +1761,7 @@ async function zeigeProfilwahl(st) {
   profilwahl.hidden = false;  // first: the requests below may end up here again
   stoppeWiedergabe();
   if (mein.open) mein.close();
-  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "zur-karte"]) {
+  for (const id of ["gespraech", "karte", "abfrage", "woerter-box", "ende", "abschluss", "saetze", "zur-karte"]) {
     document.getElementById(id).hidden = true;
   }
   untertitelKnopf.hidden = true;
@@ -1655,7 +1920,10 @@ async function init() {
   setInterval(puls, 30000);
   document.addEventListener("visibilitychange", puls);
   // A running conversation (reload) or a demo goes straight on; otherwise the map comes first.
-  if (st.demo || (st.verlauf && st.verlauf.length)) {
+  if (st.abschluss) {
+    mitSaetzen = Boolean(st.saetze);
+    zeigeAbschluss();
+  } else if (st.demo || (st.verlauf && st.verlauf.length)) {
     ansicht("gespraech");
     await starte();
   } else {

@@ -473,6 +473,9 @@ async function ladeLernstand() {
     zelle(tr, uebung(u, "grammatik"));
     const sp = (d.sprechen || {})[tag];
     zelle(tr, sp ? `${sp.gesprochen} / ${sp.geschrieben}` : "–");
+    const nb = (d.nachbereitung || {})[tag] || {};
+    zelle(tr, String(nb.mitschrift || 0));
+    zelle(tr, String(nb.saetze || 0));
     tbody.appendChild(tr);
     zeilen += 1;
   }

@@ -162,6 +162,60 @@ def uebungsblatt(woerter: list[dict], name: str, tag: date, rnd: random.Random |
                   f"Meine neuen Wörter – {datum}", rnd)
 
 
+def _ohne_symbole(text: str) -> str:
+    """Emojis and other signs the standard fonts do not have: left out instead of "?"."""
+    return " ".join(text.encode("cp1252", errors="ignore").decode("cp1252").split())
+
+
+def mitschrift_blatt(eintraege: list[dict], name: str, tag: date) -> bytes:
+    """Child page: the conversation with the quiet corrections under the child's sentences, then the corrections
+    again to try without looking. eintraege: Session.display, already without protective parts."""
+    datum = tag.strftime("%d.%m.%Y")
+    x, w = RAND + 80, A4_W - 2 * RAND - 80
+    p = Seiten()
+    p.text(RAND, "Mein Gespräch", 22, "F2")
+    p.y += 30
+    p.absatz(f"Mit {name} am {datum}", 10, farbe=GRAU)
+    p.y += 10
+
+    korrekturen: list[dict] = []
+    for e in eintraege:
+        if e["wer"] == "kind":
+            fehler = e.get("korrektur") or []
+            p.zeile([(RAND, 74, "Ich", "F2", 11), (x, w, _ohne_symbole(e["text"]), "F1", 11)],
+                    abstand=2 if fehler else 8)
+            for i, f in enumerate(fehler):
+                text = f"Besser: {_ohne_symbole(f['besser'])}"
+                if f.get("beispiel"):
+                    text += f"   (Genauso: {_ohne_symbole(f['beispiel'])})"
+                p.zeile([(x, w, text, "F2", 10)], abstand=8 if i == len(fehler) - 1 else 2, farbe=BLAU)
+            korrekturen += fehler
+        else:
+            text = _ohne_symbole(" ".join(z["text"] for z in e.get("zeilen", [])))
+            p.zeile([(RAND, 74, _ohne_symbole(name), "F1", 11), (x, w, text, "F1", 11)], farbe=GRAU)
+
+    if korrekturen:
+        p.ueberschrift("Kannst du es jetzt besser?")
+        p.absatz("Schreib den Teil richtig auf, ohne oben nachzusehen. Die Lösungen stehen auf der letzten Seite.",
+                 10, farbe=GRAU)
+        p.y += 6
+        for i, f in enumerate(korrekturen, 1):
+            p.zeile([(RAND, A4_W - 2 * RAND, f"{i}. {_ohne_symbole(f['gesagt'])}", "F1", 12)], abstand=4)
+            p.zeile([(RAND, 60, "Besser:", "F1", 11)], abstand=14, schreiblinie=(RAND + 50, A4_W - RAND))
+    p.y += 10
+    p.absatz("Hier stehen nur die wichtigsten Verbesserungen, nicht jeder Fehler. Manchmal hat die App dich falsch "
+             "verstanden oder irrt sich. Frag dann nach.", 10, farbe=GRAU)
+    p.absatz("Schau dir das gern mit jemandem zusammen an.", 10, farbe=GRAU)
+
+    if korrekturen:
+        p.neue_seite()
+        p.text(RAND, "Lösungen", 16, "F2")
+        p.y += 26
+        for i, f in enumerate(korrekturen, 1):
+            p.absatz(f"{i}. {_ohne_symbole(f['besser'])}", 11)
+    return p.als_pdf(f"Mein Gespräch – {datum}")
+
+
 def baustein_blatt(titel: str, untertitel: str, woerter: list[dict], grammatik: list[dict], tag: date,
                    rnd: random.Random | None = None) -> bytes:
     """Parents' area: worksheet for one building block of the course, with vocabulary and grammar.

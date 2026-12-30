@@ -58,6 +58,17 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Der Name der Figur steht nirgends auf der Karte. Es gibt keine Punkte, Sterne oder Serien.
 * **Sprechen:** Sprechtaste (oder Leertaste) gedrückt halten, sprechen, loslassen. Emily antwortet hörbar. Englische Zeilen spricht eine britische Stimme, deutsche Hilfen eine deutsche Stimme. Englische Wörter in einem deutschen Satz („«Chase» heißt jagen.“) spricht die englische Stimme.
 * **Wortliste:** Neue Wörter, die die Figur einführt oder erklärt, sammeln sich rechts neben dem Gespräch (auf dem Handy darunter). Im Elternbereich abschaltbar. Jede Sitzung beginnt mit einer leeren Liste. Mit „Übungsblatt speichern“ lädt das Kind eine Druckseite herunter: Wortliste, Zuordnen, „Wie heißt das auf Englisch?“, Buchstabensalat und Lösungen. Das Blatt entsteht im Browser; die Liste wird nirgends gespeichert.
+* **Gespräch speichern oder verwerfen:** Nach „Zur Karte“ oder wenn die Zeit um ist, entscheidet das Kind, was mit dem Gespräch passiert.
+  * **Speichern** lädt eine PDF herunter: das Gespräch mit den Verbesserungen, danach die eigenen Fehler zum Selbstverbessern, die Lösungen auf der letzten Seite.
+  * **Verwerfen** löscht das Gespräch. Der Lernstand bleibt. Wählt das Kind nichts, wird das Gespräch nach der Pause gelöscht (`EMILY_SESSION_IDLE_MIN`).
+  * Die PDF enthält nur die Verbesserungen, die auch unter den Sätzen standen, also nicht jeden Fehler.
+  * Erkennt EMILY eine Sorge (siehe Kinderschutz), endet die PDF vor dieser Stelle, ohne Hinweis darauf.
+  * Die Eltern sehen nur, wie oft gespeichert wurde.
+* **Meine Sätze üben:** Auf derselben Seite kann das Kind bis zu fünf eigene Sätze aus dem Gespräch verbessern, einen nach dem anderen.
+  * Erst versucht es den Satz selbst, gesprochen oder geschrieben. Danach steht der Vorschlag daneben, die Unterschiede sind markiert. „Vorschlag zeigen“ geht jederzeit.
+  * Claude wählt die Sätze einmal je Gespräch aus, mit dem Modell für die Einschätzung (`EMILY_EINSCHAETZUNG_MODEL`). Die Versuche des Kindes vergleicht die App selbst, sie gehen nicht an Claude.
+  * Die Zeit zählt nicht zum Tageslimit; das Üben geht auch noch, wenn die Zeit um ist.
+  * Nichts davon wird gespeichert. Die Eltern sehen nur, wie viele eigene Sätze geübt wurden.
 * **Wort antippen:** Englische Wörter in Emilys Sprechblasen (in deutschen Sätzen die «markierten») lassen sich antippen. Sie sehen aus wie normaler Text und leuchten beim Antippen kurz auf; unter der ersten Antwort steht einmalig ein Hinweis, der nach dem ersten Tipp in diesem Browser verschwindet. Ein Tipp schickt „Was heißt «wort»?“ als normale Nachricht: Emily erklärt das Wort, und es landet in der Wortliste und damit im Übungsblatt. Jeder Tipp ist eine Nachricht an Claude und zählt zur Tageszeit; solange Emily antwortet, ist Antippen gesperrt.
 * **Mein Vokabelbuch:** Jedes Wort, nach dem das Kind fragt, kommt zusätzlich in sein Vokabelbuch. Mit „+“ in der Wortliste kann es auch andere Wörter aufnehmen.
   * Die Wörter kommen öfter dran als andere: bei Wortübungen zuerst, höchstens drei pro Einheit und jedes Wort höchstens einmal am Tag. Emily benutzt sie auch ab und zu im Gespräch.
@@ -534,7 +545,9 @@ Die Tabelle „Letzte 30 Tage“ zeigt pro Tag:
 * abgelehnte Hausaufgabenanfragen;
 * abgewehrte Manipulationsversuche;
 * Übungen: richtig / teilweise / falsch;
-* gesprochen / getippt: wie oft das Kind über das Mikrofon geantwortet hat.
+* gesprochen / getippt: wie oft das Kind über das Mikrofon geantwortet hat;
+* Gespräch gespeichert: wie oft das Kind sich ein Gespräch als PDF geholt hat, nie der Inhalt. Eine 0 sieht immer gleich aus, egal warum nicht gespeichert wurde;
+* eigene Sätze geübt: wie viele eigene Sätze das Kind nach dem Gespräch selbst zu verbessern versucht hat.
 
 Den Lernstand kannst du als Datei **exportieren**, eine exportierte Datei wieder **importieren** (sie ersetzt den aktuellen Lernstand und wird vorher geprüft) oder ihn **löschen**. Für eine vollständige Sicherung nimm **Familie › Sicherung**.
 
@@ -666,7 +679,7 @@ Ein eigener Charakter liegt nur im Volume `data` (`kinder/<Kennung>/charakter.js
 
 Was die Figur über das Kind weiß, steht im Reiter **Lernstand**.
 
-**Gesprächsinhalte** speichert EMILY grundsätzlich nicht, deshalb gibt es auch keinen Export des Gesprächsverlaufs. Die Figur kennt aus früheren Sitzungen nur, was im Lernstand steht (Lernthemen, Wörter, Fehlerarten). Das ist Absicht: Datensparsamkeit beim Kind und eine lose Bindung an die Figur. Emily darf kurz an Gelerntes anknüpfen („Last time you learned 'goal'.“), sagt aber nie, dass sie das Kind vermisst, und bittet nie um Geheimnisse.
+**Gesprächsinhalte** speichert EMILY grundsätzlich nicht, deshalb gibt es im Elternbereich auch keinen Export des Gesprächsverlaufs. Nur das Kind selbst kann ein Gespräch gleich danach als PDF herunterladen (siehe „Gespräch speichern oder verwerfen“). Die Figur kennt aus früheren Sitzungen nur, was im Lernstand steht (Lernthemen, Wörter, Fehlerarten). Das ist Absicht: Datensparsamkeit beim Kind und eine lose Bindung an die Figur. Emily darf kurz an Gelerntes anknüpfen („Last time you learned 'goal'.“), sagt aber nie, dass sie das Kind vermisst, und bittet nie um Geheimnisse.
 
 ### Familie und Einstellungen
 
@@ -848,7 +861,7 @@ docker compose up -d modelle-tts tts
 
 ### Lernstand
 
-Eine Sitzung endet, wenn die Zeit um ist oder die Seite `EMILY_SESSION_IDLE_MIN` Minuten lang kein Lebenszeichen gesendet hat. Dann geschieht Folgendes:
+Eine Sitzung endet, wenn die Zeit um ist, das Kind „Zur Karte“ antippt oder die Seite `EMILY_SESSION_IDLE_MIN` Minuten lang kein Lebenszeichen gesendet hat. Dann geschieht Folgendes:
 
 1. Der Server ruft Claude ein letztes Mal auf und bekommt eine strukturierte Zusammenfassung der Sitzung.
 2. Der Server bereinigt das Ergebnis:
@@ -865,7 +878,7 @@ Gespeichert werden nur sprachliche Beobachtungen: Wörter, Strukturen, Fehlertyp
 
 * Der Systemprompt und der API-Schlüssel kommen nie im Browser an. Der Elternbereich zeigt vom Schlüssel nur die letzten 4 Zeichen.
 * Logs enthalten nur Zeiten und Tokenzahlen, keine Inhalte.
-* Gesprächsverläufe liegen nur während der Sitzung im Arbeitsspeicher und werden danach verworfen.
+* Gesprächsverläufe liegen nur im Arbeitsspeicher: während der Sitzung und bis das Kind danach speichert oder verwirft, höchstens bis zur Pause. Der Server schreibt sie nie auf die Platte.
 * Audio wird nach der Erkennung sofort gelöscht, Arbeitsblatt-Bilder nach der Auswertung.
 
 ### Was bei Anthropic ankommt
@@ -947,7 +960,7 @@ Je Kind im Ordner `kinder/<Kennung>/`:
 
 | Dateien | Inhalt |
 |---|---|
-| `zaehler.json`, `nutzung.json`, `uebungen.json`, `sprechen.json` | nur Zahlen pro Tag |
+| `zaehler.json`, `nutzung.json`, `uebungen.json`, `sprechen.json`, `nachbereitung.json` | nur Zahlen pro Tag |
 | `einstellungen.json`, `lernstoff.json` | Einstellungen der Eltern für dieses Kind, sein Avatar und dessen Kleidung, Schulstoff |
 | `pin.json` | eigene PIN des Kindes, nur als scrypt-Hash (fehlt ohne PIN, nicht in der Sicherung) |
 | `charakter.json` | eigene Figur des Kindes (fehlt, solange Emily gilt) |
@@ -1236,7 +1249,7 @@ Die Einstellungen stehen in `app/pyproject.toml`.
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 73 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen und Gesprächsfluss. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt. Ein ganzer Lauf kostet geschätzt unter 50 Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 78 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen, Gesprächsfluss und Satzvorschlägen. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt. Ein ganzer Lauf kostet geschätzt unter 50 Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

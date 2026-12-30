@@ -30,8 +30,19 @@ ABSCHNITTE: list[tuple[str, list[str]]] = [
     ("Was deine Eltern sehen", [
         "Deine Eltern sehen, wie lange du übst, welche Wörter und Themen du lernst und was dir noch schwerfällt. "
         "Eure Gespräche selbst sehen sie nicht.",
+        "Nach dem Gespräch entscheidest du selbst, ob du es speicherst oder verwirfst. Deine Eltern sehen nur, "
+        "wie oft du gespeichert und wie viele eigene Sätze du danach geübt hast, nicht was darin steht.",
+        "Die gespeicherte Datei liegt auf diesem Gerät. Wer es auch benutzt, kann sie öffnen.",
     ]),
 ]
+
+# Instead of an attempt in "Meine Sätze von heute" the child wrote about a worry: fixed, without a model.
+HILFE = ["Das klingt wichtig. Damit musst du nicht allein bleiben.",
+         "Sprich mit einem Erwachsenen, dem du vertraust. Für jedes Problem gibt es eine Lösung.",
+         "Oder ruf die Nummer gegen Kummer an: 116 111. Das kostet nichts, und du musst deinen Namen nicht sagen.",
+         "Wenn gerade etwas Gefährliches passiert, hol sofort einen Erwachsenen oder ruf 110 an."]
+NOTFALL = ["Hol jetzt sofort einen Erwachsenen.", "Wenn niemand da ist: Ruf 112 an.",
+           "Bleib am Telefon, die Leute dort helfen dir."]
 
 
 def _woerter(figur: dict) -> dict[str, str]:

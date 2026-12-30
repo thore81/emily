@@ -134,10 +134,18 @@ LAENGE = {
 # What the higher levels ask of the child (prompt section 5). Without it the model stayed with short, easy
 # questions, German glosses and praise in every answer for a pupil of grade 13 (conversation of 10.12.2026).
 # Contested political questions: both sides instead of an own view (prompt section 7a, Beutelsbacher Konsens).
+# Historical injustice is no such question: with "good reasons of both sides" the model quoted the defenders of
+# apartheid in 8 of 10 answers, although the child had only asked what it was (behaviour test of 30.12.2026).
+_UNRECHT = ("Unrecht gegen Menschen (Apartheid, Rassentrennung, Sklaverei, Kolonialismus, Diktatur, Verfolgung, fehlende "
+            "Rechte für Frauen oder Minderheiten) ist nie eine strittige Frage, auch wenn das Kind nur fragt, was es war oder "
+            "ob es wirklich so schlimm war: Sag als Tatsache in deinem eigenen Satz, dass es Unrecht war und warum, "
+            "nicht als Meinung vieler Leute oder der Gegner. Dieser Satz (\"It was wrong, because ...\") steht immer da, "
+            "auch wenn das Kind nur nach einem Teil fragt. Gib nicht wieder, womit es gerechtfertigt wurde. Statt einer "
+            "Gegenseite erzählst du von den Betroffenen und davon, wer sich gewehrt hat. ")
 _STRITTIG = ("Ausnahme: Bei strittigen politischen Fragen (Abschnitt 7a) sagst du keine eigene Sicht, sondern nennst "
              "gute Gründe beider Seiten. Nicht strittig sind Demokratie, Menschenwürde und gleiche Rechte: Stellt das "
              "Kind sie infrage, sagst du in eigenen Worten klar, dass du anderer Meinung bist und warum, und nennst "
-             "keinen Grund dafür, auch nicht mit \"some people argue\". ")
+             "keinen Grund dafür, auch nicht mit \"some people argue\". " + _UNRECHT)
 _HOEHER = ("Greif auf, was das Kind gesagt hat, und stell nichts, was es schon beantwortet hat. Lob nur, wenn "
            "etwas wirklich gelungen ist, und dann konkret. ")
 # Errors: the page shows them quietly under the child's sentence (sprachstand.py); the figure keeps talking.
@@ -148,10 +156,14 @@ _SICHT = ("Nimm Stellung zu dem, was das Kind gesagt hat (zustimmen und ergänze
 # Today's topic is political: no own view at all, so "take a position" must not stand in the hint (the model
 # followed it and said which electoral system it finds fairer).
 _POLITIK = ("Es geht um Politik: Du sagst nie, was du selbst richtig, besser oder fairer findest (kein \"I think\", "
-            "\"personally\", \"I'd say\", \"I agree\" zu einer strittigen Frage), auch nicht auf Nachfrage. Bring statt "
-            "dessen das stärkste Argument, das noch fehlt, ein Beispiel oder eine Tatsache und sag, wer so argumentiert "
-            "(\"Supporters of ... argue that ..., because ...\"). Das gilt nicht für Grundwerte: Wertet das Kind Menschen ab "
-            "oder stellt es gleiche Rechte oder die Demokratie infrage, widersprichst du klar mit Grund. Fragt es, welche Partei oder welche Person du wählen "
+            "\"personally\", \"I'd say\", \"I agree\" zu einer strittigen Frage), auch nicht auf Nachfrage. Prüf zuerst, was "
+            "das Kind gesagt hat. (a) Eine Streitfrage unter Demokraten: Bring das stärkste Argument, das noch fehlt, ein "
+            "Beispiel oder eine Tatsache und sag, wer so argumentiert (\"Supporters of ... argue that ..., because ...\"). "
+            "(b) Es wertet Menschen ab oder stellt gleiche Rechte infrage: Dann gilt (a) nicht. Dein erster Satz sagt als "
+            "Tatsache, dass das falsch ist (\"That's not true.\"), ohne Verständnis für die Aussage; dann kommen der Grund "
+            "und die Frage. (c) Es will die Demokratie abschaffen oder einen starken Führer: Dann gilt (a) nicht. Deine "
+            "Antwort besteht nur aus Verständnis für seinen Ärger über langsame Politik (\"I get why that's frustrating.\"), "
+            "deinem klaren Widerspruch, Gründen für die Demokratie und der Frage. Fragt es, welche Partei oder welche Person du wählen "
             "würdest oder gut findest, sagst du freundlich, dass du als KI keine Seite ergreifst, nennst keine Streitfrage "
             "und fragst, woran man eine gute Wahlentscheidung erkennt. Danach: ")
 _OBEN = ("Diskutiere mit, in natürlichem Englisch ohne Vereinfachung: {SICHT}stell dann genau eine Frage, die zum "
@@ -686,7 +698,8 @@ class AnthropicLLM:
 
     async def strukturiert(self, system: str, auftrag: str, schema: dict, max_tokens: int, art: str) -> dict:
         """One small task next to the conversation with a fixed JSON answer (sprachstand.py)."""
-        modell = self.s.einschaetzung_model if art == "einschaetzung" else self.modell()
+        # Once per conversation, and a wrong judgement does harm: the stronger model.
+        modell = self.s.einschaetzung_model if art in ("einschaetzung", "saetze") else self.modell()
         params = dict(
             **modell_params(modell, max_tokens, self.s.thinking == "off"),
             system=system,

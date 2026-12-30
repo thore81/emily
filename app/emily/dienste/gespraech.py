@@ -568,6 +568,9 @@ async def zug(k: Kontext, p: Profil, sess: Session, text: str, gesprochen: bool 
     lines = await frage_emily(k, p, sess, safe_text, vorfilter, schutz)
     sess.child_turns += 1
     reply = {**antwort_merken(sess, lines), "korrektur": None if sess.schutz_folge else nr}
+    # Either sign is enough: the transcript rather ends too early than with a worry in it.
+    if sess.schutz_ab is None and (schutz or sess.schutz_folge):
+        sess.schutz_ab = len(sess.display)
     sess.display.append(eintrag)
     sess.display.append({x: v for x, v in reply.items() if x not in ("ton", "korrektur")})
     return safe_text, reply

@@ -65,7 +65,32 @@ body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; font-size:
 .woerter-tabelle[hidden], .woerter[hidden] { display: none; }
 .ohne-wortliste .seite { max-width: 46rem !important; }
 .gespraech[hidden], .ende[hidden], .demo-leiste[hidden], .reisekarte[hidden], .woerter[hidden], .klein-knopf[hidden] { display: none; }
-.ende { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.5rem; }
+.ende { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; gap: 0.5rem; }
+.abschluss { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; }
+.ende > *, .abschluss > * { flex: none; }
+.abschluss[hidden], .ende-abschluss[hidden] { display: none; }
+.abschluss-box { width: 100%; max-width: 30rem; display: flex; flex-direction: column; gap: 0.75rem; text-align: center; }
+.abschluss-box h2 { font-size: 1.8rem; margin: 0; }
+.abschluss-box p { margin: 0; color: var(--leise); }
+.abschluss-box .abschluss-leise { font-size: 0.9rem; }
+.ende-abschluss { margin: 1rem 0; width: 100%; display: flex; justify-content: center; }
+/* "Meine Sätze von heute" */
+.saetze { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.75rem; max-width: 40rem; margin: 0 auto; width: 100%; }
+.saetze > * { flex: none; }
+.saetze[hidden], .saetze [hidden] { display: none !important; }
+.saetze p { margin: 0; }
+.saetze-leise { color: var(--leise); font-size: 0.95rem; }
+#saetze-satz, #saetze-ueben, .saetze-ergebnis { display: flex; flex-direction: column; gap: 0.75rem; }
+.saetze-ergebnis { align-items: flex-start; }
+.saetze-gross { font-size: 1.35rem; font-weight: 600; overflow-wrap: anywhere; }
+.saetze-frage { font-weight: 600; }
+.saetze-zeile { width: 100%; padding: 0.6rem 0.9rem; border-radius: 0.75rem; background: var(--karte); border: 1px solid var(--rand); overflow-wrap: anywhere; }
+.saetze-zeile.vorschlag { background: var(--emily); }
+.saetze-zeile small { display: block; color: var(--leise); }
+.saetze mark { background: #ffe9a8; color: inherit; border-radius: 0.2rem; padding: 0 0.15rem; }
+.saetze-knoepfe { display: flex; align-items: center; gap: 0.75rem; }
+.saetze-knoepfe .abfrage-knopf { margin: 0; }
+#saetze-zeigen { align-self: flex-start; }
 .ende h2 { font-size: 2.2rem; margin: 0.5rem 0 0; }
 .ende p { color: var(--leise); margin: 0; }
 .demo-leiste { margin: 0; padding: 0.4rem 0.75rem; border-radius: 0.5rem; background: #fff3cd; border: 1px solid #f0d58c; font-size: 0.9rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }

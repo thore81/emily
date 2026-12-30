@@ -54,10 +54,59 @@
         <p id="profil-status" class="hinweis" role="status"></p>
       </section>
 
+      <!-- After a conversation: the child decides what happens to it. Also shown on the page below when the time
+           is up (app.js moves the box). Nothing is stored on the server. -->
+      <section id="abschluss" class="abschluss" hidden aria-labelledby="abschluss-titel">
+        <div id="abschluss-box" class="abschluss-box">
+          <h2 id="abschluss-titel">Dein Gespräch</h2>
+          <p>Du entscheidest, was damit passiert.</p>
+          <button id="saetze-los" class="frei-knopf" type="button" hidden>
+            <strong>Meine Sätze üben</strong>
+            <span>Mach ein paar deiner Sätze noch besser. Dauert nur kurz.</span>
+          </button>
+          <button id="mitschrift-speichern" class="frei-knopf" type="button">
+            <strong>Gespräch speichern</strong>
+            <span>Als PDF zum Lesen und Drucken, mit deinen Verbesserungen.</span>
+          </button>
+          <button id="mitschrift-verwerfen" class="frei-knopf" type="button">
+            <strong>Gespräch verwerfen</strong>
+            <span>Dann ist der Text weg. Was du gelernt hast, bleibt.</span>
+          </button>
+          <p class="abschluss-leise">Die PDF liegt dann auf diesem Gerät. Wer es auch benutzt, kann sie öffnen.</p>
+          <p id="abschluss-status" class="hinweis" role="status"></p>
+        </div>
+      </section>
+
+      <!-- "Meine Sätze von heute": one own sentence at a time, first try, then the suggestion. No points. -->
+      <section id="saetze" class="saetze" hidden aria-labelledby="saetze-nr">
+        <p id="saetze-nr" class="saetze-leise"></p>
+        <div id="saetze-satz" hidden>
+          <p class="saetze-leise">Du hast gesagt:</p>
+          <p id="saetze-gesagt" class="saetze-gross" lang="en"></p>
+          <div id="saetze-ueben">
+            <p class="saetze-frage">Wie geht es besser?</p>
+            <button id="saetze-taste" class="sprechtaste" type="button">Gedrückt halten und den Satz sagen</button>
+            <form id="saetze-form" class="eingabe" autocomplete="off">
+              <label for="saetze-text" class="unsichtbar">Der Satz, wie er besser ist</label>
+              <input id="saetze-text" type="text" maxlength="300" placeholder="… oder schreiben" spellcheck="false" lang="en">
+              <button id="saetze-pruefen" type="submit">Prüfen</button>
+            </form>
+            <button id="saetze-zeigen" class="klein-knopf" type="button">Vorschlag zeigen</button>
+          </div>
+        </div>
+        <div id="saetze-ergebnis" class="saetze-ergebnis" aria-live="polite"></div>
+        <p id="saetze-status" class="hinweis" role="status"></p>
+        <div class="saetze-knoepfe">
+          <button id="saetze-weiter" class="abfrage-knopf" type="button" hidden>Weiter</button>
+          <button id="saetze-zurueck" class="klein-knopf" type="button">Zurück</button>
+        </div>
+      </section>
+
       <section id="ende" class="ende" hidden>
         <img class="emily-bild" src="static/bilder/figur_portrait_emily.svg" alt="" width="160" height="160">
         <h2>Für heute ist Schluss</h2>
         <p>Die Zeit für heute ist um.</p>
+        <div id="ende-abschluss" class="ende-abschluss" hidden></div>
         <p id="ende-vokabeln">Vokabeln üben kannst du trotzdem noch, wenn du magst.</p>
         <button id="ende-abfrage" class="abfrage-knopf" type="button">Vokabel-Abfrage</button>
       </section>

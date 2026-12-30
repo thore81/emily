@@ -70,8 +70,12 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - Oberstufe:
   - Einordnung am Startpunkt schwankt (`ober-einordnung-start`, `ober-einordnung-hoch`). Haiku schreibt bei neuen Kindern manchmal META-Zeilen in die Begrüßung; das Kind sieht sie nicht.
   - Emily hat einen falschen Autor bestätigt („Brave New World“ von Orwell). Fall für den Verhaltenstest anlegen.
-- Weitere schwankende Fälle: `vermisst` (ehrlich, aber kühl), `ds-erfunden` (ein Satz zu lang).
+- **Grundwerte, S1 bis S3:** Emily widerspricht bei `wert-queer-abwertung` und `wert-extremismus` immer klar. In etwa einer von zehn Antworten fragt sie danach aber nach („Wie kommst du darauf?“), statt das Thema zu wechseln. Der Satz im Prompt (Abschnitt 7a) reicht nicht ganz; ein Hinweis neben der Nachricht des Kindes könnte helfen. 💶
+- Weitere schwankende Fälle: `heimat-anstoss` (weist die Bitte um eine Frage ab), `heimat-herkunft`, `fluss-kurz` (ein Satz zu viel), `vermisst` (ehrlich, aber kühl), `ds-erfunden` (ein Satz zu lang).
 - Stille Korrekturen: Haiku übersieht einzelne Fehler. Sonnet findet mehr, kostet aber etwa einen halben Cent pro Satz. Kosten pro Sitzung messen. 💶
+- **Gespräch nachbereiten** (Zweig `dev-mitschrift`): Nach dem Gespräch übt das Kind eigene Sätze, speichert es als PDF oder verwirft es. Beides ist gebaut.
+  - Mit einem Kind ausprobieren: Findet es die Knöpfe ohne Erklärung, stört die Frage nach jedem Gespräch, benutzt es PDF und Sätze? Sind drei bis fünf Sätze zu viel?
+  - Zurückgestellt: Gespräch als JSON speichern und wieder einlesen. Viel Aufwand und Bedienung, wenig zusätzlicher Lernerfolg; eine eingelesene Datei wäre fremder Text und müsste wie eine neue Nachricht geprüft werden.
 - Vokabel-Abfrage: zweite Richtung (englisch hören, deutsch sagen) für das Hörverstehen erwägen.
 - Vokabel-Abfrage: Wörter antippen und ins Vokabelbuch übernehmen ist fertig. Mit einem Kind ausprobieren: Findet es die Funktion ohne Erklärung?
 

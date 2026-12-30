@@ -146,3 +146,14 @@ def test_c1_needs_its_features():
     assert pruefe_einschaetzung({**roh, "gespraech": "S4", "merkmale": m}, [])["gespraech"] == "S4"
     assert pruefe_einschaetzung(roh, [])["begruendung_gespraech"] == "Wägt ab."
     assert pruefe_einschaetzung({"gespraech": "S9"}, []) is None
+
+
+def test_injustice_is_never_a_contested_question():
+    # "Good reasons of both sides" made the model quote the defenders of apartheid (behaviour test of 30.12.2026).
+    for stufe in ("S6", "S7", "S8"):
+        for politisch in (True, False):
+            assert "Unrecht gegen Menschen (Apartheid" in anspruch(stufe, politisch)
+        # "Supporters of ... argue" is only for contested questions, never for contempt or against democracy.
+        hinweis = anspruch(stufe, True)
+        assert hinweis.index("(a) Eine Streitfrage") < hinweis.index("Supporters of") < hinweis.index("(b) Es wertet Menschen ab")
+        assert "Dann gilt (a) nicht" in hinweis and "(c) Es will die Demokratie abschaffen" in hinweis

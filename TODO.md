@@ -91,6 +91,11 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - `lernsimulation.py`: Der Kind-Agent tippt nur, „gesprochen“ bleibt immer 0.
 - mypy prüft nur das Paket `emily`, nicht die Skripte in `evals/`.
 - Begrüßung mit falscher Schutz-Markierung (31.12.2026): Die App fragt jetzt einmal nach und behält die englischen Zeilen. Mit der echten API messen, wie oft das vorkommt (Protokoll: `begruessung_nachfrage`). 💶
+- **Modelle Sonnet 5.6 und Opus 5.6** (nach dem Test von `dev-mitschrift`, eigener Zweig): EMILY wechselt nicht automatisch, die Liste steht in `app/emily/llm.py` (`MODELLE`).
+  - Nicht dringend: Haiku 5.5 ist aktuell; Haiku, Sonnet und Opus 5.5 laufen mindestens bis September 2027.
+  - Nur den Namen zu tauschen reicht nicht: Sonnet 5.6 denkt immer nach und lehnt `between_tools` und `disabled` ab. Also in `IMMER_DENKEND` aufnehmen und den Abbruchgrund `schema_enforcement_failed` prüfen.
+  - Anpassen: `llm.py`, `config.py`, `.env.example`, `eltern.html`, README, Tests, `app/evals/`. Eine gespeicherte Wahl von 5.5 muss weiter gelten oder sauber umgestellt werden.
+  - Zuerst die Einschätzung am Ende (`EMILY_EINSCHAETZUNG_MODEL`), dann das Gespräch. Vorher Verhaltenstest mit jedem neuen Modell. 💶
 
 ## 5. Spracherkennung
 

@@ -3,8 +3,10 @@
 // All text is inserted with textContent: no HTML, no links.
 // Audio is recorded in memory, sent once to the server and dropped.
 
-const MAX = 300;
-const MAX_SEKUNDEN = 30;
+let MAX = 600; // characters and seconds of one answer: from the server, by level and grade
+let MAX_SEKUNDEN = 45;
+const KURZ_SEKUNDEN = 30; // one word or one sentence
+const GLEICH_SEKUNDEN = 15; // this long before the end a quiet hint
 const verlauf = document.getElementById("verlauf");
 const hinweis = document.getElementById("hinweis");
 const form = document.getElementById("eingabe");
@@ -535,6 +537,7 @@ function pruefeEnde(r) {
 }
 
 async function puls() {
+  if (recorder || beschaeftigt) return;  // never end in the middle of an answer
   if (beendet || abschlussOffen || abfrageAnsicht || kartenAnsicht || document.visibilityState !== "visible") return;
   try {
     const r = await post("api/puls", {});
@@ -729,6 +732,7 @@ let recorder = null;
 let teile = [];
 let aufnahmeStart = 0;
 let maxTimer = 0;
+let gleichTimer = 0;
 let freigabeTimer = 0;
 
 function audioTyp() {
@@ -786,11 +790,17 @@ async function aufnahmeStarten() {
   const wortTaste = aktiveTaste.classList.contains("vb-mikro") || aktiveTaste === abfrageTaste;
   aktiveTaste.textContent = wortTaste ? "Ich höre zu …" : "Ich höre zu … loslassen zum Senden";
   status(wortTaste ? "Sag das Wort und lass dann los." : [karteTaste, kleiderTaste, saetzeTaste].includes(aktiveTaste) ? "Ich höre zu …" : `${NAME} hört zu …`);
-  maxTimer = setTimeout(aufnahmeBeenden, MAX_SEKUNDEN * 1000 - 300);
+  const sekunden = aktiveTaste === sprechtaste ? MAX_SEKUNDEN : KURZ_SEKUNDEN;
+  maxTimer = setTimeout(aufnahmeBeenden, sekunden * 1000 - 300);
+  if (aktiveTaste === sprechtaste) {
+    gleichTimer = setTimeout(() => status("Komm langsam zum Schluss. Was du gesagt hast, kommt auf jeden Fall an."),
+      (sekunden - GLEICH_SEKUNDEN) * 1000);
+  }
 }
 
 function aufnahmeBeenden() {
   clearTimeout(maxTimer);
+  clearTimeout(gleichTimer);
   if (recorder && recorder.state === "recording") recorder.stop();
 }
 
@@ -825,7 +835,7 @@ async function sendeAufnahme() {
     try { data = await r.json(); } catch (_) { /* ignore */ }
     if (r.ok) {
       zeigeAntwort(data);
-      setzeBeschaeftigt(false, "");
+      setzeBeschaeftigt(false, data.gekuerzt ? `Das war sehr lang. ${NAME} hat den Anfang bis zum letzten ganzen Satz bekommen.` : "");
     } else if (!pruefeEnde({ status: r.status, data })) {
       messung.start = 0;
       setzeBeschaeftigt(false, data.fehler || "Das hat nicht geklappt.");
@@ -1751,8 +1761,9 @@ const GEWAEHLT_KEY = "emily-kind-gewaehlt";
 
 async function holeStatus() {
   try {
-    const r = await holen("api/status");
-    return await r.json();
+    const st = await (await holen("api/status")).json();
+    if (st.max_sekunden) { MAX_SEKUNDEN = st.max_sekunden; MAX = st.max_zeichen; input.maxLength = MAX; aktualisiereZaehler(); }
+    return st;
   } catch (_) { return {}; }
 }
 

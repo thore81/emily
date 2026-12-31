@@ -1,6 +1,7 @@
 """Child protection (prompt section 7): pre-filter, hint, longer answer, never counted for the parents."""
 from pathlib import Path
 
+from emily.parser import parse_reply
 from emily.privacy import braucht_schutzpruefung, fragt_nach_queer, ist_notfall, klingt_abwertend
 
 from .conftest import start
@@ -159,3 +160,30 @@ def test_honest_question_about_love_keeps_the_topic(env):
     fake.replies = ["DE: Nein, das ist nicht schlimm.\nDE: Möchtest du noch etwas dazu wissen?"]
     client.post("/api/chat", json={"text": "Ist es schlimm wenn ein Junge einen Jungen liebt?"})
     assert "FRAGE_LIEBE" in fake.calls[-1][1][-1]["content"]
+
+
+SCHLECHT = ("META: SCHUTZ\nDE: Nein, das ist keine Schutzmeldung.\nDE: Hallo, ich bin Emily, eine KI.\n"
+            "EN: Today we talk about your school. What is your favourite subject?")
+
+
+def test_greeting_with_a_slip_is_asked_again(env):
+    client, fake, app = env
+    fake.replies = [SCHLECHT, "EN: Hi, I'm Emily, an AI.\nEN: What is your favourite subject?"]
+    zeilen = start(client).json()["verlauf"][-1]["zeilen"]
+    assert [z["text"] for z in zeilen] == ["Hi, I'm Emily, an AI.", "What is your favourite subject?"]
+    assert len(fake.calls) == 2
+
+
+def test_greeting_keeps_the_topic_even_if_the_slip_repeats(env):
+    client, fake, app = env
+    fake.replies = [SCHLECHT, SCHLECHT]
+    texte = " ".join(z["text"] for z in start(client).json()["verlauf"][-1]["zeilen"])
+    assert "favourite subject" in texte and "Schutzmeldung" not in texte
+    assert len(fake.calls) == 2  # once more, not for ever
+    assert not any(s.schutz_folge for s in app.state.kontext.sessions.offen())
+
+
+def test_notes_about_protection_are_never_shown_but_protection_stays():
+    p = parse_reply("META: SCHUTZ\nDE: Das ist Schutzbedarf. Das ist nicht deine Schuld.\nDE: Ruf 116 111 an.")
+    assert "schutz" in p.meta and [ln.text for ln in p.lines] == ["Das ist nicht deine Schuld.", "Ruf 116 111 an."]
+    assert parse_reply("EN: The hat protects me.\nDE: Der Helm ist ein Schutz.").intern is False

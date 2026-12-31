@@ -9,7 +9,7 @@ import asyncio
 import logging
 import re
 
-from .. import sprachstand
+from .. import sprachstand, stufen
 from ..kontext import Kontext
 from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format_lehrplan, heute_dran, wort_im_katalog
 from ..lernstand import END_MESSAGE, merge_session
@@ -79,6 +79,29 @@ def lernstand_fuer_prompt(p: Profil) -> tuple[dict | None, str]:
     return ls, stufe
 
 
+def antwort_grenze(p: Profil) -> tuple[int, int]:
+    """(seconds, characters) of one answer of this child in the conversation."""
+    return stufen.antwort_grenze(lernstand_fuer_prompt(p)[1], p.lehrplan.get())
+
+
+_SATZENDE = re.compile(r"[.!?…][\"'”’)]*(?=\s|$)")
+
+
+def kuerze(k: Kontext, text: str, zeichen: int) -> tuple[str, bool]:
+    """A spoken answer beyond the limit is never thrown away: it is kept up to its last full sentence (or word).
+    Private data is taken out first (half a phone number would slip through). A possible worry stays whole: a call
+    for help may stand at the end."""
+    if len(text) <= zeichen or braucht_schutzpruefung(text):
+        return text, False
+    text = filter_text(text, k.sperrliste())
+    if len(text) <= zeichen:
+        return text, False
+    enden = [m.end() for m in _SATZENDE.finditer(text[:zeichen])]
+    if enden and enden[-1] >= zeichen // 2:  # speech recognition does not always set full stops
+        return text[:enden[-1]], True
+    return text[:zeichen + 1].rsplit(None, 1)[0][:zeichen], True
+
+
 def braucht_lernstand(sess: Session) -> bool:
     return sess.modus == "LERNEN" and not sess.finalized and sess.child_turns >= 2
 
@@ -94,10 +117,13 @@ async def abschliessen(k: Kontext, sess: Session) -> None:
     # The course moves on after every real session, also if the Lernstand call fails.
     lehrplan_vorher = lehrplan_fuer(p, sess)  # same prompt as in the conversation (prompt cache)
     # Several short units a day are welcome, but only a real one (enough turns) moves the course on.
-    if sess.child_turns >= LEHRPLAN_MIN_ZUEGE and sess.einordnung:
+    # few long answers count like many short ones
+    reicht = (sess.child_turns >= LEHRPLAN_MIN_ZUEGE
+              or sprachstand.ausfuehrlich(sprachstand.mitschrift(sess.history)))
+    if reicht and sess.einordnung:
         p.lehrplan.eingeordnet_am(k.uhr.heute())  # station 0 is done; the stage goes on where it was
         log.info("lehrplan eingeordnet klasse=%d", lehrplan_vorher["klasse"])
-    elif sess.child_turns >= LEHRPLAN_MIN_ZUEGE and not sess.frei:
+    elif reicht and not sess.frei:
         pos = p.lehrplan.weiter(k.uhr.heute())
         log.info("lehrplan baustein=%d schritt=%d wiederholung=%s", pos["baustein"], pos["schritt"],
                  bool(pos["wiederholung"]))
@@ -455,6 +481,12 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
                 and re.search(r"^\s*META:\s*SCHUTZ", result.text, re.M)):
             log.info("chat schutz_nachfrage")
             result = await llm_client.complete(system, messages, max_tokens=lang)
+        if not child_turn and result.stop_reason != "refusal":
+            # A greeting with notes about the rules or without English misses today's topic: ask once more.
+            probe = parse_reply(result.text, zeilen, begruessung=True)
+            if probe.intern or not any(ln.lang == "en" for ln in probe.lines):
+                log.info("chat begruessung_nachfrage")
+                result = await llm_client.complete(system, messages, max_tokens=tokens)
     except LLMError:
         # No answer from the model: a word the app knows itself is still kept.
         paar = erfragtes_paar(k, p, frage, [], []) if frage and not schutz and not sess.demo else None
@@ -477,10 +509,10 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     paare += tuple((v["en"], v["de"]) for v in lernstoff.get("vokabeln", []) if v.get("de"))
     if sess.uebung_ziel:
         paare += tuple((x["inhalt"], x["de"]) for x in optionen(sess.uebung_ziel) if x.get("de"))
-    parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off, paare=paare)
+    parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off, paare=paare, begruessung=not child_turn)
     if "schutz" not in parsed.meta:  # only a protective answer may be longer than usual
-        parsed = parse_reply(result.text, zeilen, cut_off=cut_off, paare=paare)
-    elif child_turn:  # a "META: SCHUTZ" in the greeting is a slip of the model: the child said nothing yet
+        parsed = parse_reply(result.text, zeilen, cut_off=cut_off, paare=paare, begruessung=not child_turn)
+    else:  # never in the greeting: the child said nothing yet
         sess.schutz_folge = True
     if due and "schutz" in parsed.meta:
         uebung_verwerfen(sess)

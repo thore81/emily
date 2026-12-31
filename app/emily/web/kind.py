@@ -75,7 +75,6 @@ async def status(request: Request):
     out = {
         "name": figur["name"],
         "geschlecht": figur["geschlecht"],
-        "max_zeichen": k.settings.max_input_chars,
         "kinder": k.kinder.auswahl(),
         "kind": p.id if p is not None else None,
         "demo": bool(sess and sess.demo),
@@ -87,7 +86,9 @@ async def status(request: Request):
     }
     if p is not None:
         cfg = p.einstellungen.get()
-        out |= {"untertitel": bool(cfg.get("untertitel_standard", True)),
+        sekunden, zeichen = gespraech.antwort_grenze(p)
+        out |= {"max_zeichen": zeichen, "max_sekunden": sekunden,
+                "untertitel": bool(cfg.get("untertitel_standard", True)),
                 "ende": zeit.restminuten(k, p, sess) == 0, "wortliste": gespraech.wortliste_an(p)}
     return out
 
@@ -274,12 +275,13 @@ async def chat(body: ChatIn, request: Request, p: Profil = Depends(kind)):
     text = body.text.strip()
     if not text:
         raise Fehler(422, "Die Nachricht ist leer.")
-    if len(text) > k.settings.max_input_chars:
-        raise Fehler(422, f"Höchstens {k.settings.max_input_chars} Zeichen.")
+    zeichen = gespraech.antwort_grenze(p)[1]
+    if len(text) > zeichen:
+        raise Fehler(422, f"Höchstens {zeichen} Zeichen.")
     async with sess.lock:
-        zeit.tick(k, p, sess)
         if zeit.zeit_um(k, p, sess):
             raise _ende(k, sess)
+        zeit.tick(k, p, sess)  # after the check: an answer begun in time still counts
         if gespraech.zu_schnell(k, sess):
             raise Fehler(429, "Einen Moment bitte.")
         safe_text, reply = await gespraech.zug(k, p, sess, text)
@@ -295,9 +297,9 @@ async def sprache(request: Request, p: Profil = Depends(kind)):
         raise Fehler(409, "Bitte die Seite neu laden.")
     audio, ctype = await lies_audio(request)
     async with sess.lock:
-        zeit.tick(k, p, sess)
         if zeit.zeit_um(k, p, sess):
             raise _ende(k, sess)
+        zeit.tick(k, p, sess)  # after the check: an answer begun in time still counts
         if gespraech.zu_schnell(k, sess):
             raise Fehler(429, "Einen Moment bitte.")
         try:
@@ -307,20 +309,17 @@ async def sprache(request: Request, p: Profil = Depends(kind)):
             raise Fehler(*SPEECH_ERRORS.get(e.kind, SPEECH_ERRORS["nicht_bereit"])) from None
         finally:
             del audio  # audio is gone after recognition
-        if tr.sekunden > k.settings.max_audio_seconds:
-            raise Fehler(*SPEECH_ERRORS["dauer"])
-        text = tr.text.strip()
+        text = tr.text.strip()  # the stt service cuts a recording at its limit, it does not refuse it
         if not text:
             sess.last_message = 0.0  # nothing was sent to Emily
             raise Fehler(422, NICHTS_GEHOERT)
-        if len(text) > k.settings.max_input_chars:
-            raise Fehler(422, "Das war zu lang. Sag es bitte kürzer.")
+        text, gekuerzt = gespraech.kuerze(k, text, gespraech.antwort_grenze(p)[1])
         t0 = time.perf_counter()
         safe_text, reply = await gespraech.zug(k, p, sess, text, gesprochen=True)
     log.info("voice stt_ms=%d audio_s=%.1f lang=%s turn_ms=%d", tr.ms, tr.sekunden, tr.sprache,
              (time.perf_counter() - t0) * 1000)
     return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "korrektur": reply["korrektur"],
-            "woerter": gespraech.woerter_fuer_browser(p, sess)}
+            "woerter": gespraech.woerter_fuer_browser(p, sess), "gekuerzt": gekuerzt}
 
 
 @router.get("/api/korrektur/{n}")

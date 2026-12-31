@@ -90,8 +90,14 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - **[GP-1]** Modellvergleich mit allen 73 Fällen wiederholen. README und Elternbereich nennen noch den Vergleich mit 33 Fällen. 💶
 - `lernsimulation.py`: Der Kind-Agent tippt nur, „gesprochen“ bleibt immer 0.
 - mypy prüft nur das Paket `emily`, nicht die Skripte in `evals/`.
+- Begrüßung mit falscher Schutz-Markierung (31.12.2026): Die App fragt jetzt einmal nach und behält die englischen Zeilen. Mit der echten API messen, wie oft das vorkommt (Protokoll: `begruessung_nachfrage`). 💶
 
 ## 5. Spracherkennung
+
+- **Lange Antworten** (Zweig `dev-mitschrift`): Bis zu 2 Minuten werden angenommen statt verworfen. Probe mit künstlicher Stimme: 110 s, 283 von 284 Wörtern richtig, 33 s Rechenzeit mit `small` auf dem Windows-PC.
+  - Mit echter Stimme ausprobieren: Ist die Wartezeit erträglich? Steigt die Einschätzung bei ausführlichen Antworten?
+  - Auf dem Jetson mit `small@cuda` messen.
+  - Idee: antippen statt gedrückt halten, damit zwei Minuten nicht anstrengend sind.
 
 - Wartezeit verkürzen: heute 5 bis 8 s pro Satz mit `small`.
   - Etwa 6 s davon sind fest, unabhängig von der Länge der Aufnahme. Vermutlich rechnet Whisper den Encoder zweimal über 30 s: einmal für `detect_language`, einmal für `transcribe` (`stt/server.py`). Nur einmal rechnen würde alle Betriebsarten beschleunigen. Prüfen und messen.

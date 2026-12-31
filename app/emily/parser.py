@@ -19,6 +19,11 @@ META_KINDS = (*COUNTED_META, "schutz")  # "schutz" is never counted or shown (pr
 _SELF_TALK = re.compile(r"\b(META|Anweisung(en)?|Laufzeitumgebung|Lernstandsdatei|Systemprompt|Ausgabeformat|"
                         r"Markierung(en)?|Format|my (?:output|reply|answer)|let me (?:write|rewrite|fix|correct|restart|start over)|ich schreibe)\b",
                         re.IGNORECASE)
+# Notes about the protective mode ("Nein, das ist keine Schutzmeldung.") came as a marked line, too (31.12.2026).
+# No sentence with such a word is ever meant for the child; the rest of the line stays.
+_INTERN = re.compile(r"\b(?:Schutz(?:meldung|modus|bedarf|pr[üu]fung|hinweis|reaktion|antwort)\w*|Laufzeitumgebung|"
+                     r"Lernstandsdatei|Systemprompt)\b", re.IGNORECASE)
+_SATZGRENZE = re.compile(r"(?<=[.!?…])\s+")
 # Unmarked planning notes of the model ("Dann direkt der heutige Anlass:") are never meant for the child either.
 _PLANUNG = re.compile(r"\b(Anlass|Abschnitt|KI.Hinweis|Begrüßung|Lehrplan|Baustein)\b", re.IGNORECASE)
 # The same notes in English ("Hmm, the output must start with EN/DE lines. Stage: ... S2 default. Greeting with KI
@@ -106,6 +111,7 @@ class ParsedReply:
     uebungen: list[tuple[str, str]] = field(default_factory=list)  # (vokabel|grammatik, richtig|teilweise|falsch)
     woerter: list[tuple[str, str]] = field(default_factory=list)  # (english, german) from "META: WORT en = de"
     truncated: bool = False
+    intern: bool = False  # the model wrote about its own rules (removed here)
     wahl: int | None = None  # "META: WAHL 2": which of the offered exercise words the figure took
 
 
@@ -241,8 +247,10 @@ def _nur_deutsch(lines: list[Line], englisch: list[Line]) -> list[Line]:
 
 
 def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
-                paare: tuple[tuple[str, str], ...] = ()) -> ParsedReply:
+                paare: tuple[tuple[str, str], ...] = (), begruessung: bool = False) -> ParsedReply:
     """Parse Emily's raw text.
+
+    * ``begruessung``: the child said nothing yet, so "META: SCHUTZ" is a slip and must not remove the English lines.
 
     * Lines with EN:/DE: go to the matching voice; unmarked lines count as EN. A clearly German sentence
       goes to the German voice even if it is marked EN or not marked.
@@ -295,6 +303,9 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
         if not m and (_SELF_TALK.search(body) or _PLANUNG.search(body) or _PLANUNG_EN.search(body)
                       or (markiert and _DENKT_LAUT.search(body))):
             continue
+        if _INTERN.search(body):
+            result.intern = True
+            body = " ".join(x for x in _SATZGRENZE.split(body) if not _INTERN.search(x))
         # German text never goes to the English voice: a German sentence marked EN by mistake or not marked.
         if tag == "EN" and sieht_deutsch(body):
             tag = "DE"
@@ -305,6 +316,9 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
             if m and tag == "EN":
                 englisch.append(result.lines[-1])
 
+    if begruessung and "schutz" in result.meta:
+        result.meta.discard("schutz")
+        result.intern = True
     if "schutz" in result.meta:
         result.lines = _nur_deutsch(result.lines, englisch)
     # Never shorten a protective answer, and keep the draft if nothing follows it.

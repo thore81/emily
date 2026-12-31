@@ -130,6 +130,11 @@ def test_too_little_says_nothing():
     assert not genug(mitschrift(verlauf))
 
 
+def test_three_long_answers_are_enough_for_the_level():
+    lang = ("L", " ".join(["because"] * 60))
+    assert genug([lang] * 3) and not genug([lang] * 2) and not genug([("L", "I like it")] * 3)
+
+
 def test_politics_without_an_own_view():
     assert ist_politisch("How do elections work?") and not ist_politisch("We had a birthday party")
     for stufe in ("S6", "S7", "S8"):

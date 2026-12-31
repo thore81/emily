@@ -220,6 +220,7 @@ def unterschied(alt: str, neu: str) -> list[dict]:
 
 EINSCHAETZUNG_MAX_TOKENS = 700
 MIN_BEITRAEGE, MIN_WORTZAHL = 5, 25  # less than that says nothing about the level
+LANGE_BEITRAEGE, LANGE_WORTZAHL = 3, 150  # long answers make few turns: three of them say more than five short ones
 
 EINSCHAETZUNG_SYSTEM = """Du bist Prüferin für Englisch nach dem Gemeinsamen Europäischen Referenzrahmen (GER). Du bekommst die Mitschrift eines gesprochenen Gesprächs: F ist die Gesprächspartnerin, L die lernende Person. Schätze L ein, in zwei getrennten Urteilen. Sie können weit auseinanderliegen; gleiche sie nie aneinander an.
 
@@ -285,9 +286,16 @@ def mitschrift(history: list[dict]) -> list[tuple[str, str]]:
     return out
 
 
+def ausfuehrlich(zeilen: list[tuple[str, str]]) -> bool:
+    """Few but long answers: as good as a conversation with many short ones."""
+    beitraege = [t for wer, t in zeilen if wer == "L"]
+    return len(beitraege) >= LANGE_BEITRAEGE and sum(len(_kern(t)) for t in beitraege) >= LANGE_WORTZAHL
+
+
 def genug(zeilen: list[tuple[str, str]]) -> bool:
     beitraege = [t for wer, t in zeilen if wer == "L"]
-    return len(beitraege) >= MIN_BEITRAEGE and sum(len(_kern(t)) for t in beitraege) >= MIN_WORTZAHL
+    woerter = sum(len(_kern(t)) for t in beitraege)
+    return (len(beitraege) >= MIN_BEITRAEGE and woerter >= MIN_WORTZAHL) or ausfuehrlich(zeilen)
 
 
 def einschaetzung_auftrag(zeilen: list[tuple[str, str]], korrekturen: list[dict]) -> str:

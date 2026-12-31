@@ -99,7 +99,11 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Warten mehr als 30 Wörter auf eine Wiederholung, empfiehlt die Figur auf der Reisekarte zuerst eine Vokabel-Abfrage. Das Kind darf trotzdem weiterreisen.
   * Neue Wörter, nach denen das Kind nicht gefragt hat, kommen dosiert dazu: höchstens fünf pro Gespräch, bei zwölf wartenden Wörtern zwei, ab 24 vorerst keine. Erfragte Wörter kommen immer ins Vokabelbuch.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
-* **Schreiben:** Texteingabe als Ergänzung, höchstens 300 Zeichen.
+* **Zeit zum Ausreden:** Wie lang eine Antwort sein darf, hängt von der Stufe oder der Klasse ab; es zählt, was höher ist.
+  * Bis A2+: 45 Sekunden. B1 und B1+: 90 Sekunden. Ab B2, am Gymnasium also in Klasse 12 und 13: 2 Minuten.
+  * 15 Sekunden vorher kommt ein ruhiger Hinweis. Ist die Zeit um, wird das Gesagte abgeschickt, nicht verworfen.
+  * Ein überlanger Text wird bis zum letzten ganzen Satz verwendet. Klingt etwas nach einer Sorge, kommt er ungekürzt an.
+* **Schreiben:** Texteingabe als Ergänzung, je nach Stufe höchstens 600 bis 1800 Zeichen.
 * **Lernen:** Emily passt ihr Sprachniveau an (Stufen S1 bis S8, Pre-A1 bis C1). Sie verbessert Fehler nebenbei und stellt ab und zu kurze Übungen zum Schulstoff.
 * **Ohne Druck:** Kein Countdown, keine Punkte, keine Level. Ist das Tageslimit erreicht, verabschiedet sich Emily mit „Bis morgen!“.
 * **Wer übt heute?** Gibt es mehrere Kinder, tippt jedes beim Öffnen auf seinen Namen und sein Bild. Jedes hat seine eigene Reisekarte, sein Vokabelbuch und sein Tageslimit.
@@ -938,8 +942,8 @@ Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht
 
 ### Grenzen und Schutz
 
-* Eingaben höchstens 300 Zeichen. Längere werden abgelehnt, nicht gekürzt.
-* Audio höchstens 2 MB und 30 Sekunden.
+* Eine Antwort im Gespräch: je nach Stufe oder Klasse 45, 90 oder 120 Sekunden und 600, 1200 oder 1800 Zeichen. Gesprochenes wird gekürzt, nie verworfen. Getippter Text darüber wird abgelehnt.
+* Audio höchstens 4 MB. Einzelne Wörter und Sätze (Karte, Vokabeln, „Meine Sätze üben“) höchstens 30 Sekunden.
 * Höchstens eine Nachricht alle 3 Sekunden.
 * Die Kinderseite nimmt keine Dateien an. Bilder nimmt nur der Elternbereich hinter der PIN an.
 * Strenge Content-Security-Policy, keine Skripte von fremden Servern, Antworten werden nur als Text angezeigt.

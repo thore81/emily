@@ -1,3 +1,6 @@
+from emily.dienste.gespraech import kuerze
+from emily.stufen import ANTWORT, ANTWORT_MAX_SEKUNDEN, antwort_grenze
+
 from .conftest import start
 
 WEBM = {"content-type": "audio/webm;codecs=opus"}
@@ -47,21 +50,37 @@ def test_old_reply_cannot_be_spoken(env):
 def test_audio_over_2mb_rejected(env):
     client, _, app = env
     start(client)
-    r = say(client, data=b"0" * (2 * 1024 * 1024 + 1))
+    r = say(client, data=b"0" * (4 * 1024 * 1024 + 1))
     assert r.status_code == 413
     assert app.state.kontext.speech.heard == []
 
 
-def test_audio_over_30s_rejected(env):
+def test_long_answer_is_heard(env):
     client, fake, app = env
     start(client)
-    n = len(fake.calls)
-    app.state.kontext.speech.error = "dauer"
-    assert say(client).status_code == 413
-    app.state.kontext.speech.error = None
-    app.state.kontext.speech.seconds = 31.0
-    assert say(client).status_code == 413
-    assert len(fake.calls) == n
+    app.state.kontext.speech.seconds = 100.0  # never refused for its length: the stt service cuts at its limit
+    assert say(client).status_code == 200
+
+
+def test_limits_follow_level_or_grade(env):
+    client, _, app = env
+    assert [client.get("/api/status").json()[x] for x in ("max_sekunden", "max_zeichen")] == [45, 600]
+    dreizehn = {"aktiv": True, "klasse": 13, "schulform": "gymnasium"}
+    assert antwort_grenze("S5", dreizehn) == (120, 1800)  # placed too low: the grade counts
+    assert antwort_grenze("S8", None) == (120, 1800) and antwort_grenze("S5", None) == (90, 1200)
+    assert antwort_grenze("S2", {**dreizehn, "aktiv": False}) == (45, 600)
+    assert max(ANTWORT.values())[0] == ANTWORT_MAX_SEKUNDEN
+
+
+def test_answer_begun_in_time_is_not_lost(env):
+    client, _, app = env
+    start(client)
+    app.state.kontext.kinder.standard().usage.add(15 * 60 - 1)
+    for sess in app.state.kontext.sessions.offen():
+        sess.last_tick -= 40  # the child spoke for 40 seconds
+    assert say(client).status_code == 200
+    app.state.kontext.kinder.standard().usage.add(60)
+    assert say(client).status_code == 403
 
 
 def test_audio_only_on_voice_endpoint(env):
@@ -72,15 +91,25 @@ def test_audio_only_on_voice_endpoint(env):
     assert client.post("/api/chat", content=b"x", headers=WEBM).status_code == 415
 
 
-def test_transcript_length_limit(env):
-    client, fake, app = env
+def test_too_long_answer_is_kept_up_to_the_last_sentence(env):
+    client, _, app = env
     start(client)
-    n = len(fake.calls)
-    app.state.kontext.speech.transcript = "a" * 301
-    assert say(client).status_code == 422
-    assert len(fake.calls) == n  # rejected, not truncated and sent
-    app.state.kontext.speech.transcript = "a" * 300
-    assert say(client).status_code == 200
+    satz = "I like my school because my friends are there. "
+    app.state.kontext.speech.transcript = satz * 20
+    d = say(client).json()
+    assert d["gekuerzt"] and d["gesendet"] == (satz * 12).strip()  # 12 whole sentences fit into 600 characters
+    app.state.kontext.speech.transcript = satz * 5
+    assert not say(client).json()["gekuerzt"]
+
+
+def test_shortening(env):
+    k = env[2].state.kontext
+    ohne, gekuerzt = kuerze(k, "word " * 200, 600)  # no full stop: at a whole word
+    assert gekuerzt and ohne.endswith("word") and 590 < len(ohne) <= 600
+    lang = "I went to the park. " * 40
+    assert kuerze(k, lang + "Mein Papa schlägt mich", 600) == (lang + "Mein Papa schlägt mich", False)  # stays whole
+    text, _ = kuerze(k, "x" * 580 + " call 0176 1234567 now " + "y" * 50, 600)
+    assert "0176" not in text
 
 
 def test_transcript_goes_through_privacy_filter(env):

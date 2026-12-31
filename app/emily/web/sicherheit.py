@@ -65,7 +65,7 @@ def schuetze(app: FastAPI, max_audio_bytes: int, max_image_bytes: int) -> None:
             except ValueError:
                 length = limit + 1
             if length > limit:
-                msg = ("Das war zu lang. Höchstens 30 Sekunden." if is_audio
+                msg = ("Das war zu lang." if is_audio
                        else "Das Bild ist zu groß (höchstens 4 MB)." if is_image else "Zu groß.")
                 return JSONResponse({"fehler": msg}, status_code=413)
         response: Response = await call_next(request)

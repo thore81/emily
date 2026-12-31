@@ -50,11 +50,11 @@ class Settings:
     stt_url: str = field(default_factory=lambda: os.environ.get("EMILY_STT_URL", "http://stt:9000"))
     tts_url: str = field(default_factory=lambda: os.environ.get("EMILY_TTS_URL", "http://tts:9001"))
     stt_default: str = field(default_factory=lambda: os.environ.get("STT_MODEL", "small"))
-    max_audio_bytes: int = 2 * 1024 * 1024
-    max_audio_seconds: int = 30
+    max_audio_bytes: int = 4 * 1024 * 1024  # two minutes of speech (stt/server.py has the same limit)
+    max_audio_seconds: int = 30  # one word or one sentence; in the conversation see stufen.antwort_grenze
     max_image_bytes: int = 4 * 1024 * 1024
     eltern_session_minutes: int = 15
-    max_input_chars: int = 300
+    max_input_chars: int = 300  # one sentence; in the conversation see stufen.antwort_grenze
     max_visible_lines: int = 6
     min_seconds_between_messages: float = 3.0
     session_idle_minutes: int = field(default_factory=lambda: _int("EMILY_SESSION_IDLE_MIN", 10, 2, 240))

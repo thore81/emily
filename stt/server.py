@@ -58,9 +58,10 @@ MODEL_DIR = os.environ.get("STT_MODEL_DIR", "/models/whisper")
 LAUTE = os.environ.get("STT_LAUTE", "").strip().lower() == "an"  # check of the sounds of single words
 LAUT_DIR = Path(MODEL_DIR).parent / "laute"
 LAUT_MAX_SECONDS = 5.0  # one word; longer recordings are not checked
-MAX_BYTES = 2 * 1024 * 1024
+MAX_BYTES = 4 * 1024 * 1024
 KONTEXT_MAX = 300  # characters of conversation context (header x-kontext)
-MAX_SECONDS = 30.0
+MAX_SECONDS = 125.0  # longest answer in a conversation (app/emily/stufen.py) plus a little; the rest is cut off
+FENSTER = 30.0  # Whisper hears 30 seconds at a time
 SR = 16000
 
 _models: dict = {}
@@ -120,7 +121,8 @@ def run(audio: np.ndarray, language: str, name: str, kontext: str = "") -> str:
         audio, language=language, beam_size=1, vad_filter=True, condition_on_previous_text=False,
         initial_prompt=(kontext or None) if language == "en" else None,
         vad_parameters=VAD,
-        without_timestamps=True, max_new_tokens=120,  # 300 characters are far below 120 tokens
+        # Beyond one window the time marks tell where the next one starts; without them words at the seam get lost.
+        without_timestamps=len(audio) <= FENSTER * SR, max_new_tokens=200,  # per window; with the context below 448
     )
     return " ".join(s.text.strip() for s in segments).strip()
 
@@ -141,7 +143,7 @@ app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 
 
 def decode(data: bytes) -> np.ndarray:
-    """Browser recording (WebM/Opus, Ogg, MP4/AAC, WAV) -> 16 kHz mono float32, at most MAX_SECONDS + 1."""
+    """Browser recording (WebM/Opus, Ogg, MP4/AAC, WAV) -> 16 kHz mono float32, at most MAX_SECONDS."""
     teile, n = [], 0
     with av.open(io.BytesIO(data), mode="r") as container:
         stream = next((s for s in container.streams if s.type == "audio"), None)
@@ -152,13 +154,13 @@ def decode(data: bytes) -> np.ndarray:
             for f in resampler.resample(frame):
                 teile.append(f.to_ndarray().reshape(-1))
                 n += f.samples
-            if n > (MAX_SECONDS + 1) * SR:
+            if n > MAX_SECONDS * SR:
                 break
         else:
             teile.extend(f.to_ndarray().reshape(-1) for f in resampler.resample(None))
     if not teile:
         raise ValueError("decode")
-    return np.concatenate(teile).astype(np.float32) / 32768.0
+    return np.concatenate(teile)[:int(MAX_SECONDS * SR)].astype(np.float32) / 32768.0
 
 
 def pruefe_laute(audio: np.ndarray, kopf: str) -> dict | None:
@@ -195,8 +197,6 @@ async def transcribe(request: Request):
     finally:
         del data
     seconds = len(audio) / SR
-    if seconds > MAX_SECONDS:
-        return JSONResponse({"fehler": "dauer"}, status_code=413)
     if seconds < 0.3:
         return {"text": "", "sprache": None, "sekunden": round(seconds, 2)}
     name = choice(request.headers.get("x-modell", ""))

@@ -185,6 +185,7 @@ async function zeigeReiter(ziel) {
   document.querySelectorAll(".reiter-inhalt").forEach((s) => { s.hidden = s.id !== ziel; });
   meldung.textContent = "";
   zeigeModellHinweis();
+  ladeSchluessel();  // on every tab: an empty credit balance must not stay unnoticed
   if (!geladen) await laden[ziel]();
   if (ansicht === "dashboard" && ziel !== "lernweg") await ladeLehrplan();  // the Lernweg on the side shows the chosen child
 }
@@ -858,6 +859,9 @@ function zeigeSchluessel(d) {
   $("key-status").classList.toggle("warnung", !d.quelle && d.anbieter === "claude");
   $("key-loeschen").hidden = d.quelle !== "elternbereich";
   modellBereit = Boolean(d.bereit);
+  $("guthaben-leer").hidden = !d.stoerung;
+  $("guthaben-titel").textContent = d.stoerung === "limit" ? "Das Ausgabenlimit in der Claude Console ist erreicht."
+    : "Das Claude-Guthaben ist aufgebraucht.";
   zeigeModellHinweis();
   const o = d.openai || {};
   $("okey-status").textContent = o.quelle

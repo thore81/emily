@@ -268,6 +268,8 @@ Lege die PIN gleich nach der Installation an: Solange es keine PIN gibt, kann si
 
 Danach unter **Einstellungen › Sprachmodell** den Schlüssel einfügen und **Prüfen und speichern** klicken. EMILY prüft ihn mit einer kostenlosen Anfrage und speichert ihn nur, wenn die Claude API ihn annimmt. Er liegt danach in der Datei `api_key` im Volume `data`, nur für die App lesbar, und wird nie wieder angezeigt (nur die letzten 4 Zeichen). In der Sicherung ist er nicht. Ein Schlüssel aus dem Elternbereich hat Vorrang vor `ANTHROPIC_API_KEY` in `.env`; mit **Schlüssel entfernen** gilt wieder der aus `.env`.
 
+**Guthaben und Kosten** stehen in der Claude Console, die Links dazu findest du neben dem Schlüssel. EMILY kann das Guthaben nicht selbst abfragen. Ist es leer, zeigt der Elternbereich nach dem ersten fehlgeschlagenen Versuch einen Hinweis. Dein Kind sieht davon nichts.
+
 **PIN vergessen?** Unter `/emily/eltern` auf „PIN vergessen?“ klicken, den Wiederherstellungscode eingeben (Groß-/Kleinschreibung und Bindestriche egal) und eine neue PIN wählen. Danach bekommst du einen neuen Code; der alte gilt nicht mehr. Falsche Codes zählen wie falsche PINs (nach 5 Versuchen 5 Minuten Sperre).
 
 **Code auch verloren?** Dann geht es nur am Rechner selbst: `eltern_pin.json` im Volume löschen und die PIN neu anlegen. Einstellungen, Lernstand und alles andere bleiben erhalten.
@@ -1359,7 +1361,7 @@ EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen la
 |---|---|
 | `caddy` startet nicht, „port is already allocated“ | Port 80 oder 443 ist belegt, siehe [Ports](#ports). |
 | Port 8080 belegt | `APP_PORT` in `.env` ändern, dann `docker compose up -d app` |
-| „Gerade klappt die Verbindung nicht“ | Elternbereich › Einstellungen › Sprachmodell: Ist ein API-Schlüssel hinterlegt? Ist noch Guthaben da? `docker compose logs app` zeigt die Art des Fehlers (nie den Schlüssel). |
+| „Gerade klappt die Verbindung nicht“ | Elternbereich › Einstellungen › Sprachmodell: Ist ein API-Schlüssel hinterlegt? Ist das Guthaben aufgebraucht oder ein Ausgabenlimit erreicht, steht dort oben ein gelber Hinweis mit Link zur Claude Console. `docker compose logs app` zeigt die Art des Fehlers (nie den Schlüssel). |
 | „Die Spracherkennung ist gerade nicht bereit“ | `docker compose ps`: `stt` muss `healthy` sein. Beim ersten Start auf `modelle-stt` warten. |
 | Browser bietet kein Mikrofon an | Auf dem Rechner selbst `http://localhost/emily/`, auf anderen Geräten `https://<IP>/emily/` öffnen. Mikrofon in den Browser-Einstellungen erlauben. |
 | Erkennung ungenau | Im Elternbereich „genau (small)“ wählen. Nah am Mikrofon sprechen und die Taste erst nach dem Satz loslassen. |

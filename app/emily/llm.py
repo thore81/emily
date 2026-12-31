@@ -8,10 +8,10 @@ import json
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 import anthropic
 import httpx2
@@ -586,11 +586,36 @@ def modell_params(model: str, max_tokens: int, thinking_off: bool) -> dict:
     return p
 
 
+def abrechnung(e: anthropic.APIStatusError) -> str | None:
+    """"guthaben" (no credit left), "limit" (the account's own or monthly spend limit) or None (another error).
+    An empty balance has no error code of its own, only a documented message."""
+    fehler = e.body.get("error") if isinstance(e.body, dict) else None
+    fehler = fehler if isinstance(fehler, dict) else {}
+    details = fehler.get("details")
+    details = details if isinstance(details, dict) else {}
+    text = str(fehler.get("message") or "").lower()
+    if e.status_code == 402 or fehler.get("type") == "billing_error" or "credit balance is too low" in text:
+        return "guthaben"
+    if details.get("error_code") == "enforced_spend_limit_reached" or (
+            e.status_code in (400, 429) and "usage limits" in text):
+        return "limit"
+    return None
+
+
+STOERUNG_TEXT = {"guthaben": "Das Claude-Guthaben ist aufgebraucht.",
+                 "limit": "Das Ausgabenlimit in der Claude Console ist erreicht."}
+
+
+def stoerung_text(llm: object) -> str | None:
+    return STOERUNG_TEXT.get(getattr(llm, "stoerung", None) or "")
+
+
 class AnthropicLLM:
     def __init__(self, settings: Settings, api_key: str | None = None,
                  wahl: Callable[[], str | None] | None = None):
         self.s = settings
         self.wahl = wahl  # parents' model choice, read on every request
+        self.stoerung: str | None = None  # "guthaben" or "limit" (abrechnung), shown to the parents
         # api_key None: reads ANTHROPIC_API_KEY from the environment. Never logged.
         self.client = anthropic.AsyncAnthropic(api_key=api_key, timeout=30.0, max_retries=2)
 
@@ -598,6 +623,21 @@ class AnthropicLLM:
         """The conversation model: the parents' choice, otherwise EMILY_MODEL."""
         gewaehlt = self.wahl() if self.wahl else None
         return gewaehlt if gewaehlt in MODELLE else self.s.model
+
+    async def _sende(self, art: str, anfrage: Awaitable[Any]) -> Any:
+        """Waits for one request. Errors: type only in the log, never the message. Remembers an empty credit balance
+        for the parents' area until the next answer arrives."""
+        try:
+            resp = await anfrage
+        except anthropic.APIStatusError as e:
+            self.stoerung = abrechnung(e) or self.stoerung
+            log.warning("%s_error status=%s type=%s abrechnung=%s", art, e.status_code, type(e).__name__, abrechnung(e))
+            raise LLMError() from None
+        except Exception as e:  # connection errors, missing credentials, ...
+            log.warning("%s_error type=%s", art, type(e).__name__)
+            raise LLMError() from None
+        self.stoerung = None
+        return resp
 
     async def aclose(self) -> None:
         await self.client.close()
@@ -610,19 +650,12 @@ class AnthropicLLM:
             output_config={"effort": self.s.effort},
         )
         t0 = time.perf_counter()
-        try:
-            if self.s.fallbacks == "default" and not params["model"].startswith("claude-haiku"):  # Haiku has none
-                resp = await self.client.beta.messages.create(
-                    betas=[FALLBACK_BETA], fallbacks="default", **params
-                )
-            else:
-                resp = await self.client.messages.create(**params)
-        except anthropic.APIStatusError as e:
-            log.warning("api_error status=%s type=%s", e.status_code, type(e).__name__)
-            raise LLMError() from None
-        except Exception as e:  # connection errors, missing credentials, ...: type only, no message
-            log.warning("api_error type=%s", type(e).__name__)
-            raise LLMError() from None
+        if self.s.fallbacks == "default" and not params["model"].startswith("claude-haiku"):  # Haiku has none
+            resp = await self._sende("api", self.client.beta.messages.create(
+                betas=[FALLBACK_BETA], fallbacks="default", **params
+            ))
+        else:
+            resp = await self._sende("api", self.client.messages.create(**params))
         api_ms = int((time.perf_counter() - t0) * 1000)
         return self._result(resp, api_ms)
 
@@ -631,28 +664,21 @@ class AnthropicLLM:
         import base64
 
         t0 = time.perf_counter()
-        try:
-            # The SDK overloads do not accept our plain dict content blocks.
-            resp = await self.client.with_options(timeout=120.0).messages.create(  # type: ignore[call-overload]
-                model=self.s.analyse_model,
-                max_tokens=8000,
-                system=analyse_system(klasse),
-                messages=[{
-                    "role": "user",
-                    "content": [
-                        {"type": "image", "source": {"type": "base64", "media_type": media_type,
-                                                     "data": base64.standard_b64encode(image).decode()}},
-                        {"type": "text", "text": "Erfasse den Schulstoff dieser Seite."},
-                    ],
-                }],
-                output_config={"effort": "medium", "format": {"type": "json_schema", "schema": ANALYSE_SCHEMA}},
-            )
-        except anthropic.APIStatusError as e:
-            log.warning("analyse_error status=%s type=%s", e.status_code, type(e).__name__)
-            raise LLMError() from None
-        except Exception as e:
-            log.warning("analyse_error type=%s", type(e).__name__)
-            raise LLMError() from None
+        # The SDK overloads do not accept our plain dict content blocks.
+        resp = await self._sende("analyse", self.client.with_options(timeout=120.0).messages.create(  # type: ignore[call-overload]
+            model=self.s.analyse_model,
+            max_tokens=8000,
+            system=analyse_system(klasse),
+            messages=[{
+                "role": "user",
+                "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": media_type,
+                                                 "data": base64.standard_b64encode(image).decode()}},
+                    {"type": "text", "text": "Erfasse den Schulstoff dieser Seite."},
+                ],
+            }],
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": ANALYSE_SCHEMA}},
+        ))
         log.info("analyse api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
@@ -666,20 +692,13 @@ class AnthropicLLM:
     async def baustein_blatt(self, auftrag: str) -> dict:
         """Parents' area: vocabulary with German meanings and two grammar exercises for one building block."""
         t0 = time.perf_counter()
-        try:
-            resp = await self.client.with_options(timeout=120.0).messages.create(
-                model=self.s.analyse_model,
-                max_tokens=6000,
-                system=BLATT_SYSTEM,
-                messages=[{"role": "user", "content": auftrag}],
-                output_config={"effort": "medium", "format": {"type": "json_schema", "schema": BLATT_SCHEMA}},
-            )
-        except anthropic.APIStatusError as e:
-            log.warning("blatt_error status=%s type=%s", e.status_code, type(e).__name__)
-            raise LLMError() from None
-        except Exception as e:
-            log.warning("blatt_error type=%s", type(e).__name__)
-            raise LLMError() from None
+        resp = await self._sende("blatt", self.client.with_options(timeout=120.0).messages.create(
+            model=self.s.analyse_model,
+            max_tokens=6000,
+            system=BLATT_SYSTEM,
+            messages=[{"role": "user", "content": auftrag}],
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": BLATT_SCHEMA}},
+        ))
         log.info("blatt api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
@@ -701,14 +720,7 @@ class AnthropicLLM:
             output_config={"effort": self.s.effort, "format": {"type": "json_schema", "schema": END_SCHEMA_API}},
         )
         t0 = time.perf_counter()
-        try:
-            resp = await self.client.with_options(timeout=60.0).messages.create(**params)
-        except anthropic.APIStatusError as e:
-            log.warning("lernstand_error status=%s type=%s", e.status_code, type(e).__name__)
-            raise LLMError() from None
-        except Exception as e:
-            log.warning("lernstand_error type=%s", type(e).__name__)
-            raise LLMError() from None
+        resp = await self._sende("lernstand", self.client.with_options(timeout=60.0).messages.create(**params))
         log.info("lernstand api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
@@ -730,14 +742,7 @@ class AnthropicLLM:
             output_config={"effort": self.s.effort, "format": {"type": "json_schema", "schema": schema}},
         )
         t0 = time.perf_counter()
-        try:
-            resp = await self.client.messages.create(**params)
-        except anthropic.APIStatusError as e:
-            log.warning("%s_error status=%s type=%s", art, e.status_code, type(e).__name__)
-            raise LLMError() from None
-        except Exception as e:
-            log.warning("%s_error type=%s", art, type(e).__name__)
-            raise LLMError() from None
+        resp = await self._sende(art, self.client.messages.create(**params))
         erg = self._result(resp, int((time.perf_counter() - t0) * 1000))
         log.info("%s api_ms=%d stop=%s in_tok=%d out_tok=%d", art, erg.api_ms, erg.stop_reason, erg.input_tokens,
                  erg.output_tokens)

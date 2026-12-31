@@ -120,6 +120,10 @@
         Kinder, Sicherung und PIN unter „Familie“.</p>
       <p id="modell-fehlt" class="warnung" hidden>Das Sprachmodell ist noch nicht bereit, die Figur kann nicht antworten.
         <button id="modell-fehlt-knopf" type="button" class="leise">Zum Sprachmodell</button></p>
+      <p id="guthaben-leer" class="warnung" role="status" hidden><strong id="guthaben-titel"></strong>
+        Die Figur kann gerade nicht antworten. Dein Kind sieht nur, dass die Verbindung nicht klappt.
+        <a href="https://platform.claude.com/spending/billing" target="_blank" rel="noopener noreferrer">Guthaben in der Claude Console öffnen</a>.
+        Dieser Hinweis verschwindet, sobald wieder eine Antwort ankommt.</p>
       <p id="meldung" class="meldung" role="status"></p>
       <div class="bereich-raster">
       <div class="bereich-inhalt">
@@ -770,6 +774,9 @@
           <div id="claude-schluessel" class="schluessel">
             <h2>API-Schlüssel für Claude</h2>
             <p id="key-status" class="leise-text">–</p>
+            <p class="leise-text"><a href="https://platform.claude.com/spending/billing" target="_blank" rel="noopener noreferrer">Guthaben und Aufladen</a> ·
+              <a href="https://platform.claude.com/spending/cost" target="_blank" rel="noopener noreferrer">Kosten im Monat</a>
+              (Claude Console, neuer Tab). EMILY selbst kann das Guthaben nicht abfragen.</p>
             <form id="key-form" class="formular" autocomplete="off">
               <label for="key-neu">Neuer Schlüssel (aus der Claude Console, beginnt mit „sk-ant-“)</label>
               <input id="key-neu" type="password" maxlength="260" autocomplete="off" spellcheck="false">

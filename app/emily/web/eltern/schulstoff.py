@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 
 from ...kontext import Fehler
-from ...llm import LLMError
+from ...llm import LLMError, stoerung_text
 from ...privacy import filter_text
 from ...profile import Profil
 from ..abhaengig import kontext
@@ -76,7 +76,8 @@ async def arbeitsblatt(request: Request, p: Profil = Depends(kind_fuer_eltern)):
     try:
         raw = await llm.analyse_image(image, ctype, p.lehrplan.get()["klasse"])  # grade of the course stage
     except LLMError:
-        raise Fehler(502, "Das Bild konnte nicht ausgewertet werden. Bitte noch einmal versuchen.") from None
+        raise Fehler(502, "Das Bild konnte nicht ausgewertet werden. "
+                          + (stoerung_text(llm) or "Bitte noch einmal versuchen.")) from None
     finally:
         del image
     return _clean_analysis(raw, k.sperrliste())

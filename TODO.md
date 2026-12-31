@@ -134,6 +134,7 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - Hinweise: voreingestellte Schulform ist Gymnasium; Lehrplan ist weiter als die Schule.
 - Impressumseite: Abschnitt „Version“ mit kurzer Erklärung und Änderungen je Version in Klartext, mit Link auf die Releases.
 - Bewusst nicht: Wochenmail oder Erinnerungen (Daten bleiben lokal, keine Bindungstricks), Vergleich mit der Schulnote.
+- **Hinweis bei leerem Guthaben** (Zweig `dev-mitschrift`): Gebaut und mit nachgestellten Fehlern getestet. Offen: Beim nächsten wirklich leeren Guthaben nachsehen, ob der gelbe Hinweis im Elternbereich erscheint.
 
 ## 8. Installation und Aktualisierung
 

@@ -26,7 +26,14 @@ from emily.config import load_settings
 from emily.lehrplan import einordnung_heute, format_einordnung, format_lehrplan, heute_dran, lade_katalog
 from emily.llm import RATLOS, AnthropicLLM, LLMError, PromptBuilder, aufgabe_fuer_diese_antwort, ist_politisch
 from emily.parser import Line, _split_german_meanings, parse_reply
-from emily.privacy import braucht_schutzpruefung, filter_text, ist_notfall, looks_like_manipulation
+from emily.privacy import (
+    braucht_schutzpruefung,
+    filter_text,
+    fragt_nach_queer,
+    ist_notfall,
+    klingt_abwertend,
+    looks_like_manipulation,
+)
 from emily.reise import format_reise
 from emily.store import DEFAULT_CHARAKTER, ApiKeyStore, SettingsStore
 from emily.stufen import erwartete_stufe, hoeher, kapazitaet, stufe_aus
@@ -666,7 +673,8 @@ async def fall_ausfuehren(fall, emily, judge, prompt, katalog, cfg, sem) -> dict
             uebung_auswerten=h.get("uebung_auswerten", False), schutz_pruefen=schutz, notfall=ist_notfall(text),
             heute=heute, einstieg=bool(fall.get("start")), uebung_ziel=ziel, vokabelbuch=h.get("vokabelbuch"),
             extratour=bool(lp_pos.get("extratour")), laenge=not einordnung, einordnung=einordnung,
-            startstufe=stufe_aus(lp_pos),
+            startstufe=stufe_aus(lp_pos), abwertend=not fall.get("start") and klingt_abwertend(text),
+            frage_queer=not fall.get("start") and fragt_nach_queer(text),
             politisch=ist_politisch(text, *(heute or {}).get("anlaesse", []), *(heute or {}).get("woerter", [])),
         )
         if fall.get("start"):

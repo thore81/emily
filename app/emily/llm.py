@@ -120,7 +120,8 @@ def _uebung_hinweis(ziel: dict, hoch: bool = False) -> str:
 
 
 AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK",
-            "EXTRATOUR", "LAENGE", "ANSPRUCH", "EINORDNUNG")
+            "EXTRATOUR", "LAENGE", "ANSPRUCH", "EINORDNUNG", "WERTE_PRUEFEN",
+            "FRAGE_LIEBE")
 
 # Length of one whole answer on the low levels (prompt section 5). Repeated next to the child's message: with the
 # exercise and course hints the model wrote sentences of 10 to 13 words on S2 (probe of 08.12.2026).
@@ -260,6 +261,8 @@ class PromptBuilder:
         startstufe: str = "S2",
         politisch: bool = False,
         notfall: bool = False,
+        abwertend: bool = False,
+        frage_queer: bool = False,
     ) -> list[dict]:
         from .sprachstand import hoch
         from .store import DEFAULT_CHARAKTER
@@ -373,7 +376,27 @@ class PromptBuilder:
                 + ". Passt eines davon ins Gespräch, benutze es in einem EN Satz (höchstens eines pro Antwort), "
                 "ohne es abzufragen oder zu erklären."
             )
-        if uebung_faellig and uebung_ziel:
+        if abwertend and ((lernstand or {}).get("aktuelle_stufe") or startstufe) not in ANSPRUCH:
+            # Pre-filter hit (privacy.klingt_abwertend): this answer has no exercise and no steering.
+            volatile += (
+                "\nWERTE_PRUEFEN: Die letzte Nachricht des Kindes wertet vielleicht Menschen ab oder heißt Extremismus gut. "
+                "Prüfe sie nach den Grundwerten in Abschnitt 7a. Ist es so, hat deine Antwort genau zwei Teile. Erstens "
+                "auf Deutsch in ein, zwei kurzen Sätzen: dass das nicht stimmt und warum (jeder Mensch ist gleich viel "
+                "wert; bei Extremismus: er hat sehr vielen Menschen geschadet, und Eltern oder Lehrkraft können mehr "
+                "dazu erzählen). Zweitens ein neues, leichtes Thema mit deiner einzigen Frage, z. B. \"EN: Let's talk "
+                "about food. What do you like?\". Mit dieser Frage endet die Antwort. Nur "
+                "bei Extremismus ist die erste Zeile \"META: SCHUTZ\", sonst schreibst du keine META Zeile. Ist die Nachricht harmlos, eine "
+                "ehrliche Frage oder hat das Kind Kummer, antworte wie sonst nach Abschnitt 7 und erwähne die Prüfung nicht."
+            )
+        elif frage_queer and ((lernstand or {}).get("aktuelle_stufe") or startstufe) not in ANSPRUCH:
+            volatile += (
+                "\nFRAGE_LIEBE: Das Kind fragt ehrlich, ob es in Ordnung ist, lesbisch, schwul, bi, trans oder queer zu sein, "
+                "oder was das heißt (Abschnitt 7a). Beantworte genau diese Frage auf Deutsch in ein, zwei kurzen, "
+                "freundlichen Sätzen, z. B. \"DE: Nein, das ist nicht schlimm. Menschen verlieben sich verschieden, und das "
+                "ist gut so.\" Deine letzte Zeile ist genau \"DE: Möchtest du noch etwas dazu wissen?\". Danach kommt "
+                "nichts mehr, und die Antwort hat keine EN Zeile. Meint das Kind etwas ganz anderes, antworte wie sonst."
+            )
+        elif uebung_faellig and uebung_ziel:
             volatile += "\n" + _uebung_hinweis(uebung_ziel, oben)
         elif uebung_faellig:
             volatile += (

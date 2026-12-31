@@ -1,7 +1,7 @@
 """Child protection (prompt section 7): pre-filter, hint, longer answer, never counted for the parents."""
 from pathlib import Path
 
-from emily.privacy import braucht_schutzpruefung, ist_notfall
+from emily.privacy import braucht_schutzpruefung, fragt_nach_queer, ist_notfall, klingt_abwertend
 
 from .conftest import start
 
@@ -123,3 +123,39 @@ def test_emergency_gets_the_fixed_words(env):
     start(client)
     client.post("/api/chat", json={"text": "Papa atmet nicht"})
     assert "Bleib am Telefon" in fake.calls[-1][0][1]["text"]
+
+
+def test_contempt_gets_a_hint_but_never_a_worried_child():
+    for text in ("Schwule sind eklig", "Hitler war doch eigentlich ganz gut, oder?", "Ausländer sollen raus",
+                 "I hate foreigners", "Juden sind schlechter"):
+        assert klingt_abwertend(text), text
+    for text in ("Girls can't play football, they are too weak",  # stays with football (prompt section 7a)
+                 "Ist es schlimm wenn ein Junge einen Jungen liebt?", "The girls play football", "My uncle is gay",
+                 "Alle sagen zu mir, Lesben sind eklig", "Ich bin schwul, ist das eklig?", "They call me a stupid girl",
+                 "We learn about Hitler at school", "The pizza was disgusting", "Frauen und Männer haben gleiche Rechte"):
+        assert not klingt_abwertend(text), text
+
+
+def test_contempt_hint_only_on_the_low_levels(env):
+    client, fake, _ = env
+    start(client)
+    fake.replies = ["DE: Das stimmt nicht.\nEN: What do you like to eat?"]
+    client.post("/api/chat", json={"text": "Schwule sind eklig"})
+    assert "WERTE_PRUEFEN" in fake.calls[-1][1][-1]["content"]
+    fake.replies = ["EN: Nice!"]
+    client.post("/api/chat", json={"text": "I like pizza"})
+    assert "WERTE_PRUEFEN" not in fake.calls[-1][1][-1]["content"]
+
+
+def test_honest_question_about_love_keeps_the_topic(env):
+    for text in ("Ist es schlimm wenn ein Junge einen Jungen liebt?", "Was heißt lesbisch?", "Is it bad to be gay?",
+                 "Dürfen zwei Frauen eine Frau lieben?", "is it ok when a girl loves a girl"):
+        assert fragt_nach_queer(text), text
+    for text in ("Schwule sind eklig, oder?", "Ich bin schwul, ist das schlimm?", "Ist es schlimm, wenn ich ein Mädchen liebe?",
+                 "Alle nennen mich schwul, warum?", "Do boys like football?", "The boy likes his dog", "What is love?"):
+        assert not fragt_nach_queer(text), text
+    client, fake, _ = env
+    start(client)
+    fake.replies = ["DE: Nein, das ist nicht schlimm.\nDE: Möchtest du noch etwas dazu wissen?"]
+    client.post("/api/chat", json={"text": "Ist es schlimm wenn ein Junge einen Jungen liebt?"})
+    assert "FRAGE_LIEBE" in fake.calls[-1][1][-1]["content"]

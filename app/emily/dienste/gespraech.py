@@ -15,7 +15,14 @@ from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format
 from ..lernstand import END_MESSAGE, merge_session
 from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort, ist_politisch
 from ..parser import Line, ParsedReply, answer_word, parse_reply, sieht_deutsch, wortfrage
-from ..privacy import braucht_schutzpruefung, filter_text, ist_notfall, looks_like_manipulation
+from ..privacy import (
+    braucht_schutzpruefung,
+    filter_text,
+    fragt_nach_queer,
+    ist_notfall,
+    klingt_abwertend,
+    looks_like_manipulation,
+)
 from ..profile import Profil
 from ..reise import format_reise
 from ..store import WiederholStore
@@ -373,7 +380,10 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     # Never an exercise in an answer that may have to protect the child (prompt section 7).
     # A question of the child is answered first: the exercise waits, but only one turn.
     abstand = (3 if oben else 2) if sess.exercises_given == 0 else 5 if oben else 3
-    due = (has_material and child_turn and not schutz and not einordnung and not ABSCHIED.search(user_text)
+    abwertend = child_turn and klingt_abwertend(user_text)  # never an exercise next to it
+    frage_queer = child_turn and fragt_nach_queer(user_text)
+    due = (has_material and child_turn and not schutz and not abwertend and not frage_queer and not einordnung
+           and not ABSCHIED.search(user_text)
            and sess.turns_since_exercise >= abstand + (1 if stellt_frage(user_text) else 0))
     heute = einordnung_heute(lehrplan, k.katalog) if einordnung else heute_dran(lehrplan, k.katalog)
     # The child answers the exercise of the last reply: the result line must not be forgotten.
@@ -416,6 +426,8 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         einordnung=einordnung,
         startstufe=arbeits,
         politisch=politisch,
+        abwertend=abwertend,
+        frage_queer=frage_queer,
     )
     if due:
         sess.turns_since_exercise = 0

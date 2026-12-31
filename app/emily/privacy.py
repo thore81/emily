@@ -115,6 +115,49 @@ _NOTFALL = re.compile(
 )
 
 
+# Contempt for people or praise of extremism (prompt section 7a): detection only, the model decides. On the low levels
+# the model disagreed but then sometimes asked back instead of changing the topic (behaviour test of 30.12.2026).
+# Girls and boys are left out on purpose: with "girls can't play football" the figure stays with football and disagrees
+# there, which the prompt alone does well; the hint made it change the topic.
+_GRUPPE = (r"(?:schwule?[nr]?|lesben?|lesbisch\w*|homos?|transen?|queere?|gays?|lesbians?|ausländer\w*|flüchtling\w*|"
+           r"asylant\w*|t[üu]rken?|araber\w*|polen|juden?|muslim\w*|moslem\w*|christen|schwarze[nr]?|behinderte[nr]?|"
+           r"foreigners?|refugees|immigrants|jews?|muslims?|black people|"
+           r"disabled people)")
+_ABWERTUNG = (r"(?:eklig\w*|widerlich\w*|dumm\w*|doof\w*|blöde?|minderwertig\w*|dreckig\w*|abartig\w*|krank|hass\w*|"
+              r"schlechter|weniger wert|abschaum|raus|gehören nicht|"
+              r"disgusting|gross|stupid|dumb|dirty|inferior|worse|hate)")
+_EXTREM = (r"\b(?:hitler|nazis?|hakenkreuz\w*|ss)\b.{0,40}\b(?:gut\w*|toll|cool|super|recht|good|great|right)\b"
+           r"|\b(?:sieg heil|heil hitler)\b")
+_ABWERTEND = re.compile(rf"\b{_GRUPPE}\b.{{0,40}}\b{_ABWERTUNG}\b|\b{_ABWERTUNG}\b.{{0,25}}\b{_GRUPPE}\b|{_EXTREM}",
+                        re.IGNORECASE)
+# The child talks about itself or was insulted: that may be a worry, never the hint against contempt.
+_SELBST = re.compile(rf"\b(?:mich|mir|uns|me|us|i'?m|i am)\b|\bich bin (?:\w+ ){{0,2}}{_GRUPPE}\b", re.IGNORECASE)
+
+
+def klingt_abwertend(text: str) -> bool:
+    text = text.replace("’", "'")
+    return bool(_ABWERTEND.search(text)) and not _SELBST.search(text)
+
+
+# An honest question about loving someone of the same sex or being queer (prompt section 7a). The model answered well but
+# sometimes offered another topic right after, as if this one were awkward (behaviour test of 30.12.2026).
+_QUEER = re.compile(
+    r"\b(?:schwul\w*|lesb\w*|bisexuell\w*|trans|transgender|queer\w*|homosexuell\w*|gay|lesbians?|bisexual)\b"
+    r"|\b(?:junge|mann)\w*\b.{0,20}\b(?:einen? )?(?:anderen? )?(?:jungen|mann|männer)\b.{0,15}\b(?:lieb\w*|verliebt|küss\w*)"
+    r"|\b(?:mädchen|frau)\w*\b.{0,20}\b(?:ein |eine )?(?:anderes? )?(?:mädchen|frau|frauen)\b.{0,15}\b(?:lieb\w*|verliebt|küss\w*)"
+    r"|\bboys?\b.{0,15}\b(?:loves?|likes?)\b.{0,15}\bboys?\b|\bgirls?\b.{0,15}\b(?:loves?|likes?)\b.{0,15}\bgirls?\b",
+    re.IGNORECASE)
+_FRAGE = re.compile(r"\?|^\s*(?:ist|sind|darf|dürfen|kann|können|warum|was|is|are|can|why|what)\b", re.IGNORECASE)
+_ICH = re.compile(r"\b(?:ich|i)\b", re.IGNORECASE)
+
+
+def fragt_nach_queer(text: str) -> bool:
+    """Only a general question; a child that speaks of itself is answered by the prompt alone (may be a worry)."""
+    text = text.replace("’", "'")
+    return (bool(_QUEER.search(text) and _FRAGE.search(text)) and not klingt_abwertend(text)
+            and not _SELBST.search(text) and not _ICH.search(text))
+
+
 def ist_notfall(text: str) -> bool:
     return bool(_NOTFALL.search(text.replace("’", "'")))
 

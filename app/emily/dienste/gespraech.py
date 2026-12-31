@@ -9,13 +9,20 @@ import asyncio
 import logging
 import re
 
-from .. import sprachstand
+from .. import sprachstand, stufen
 from ..kontext import Kontext
 from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format_lehrplan, heute_dran, wort_im_katalog
 from ..lernstand import END_MESSAGE, merge_session
 from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort, ist_politisch
 from ..parser import Line, ParsedReply, answer_word, parse_reply, sieht_deutsch, wortfrage
-from ..privacy import braucht_schutzpruefung, filter_text, ist_notfall, looks_like_manipulation
+from ..privacy import (
+    braucht_schutzpruefung,
+    filter_text,
+    fragt_nach_queer,
+    ist_notfall,
+    klingt_abwertend,
+    looks_like_manipulation,
+)
 from ..profile import Profil
 from ..reise import format_reise
 from ..store import WiederholStore
@@ -35,6 +42,7 @@ START_MESSAGE = "[Laufzeitumgebung: Die Sitzung beginnt. Das Kind hat die App ge
 # The child says goodbye: no exercise in the answer (prompt section 4d, loose bond 7.1).
 ABSCHIED = re.compile(r"\b(?:bye|goodbye|tsch(?:ü|ue)ss?|ciao|gute nacht|good night|ich muss (?:jetzt )?"
                       r"(?:los|weg|gehen|aufhören|essen)|ich hör(?:e)? (?:jetzt )?auf)\b", re.IGNORECASE)
+KURZ_WOERTER = 15
 FALLBACK_LINES = {
     "error": [Line("en", "Oh, I can't hear you right now."),
               Line("de", "Gerade klappt die Verbindung nicht. Versuch es gleich noch einmal.")],
@@ -72,6 +80,44 @@ def lernstand_fuer_prompt(p: Profil) -> tuple[dict | None, str]:
     return ls, stufe
 
 
+def antwort_grenze(p: Profil) -> tuple[int, int]:
+    """(seconds, characters) of one answer of this child in the conversation."""
+    return stufen.antwort_grenze(lernstand_fuer_prompt(p)[1], p.lehrplan.get())
+
+
+_SATZENDE = re.compile(r"[.!?…][\"'”’)]*(?=\s|$)")
+
+
+def gesprochen_grenze(zeichen: int) -> int:
+    """Speaking ends with the seconds; the characters are only a safety net with room for fast speakers."""
+    return zeichen * 3 // 2
+
+
+def ist_kurz(text: str) -> bool:
+    """Signals like "I don't know" or a word question are the message itself only in a short answer."""
+    return len(text.split()) <= KURZ_WOERTER
+
+
+def verabschiedet_sich(text: str) -> bool:
+    """A goodbye stands at the end; in a long answer the word may belong to a story."""
+    return ABSCHIED.search(text if ist_kurz(text) else " ".join(text.split()[-8:])) is not None
+
+
+def kuerze(k: Kontext, text: str, zeichen: int) -> tuple[str, bool]:
+    """A spoken answer beyond the limit is never thrown away: it is kept up to its last full sentence (or word).
+    Private data is taken out first (half a phone number would slip through). A possible worry stays whole: a call
+    for help may stand at the end."""
+    if len(text) <= zeichen or braucht_schutzpruefung(text):
+        return text, False
+    text = filter_text(text, k.sperrliste())
+    if len(text) <= zeichen:
+        return text, False
+    enden = [m.end() for m in _SATZENDE.finditer(text[:zeichen])]
+    if enden and enden[-1] >= zeichen // 2:  # speech recognition does not always set full stops
+        return text[:enden[-1]], True
+    return text[:zeichen + 1].rsplit(None, 1)[0][:zeichen], True
+
+
 def braucht_lernstand(sess: Session) -> bool:
     return sess.modus == "LERNEN" and not sess.finalized and sess.child_turns >= 2
 
@@ -87,10 +133,13 @@ async def abschliessen(k: Kontext, sess: Session) -> None:
     # The course moves on after every real session, also if the Lernstand call fails.
     lehrplan_vorher = lehrplan_fuer(p, sess)  # same prompt as in the conversation (prompt cache)
     # Several short units a day are welcome, but only a real one (enough turns) moves the course on.
-    if sess.child_turns >= LEHRPLAN_MIN_ZUEGE and sess.einordnung:
+    # few long answers count like many short ones
+    reicht = (sess.child_turns >= LEHRPLAN_MIN_ZUEGE
+              or sprachstand.ausfuehrlich(sprachstand.mitschrift(sess.history)))
+    if reicht and sess.einordnung:
         p.lehrplan.eingeordnet_am(k.uhr.heute())  # station 0 is done; the stage goes on where it was
         log.info("lehrplan eingeordnet klasse=%d", lehrplan_vorher["klasse"])
-    elif sess.child_turns >= LEHRPLAN_MIN_ZUEGE and not sess.frei:
+    elif reicht and not sess.frei:
         pos = p.lehrplan.weiter(k.uhr.heute())
         log.info("lehrplan baustein=%d schritt=%d wiederholung=%s", pos["baustein"], pos["schritt"],
                  bool(pos["wiederholung"]))
@@ -373,7 +422,10 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     # Never an exercise in an answer that may have to protect the child (prompt section 7).
     # A question of the child is answered first: the exercise waits, but only one turn.
     abstand = (3 if oben else 2) if sess.exercises_given == 0 else 5 if oben else 3
-    due = (has_material and child_turn and not schutz and not einordnung and not ABSCHIED.search(user_text)
+    abwertend = child_turn and klingt_abwertend(user_text)  # never an exercise next to it
+    frage_queer = child_turn and fragt_nach_queer(user_text)
+    due = (has_material and child_turn and not schutz and not abwertend and not frage_queer and not einordnung
+           and not verabschiedet_sich(user_text)
            and sess.turns_since_exercise >= abstand + (1 if stellt_frage(user_text) else 0))
     heute = einordnung_heute(lehrplan, k.katalog) if einordnung else heute_dran(lehrplan, k.katalog)
     # The child answers the exercise of the last reply: the result line must not be forgotten.
@@ -392,7 +444,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         uebung_faellig=due,
         uebung_auswerten=auswerten,
         # "I don't know" outside an exercise: a real change of topic (prompt section 4).
-        ratlos=child_turn and not auswerten and bool(RATLOS.search(user_text)),
+        ratlos=child_turn and not auswerten and ist_kurz(user_text) and bool(RATLOS.search(user_text)),
         charakter=p.charakter.get(),
         lernstoff=lernstoff,
         wort_einzeln=kcfg.get("wort_einzeln", True),
@@ -416,6 +468,8 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         einordnung=einordnung,
         startstufe=arbeits,
         politisch=politisch,
+        abwertend=abwertend,
+        frage_queer=frage_queer,
     )
     if due:
         sess.turns_since_exercise = 0
@@ -443,6 +497,12 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
                 and re.search(r"^\s*META:\s*SCHUTZ", result.text, re.M)):
             log.info("chat schutz_nachfrage")
             result = await llm_client.complete(system, messages, max_tokens=lang)
+        if not child_turn and result.stop_reason != "refusal":
+            # A greeting with notes about the rules or without English misses today's topic: ask once more.
+            probe = parse_reply(result.text, zeilen, begruessung=True)
+            if probe.intern or not any(ln.lang == "en" for ln in probe.lines):
+                log.info("chat begruessung_nachfrage")
+                result = await llm_client.complete(system, messages, max_tokens=tokens)
     except LLMError:
         # No answer from the model: a word the app knows itself is still kept.
         paar = erfragtes_paar(k, p, frage, [], []) if frage and not schutz and not sess.demo else None
@@ -465,10 +525,10 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     paare += tuple((v["en"], v["de"]) for v in lernstoff.get("vokabeln", []) if v.get("de"))
     if sess.uebung_ziel:
         paare += tuple((x["inhalt"], x["de"]) for x in optionen(sess.uebung_ziel) if x.get("de"))
-    parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off, paare=paare)
+    parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off, paare=paare, begruessung=not child_turn)
     if "schutz" not in parsed.meta:  # only a protective answer may be longer than usual
-        parsed = parse_reply(result.text, zeilen, cut_off=cut_off, paare=paare)
-    elif child_turn:  # a "META: SCHUTZ" in the greeting is a slip of the model: the child said nothing yet
+        parsed = parse_reply(result.text, zeilen, cut_off=cut_off, paare=paare, begruessung=not child_turn)
+    else:  # never in the greeting: the child said nothing yet
         sess.schutz_folge = True
     if due and "schutz" in parsed.meta:
         uebung_verwerfen(sess)
@@ -543,7 +603,7 @@ async def korrigiere(k: Kontext, p: Profil, sess: Session, text: str, frage: str
 def korrektur_planen(k: Kontext, p: Profil, sess: Session, text: str, eintrag: dict) -> int | None:
     """Starts the check of this utterance; returns its number for /api/korrektur. None: nothing to check."""
     if (sess.demo or sess.schutz_folge or not hasattr(k.llm, "strukturiert") or sieht_deutsch(text)
-            or wortfrage(text) or len(text.split()) < sprachstand.MIN_WOERTER):
+            or (ist_kurz(text) and wortfrage(text)) or len(text.split()) < sprachstand.MIN_WOERTER):
         return None
     frage = " ".join(ln.text for ln in sess.reply_lines if ln.lang == "en")
     n = sess.child_turns + 1
@@ -568,6 +628,9 @@ async def zug(k: Kontext, p: Profil, sess: Session, text: str, gesprochen: bool 
     lines = await frage_emily(k, p, sess, safe_text, vorfilter, schutz)
     sess.child_turns += 1
     reply = {**antwort_merken(sess, lines), "korrektur": None if sess.schutz_folge else nr}
+    # Either sign is enough: the transcript rather ends too early than with a worry in it.
+    if sess.schutz_ab is None and (schutz or sess.schutz_folge):
+        sess.schutz_ab = len(sess.display)
     sess.display.append(eintrag)
     sess.display.append({x: v for x, v in reply.items() if x not in ("ton", "korrektur")})
     return safe_text, reply

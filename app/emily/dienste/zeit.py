@@ -36,6 +36,15 @@ def zeit_um(k: Kontext, p: Profil, sess: Session | None = None) -> bool:
     return restminuten(k, p, sess) == 0
 
 
+def nachtrag(p: Profil, sess: Session, pause: float, gesprochen: float) -> None:
+    """The page sends no sign of life while the child speaks: a long recording counts in full, not only up to
+    MAX_TICK_SECONDS. ``pause``: seconds since the last sign of life, before tick()."""
+    if not sess.demo:
+        mehr = min(max(0.0, pause - MAX_TICK_SECONDS), gesprochen)
+        p.usage.add(mehr)
+        sess.seconds += mehr
+
+
 def tick(k: Kontext, p: Profil, sess: Session) -> None:
     """Count usage time of a conversation session (also for its Lernstand)."""
     jetzt = k.uhr.jetzt()

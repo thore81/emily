@@ -12,12 +12,12 @@ from .conftest import FAKE_KEY, FakeLLM, start
 
 # --- input length -------------------------------------------------------------
 
-def test_300_chars_accepted_301_rejected(env):
+def test_600_chars_accepted_601_rejected(env):
     client, fake, _ = env
     start(client)
-    assert client.post("/api/chat", json={"text": "a" * 300}).status_code == 200
+    assert client.post("/api/chat", json={"text": "a" * 600}).status_code == 200
     n_calls = len(fake.calls)
-    r = client.post("/api/chat", json={"text": "a" * 301})
+    r = client.post("/api/chat", json={"text": "a" * 601})
     assert r.status_code == 422
     assert len(fake.calls) == n_calls  # rejected, not truncated and sent
 
@@ -44,7 +44,7 @@ def test_no_upload_endpoint(env):
 def test_large_body_rejected(env):
     client, _, _ = env
     start(client)
-    r = client.post("/api/chat", content=json.dumps({"text": "a" * 5000}), headers={"content-type": "application/json"})
+    r = client.post("/api/chat", content=json.dumps({"text": "a" * 9000}), headers={"content-type": "application/json"})
     assert r.status_code == 413
 
 

@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..blatt import uebungsblatt
-from ..dienste import gespraech, zeit
+from ..dienste import gespraech, mitschrift, saetze, zeit
 from ..dienste.sitzungen import Session
 from ..dienste.sprache import stimme as stimme_der_figur
 from ..kontext import Fehler, Kontext
@@ -75,16 +75,20 @@ async def status(request: Request):
     out = {
         "name": figur["name"],
         "geschlecht": figur["geschlecht"],
-        "max_zeichen": k.settings.max_input_chars,
         "kinder": k.kinder.auswahl(),
         "kind": p.id if p is not None else None,
         "demo": bool(sess and sess.demo),
         "verlauf": sess.display if sess else [],
         "woerter": gespraech.woerter_fuer_browser(p, sess) if p is not None else [],
+        "abschluss": bool(sess and sess.beendet),  # the closing page is open (reload)
+        "mitschrift": mitschrift.vorhanden(sess),
+        "saetze": saetze.vorhanden(k, sess),
     }
     if p is not None:
         cfg = p.einstellungen.get()
-        out |= {"untertitel": bool(cfg.get("untertitel_standard", True)),
+        sekunden, zeichen = gespraech.antwort_grenze(p)
+        out |= {"max_zeichen": zeichen, "max_sekunden": sekunden,
+                "untertitel": bool(cfg.get("untertitel_standard", True)),
                 "ende": zeit.restminuten(k, p, sess) == 0, "wortliste": gespraech.wortliste_an(p)}
     return out
 
@@ -130,12 +134,39 @@ async def uebungsblatt_pdf(request: Request, p: Profil = Depends(kind)):
         "Content-Disposition": f'attachment; filename="woerter-{tag.isoformat()}.pdf"'})
 
 
+@router.post("/api/sitzung/abschluss")
+async def sitzung_abschluss(request: Request, p: Profil = Depends(kind)):
+    """The child leaves the conversation: the Lernstand is written now, the text stays in memory for the closing
+    page (save or throw away). Nothing to keep: false, and the page ends the session as usual."""
+    k = kontext(request)
+    sess = sitzung(request, p)
+    if sess is None or sess.demo or not mitschrift.vorhanden(sess):
+        return {"mitschrift": False}
+    if not sess.beendet:
+        sess.beendet = True
+        gespraech.abschluss_planen(k, sess)
+    return {"mitschrift": True, "saetze": saetze.vorhanden(k, sess)}
+
+
+@router.post("/api/mitschrift")
+async def mitschrift_pdf(request: Request, p: Profil = Depends(kind)):
+    """The conversation with its corrections as a PDF, only for the child. Made fresh each time, not stored."""
+    k = kontext(request)
+    sess = sitzung(request, p)
+    if sess is None or not mitschrift.vorhanden(sess):
+        raise Fehler(404, "Das Gespräch ist nicht mehr da.")
+    daten = await mitschrift.pdf(k, p, sess)
+    log.info("mitschrift gespeichert")  # never the content
+    return Response(daten, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="gespraech-{k.uhr.heute().isoformat()}.pdf"'})
+
+
 @router.post("/api/puls")
 async def puls(request: Request, p: Profil = Depends(kind)):
     """Sign of life every 30 s while the page is visible: counts usage time, no content."""
     k = kontext(request)
     sess = sitzung(request, p)
-    if sess is None:
+    if sess is None or sess.beendet:
         raise Fehler(409, "Bitte die Seite neu laden.")
     zeit.tick(k, p, sess)
     rest = zeit.restminuten(k, p, sess)
@@ -157,7 +188,7 @@ async def demo_ende(request: Request):
 
 @router.post("/api/sitzung/ende")
 async def sitzung_ende(request: Request):
-    """Back to the map: the conversation ends like after a pause (Lernstand, course moves on)."""
+    """Back to the map: the conversation ends like after a pause (Lernstand, course moves on) and is thrown away."""
     k = kontext(request)
     sess = k.sessions.get(request.cookies.get(COOKIE))
     if sess is not None and not sess.demo:
@@ -197,7 +228,11 @@ def _waehle_station(k: Kontext, p: Profil, wahl: StartIn) -> bool:
 async def start(request: Request, body: StartIn | None = None, p: Profil = Depends(kind)):
     k = kontext(request)
     wahl = body or StartIn()
-    sess = sitzung(request, p) or k.sessions.create(p.id)
+    sess = sitzung(request, p)
+    if sess is not None and sess.beendet:  # a new conversation: the old one is thrown away
+        k.sessions.drop(sess.sid)
+        sess = None
+    sess = sess or k.sessions.create(p.id)
     if zeit.zeit_um(k, p, sess):
         resp = JSONResponse({"ende": True, "fehler": zeit.ENDE_TEXT}, status_code=403)
         setze_sitzung(request, resp, sess)
@@ -235,17 +270,18 @@ async def start(request: Request, body: StartIn | None = None, p: Profil = Depen
 async def chat(body: ChatIn, request: Request, p: Profil = Depends(kind)):
     k = kontext(request)
     sess = sitzung(request, p)
-    if sess is None:
+    if sess is None or sess.beendet:
         raise Fehler(409, "Bitte die Seite neu laden.")
     text = body.text.strip()
     if not text:
         raise Fehler(422, "Die Nachricht ist leer.")
-    if len(text) > k.settings.max_input_chars:
-        raise Fehler(422, f"Höchstens {k.settings.max_input_chars} Zeichen.")
+    zeichen = gespraech.antwort_grenze(p)[1]
+    if len(text) > zeichen:
+        raise Fehler(422, f"Höchstens {zeichen} Zeichen.")
     async with sess.lock:
-        zeit.tick(k, p, sess)
         if zeit.zeit_um(k, p, sess):
             raise _ende(k, sess)
+        zeit.tick(k, p, sess)  # after the check: an answer begun in time still counts
         if gespraech.zu_schnell(k, sess):
             raise Fehler(429, "Einen Moment bitte.")
         safe_text, reply = await gespraech.zug(k, p, sess, text)
@@ -257,13 +293,14 @@ async def chat(body: ChatIn, request: Request, p: Profil = Depends(kind)):
 async def sprache(request: Request, p: Profil = Depends(kind)):
     k = kontext(request)
     sess = sitzung(request, p)
-    if sess is None:
+    if sess is None or sess.beendet:
         raise Fehler(409, "Bitte die Seite neu laden.")
     audio, ctype = await lies_audio(request)
     async with sess.lock:
-        zeit.tick(k, p, sess)
         if zeit.zeit_um(k, p, sess):
             raise _ende(k, sess)
+        pause = k.uhr.jetzt() - sess.last_tick
+        zeit.tick(k, p, sess)  # after the check: an answer begun in time still counts
         if gespraech.zu_schnell(k, sess):
             raise Fehler(429, "Einen Moment bitte.")
         try:
@@ -273,20 +310,18 @@ async def sprache(request: Request, p: Profil = Depends(kind)):
             raise Fehler(*SPEECH_ERRORS.get(e.kind, SPEECH_ERRORS["nicht_bereit"])) from None
         finally:
             del audio  # audio is gone after recognition
-        if tr.sekunden > k.settings.max_audio_seconds:
-            raise Fehler(*SPEECH_ERRORS["dauer"])
-        text = tr.text.strip()
+        text = tr.text.strip()  # the stt service cuts a recording at its limit, it does not refuse it
         if not text:
             sess.last_message = 0.0  # nothing was sent to Emily
             raise Fehler(422, NICHTS_GEHOERT)
-        if len(text) > k.settings.max_input_chars:
-            raise Fehler(422, "Das war zu lang. Sag es bitte kürzer.")
+        zeit.nachtrag(p, sess, pause, tr.sekunden)
+        text, gekuerzt = gespraech.kuerze(k, text, gespraech.gesprochen_grenze(gespraech.antwort_grenze(p)[1]))
         t0 = time.perf_counter()
         safe_text, reply = await gespraech.zug(k, p, sess, text, gesprochen=True)
     log.info("voice stt_ms=%d audio_s=%.1f lang=%s turn_ms=%d", tr.ms, tr.sekunden, tr.sprache,
              (time.perf_counter() - t0) * 1000)
     return {"zeilen": reply["zeilen"], "ton": reply["ton"], "gesendet": safe_text, "korrektur": reply["korrektur"],
-            "woerter": gespraech.woerter_fuer_browser(p, sess)}
+            "woerter": gespraech.woerter_fuer_browser(p, sess), "gekuerzt": gekuerzt}
 
 
 @router.get("/api/korrektur/{n}")

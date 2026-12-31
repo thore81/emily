@@ -51,6 +51,7 @@ async def uebersicht(request: Request, p: Profil = Depends(kind_fuer_eltern)):
         "zaehler": p.counters.last_days(30),
         "uebungen": p.uebungen.last_days(30),
         "sprechen": p.sprechen.last_days(30),
+        "nachbereitung": p.nachbereitung.last_days(30),
         "wiederholung": p.wiederholung.uebersicht(),
         "stufe": (lernstand or {}).get("aktuelle_stufe"),
         "adressen": adressen(s.base_path),

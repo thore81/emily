@@ -872,6 +872,52 @@ class SprechStore:
             _write(self.path, dict(sorted(clean.items())[-self.KEEP_DAYS:]))
 
 
+class NachbereitungStore:
+    """What the child did with a conversation afterwards, per day, numbers only:
+    {"2026-12-05": {"mitschrift": 1, "saetze": 4}} (transcripts saved, own sentences practised).
+
+    Only what the child did is counted. "Not saved" has many reasons (thrown away, nothing chosen, a protective
+    conversation), and the parents must not be able to tell them apart.
+    """
+
+    KEEP_DAYS = 400
+    ARTEN = ("mitschrift", "saetze")
+
+    def __init__(self, data_dir: Path, tz: ZoneInfo | Heute):
+        self.path = data_dir / "nachbereitung.json"
+        self.heute = tagesuhr(tz)
+
+    def _sauber(self, e) -> dict[str, int]:
+        return {a: _count(e.get(a, 0)) for a in self.ARTEN}
+
+    def add(self, art: str) -> None:
+        if art not in self.ARTEN:
+            return
+        with _lock:
+            data = _raw_days(self.path)
+            day = self.heute().isoformat()
+            e = data.get(day)
+            clean = self._sauber(e if isinstance(e, dict) else {})
+            clean[art] += 1
+            data[day] = clean
+            cutoff = (self.heute() - timedelta(days=self.KEEP_DAYS)).isoformat()
+            _write(self.path, {d: v for d, v in data.items() if d >= cutoff})
+
+    def last_days(self, days: int = 30) -> dict[str, dict[str, int]]:
+        data = _raw_days(self.path)
+        start = self.heute() - timedelta(days=days - 1)
+        return {d: self._sauber(data[d]) for i in range(days)
+                if isinstance(data.get(d := (start + timedelta(days=i)).isoformat()), dict)}
+
+    def all(self) -> dict:
+        return _raw_days(self.path)
+
+    def replace(self, data: dict) -> None:
+        clean = {d: self._sauber(v) for d, v in (data or {}).items() if _is_day(d) and isinstance(v, dict)}
+        with _lock:
+            _write(self.path, dict(sorted(clean.items())[-self.KEEP_DAYS:]))
+
+
 VOKABELBUCH_TAGE = 3  # before 0.6: a Vokabelbuch word sat after this many different days (see _alt)
 
 

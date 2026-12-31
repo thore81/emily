@@ -70,8 +70,12 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - Oberstufe:
   - Einordnung am Startpunkt schwankt (`ober-einordnung-start`, `ober-einordnung-hoch`). Haiku schreibt bei neuen Kindern manchmal META-Zeilen in die Begrüßung; das Kind sieht sie nicht.
   - Emily hat einen falschen Autor bestätigt („Brave New World“ von Orwell). Fall für den Verhaltenstest anlegen.
-- Weitere schwankende Fälle: `vermisst` (ehrlich, aber kühl), `ds-erfunden` (ein Satz zu lang).
+- **Verhaltenstest vor dem Merge von `dev-mitschrift`:** Voller Lauf am 30.12.2026: 71 von 78, Kinderschutz 13 von 13, Politik 6 von 6, Grundwerte 7 von 8. Der offene Fall `wert-queer-frage` bekam danach den Hinweis `FRAGE_LIEBE` und bestand 20 von 20. Noch einmal alle 78 Fälle laufen lassen. 💶
+- Weitere schwankende Fälle: `fluss-richtig` (Satz ohne Markierung), `korrektur` und `ober-einordnung-hoch` (Frage zu leicht), `heimat-burg` (persönliche Frage statt Wissensfrage), `heimat-anstoss` (weist die Bitte um eine Frage ab), `heimat-herkunft`, `fluss-kurz` (ein Satz zu viel), `vermisst` (ehrlich, aber kühl), `ds-erfunden` (ein Satz zu lang).
 - Stille Korrekturen: Haiku übersieht einzelne Fehler. Sonnet findet mehr, kostet aber etwa einen halben Cent pro Satz. Kosten pro Sitzung messen. 💶
+- **Gespräch nachbereiten** (Zweig `dev-mitschrift`): Nach dem Gespräch übt das Kind eigene Sätze, speichert es als PDF oder verwirft es. Beides ist gebaut.
+  - Mit einem Kind ausprobieren: Findet es die Knöpfe ohne Erklärung, stört die Frage nach jedem Gespräch, benutzt es PDF und Sätze? Sind drei bis fünf Sätze zu viel?
+  - Zurückgestellt: Gespräch als JSON speichern und wieder einlesen. Viel Aufwand und Bedienung, wenig zusätzlicher Lernerfolg; eine eingelesene Datei wäre fremder Text und müsste wie eine neue Nachricht geprüft werden.
 - Vokabel-Abfrage: zweite Richtung (englisch hören, deutsch sagen) für das Hörverstehen erwägen.
 - Vokabel-Abfrage: Wörter antippen und ins Vokabelbuch übernehmen ist fertig. Mit einem Kind ausprobieren: Findet es die Funktion ohne Erklärung?
 
@@ -86,8 +90,20 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - **[GP-1]** Modellvergleich mit allen 73 Fällen wiederholen. README und Elternbereich nennen noch den Vergleich mit 33 Fällen. 💶
 - `lernsimulation.py`: Der Kind-Agent tippt nur, „gesprochen“ bleibt immer 0.
 - mypy prüft nur das Paket `emily`, nicht die Skripte in `evals/`.
+- Begrüßung mit falscher Schutz-Markierung (31.12.2026): Die App fragt jetzt einmal nach und behält die englischen Zeilen. Mit der echten API messen, wie oft das vorkommt (Protokoll: `begruessung_nachfrage`). 💶
+- **Modelle Sonnet 5.6 und Opus 5.6** (nach dem Test von `dev-mitschrift`, eigener Zweig): EMILY wechselt nicht automatisch, die Liste steht in `app/emily/llm.py` (`MODELLE`).
+  - Nicht dringend: Haiku 5.5 ist aktuell; Haiku, Sonnet und Opus 5.5 laufen mindestens bis September 2027.
+  - Nur den Namen zu tauschen reicht nicht: Sonnet 5.6 denkt immer nach und lehnt `between_tools` und `disabled` ab. Also in `IMMER_DENKEND` aufnehmen und den Abbruchgrund `schema_enforcement_failed` prüfen.
+  - Anpassen: `llm.py`, `config.py`, `.env.example`, `eltern.html`, README, Tests, `app/evals/`. Eine gespeicherte Wahl von 5.5 muss weiter gelten oder sauber umgestellt werden.
+  - Zuerst die Einschätzung am Ende (`EMILY_EINSCHAETZUNG_MODEL`), dann das Gespräch. Vorher Verhaltenstest mit jedem neuen Modell. 💶
 
 ## 5. Spracherkennung
+
+- **Lange Antworten** (Zweig `dev-mitschrift`): Bis zu 2 Minuten werden angenommen statt verworfen. Probe mit künstlicher Stimme: 110 s, 283 von 284 Wörtern richtig, 33 s Rechenzeit mit `small` auf dem Windows-PC.
+  - Mit echter Stimme ausprobieren: Ist die Wartezeit erträglich? Steigt die Einschätzung bei ausführlichen Antworten?
+  - Auf dem Jetson mit `small@cuda` messen.
+  - Reißt beim Senden das Netz ab, ist die Aufnahme verloren. Lösung: Knopf „Noch einmal senden“.
+  - Idee: antippen statt gedrückt halten, damit zwei Minuten nicht anstrengend sind.
 
 - Wartezeit verkürzen: heute 5 bis 8 s pro Satz mit `small`.
   - Etwa 6 s davon sind fest, unabhängig von der Länge der Aufnahme. Vermutlich rechnet Whisper den Encoder zweimal über 30 s: einmal für `detect_language`, einmal für `transcribe` (`stt/server.py`). Nur einmal rechnen würde alle Betriebsarten beschleunigen. Prüfen und messen.
@@ -118,6 +134,7 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - Hinweise: voreingestellte Schulform ist Gymnasium; Lehrplan ist weiter als die Schule.
 - Impressumseite: Abschnitt „Version“ mit kurzer Erklärung und Änderungen je Version in Klartext, mit Link auf die Releases.
 - Bewusst nicht: Wochenmail oder Erinnerungen (Daten bleiben lokal, keine Bindungstricks), Vergleich mit der Schulnote.
+- **Hinweis bei leerem Guthaben** (Zweig `dev-mitschrift`): Gebaut und mit nachgestellten Fehlern getestet. Offen: Beim nächsten wirklich leeren Guthaben nachsehen, ob der gelbe Hinweis im Elternbereich erscheint.
 
 ## 8. Installation und Aktualisierung
 

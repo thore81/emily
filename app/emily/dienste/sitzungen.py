@@ -39,6 +39,11 @@ class Session:
     korrekturen: list[dict] = field(default_factory=list)  # errors found so far (sprachstand.py), memory only
     korrektur_tasks: dict[int, asyncio.Task] = field(default_factory=dict)  # by number of the child's turn
     korrektur_gemerkt: int = 0  # patterns that went into spaced repetition in this session
+    schutz_ab: int | None = None  # from this entry of display on nothing may leave the session (mitschrift.py)
+    beendet: bool = False  # the child left the conversation; only the closing page still uses the session
+    mitschrift_gezaehlt: bool = False  # the transcript was saved and counted for the parents
+    saetze: list[dict] | None = None  # own sentences to improve after the conversation (saetze.py), memory only
+    saetze_versuche: int = 0  # calls for them
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     @property

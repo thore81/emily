@@ -12,8 +12,8 @@ COOKIE = "emily_sid"  # the child's conversation session
 KIND_COOKIE = "emily_kind"  # which child uses this browser now (no expiry: chosen again after closing it)
 ZUGANG_COOKIE = "emily_zugang"  # random key of a child with a PIN (emily.dienste.kinderzugang)
 SPEECH_ERRORS = {
-    "dauer": (413, "Das war zu lang. Höchstens 30 Sekunden."),
-    "groesse": (413, "Das war zu lang. Höchstens 30 Sekunden."),
+    "dauer": (413, "Das war zu lang."),
+    "groesse": (413, "Das war zu lang."),
     "format": (415, "Die Aufnahme konnte nicht gelesen werden."),
     "nicht_bereit": (503, "Die Spracherkennung ist gerade nicht bereit. Schreib doch einfach."),
 }

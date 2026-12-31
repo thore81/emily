@@ -8,16 +8,17 @@ from .abfrage import ABFRAGE_AUDIO_PATH
 from .karte import KARTE_AUDIO_PATH
 from .kind import AUDIO_PATH
 from .mein import KLEIDER_AUDIO_PATH
+from .saetze import SAETZE_AUDIO_PATH
 from .vokabelbuch import VOKABEL_AUDIO_PATH
 
 # Only the voice endpoints accept audio, only the parents' worksheet endpoint accepts images; everything else
 # is JSON.
 AUDIO_PATHS = frozenset({AUDIO_PATH, KARTE_AUDIO_PATH, VOKABEL_AUDIO_PATH, ABFRAGE_AUDIO_PATH,
-                         KLEIDER_AUDIO_PATH})
+                         KLEIDER_AUDIO_PATH, SAETZE_AUDIO_PATH})
 IMAGE_PATH = "/api/eltern/arbeitsblatt"
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav"}
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
-MAX_BODY_BYTES = 4096
+MAX_BODY_BYTES = 8192  # the longest typed answer has 1800 characters, up to 4 bytes each
 MAX_ELTERN_BYTES = 65536
 
 CSP = (
@@ -64,7 +65,7 @@ def schuetze(app: FastAPI, max_audio_bytes: int, max_image_bytes: int) -> None:
             except ValueError:
                 length = limit + 1
             if length > limit:
-                msg = ("Das war zu lang. Höchstens 30 Sekunden." if is_audio
+                msg = ("Das war zu lang." if is_audio
                        else "Das Bild ist zu groß (höchstens 4 MB)." if is_image else "Zu groß.")
                 return JSONResponse({"fehler": msg}, status_code=413)
         response: Response = await call_next(request)

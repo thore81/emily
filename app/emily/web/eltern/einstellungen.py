@@ -146,7 +146,8 @@ def _key_status(k: Kontext) -> dict:
             "openai": quelle(k.openai_key.get(), "OPENAI_API_KEY"),
             "anbieter": aktiver_anbieter(k), "bereit": k.llm is not None,
             # Ollama has no key: whether it is reachable shows only a request (the model list)
-            "geprueft": aktiver_anbieter(k) != "ollama"}
+            "geprueft": aktiver_anbieter(k) != "ollama",
+            "stoerung": getattr(k.llm, "stoerung", None)}  # no credit left or spend limit reached (llm.abrechnung)
 
 
 @router.get("/api/eltern/spracherkennung")

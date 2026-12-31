@@ -32,6 +32,7 @@ from .store import (
     KinderPinStore,
     LernstandStore,
     MaterialStore,
+    NachbereitungStore,
     SettingsStore,
     SprechStore,
     UsageStore,
@@ -50,8 +51,8 @@ ID_RE = re.compile(r"^[0-9a-f]{8}$")
 NAME_RE = re.compile(r"^[A-Za-zÄÖÜäöüßÀ-ÿ][A-Za-zÄÖÜäöüßÀ-ÿ0-9 \-]{0,19}$")
 # Files of one child (before profiles they lay directly in the data folder).
 KIND_DATEIEN = ("lernstand.json", "lehrplan.json", "wiederholung.json", "lernstoff.json", "nutzung.json",
-                "zaehler.json", "uebungen.json", "sprechen.json", "vokabelbuch.json", "abfrage.json",
-                "vokabelbuch.alt.json", "abfrage.alt.json")
+                "zaehler.json", "uebungen.json", "sprechen.json", "nachbereitung.json", "vokabelbuch.json",
+                "abfrage.json", "vokabelbuch.alt.json", "abfrage.alt.json")
 
 # Avatars a child can choose: id -> (kind of picture, name). Drawn only, no uploads.
 AVATARE = {"ninja": ("manga", "Ninja"), "gamerin": ("manga", "Gamerin"), "magier": ("manga", "Magier"),
@@ -82,6 +83,7 @@ class Profil:
     counters: CounterStore
     uebungen: ExerciseStore
     sprechen: SprechStore
+    nachbereitung: NachbereitungStore
     charakter: CharacterStore
     pin: KinderPinStore
 
@@ -227,6 +229,7 @@ class ProfilVerwaltung:
             counters=CounterStore(d, tz),
             uebungen=ExerciseStore(d, tz),
             sprechen=SprechStore(d, tz),
+            nachbereitung=NachbereitungStore(d, tz),
             charakter=CharacterStore(d),
             pin=KinderPinStore(d),
         )

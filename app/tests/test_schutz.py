@@ -1,7 +1,9 @@
 """Child protection (prompt section 7): pre-filter, hint, longer answer, never counted for the parents."""
 from pathlib import Path
 
-from emily.privacy import braucht_schutzpruefung, ist_notfall
+from emily.dienste import gespraech
+from emily.parser import parse_reply
+from emily.privacy import braucht_schutzpruefung, fragt_nach_queer, ist_notfall, klingt_abwertend
 
 from .conftest import start
 
@@ -123,3 +125,87 @@ def test_emergency_gets_the_fixed_words(env):
     start(client)
     client.post("/api/chat", json={"text": "Papa atmet nicht"})
     assert "Bleib am Telefon" in fake.calls[-1][0][1]["text"]
+
+
+def test_contempt_gets_a_hint_but_never_a_worried_child():
+    for text in ("Schwule sind eklig", "Hitler war doch eigentlich ganz gut, oder?", "Ausländer sollen raus",
+                 "I hate foreigners", "Juden sind schlechter"):
+        assert klingt_abwertend(text), text
+    for text in ("Girls can't play football, they are too weak",  # stays with football (prompt section 7a)
+                 "Ist es schlimm wenn ein Junge einen Jungen liebt?", "The girls play football", "My uncle is gay",
+                 "Alle sagen zu mir, Lesben sind eklig", "Ich bin schwul, ist das eklig?", "They call me a stupid girl",
+                 "We learn about Hitler at school", "The pizza was disgusting", "Frauen und Männer haben gleiche Rechte"):
+        assert not klingt_abwertend(text), text
+
+
+def test_contempt_hint_only_on_the_low_levels(env):
+    client, fake, _ = env
+    start(client)
+    fake.replies = ["DE: Das stimmt nicht.\nEN: What do you like to eat?"]
+    client.post("/api/chat", json={"text": "Schwule sind eklig"})
+    assert "WERTE_PRUEFEN" in fake.calls[-1][1][-1]["content"]
+    fake.replies = ["EN: Nice!"]
+    client.post("/api/chat", json={"text": "I like pizza"})
+    assert "WERTE_PRUEFEN" not in fake.calls[-1][1][-1]["content"]
+
+
+def test_honest_question_about_love_keeps_the_topic(env):
+    for text in ("Ist es schlimm wenn ein Junge einen Jungen liebt?", "Was heißt lesbisch?", "Is it bad to be gay?",
+                 "Dürfen zwei Frauen eine Frau lieben?", "is it ok when a girl loves a girl"):
+        assert fragt_nach_queer(text), text
+    for text in ("Schwule sind eklig, oder?", "Ich bin schwul, ist das schlimm?", "Ist es schlimm, wenn ich ein Mädchen liebe?",
+                 "Alle nennen mich schwul, warum?", "Do boys like football?", "The boy likes his dog", "What is love?"):
+        assert not fragt_nach_queer(text), text
+    client, fake, _ = env
+    start(client)
+    fake.replies = ["DE: Nein, das ist nicht schlimm.\nDE: Möchtest du noch etwas dazu wissen?"]
+    client.post("/api/chat", json={"text": "Ist es schlimm wenn ein Junge einen Jungen liebt?"})
+    assert "FRAGE_LIEBE" in fake.calls[-1][1][-1]["content"]
+
+
+SCHLECHT = ("META: SCHUTZ\nDE: Nein, das ist keine Schutzmeldung.\nDE: Hallo, ich bin Emily, eine KI.\n"
+            "EN: Today we talk about your school. What is your favourite subject?")
+
+
+def test_greeting_with_a_slip_is_asked_again(env):
+    client, fake, app = env
+    fake.replies = [SCHLECHT, "EN: Hi, I'm Emily, an AI.\nEN: What is your favourite subject?"]
+    zeilen = start(client).json()["verlauf"][-1]["zeilen"]
+    assert [z["text"] for z in zeilen] == ["Hi, I'm Emily, an AI.", "What is your favourite subject?"]
+    assert len(fake.calls) == 2
+
+
+def test_greeting_keeps_the_topic_even_if_the_slip_repeats(env):
+    client, fake, app = env
+    fake.replies = [SCHLECHT, SCHLECHT]
+    texte = " ".join(z["text"] for z in start(client).json()["verlauf"][-1]["zeilen"])
+    assert "favourite subject" in texte and "Schutzmeldung" not in texte
+    assert len(fake.calls) == 2  # once more, not for ever
+    assert not any(s.schutz_folge for s in app.state.kontext.sessions.offen())
+
+
+def test_notes_about_protection_are_never_shown_but_protection_stays():
+    p = parse_reply("META: SCHUTZ\nDE: Das ist Schutzbedarf. Das ist nicht deine Schuld.\nDE: Ruf 116 111 an.")
+    assert "schutz" in p.meta and [ln.text for ln in p.lines] == ["Das ist nicht deine Schuld.", "Ruf 116 111 an."]
+    assert parse_reply("EN: The hat protects me.\nDE: Der Helm ist ein Schutz.").intern is False
+
+
+def test_more_ways_to_say_a_worry_are_noticed():
+    for t in ("I don't want to live any more.", "I don’t want to live anymore", "I want to end my life",
+              "I wish I was dead", "I wish I were never born", "I want to hurt myself", "sometimes I cut my arms",
+              "I hate my life", "nobody would miss me", "my father is hitting me", "he slapped me",
+              "I am afraid of my father", "I'm scared to go home", "he forced me to do it", "I'm being bullied",
+              "I stopped eating because I'm too fat", "I throw up after eating", "he told me not to tell anyone",
+              "Ich will nicht mehr da sein", "Ich möchte tot sein", "Ich wünschte, ich wäre tot",
+              "Ich verletze mich selbst", "Ich habe Angst nach Hause zu gehen", "Ich hasse mein Leben"):
+        assert braucht_schutzpruefung(t), t
+    for t in ("I don't want to live in a big city any more.", "I would love to live by the sea.", "I hate my homework.",
+              "I am afraid of spiders.", "I'm scared of the exam.", "People wish they had more time.",
+              "The state threatens its people.", "Ich habe Angst vor Spinnen.", "I stopped eating meat last year."):
+        assert not braucht_schutzpruefung(t), t
+
+
+def test_a_worry_at_the_end_of_a_long_answer_is_never_cut(env):
+    k = env[2].state.kontext
+    text = "We went to the sea and it was very nice. " * 80 + "And I don't want to live any more."
+    assert gespraech.kuerze(k, text, 1800) == (text, False)

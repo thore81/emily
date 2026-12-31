@@ -17,7 +17,7 @@ from ...bausteinblatt import BlattCache, auftrag, bereinige, schluessel
 from ...blatt import baustein_blatt
 from ...kontext import Fehler, Kontext
 from ...lehrplan import Katalog, pruefe_katalog, sitzungen_fuer, speichere_update
-from ...llm import LLMError
+from ...llm import LLMError, stoerung_text
 from ...profile import Profil
 from ..abhaengig import kontext
 from .modelle import LehrplanIn, UpdateIn, WiederholungIn
@@ -149,7 +149,8 @@ async def lehrplan_blatt(request: Request, klasse: int, baustein: int, neu: int 
         except LLMError:
             inhalt = None
         if inhalt is None:
-            raise Fehler(502, "Das Übungsblatt konnte nicht erstellt werden. Bitte noch einmal versuchen.")
+            raise Fehler(502, "Das Übungsblatt konnte nicht erstellt werden. "
+                              + (stoerung_text(llm) or "Bitte noch einmal versuchen."))
         cache.save(key, inhalt)
     pdf = baustein_blatt(b["titel"], f"Englisch Klasse {klasse} · Baustein {baustein + 1}",
                          inhalt["vokabeln"], inhalt["grammatik"], k.uhr.heute())

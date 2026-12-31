@@ -30,6 +30,20 @@ def kapazitaet(stufe: str, tokens: int, zeilen: int) -> tuple[int, int]:
     return max(tokens, t), max(zeilen, z)
 
 
+# How long one answer of the child may be: (seconds of speech, characters). Thinking in sentences needs time: with
+# 30 seconds and 300 characters for everybody a pupil of grade 13 lost whole answers and was judged by the short ones.
+ANTWORT = {"S5": (90, 1200), "S6": (90, 1200), "S7": (120, 1800), "S8": (120, 1800)}
+ANTWORT_KURZ = (45, 600)
+ANTWORT_MAX_SEKUNDEN = 120
+
+
+def antwort_grenze(stufe: str, pos: dict | None) -> tuple[int, int]:
+    """By the level or the grade, whichever is higher: a level set too low must not keep the answers short."""
+    if pos and pos.get("aktiv"):
+        stufe = hoeher(stufe, erwartete_stufe(pos.get("klasse", 5), pos.get("schulform", "gymnasium")))
+    return ANTWORT.get(stufe, ANTWORT_KURZ)
+
+
 def hoeher(a: str, b: str) -> str:
     """The higher of two levels."""
     return max(a, b, key=lambda s: STUFEN.index(s) if s in STUFEN else 1)

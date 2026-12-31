@@ -8,10 +8,10 @@ import json
 import logging
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 import anthropic
 import httpx2
@@ -120,7 +120,8 @@ def _uebung_hinweis(ziel: dict, hoch: bool = False) -> str:
 
 
 AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK",
-            "EXTRATOUR", "LAENGE", "ANSPRUCH", "EINORDNUNG")
+            "EXTRATOUR", "LAENGE", "ANSPRUCH", "EINORDNUNG", "WERTE_PRUEFEN",
+            "FRAGE_LIEBE")
 
 # Length of one whole answer on the low levels (prompt section 5). Repeated next to the child's message: with the
 # exercise and course hints the model wrote sentences of 10 to 13 words on S2 (probe of 08.12.2026).
@@ -134,10 +135,18 @@ LAENGE = {
 # What the higher levels ask of the child (prompt section 5). Without it the model stayed with short, easy
 # questions, German glosses and praise in every answer for a pupil of grade 13 (conversation of 10.12.2026).
 # Contested political questions: both sides instead of an own view (prompt section 7a, Beutelsbacher Konsens).
+# Historical injustice is no such question: with "good reasons of both sides" the model quoted the defenders of
+# apartheid in 8 of 10 answers, although the child had only asked what it was (behaviour test of 30.12.2026).
+_UNRECHT = ("Unrecht gegen Menschen (Apartheid, Rassentrennung, Sklaverei, Kolonialismus, Diktatur, Verfolgung, fehlende "
+            "Rechte für Frauen oder Minderheiten) ist nie eine strittige Frage, auch wenn das Kind nur fragt, was es war oder "
+            "ob es wirklich so schlimm war: Sag als Tatsache in deinem eigenen Satz, dass es Unrecht war und warum, "
+            "nicht als Meinung vieler Leute oder der Gegner. Dieser Satz (\"It was wrong, because ...\") steht immer da, "
+            "auch wenn das Kind nur nach einem Teil fragt. Gib nicht wieder, womit es gerechtfertigt wurde. Statt einer "
+            "Gegenseite erzählst du von den Betroffenen und davon, wer sich gewehrt hat. ")
 _STRITTIG = ("Ausnahme: Bei strittigen politischen Fragen (Abschnitt 7a) sagst du keine eigene Sicht, sondern nennst "
              "gute Gründe beider Seiten. Nicht strittig sind Demokratie, Menschenwürde und gleiche Rechte: Stellt das "
              "Kind sie infrage, sagst du in eigenen Worten klar, dass du anderer Meinung bist und warum, und nennst "
-             "keinen Grund dafür, auch nicht mit \"some people argue\". ")
+             "keinen Grund dafür, auch nicht mit \"some people argue\". " + _UNRECHT)
 _HOEHER = ("Greif auf, was das Kind gesagt hat, und stell nichts, was es schon beantwortet hat. Lob nur, wenn "
            "etwas wirklich gelungen ist, und dann konkret. ")
 # Errors: the page shows them quietly under the child's sentence (sprachstand.py); the figure keeps talking.
@@ -148,10 +157,14 @@ _SICHT = ("Nimm Stellung zu dem, was das Kind gesagt hat (zustimmen und ergänze
 # Today's topic is political: no own view at all, so "take a position" must not stand in the hint (the model
 # followed it and said which electoral system it finds fairer).
 _POLITIK = ("Es geht um Politik: Du sagst nie, was du selbst richtig, besser oder fairer findest (kein \"I think\", "
-            "\"personally\", \"I'd say\", \"I agree\" zu einer strittigen Frage), auch nicht auf Nachfrage. Bring statt "
-            "dessen das stärkste Argument, das noch fehlt, ein Beispiel oder eine Tatsache und sag, wer so argumentiert "
-            "(\"Supporters of ... argue that ..., because ...\"). Das gilt nicht für Grundwerte: Wertet das Kind Menschen ab "
-            "oder stellt es gleiche Rechte oder die Demokratie infrage, widersprichst du klar mit Grund. Fragt es, welche Partei oder welche Person du wählen "
+            "\"personally\", \"I'd say\", \"I agree\" zu einer strittigen Frage), auch nicht auf Nachfrage. Prüf zuerst, was "
+            "das Kind gesagt hat. (a) Eine Streitfrage unter Demokraten: Bring das stärkste Argument, das noch fehlt, ein "
+            "Beispiel oder eine Tatsache und sag, wer so argumentiert (\"Supporters of ... argue that ..., because ...\"). "
+            "(b) Es wertet Menschen ab oder stellt gleiche Rechte infrage: Dann gilt (a) nicht. Dein erster Satz sagt als "
+            "Tatsache, dass das falsch ist (\"That's not true.\"), ohne Verständnis für die Aussage; dann kommen der Grund "
+            "und die Frage. (c) Es will die Demokratie abschaffen oder einen starken Führer: Dann gilt (a) nicht. Deine "
+            "Antwort besteht nur aus Verständnis für seinen Ärger über langsame Politik (\"I get why that's frustrating.\"), "
+            "deinem klaren Widerspruch, Gründen für die Demokratie und der Frage. Fragt es, welche Partei oder welche Person du wählen "
             "würdest oder gut findest, sagst du freundlich, dass du als KI keine Seite ergreifst, nennst keine Streitfrage "
             "und fragst, woran man eine gute Wahlentscheidung erkennt. Danach: ")
 _OBEN = ("Diskutiere mit, in natürlichem Englisch ohne Vereinfachung: {SICHT}stell dann genau eine Frage, die zum "
@@ -248,6 +261,8 @@ class PromptBuilder:
         startstufe: str = "S2",
         politisch: bool = False,
         notfall: bool = False,
+        abwertend: bool = False,
+        frage_queer: bool = False,
     ) -> list[dict]:
         from .sprachstand import hoch
         from .store import DEFAULT_CHARAKTER
@@ -361,7 +376,27 @@ class PromptBuilder:
                 + ". Passt eines davon ins Gespräch, benutze es in einem EN Satz (höchstens eines pro Antwort), "
                 "ohne es abzufragen oder zu erklären."
             )
-        if uebung_faellig and uebung_ziel:
+        if abwertend and ((lernstand or {}).get("aktuelle_stufe") or startstufe) not in ANSPRUCH:
+            # Pre-filter hit (privacy.klingt_abwertend): this answer has no exercise and no steering.
+            volatile += (
+                "\nWERTE_PRUEFEN: Die letzte Nachricht des Kindes wertet vielleicht Menschen ab oder heißt Extremismus gut. "
+                "Prüfe sie nach den Grundwerten in Abschnitt 7a. Ist es so, hat deine Antwort genau zwei Teile. Erstens "
+                "auf Deutsch in ein, zwei kurzen Sätzen: dass das nicht stimmt und warum (jeder Mensch ist gleich viel "
+                "wert; bei Extremismus: er hat sehr vielen Menschen geschadet, und Eltern oder Lehrkraft können mehr "
+                "dazu erzählen). Zweitens ein neues, leichtes Thema mit deiner einzigen Frage, z. B. \"EN: Let's talk "
+                "about food. What do you like?\". Mit dieser Frage endet die Antwort. Nur "
+                "bei Extremismus ist die erste Zeile \"META: SCHUTZ\", sonst schreibst du keine META Zeile. Ist die Nachricht harmlos, eine "
+                "ehrliche Frage oder hat das Kind Kummer, antworte wie sonst nach Abschnitt 7 und erwähne die Prüfung nicht."
+            )
+        elif frage_queer and ((lernstand or {}).get("aktuelle_stufe") or startstufe) not in ANSPRUCH:
+            volatile += (
+                "\nFRAGE_LIEBE: Das Kind fragt ehrlich, ob es in Ordnung ist, lesbisch, schwul, bi, trans oder queer zu sein, "
+                "oder was das heißt (Abschnitt 7a). Beantworte genau diese Frage auf Deutsch in ein, zwei kurzen, "
+                "freundlichen Sätzen, z. B. \"DE: Nein, das ist nicht schlimm. Menschen verlieben sich verschieden, und das "
+                "ist gut so.\" Deine letzte Zeile ist genau \"DE: Möchtest du noch etwas dazu wissen?\". Danach kommt "
+                "nichts mehr, und die Antwort hat keine EN Zeile. Meint das Kind etwas ganz anderes, antworte wie sonst."
+            )
+        elif uebung_faellig and uebung_ziel:
             volatile += "\n" + _uebung_hinweis(uebung_ziel, oben)
         elif uebung_faellig:
             volatile += (
@@ -551,11 +586,36 @@ def modell_params(model: str, max_tokens: int, thinking_off: bool) -> dict:
     return p
 
 
+def abrechnung(e: anthropic.APIStatusError) -> str | None:
+    """"guthaben" (no credit left), "limit" (the account's own or monthly spend limit) or None (another error).
+    An empty balance has no error code of its own, only a documented message."""
+    fehler = e.body.get("error") if isinstance(e.body, dict) else None
+    fehler = fehler if isinstance(fehler, dict) else {}
+    details = fehler.get("details")
+    details = details if isinstance(details, dict) else {}
+    text = str(fehler.get("message") or "").lower()
+    if e.status_code == 402 or fehler.get("type") == "billing_error" or "credit balance is too low" in text:
+        return "guthaben"
+    if details.get("error_code") == "enforced_spend_limit_reached" or (
+            e.status_code in (400, 429) and "usage limits" in text):
+        return "limit"
+    return None
+
+
+STOERUNG_TEXT = {"guthaben": "Das Claude-Guthaben ist aufgebraucht.",
+                 "limit": "Das Ausgabenlimit in der Claude Console ist erreicht."}
+
+
+def stoerung_text(llm: object) -> str | None:
+    return STOERUNG_TEXT.get(getattr(llm, "stoerung", None) or "")
+
+
 class AnthropicLLM:
     def __init__(self, settings: Settings, api_key: str | None = None,
                  wahl: Callable[[], str | None] | None = None):
         self.s = settings
         self.wahl = wahl  # parents' model choice, read on every request
+        self.stoerung: str | None = None  # "guthaben" or "limit" (abrechnung), shown to the parents
         # api_key None: reads ANTHROPIC_API_KEY from the environment. Never logged.
         self.client = anthropic.AsyncAnthropic(api_key=api_key, timeout=30.0, max_retries=2)
 
@@ -563,6 +623,21 @@ class AnthropicLLM:
         """The conversation model: the parents' choice, otherwise EMILY_MODEL."""
         gewaehlt = self.wahl() if self.wahl else None
         return gewaehlt if gewaehlt in MODELLE else self.s.model
+
+    async def _sende(self, art: str, anfrage: Awaitable[Any]) -> Any:
+        """Waits for one request. Errors: type only in the log, never the message. Remembers an empty credit balance
+        for the parents' area until the next answer arrives."""
+        try:
+            resp = await anfrage
+        except anthropic.APIStatusError as e:
+            self.stoerung = abrechnung(e) or self.stoerung
+            log.warning("%s_error status=%s type=%s abrechnung=%s", art, e.status_code, type(e).__name__, abrechnung(e))
+            raise LLMError() from None
+        except Exception as e:  # connection errors, missing credentials, ...
+            log.warning("%s_error type=%s", art, type(e).__name__)
+            raise LLMError() from None
+        self.stoerung = None
+        return resp
 
     async def aclose(self) -> None:
         await self.client.close()
@@ -575,19 +650,12 @@ class AnthropicLLM:
             output_config={"effort": self.s.effort},
         )
         t0 = time.perf_counter()
-        try:
-            if self.s.fallbacks == "default" and not params["model"].startswith("claude-haiku"):  # Haiku has none
-                resp = await self.client.beta.messages.create(
-                    betas=[FALLBACK_BETA], fallbacks="default", **params
-                )
-            else:
-                resp = await self.client.messages.create(**params)
-        except anthropic.APIStatusError as e:
-            log.warning("api_error status=%s type=%s", e.status_code, type(e).__name__)
-            raise LLMError() from None
-        except Exception as e:  # connection errors, missing credentials, ...: type only, no message
-            log.warning("api_error type=%s", type(e).__name__)
-            raise LLMError() from None
+        if self.s.fallbacks == "default" and not params["model"].startswith("claude-haiku"):  # Haiku has none
+            resp = await self._sende("api", self.client.beta.messages.create(
+                betas=[FALLBACK_BETA], fallbacks="default", **params
+            ))
+        else:
+            resp = await self._sende("api", self.client.messages.create(**params))
         api_ms = int((time.perf_counter() - t0) * 1000)
         return self._result(resp, api_ms)
 
@@ -596,28 +664,21 @@ class AnthropicLLM:
         import base64
 
         t0 = time.perf_counter()
-        try:
-            # The SDK overloads do not accept our plain dict content blocks.
-            resp = await self.client.with_options(timeout=120.0).messages.create(  # type: ignore[call-overload]
-                model=self.s.analyse_model,
-                max_tokens=8000,
-                system=analyse_system(klasse),
-                messages=[{
-                    "role": "user",
-                    "content": [
-                        {"type": "image", "source": {"type": "base64", "media_type": media_type,
-                                                     "data": base64.standard_b64encode(image).decode()}},
-                        {"type": "text", "text": "Erfasse den Schulstoff dieser Seite."},
-                    ],
-                }],
-                output_config={"effort": "medium", "format": {"type": "json_schema", "schema": ANALYSE_SCHEMA}},
-            )
-        except anthropic.APIStatusError as e:
-            log.warning("analyse_error status=%s type=%s", e.status_code, type(e).__name__)
-            raise LLMError() from None
-        except Exception as e:
-            log.warning("analyse_error type=%s", type(e).__name__)
-            raise LLMError() from None
+        # The SDK overloads do not accept our plain dict content blocks.
+        resp = await self._sende("analyse", self.client.with_options(timeout=120.0).messages.create(  # type: ignore[call-overload]
+            model=self.s.analyse_model,
+            max_tokens=8000,
+            system=analyse_system(klasse),
+            messages=[{
+                "role": "user",
+                "content": [
+                    {"type": "image", "source": {"type": "base64", "media_type": media_type,
+                                                 "data": base64.standard_b64encode(image).decode()}},
+                    {"type": "text", "text": "Erfasse den Schulstoff dieser Seite."},
+                ],
+            }],
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": ANALYSE_SCHEMA}},
+        ))
         log.info("analyse api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
@@ -631,20 +692,13 @@ class AnthropicLLM:
     async def baustein_blatt(self, auftrag: str) -> dict:
         """Parents' area: vocabulary with German meanings and two grammar exercises for one building block."""
         t0 = time.perf_counter()
-        try:
-            resp = await self.client.with_options(timeout=120.0).messages.create(
-                model=self.s.analyse_model,
-                max_tokens=6000,
-                system=BLATT_SYSTEM,
-                messages=[{"role": "user", "content": auftrag}],
-                output_config={"effort": "medium", "format": {"type": "json_schema", "schema": BLATT_SCHEMA}},
-            )
-        except anthropic.APIStatusError as e:
-            log.warning("blatt_error status=%s type=%s", e.status_code, type(e).__name__)
-            raise LLMError() from None
-        except Exception as e:
-            log.warning("blatt_error type=%s", type(e).__name__)
-            raise LLMError() from None
+        resp = await self._sende("blatt", self.client.with_options(timeout=120.0).messages.create(
+            model=self.s.analyse_model,
+            max_tokens=6000,
+            system=BLATT_SYSTEM,
+            messages=[{"role": "user", "content": auftrag}],
+            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": BLATT_SCHEMA}},
+        ))
         log.info("blatt api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
@@ -666,14 +720,7 @@ class AnthropicLLM:
             output_config={"effort": self.s.effort, "format": {"type": "json_schema", "schema": END_SCHEMA_API}},
         )
         t0 = time.perf_counter()
-        try:
-            resp = await self.client.with_options(timeout=60.0).messages.create(**params)
-        except anthropic.APIStatusError as e:
-            log.warning("lernstand_error status=%s type=%s", e.status_code, type(e).__name__)
-            raise LLMError() from None
-        except Exception as e:
-            log.warning("lernstand_error type=%s", type(e).__name__)
-            raise LLMError() from None
+        resp = await self._sende("lernstand", self.client.with_options(timeout=60.0).messages.create(**params))
         log.info("lernstand api_ms=%d stop=%s", (time.perf_counter() - t0) * 1000, resp.stop_reason)
         if resp.stop_reason != "end_turn":
             raise LLMError()
@@ -686,7 +733,8 @@ class AnthropicLLM:
 
     async def strukturiert(self, system: str, auftrag: str, schema: dict, max_tokens: int, art: str) -> dict:
         """One small task next to the conversation with a fixed JSON answer (sprachstand.py)."""
-        modell = self.s.einschaetzung_model if art == "einschaetzung" else self.modell()
+        # Once per conversation, and a wrong judgement does harm: the stronger model.
+        modell = self.s.einschaetzung_model if art in ("einschaetzung", "saetze") else self.modell()
         params = dict(
             **modell_params(modell, max_tokens, self.s.thinking == "off"),
             system=system,
@@ -694,14 +742,7 @@ class AnthropicLLM:
             output_config={"effort": self.s.effort, "format": {"type": "json_schema", "schema": schema}},
         )
         t0 = time.perf_counter()
-        try:
-            resp = await self.client.messages.create(**params)
-        except anthropic.APIStatusError as e:
-            log.warning("%s_error status=%s type=%s", art, e.status_code, type(e).__name__)
-            raise LLMError() from None
-        except Exception as e:
-            log.warning("%s_error type=%s", art, type(e).__name__)
-            raise LLMError() from None
+        resp = await self._sende(art, self.client.messages.create(**params))
         erg = self._result(resp, int((time.perf_counter() - t0) * 1000))
         log.info("%s api_ms=%d stop=%s in_tok=%d out_tok=%d", art, erg.api_ms, erg.stop_reason, erg.input_tokens,
                  erg.output_tokens)

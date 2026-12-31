@@ -470,8 +470,9 @@ class LehrplanStore:
         return self.get()
 
     def uebung(self, ergebnisse: list[tuple[str, str]], tag: date | None = None, ziel: dict | None = None) -> None:
-        """Exercise results of the child count for the block practised right now, or for the look back at the
-        end of a stage: there the item asked (ziel) keeps its last result; nothing else is reset."""
+        """Exercise results of the child count for the block practised right now if the item asked (ziel) belongs
+        to it: a repeated old word says nothing about the block. In the look back at the end of a stage the item
+        keeps its last result; nothing else is reset."""
         werte = [e for _, e in ergebnisse if e in ERGEBNISSE]
         if not werte:
             return
@@ -492,7 +493,11 @@ class LehrplanStore:
             return
         idx, _, wdh = self.aktiver_baustein(pos)
         k = pos["wiederholung"]["klasse"] if wdh else pos["klasse"]
-        e = self._eintrag(pos, self.katalog.bausteine(k)[idx]["titel"], k)
+        b = self.katalog.bausteine(k)[idx]
+        if not ziel or ziel.get("inhalt", "").lower() not in {x.lower() for x in (
+                b["wortschatz"] if ziel.get("art") == "vokabel" else b["grammatik"])}:
+            return
+        e = self._eintrag(pos, b["titel"], k)
         for x in werte:
             e["uebungen"][x] += 1
         self.save(pos)
@@ -649,8 +654,8 @@ def heute_dran(pos: dict | None, katalog: Katalog | None) -> dict | None:
     idx, schritt = (w["baustein"], w["schritt"]) if w else (pos["baustein"], pos["schritt"])
     b = liste[idx]
     return {"anlaesse": b["anlaesse"][schritt:schritt + ANLAESSE_PRO_SITZUNG] or b["anlaesse"][:1],
-            "woerter": b["wortschatz"][:8], "grammatik": b["grammatik"][:2],
-            "bedeutungen": {w: b["bedeutungen"][w] for w in b["wortschatz"][:8] if w in b.get("bedeutungen", {})}}
+            "woerter": list(b["wortschatz"]), "grammatik": list(b["grammatik"]),
+            "bedeutungen": dict(b.get("bedeutungen", {}))}
 
 
 def wort_im_katalog(katalog: Katalog, wort: str) -> tuple[str, str] | None:

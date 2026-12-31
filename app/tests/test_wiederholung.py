@@ -1,6 +1,10 @@
 """Spaced repetition (Leitner), exercise targets, speaking share: the teaching methods of prompt section 12a."""
 from datetime import date, timedelta
+from types import SimpleNamespace
 
+from emily.abfrage import runde
+from emily.dienste.gespraech import uebungsziel
+from emily.lehrplan import heute_dran
 from emily.store import WiederholStore
 
 from .conftest import eltern, start
@@ -79,7 +83,7 @@ def test_nachschub_dosiert_aber_erfragte_woerter_immer(env):
     assert w.bekannt("vokabel", "owl") and any(x["en"] == "owl" for x in w.buch()["ueben"])
 
 
-def test_exercises_alternate_and_due_items_come_first(env):
+def test_exercises_alternate_and_mix_due_items_with_current_material(env):
     client, fake, app = env
     app.state.kontext.kinder.standard().lernstoff.save({"vokabeln": [{"en": "aunt", "de": "Tante"}], "themen": [],
                               "grammatik": [{"thema": "have got / has got", "hinweis": ""}]})
@@ -87,19 +91,58 @@ def test_exercises_alternate_and_due_items_come_first(env):
     start(client)
     ziele = []
     fake.replies = ["EN: a", "EN: ex1", "EN: ok\nMETA: UEBUNG vokabel richtig", "EN: b", "EN: ex2",
-                    "EN: no\nMETA: UEBUNG grammatik falsch", "EN: c", "EN: ex3"]
-    for _ in range(8):
+                    "EN: no\nMETA: UEBUNG grammatik falsch", "EN: c", "EN: ex3",
+                    "EN: ok\nMETA: UEBUNG vokabel richtig", "EN: d", "EN: ex4"]
+    for _ in range(11):
         client.post("/api/chat", json={"text": "hi"})
         v = fake.calls[-1][0][1]["text"]
         if "UEBUNG_FAELLIG" in v:
             ziele.append(v)
-    assert len(ziele) == 3
+    assert len(ziele) == 4
     assert 'WIEDERHOLUNG des Wortes "uncle"' in ziele[0]  # due item first, vocabulary first
     assert 'NEUE Struktur "have got / has got"' in ziele[1]  # then grammar (interleaved), new material
-    # the wrong grammar answer comes back two exercises later (spacing within a unit) before new words
-    assert 'WIEDERHOLUNG der Struktur "have got / has got"' in ziele[2]
+    assert 'NEUES Wort "aunt"' in ziele[2]  # two of four exercises are for the current material
+    # the wrong grammar answer comes back two exercises later (spacing within a unit)
+    assert 'WIEDERHOLUNG der Struktur "have got / has got"' in ziele[3]
     w = app.state.kontext.kinder.standard().wiederholung.all()
     assert w["vokabel|uncle"]["box"] == 2 and w["grammatik|have got / has got"]["box"] == 1
+
+
+def test_due_words_do_not_crowd_out_the_block(env):
+    """The block's words get their exercise although many old words are due; a begun word of the block comes back
+    before the block's next new one."""
+    k = env[2].state.kontext
+    p = k.kinder.standard()
+    for i in range(40):
+        p.wiederholung.neu("vokabel", f"oldword{i}", sofort=True, de=f"alt{i}")
+        p.wiederholung.neu("grammatik", f"old rule {i}", sofort=True)
+    heute = heute_dran(p.lehrplan.get(), k.katalog)
+    sess = SimpleNamespace(exercises_given=0, reply_lines=[], geuebt=set(), vokabelbuch_n=0)
+    quellen = []
+    for i in range(4):
+        sess.exercises_given = i
+        z = uebungsziel(k, p, sess, {}, heute)
+        quellen.append(z["inhalt"] in heute["woerter"] + heute["grammatik"])
+    assert quellen == [False, True, True, False]
+    p.wiederholung.ergebnis("vokabel", heute["woerter"][-1], "falsch")
+    sess.exercises_given = 2
+    assert uebungsziel(k, p, sess, {}, heute)["inhalt"] == heute["woerter"][-1]
+
+
+def test_words_that_sit_hold_up_no_new_ones_but_still_ask_for_a_round(tmp_path):
+    tag = [date(2026, 1, 1)]
+    w = WiederholStore(tmp_path, lambda: tag[0])
+    for i in range(31):
+        w.neu("vokabel", f"word{i}", de=f"wort{i}")
+    for _ in range(7):
+        for i in range(31):
+            w.ergebnis("vokabel", f"word{i}", "richtig")
+        tag[0] += timedelta(days=80)
+    assert {x["box"] for x in w.all().values()} == {7}  # the last gap: 70 days
+    assert w.wartende_woerter() == 0 and w.vokabeln_empfehlen()
+    fragen = runde(w.mit_bedeutung() + [{"en": f"new{i}", "de": f"neu{i}"} for i in range(30)], w.sitzt(), 20,
+                   zuerst=w.zuerst_fragen())
+    assert sum(f["en"].startswith("word") for f in fragen) == 10  # due words that sit: up to half a round
 
 
 def test_speaking_share_and_repetition_for_parents(env):

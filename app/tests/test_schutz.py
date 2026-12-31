@@ -78,7 +78,7 @@ def test_rules_and_legal_pages_are_public_and_read_only(env):
     for seite in ("/", "/eltern", "/regeln", "/didaktik", "/impressum", "/sicher"):
         assert fuss in client.get(seite).text, seite
     didaktik = client.get("/didaktik")
-    assert didaktik.status_code == 200 and "Weiter erst, wenn es sitzt" in didaktik.text
+    assert didaktik.status_code == 200 and "Weiter nach Können" in didaktik.text
     assert "<form" not in didaktik.text and "<input" not in didaktik.text and "<script" not in didaktik.text
     assert 'href="eltern">Zum Elternbereich</a>' in didaktik.text and 'href="./">Zur Kinderseite</a>' in didaktik.text
     for seite in (regeln, info):

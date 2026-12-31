@@ -458,7 +458,9 @@ class MaterialStore:
 
 # Spaced repetition (Leitner): box 1 is due the next day, each correct answer moves the item up and doubles the
 # gap. Retrieval at growing intervals is one of the best-proven learning methods (testing and spacing effect).
-WIEDERHOL_ABSTAND = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16}  # box -> days until due again
+# The last two gaps are for keeping words over a school year (Cepeda et al. 2008) and leave time for new ones.
+WIEDERHOL_ABSTAND = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 6: 35, 7: 70}  # box -> days until due again
+LETZTES_FACH = max(WIEDERHOL_ABSTAND)
 WIEDERHOL_MAX = 3000  # several years of words; words of the Vokabelbuch are the last to go
 # More waiting words than this: the figure recommends a round of the Vokabel-Abfrage (its time does not count).
 VOKABELN_EMPFEHLEN_AB = 30
@@ -550,7 +552,7 @@ class WiederholStore:
             if ergebnis == "richtig":
                 e["richtig"] += 1
                 if e.get("hoch_am") != heute.isoformat():  # one box a day: a word sits only after different days
-                    e["box"] = min(5, e["box"] + 1)
+                    e["box"] = min(LETZTES_FACH, e["box"] + 1)
                     e["hoch_am"] = heute.isoformat()
                 e["faellig"] = (heute + timedelta(days=WIEDERHOL_ABSTAND[e["box"]])).isoformat()
             elif ergebnis == "teilweise":
@@ -577,14 +579,19 @@ class WiederholStore:
             self.neu("vokabel", wort, sofort=offen, de=w.get("de", ""))
         return rein
 
-    def wartende_woerter(self) -> int:
+    def _faellige_vokabeln(self) -> list[dict]:
         """Due words the Vokabel-Abfrage can ask (with a German meaning)."""
         heute = self._heute().isoformat()
-        return sum(1 for v in self._data().values()
-                   if v["art"] == "vokabel" and v.get("de") and (v.get("faellig") or "") <= heute)
+        return [v for v in self._data().values()
+                if v["art"] == "vokabel" and v.get("de") and (v.get("faellig") or "") <= heute]
+
+    def wartende_woerter(self) -> int:
+        """Due words that do not sit yet. A word that sits only comes back to stay: it must not hold up new ones."""
+        return sum(1 for v in self._faellige_vokabeln() if v["box"] < SITZT_AB)
 
     def vokabeln_empfehlen(self) -> bool:
-        return self.wartende_woerter() > VOKABELN_EMPFEHLEN_AB
+        """Many words are due, those that sit included: they need the Vokabel-Abfrage to stay."""
+        return len(self._faellige_vokabeln()) > VOKABELN_EMPFEHLEN_AB
 
     def bekannt(self, art: str, inhalt: str) -> bool:
         return self._key(art, inhalt) in self._data()
@@ -739,7 +746,7 @@ class WiederholStore:
             "gesamt": len(data),
             "faellig": sum(1 for v in data.values() if (v.get("faellig") or "") <= heute),
             "gefestigt": sum(1 for v in data.values() if v["box"] >= SITZT_AB),
-            "boxen": {str(b): sum(1 for v in data.values() if v["box"] == b) for b in range(1, 6)},
+            "boxen": {str(b): sum(1 for v in data.values() if v["box"] == b) for b in WIEDERHOL_ABSTAND},
             "schwach": [{"art": v["art"], "inhalt": v["inhalt"]} for v in schwach[:8]],
         }
 

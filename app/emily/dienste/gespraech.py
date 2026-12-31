@@ -34,6 +34,7 @@ from .sitzungen import Session
 log = logging.getLogger("emily")
 
 VOKABELBUCH_PRO_SITZUNG = 3  # at most this many checks of Vokabelbuch words per session
+AKTUELL = (1, 2)  # of every four exercises these are for the current material: one grammar, one vocabulary
 LEHRPLAN_MIN_ZUEGE = 5  # child turns a unit needs to move the course on
 MAX_WORDS = 40  # per session
 SCHUTZ_MAX_TOKENS = 500  # room for a protective answer (prompt section 7)
@@ -219,8 +220,9 @@ def _angebot(liste: list[dict], quelle: str) -> dict | None:
 
 def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: dict | None,
                 text: str = "") -> dict | None:
-    """What the next exercise practises: vocabulary and grammar alternate (interleaving); due items from the
-    repetition store come first (spaced retrieval), then new material from Schulstoff and today's block.
+    """What the next exercise practises: vocabulary and grammar alternate (interleaving). Two of four exercises
+    are for the current material (Schulstoff, then today's block), two for due items from the repetition store
+    (spaced retrieval); each fills in for the other. With due items always first, the block was hardly practised.
     Words that were just said are no recall and wait; a word the child has just asked for may come at once.
     The session is not changed: see uebung_festlegen."""
     store = p.wiederholung
@@ -251,26 +253,33 @@ def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: di
                 return ziel
         return None
     sperre = sess.geuebt | {key for key, x in store.all().items() if x["art"] == "vokabel" and not tauglich(x)}
-    if art == "vokabel" and sess.vokabelbuch_n < VOKABELBUCH_PRO_SITZUNG:
-        ziel = _angebot(store.kandidaten("vokabel", sperre, ANGEBOT, buch=True), "vokabelbuch")
-        if ziel:
-            return ziel
-    for a in (art, andere):
-        faellig = store.kandidaten(a, sperre, ANGEBOT if a == "vokabel" else 1)
-        if faellig:
-            return (_angebot(faellig, "wiederholung") if a == "vokabel"
-                    else {"art": a, "inhalt": faellig[0]["inhalt"], "quelle": "wiederholung"})
     stoff = {v["en"]: v.get("de") or "" for v in lernstoff.get("vokabeln", [])}
-    neu = {"vokabel": (list(stoff), (heute or {}).get("woerter", [])),
-           "grammatik": ([g["thema"] for g in lernstoff.get("grammatik", [])], (heute or {}).get("grammatik", []))}
-    for a in (art, andere):
+    schule = {"vokabel": list(stoff), "grammatik": [g["thema"] for g in lernstoff.get("grammatik", [])]}
+    kurs = {"vokabel": (heute or {}).get("woerter", []), "grammatik": (heute or {}).get("grammatik", [])}
+
+    def faellig(a: str, gesperrt: set[str], buch: bool = False) -> dict | None:
+        liste = store.kandidaten(a, gesperrt, ANGEBOT if a == "vokabel" else 1, buch=buch)
+        if a == "vokabel":
+            return _angebot(liste, "vokabelbuch" if buch else "wiederholung")
+        return {"art": a, "inhalt": liste[0]["inhalt"], "quelle": "wiederholung"} if liste else None
+
+    def frisch(a: str, inhalte: list[str]) -> dict | None:
+        neu = [x for x in offen(a, inhalte) if not store.bekannt(a, x)]
+        if a == "vokabel":
+            return _angebot([{"inhalt": x, "de": stoff.get(x) or bedeutungen.get(x, "")} for x in neu], "neu")
+        return {"art": a, "inhalt": neu[0], "quelle": "neu"} if neu else None
+
+    def wiederholen(a: str) -> dict | None:
+        buch = a == "vokabel" and sess.vokabelbuch_n < VOKABELBUCH_PRO_SITZUNG
+        return (faellig(a, sperre, buch=True) if buch else None) or faellig(a, sperre)
+
+    def aktuell(a: str) -> dict | None:
         # Schulstoff before the course: no choice between the two, or the school's words would wait.
-        schule, kurs = ([x for x in offen(a, quelle) if not store.bekannt(a, x)] for quelle in neu[a])
-        frisch = schule or kurs
-        if frisch:
-            return (_angebot([{"inhalt": x, "de": stoff.get(x) or bedeutungen.get(x, "")} for x in frisch], "neu")
-                    if a == "vokabel" else {"art": a, "inhalt": frisch[0], "quelle": "neu"})
-    return None
+        eigene = {WiederholStore._key(a, x) for x in kurs[a]}
+        return frisch(a, schule[a]) or faellig(a, sperre | (store.all().keys() - eigene)) or frisch(a, kurs[a])
+
+    erst, dann = (aktuell, wiederholen) if sess.exercises_given % 4 in AKTUELL else (wiederholen, aktuell)
+    return erst(art) or dann(art) or erst(andere) or dann(andere)
 
 
 def uebung_verwerfen(sess: Session) -> None:
@@ -286,7 +295,7 @@ def uebung_festlegen(p: Profil, sess: Session, parsed: ParsedReply) -> None:
         return
     ziel = gewaehlt(angebot, parsed)
     if ziel is None:
-        log.info("uebung wahl_unklar")  # the exercise counts for the course, but for no word
+        log.info("uebung wahl_unklar")  # the exercise counts for no word and for no block
         sess.uebung_ziel = None
         return
     if not sess.demo and ziel["inhalt"] != angebot["inhalt"]:

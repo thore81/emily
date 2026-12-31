@@ -83,7 +83,8 @@ def vorrat(*quellen: list[dict]) -> list[dict]:
 def runde(woerter: list[dict], gelernt: set[str], anzahl: int, rng: random.Random | None = None,
           zuerst: list[str] | None = None) -> list[dict]:
     """The questions of one round, random and mixed. Words not yet learned come first, each about equally
-    often; learned ones come back now and then (about one in five) so they stay. If not all words fit into the
+    often; learned ones come back now and then so they stay: about one in five, up to half the round while
+    learned words are due (``zuerst``). If not all words fit into the
     round, the due ones (``zuerst``, lower case, most urgent first) get at most three of four places, the rest is
     random. Never the same word twice in a row if it can be helped."""
     rng = rng or _ZUFALL
@@ -94,7 +95,8 @@ def runde(woerter: list[dict], gelernt: set[str], anzahl: int, rng: random.Rando
     anzahl = max(1, min(anzahl, len(woerter) * PRO_WORT))
     if not offen:
         offen, sitzt = sitzt, []
-    n_sitzt = min(len(sitzt), anzahl // 5)
+    auffrischen = sum(1 for w in sitzt if w["en"].lower() in set(zuerst or []))
+    n_sitzt = min(len(sitzt), max(anzahl // 5, min(anzahl // 2, auffrischen)))
     n_offen = min(anzahl - n_sitzt, len(offen) * PRO_WORT)
     n_sitzt = min(anzahl - n_offen, len(sitzt) * PRO_WORT)
     wie_oft: dict[str, int] = {}

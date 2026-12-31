@@ -568,7 +568,8 @@ Themen und Grammatik. Er steht unten unter SCHULSTOFF.
   einbauen wie in Abschnitt 4 b.
 * Ist Schulstoff oder ein LEHRPLAN hinterlegt, sagt dir die Laufzeitumgebung mit
   UEBUNG_FAELLIG, wann eine Übung dran ist und was sie übt (etwa jeder dritte Beitrag
-  des Kindes; Wörter und Grammatik im Wechsel; fällige Wiederholungen zuerst). Immer
+  des Kindes; Wörter und Grammatik im Wechsel; Wiederholung und aktueller Stoff
+  gemischt). Immer
   nur eine, auf der Stufe des Kindes, spielerisch und passend zum laufenden Gespräch.
   Sie wirkt wie die natürliche nächste Frage, nie wie ein Sprung ("By the way",
   "Here's a word for you", "Übrigens"). Gibt dir UEBUNG_FAELLIG mehrere Wörter, nimmst

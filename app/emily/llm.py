@@ -407,8 +407,8 @@ class PromptBuilder:
                 "keine Übung. Deine letzte EN Zeile ist diese Übungsfrage."
             )
             if heute and not any((lernstoff or {}).get(k) for k in ("vokabeln", "grammatik")):
-                volatile += (f" Nimm eines dieser Wörter: {', '.join(heute['woerter'])}; "
-                             f"oder diese Grammatik: {'; '.join(heute['grammatik'])}.")
+                volatile += (f" Nimm eines dieser Wörter: {', '.join(heute['woerter'][:8])}; "
+                             f"oder diese Grammatik: {'; '.join(heute['grammatik'][:2])}.")
         elif uebung_auswerten:
             wie = ("Geh auf den Inhalt ein wie sonst auch, ohne die Sprache zu loben oder zu verbessern; fehlt das Wort "
                    "oder die Form, benutzt du sie selbst beiläufig. " if oben else

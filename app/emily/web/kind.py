@@ -299,6 +299,7 @@ async def sprache(request: Request, p: Profil = Depends(kind)):
     async with sess.lock:
         if zeit.zeit_um(k, p, sess):
             raise _ende(k, sess)
+        pause = k.uhr.jetzt() - sess.last_tick
         zeit.tick(k, p, sess)  # after the check: an answer begun in time still counts
         if gespraech.zu_schnell(k, sess):
             raise Fehler(429, "Einen Moment bitte.")
@@ -313,7 +314,8 @@ async def sprache(request: Request, p: Profil = Depends(kind)):
         if not text:
             sess.last_message = 0.0  # nothing was sent to Emily
             raise Fehler(422, NICHTS_GEHOERT)
-        text, gekuerzt = gespraech.kuerze(k, text, gespraech.antwort_grenze(p)[1])
+        zeit.nachtrag(p, sess, pause, tr.sekunden)
+        text, gekuerzt = gespraech.kuerze(k, text, gespraech.gesprochen_grenze(gespraech.antwort_grenze(p)[1]))
         t0 = time.perf_counter()
         safe_text, reply = await gespraech.zug(k, p, sess, text, gesprochen=True)
     log.info("voice stt_ms=%d audio_s=%.1f lang=%s turn_ms=%d", tr.ms, tr.sekunden, tr.sprache,

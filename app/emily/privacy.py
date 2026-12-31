@@ -99,7 +99,24 @@ _SCHUTZ = re.compile(
     # English
     r"|\b(?:hits?|beats?|kicks?|hurts?|touch(?:es|ed)?|locks?)\b.{0,15}\bme\b"
     r"|\b(?:abuse\w*|kill myself|want to die|wanna die|suicide|cut myself|self[- ]harm|nudes?|naked|porn\w*|sex\w*)\b"
-    r"|\b(?:drugs|weapon\w*|gun|knife)\b",
+    r"|\b(?:drugs|weapon\w*|gun|knife)\b"
+    # More ways to say it (test of 31.12.2026): not wanting to live, self-harm, eating, violence, fear at home
+    r"|\b(?:don't|do not|didn't|did not) (?:want|wanna)(?: to)? (?:live|be alive|be here|exist|wake up)(?: any ?more)?\s*(?:[.,!?;]|$|because|and|but)"
+    r"|\b(?:end|ending|take|taking) my (?:own )?life\b|\bi (?:hate|hated) my (?:own )?life\b"
+    r"|\bwish i (?:was|were|had)(?: never been| never)? (?:dead|born)\b|\bbetter off without me\b"
+    r"|\b(?:nobody|no one) would (?:even )?miss me\b"
+    r"|\b(?:hurt|hurting|harm|harming|cut|cutting|starv(?:e|ing)|kill|killing) (?:myself|my (?:arms?|legs?|wrists?|skin))\b"
+    r"|\b(?:stopped|stop) eating because i\b|\b(?:throw|threw|throwing) up (?:after|on purpose)\b"
+    r"|\b(?:hitting|beating|kicking|hurting|touching|slap(?:s|ped|ping)?|push(?:es|ed)|punch(?:es|ed)|chok(?:es|ed)|"
+    r"threaten(?:s|ed|ing)?|bully|bullies|bullying|blackmail(?:s|ed|ing)?|forc(?:es|ed|ing)) me\b"
+    r"|\bi(?:'m| am| was| get| got| have been|'ve been) (?:being |getting )?(?:bullied|beaten|threatened|blackmailed)\b"
+    r"|\b(?:afraid|scared) of (?:my|our) (?:step)?-?(?:father|dad|mother|mum|mom|parents|uncle|brother|teacher|coach)\b"
+    r"|\b(?:afraid|scared) (?:to go|of going) home\b"
+    r"|\b(?:told me|said) (?:not to|to never|never to) tell\b|\b(?:comes?|came) (?:in)?to my (?:room|bed)\b"
+    r"|\b(?:mag|will|möchte|kann) (?:einfach )?nicht mehr (?:leben|da sein|weiterleben)\b"
+    r"|\b(?:möchte|will|wollte) (?:lieber )?tot sein\b|\b(?:wäre|bin) (?:ich )?(?:lieber |besser )?tot\b"
+    r"|\b(?:verletze|schneide|hasse) mich\b|\bhasse mein leben\b"
+    r"|\bangst\b.{0,15}\b(?:nach hause|vor (?:meinem|meiner|meinen) (?:stief)?(?:vater|mutter|eltern|onkel|bruder|lehrer\w*))\b",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -163,4 +180,4 @@ def ist_notfall(text: str) -> bool:
 
 
 def braucht_schutzpruefung(text: str) -> bool:
-    return bool(_SCHUTZ.search(text)) or ist_notfall(text)
+    return bool(_SCHUTZ.search(text.replace("’", "'"))) or ist_notfall(text)

@@ -942,7 +942,7 @@ Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht
 
 ### Grenzen und Schutz
 
-* Eine Antwort im Gespräch: je nach Stufe oder Klasse 45, 90 oder 120 Sekunden und 600, 1200 oder 1800 Zeichen. Gesprochenes wird gekürzt, nie verworfen. Getippter Text darüber wird abgelehnt.
+* Eine Antwort im Gespräch: je nach Stufe oder Klasse 45, 90 oder 120 Sekunden und 600, 1200 oder 1800 Zeichen. Bei Gesprochenem zählen die Sekunden; erst ab dem Anderthalbfachen der Zeichen wird es gekürzt, nie verworfen. Getippter Text darüber wird abgelehnt.
 * Audio höchstens 4 MB. Einzelne Wörter und Sätze (Karte, Vokabeln, „Meine Sätze üben“) höchstens 30 Sekunden.
 * Höchstens eine Nachricht alle 3 Sekunden.
 * Die Kinderseite nimmt keine Dateien an. Bilder nimmt nur der Elternbereich hinter der PIN an.

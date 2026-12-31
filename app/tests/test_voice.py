@@ -1,4 +1,4 @@
-from emily.dienste.gespraech import kuerze
+from emily.dienste.gespraech import ist_kurz, kuerze, verabschiedet_sich
 from emily.stufen import ANTWORT, ANTWORT_MAX_SEKUNDEN, antwort_grenze
 
 from .conftest import start
@@ -95,10 +95,10 @@ def test_too_long_answer_is_kept_up_to_the_last_sentence(env):
     client, _, app = env
     start(client)
     satz = "I like my school because my friends are there. "
-    app.state.kontext.speech.transcript = satz * 20
+    app.state.kontext.speech.transcript = satz * 30
     d = say(client).json()
-    assert d["gekuerzt"] and d["gesendet"] == (satz * 12).strip()  # 12 whole sentences fit into 600 characters
-    app.state.kontext.speech.transcript = satz * 5
+    assert d["gekuerzt"] and d["gesendet"] == (satz * 19).strip()  # 19 whole sentences fit into 900 characters
+    app.state.kontext.speech.transcript = satz * 15  # a fast speaker: more than the 600 typed characters
     assert not say(client).json()["gekuerzt"]
 
 
@@ -127,3 +127,34 @@ def test_empty_transcript_is_not_sent(env):
     app.state.kontext.speech.transcript = "  "
     assert say(client).status_code == 422
     assert len(fake.calls) == n
+
+
+def test_a_long_recording_counts_in_full(env):
+    """While the child speaks the page sends no sign of life; an idle page still counts at most a minute."""
+    client, _, app = env
+    start(client)
+    k = app.state.kontext
+    sess = k.sessions.offen()[0]
+    p = k.profil(sess.profil)
+    for pause, gesprochen, zaehlt in ((130, 110.0, 130), (600, 2.0, 62), (10, 5.0, 10)):
+        vorher = p.usage.seconds_today()
+        sess.last_tick -= pause
+        k.speech.seconds = gesprochen
+        assert say(client).status_code == 200
+        assert abs(p.usage.seconds_today() - vorher - zaehlt) < 3
+
+
+def test_signals_of_short_answers_do_not_count_in_long_ones():
+    lang = ("On the one hand students could get help at any time, on the other hand we stop thinking. I don't know how "
+            "governments should react. At the end Winston says goodbye to his own thoughts, and that made me sad.")
+    assert not ist_kurz(lang) and ist_kurz("I don't know what to say")
+    assert not verabschiedet_sich(lang)
+    assert verabschiedet_sich("Bye!") and verabschiedet_sich(lang + " But now I have to stop, bye Emily!")
+
+
+def test_the_longest_typed_answer_fits_with_any_letters(env):
+    client, _, app = env
+    k = app.state.kontext
+    start(client)
+    k.profil(k.sessions.offen()[0].profil).lehrplan.setze(aktiv=True, schulform="gymnasium", klasse=13, baustein=0)
+    assert client.post("/api/chat", json={"text": "’ä" * 900}).status_code == 200

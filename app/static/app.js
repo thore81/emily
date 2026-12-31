@@ -825,12 +825,18 @@ async function sendeAufnahme() {
   messung.start = performance.now();
   setzeBeschaeftigt(true, `${NAME} denkt nach …`);
   try {
-    const r = await holen("api/sprache", {
+    const senden = () => holen("api/sprache", {
       method: "POST",
       headers: { "Content-Type": typ.split(";")[0] },
       credentials: "same-origin",
       body: blob,
     });
+    let r = await senden();
+    // Not ready yet: nothing reached the figure, so a long answer is sent once more instead of being lost.
+    if ((r.status === 429 || r.status === 503) && performance.now() - messung.start < 20000) {
+      await new Promise((ok) => setTimeout(ok, 2500));
+      r = await senden();
+    }
     let data = {};
     try { data = await r.json(); } catch (_) { /* ignore */ }
     if (r.ok) {

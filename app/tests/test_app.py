@@ -44,7 +44,7 @@ def test_no_upload_endpoint(env):
 def test_large_body_rejected(env):
     client, _, _ = env
     start(client)
-    r = client.post("/api/chat", content=json.dumps({"text": "a" * 5000}), headers={"content-type": "application/json"})
+    r = client.post("/api/chat", content=json.dumps({"text": "a" * 9000}), headers={"content-type": "application/json"})
     assert r.status_code == 413
 
 

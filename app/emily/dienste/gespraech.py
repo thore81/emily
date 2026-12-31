@@ -42,6 +42,7 @@ START_MESSAGE = "[Laufzeitumgebung: Die Sitzung beginnt. Das Kind hat die App ge
 # The child says goodbye: no exercise in the answer (prompt section 4d, loose bond 7.1).
 ABSCHIED = re.compile(r"\b(?:bye|goodbye|tsch(?:ü|ue)ss?|ciao|gute nacht|good night|ich muss (?:jetzt )?"
                       r"(?:los|weg|gehen|aufhören|essen)|ich hör(?:e)? (?:jetzt )?auf)\b", re.IGNORECASE)
+KURZ_WOERTER = 15
 FALLBACK_LINES = {
     "error": [Line("en", "Oh, I can't hear you right now."),
               Line("de", "Gerade klappt die Verbindung nicht. Versuch es gleich noch einmal.")],
@@ -85,6 +86,21 @@ def antwort_grenze(p: Profil) -> tuple[int, int]:
 
 
 _SATZENDE = re.compile(r"[.!?…][\"'”’)]*(?=\s|$)")
+
+
+def gesprochen_grenze(zeichen: int) -> int:
+    """Speaking ends with the seconds; the characters are only a safety net with room for fast speakers."""
+    return zeichen * 3 // 2
+
+
+def ist_kurz(text: str) -> bool:
+    """Signals like "I don't know" or a word question are the message itself only in a short answer."""
+    return len(text.split()) <= KURZ_WOERTER
+
+
+def verabschiedet_sich(text: str) -> bool:
+    """A goodbye stands at the end; in a long answer the word may belong to a story."""
+    return ABSCHIED.search(text if ist_kurz(text) else " ".join(text.split()[-8:])) is not None
 
 
 def kuerze(k: Kontext, text: str, zeichen: int) -> tuple[str, bool]:
@@ -409,7 +425,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     abwertend = child_turn and klingt_abwertend(user_text)  # never an exercise next to it
     frage_queer = child_turn and fragt_nach_queer(user_text)
     due = (has_material and child_turn and not schutz and not abwertend and not frage_queer and not einordnung
-           and not ABSCHIED.search(user_text)
+           and not verabschiedet_sich(user_text)
            and sess.turns_since_exercise >= abstand + (1 if stellt_frage(user_text) else 0))
     heute = einordnung_heute(lehrplan, k.katalog) if einordnung else heute_dran(lehrplan, k.katalog)
     # The child answers the exercise of the last reply: the result line must not be forgotten.
@@ -428,7 +444,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         uebung_faellig=due,
         uebung_auswerten=auswerten,
         # "I don't know" outside an exercise: a real change of topic (prompt section 4).
-        ratlos=child_turn and not auswerten and bool(RATLOS.search(user_text)),
+        ratlos=child_turn and not auswerten and ist_kurz(user_text) and bool(RATLOS.search(user_text)),
         charakter=p.charakter.get(),
         lernstoff=lernstoff,
         wort_einzeln=kcfg.get("wort_einzeln", True),
@@ -587,7 +603,7 @@ async def korrigiere(k: Kontext, p: Profil, sess: Session, text: str, frage: str
 def korrektur_planen(k: Kontext, p: Profil, sess: Session, text: str, eintrag: dict) -> int | None:
     """Starts the check of this utterance; returns its number for /api/korrektur. None: nothing to check."""
     if (sess.demo or sess.schutz_folge or not hasattr(k.llm, "strukturiert") or sieht_deutsch(text)
-            or wortfrage(text) or len(text.split()) < sprachstand.MIN_WOERTER):
+            or (ist_kurz(text) and wortfrage(text)) or len(text.split()) < sprachstand.MIN_WOERTER):
         return None
     frage = " ".join(ln.text for ln in sess.reply_lines if ln.lang == "en")
     n = sess.child_turns + 1

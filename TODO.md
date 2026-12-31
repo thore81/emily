@@ -97,6 +97,7 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 - **Lange Antworten** (Zweig `dev-mitschrift`): Bis zu 2 Minuten werden angenommen statt verworfen. Probe mit künstlicher Stimme: 110 s, 283 von 284 Wörtern richtig, 33 s Rechenzeit mit `small` auf dem Windows-PC.
   - Mit echter Stimme ausprobieren: Ist die Wartezeit erträglich? Steigt die Einschätzung bei ausführlichen Antworten?
   - Auf dem Jetson mit `small@cuda` messen.
+  - Reißt beim Senden das Netz ab, ist die Aufnahme verloren. Lösung: Knopf „Noch einmal senden“.
   - Idee: antippen statt gedrückt halten, damit zwei Minuten nicht anstrengend sind.
 
 - Wartezeit verkürzen: heute 5 bis 8 s pro Satz mit `small`.

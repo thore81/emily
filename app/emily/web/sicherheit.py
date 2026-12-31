@@ -18,7 +18,7 @@ AUDIO_PATHS = frozenset({AUDIO_PATH, KARTE_AUDIO_PATH, VOKABEL_AUDIO_PATH, ABFRA
 IMAGE_PATH = "/api/eltern/arbeitsblatt"
 AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav", "audio/x-wav"}
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
-MAX_BODY_BYTES = 4096
+MAX_BODY_BYTES = 8192  # the longest typed answer has 1800 characters, up to 4 bytes each
 MAX_ELTERN_BYTES = 65536
 
 CSP = (

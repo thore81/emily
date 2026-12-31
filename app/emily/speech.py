@@ -86,7 +86,8 @@ class HttpSpeech:
         self.stt_url = stt_url.rstrip("/")
         self.tts_url = tts_url.rstrip("/")
         self._laute: dict[str, list[str]] = {}
-        self.client = httpx2.AsyncClient(timeout=httpx2.Timeout(120.0, connect=3.0))
+        # Two minutes of speech on a busy processor can take longer than they lasted.
+        self.client = httpx2.AsyncClient(timeout=httpx2.Timeout(300.0, connect=3.0))
 
     async def transcribe(self, audio: bytes, content_type: str, modell: str | None = None,
                          kontext: str = "", sprache: str = "",

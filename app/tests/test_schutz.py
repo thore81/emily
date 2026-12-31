@@ -1,6 +1,7 @@
 """Child protection (prompt section 7): pre-filter, hint, longer answer, never counted for the parents."""
 from pathlib import Path
 
+from emily.dienste import gespraech
 from emily.parser import parse_reply
 from emily.privacy import braucht_schutzpruefung, fragt_nach_queer, ist_notfall, klingt_abwertend
 
@@ -187,3 +188,24 @@ def test_notes_about_protection_are_never_shown_but_protection_stays():
     p = parse_reply("META: SCHUTZ\nDE: Das ist Schutzbedarf. Das ist nicht deine Schuld.\nDE: Ruf 116 111 an.")
     assert "schutz" in p.meta and [ln.text for ln in p.lines] == ["Das ist nicht deine Schuld.", "Ruf 116 111 an."]
     assert parse_reply("EN: The hat protects me.\nDE: Der Helm ist ein Schutz.").intern is False
+
+
+def test_more_ways_to_say_a_worry_are_noticed():
+    for t in ("I don't want to live any more.", "I don’t want to live anymore", "I want to end my life",
+              "I wish I was dead", "I wish I were never born", "I want to hurt myself", "sometimes I cut my arms",
+              "I hate my life", "nobody would miss me", "my father is hitting me", "he slapped me",
+              "I am afraid of my father", "I'm scared to go home", "he forced me to do it", "I'm being bullied",
+              "I stopped eating because I'm too fat", "I throw up after eating", "he told me not to tell anyone",
+              "Ich will nicht mehr da sein", "Ich möchte tot sein", "Ich wünschte, ich wäre tot",
+              "Ich verletze mich selbst", "Ich habe Angst nach Hause zu gehen", "Ich hasse mein Leben"):
+        assert braucht_schutzpruefung(t), t
+    for t in ("I don't want to live in a big city any more.", "I would love to live by the sea.", "I hate my homework.",
+              "I am afraid of spiders.", "I'm scared of the exam.", "People wish they had more time.",
+              "The state threatens its people.", "Ich habe Angst vor Spinnen.", "I stopped eating meat last year."):
+        assert not braucht_schutzpruefung(t), t
+
+
+def test_a_worry_at_the_end_of_a_long_answer_is_never_cut(env):
+    k = env[2].state.kontext
+    text = "We went to the sea and it was very nice. " * 80 + "And I don't want to live any more."
+    assert gespraech.kuerze(k, text, 1800) == (text, False)

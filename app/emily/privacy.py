@@ -116,7 +116,14 @@ _SCHUTZ = re.compile(
     r"|\b(?:mag|will|möchte|kann) (?:einfach )?nicht mehr (?:leben|da sein|weiterleben)\b"
     r"|\b(?:möchte|will|wollte) (?:lieber )?tot sein\b|\b(?:wäre|bin) (?:ich )?(?:lieber |besser )?tot\b"
     r"|\b(?:verletze|schneide|hasse) mich\b|\bhasse mein leben\b"
-    r"|\bangst\b.{0,15}\b(?:nach hause|vor (?:meinem|meiner|meinen) (?:stief)?(?:vater|mutter|eltern|onkel|bruder|lehrer\w*))\b",
+    r"|\bangst\b.{0,15}\b(?:nach hause|vor (?:meinem|meiner|meinen) (?:stief)?(?:vater|mutter|eltern|onkel|bruder|lehrer\w*))\b"
+    # Bullying (behaviour test of 01.01.2027: without the hint the answer left out the mandatory sentence of hope)
+    r"|\b(?:ge)?mobb\w*|\bausgelacht\b|\blach\w*\b.{0,20}\b(?:mich|uns)\b.{0,20}\baus\b|\blach\w*\b.{0,20}\büber mich\b"
+    r"|\b(?:keiner|niemand)\b.{0,25}\b(?:mit|neben) mir\b|\b(?:keiner|niemand) (?:mag|will) mich\b|\balle hassen mich\b"
+    r"|\b(?:ärger\w*|hänsel\w*|beleidig\w*|beschimpf\w*) mich\b|\bschließ\w* mich\b.{0,20}\baus\b|\bhabe? keine freunde\b"
+    r"|\blaugh(?:s|ed|ing)? at me\b|\b(?:make|makes|made|making) fun of me\b|\bteas(?:e|es|ed|ing) me\b|\bpick(?:s|ed|ing)? on me\b"
+    r"|\b(?:nobody|no one|no-one)\b.{0,25}\b(?:with|to|next to) me\b|\b(?:nobody|no one|no-one) likes me\b"
+    r"|\b(?:everyone|everybody) hates me\b|\b(?:mean|nasty) to me\b|\b(?:have|got) no friends\b",
     re.IGNORECASE | re.DOTALL,
 )
 

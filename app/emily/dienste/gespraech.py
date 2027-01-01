@@ -13,9 +13,10 @@ from .. import sprachstand, stufen
 from ..kontext import Kontext
 from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format_lehrplan, heute_dran, wort_im_katalog
 from ..lernstand import END_MESSAGE, merge_session
-from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort, ist_politisch
+from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort, heimat_frage, ist_politisch
 from ..parser import Line, ParsedReply, answer_word, parse_reply, sieht_deutsch, wortfrage
 from ..privacy import (
+    PRIVAT,
     braucht_schutzpruefung,
     filter_text,
     fragt_nach_queer,
@@ -239,6 +240,11 @@ def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: di
     def offen(a: str, inhalte: list[str]) -> list[str]:
         return [x for x in inhalte if WiederholStore._key(a, x) not in sess.geuebt]
 
+    # What went wrong comes again two exercises later, once per session (spacing within a unit).
+    for x in sess.nochmal.values():
+        if x["ziel"] and sess.exercises_given >= x["ab"] and (
+                x["ziel"]["art"] == "grammatik" or not enthaelt(gesagt, x["ziel"]["inhalt"])):
+            return x["ziel"]
     if heute is not None and heute.get("check"):
         # Look back at the end of a stage: its open items from memory (known ones too), nothing else between.
         vorrat = {"vokabel": offen("vokabel", heute.get("woerter", [])),
@@ -288,6 +294,18 @@ def uebung_verwerfen(sess: Session) -> None:
     sess.exercise_scored = True
 
 
+def falsch_merken(sess: Session, ziel: dict) -> None:
+    """A wrong answer: the item comes again two exercises later (see uebungsziel). After a second one it is due
+    like any other item."""
+    key = WiederholStore._key(ziel["art"], ziel["inhalt"])
+    if key in sess.nochmal:
+        sess.geuebt.discard(key)
+        return
+    nochmal = {x: ziel[x] for x in ("art", "inhalt", "de") if x in ziel}
+    sess.nochmal[key] = {"ab": sess.exercises_given + 1,
+                         "ziel": {**nochmal, "quelle": "check" if ziel.get("quelle") == "check" else "wiederholung"}}
+
+
 def uebung_festlegen(p: Profil, sess: Session, parsed: ParsedReply) -> None:
     """After the reply: which of the offered words was practised, and is it still a recall?"""
     angebot = sess.uebung_ziel
@@ -300,7 +318,10 @@ def uebung_festlegen(p: Profil, sess: Session, parsed: ParsedReply) -> None:
         return
     if not sess.demo and ziel["inhalt"] != angebot["inhalt"]:
         p.wiederholung.uebergehen("vokabel", angebot["inhalt"])
-    sess.geuebt.add(WiederholStore._key(ziel["art"], ziel["inhalt"]))
+    key = WiederholStore._key(ziel["art"], ziel["inhalt"])
+    sess.geuebt.add(key)
+    if key in sess.nochmal:
+        sess.nochmal[key]["ziel"] = None
     if ziel["quelle"] == "vokabelbuch":
         sess.vokabelbuch_n += 1
     sess.uebung_ziel = ziel
@@ -464,6 +485,13 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         # today's course topic (4th, 7th, 10th ...; prompt section 14).
         lehrplan_lenken=(lehrplan["aktiv"] and not einordnung and child_turn and sess.child_turns >= 3
                          and (sess.child_turns + 1) % (6 if oben else 3) == 1),
+        # On the 4th, 10th ... child turn (from B1 on the 5th, 11th ...) the figure tells something about itself.
+        figur=(child_turn and (sess.child_turns + 1) % 6 == (5 if oben else 4) and not due and not auswerten
+               and not einordnung and not politisch and not frage and not stellt_frage(user_text)),
+        # The figure's last answer counts too: "Yes, tell me more" stays with the topic.
+        heimat=(heimat_frage(" ".join(str(m["content"]) for m in sess.history), user_text,
+                             *(ln.text for ln in sess.reply_lines)) if child_turn else None),
+        privat=child_turn and PRIVAT in user_text,
         schutz_pruefen=treffer,
         notfall=treffer and ist_notfall(user_text),
         schutz_folge=sess.schutz_folge and not treffer,
@@ -574,8 +602,8 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         ziel = sess.uebung_ziel
         if uebungen and ziel:
             p.wiederholung.ergebnis(ziel["art"], ziel["inhalt"], uebungen[0][1], de=ziel.get("de", ""))
-            if uebungen[0][1] == "falsch":  # may come again later in this session (spacing within a unit)
-                sess.geuebt.discard(WiederholStore._key(ziel["art"], ziel["inhalt"]))
+            if uebungen[0][1] == "falsch":
+                falsch_merken(sess, ziel)
     woerter_merken(k, sess, parsed.woerter)
     if not parsed.lines:
         return FALLBACK_LINES["empty"]

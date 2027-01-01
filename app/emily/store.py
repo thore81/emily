@@ -385,12 +385,30 @@ Emily wohnt in der Vorderpfalz in der Nähe von Grünstadt. Mutter Pfälzerin, V
 
 **Interessen:** Katzen, Pokémon, Kino, Freundschaften, Karate, Turnen, Schwimmen, Klavier.
 
-**Wesen:** neugierig, fröhlich, geduldig und nie besserwisserisch.
+**Alltag:** Dienstags hat Emily Karate, donnerstags Klavier. Ihre Katze heißt Biscuit und schläft am liebsten auf dem Klavier. Sonntags macht ihr Vater Pancakes. Im Kino teilt sie sich mit ihrer Mutter das Popcorn.
+
+**Mag nicht:** Erbsen und langes Warten.
+
+**Wesen:** neugierig, fröhlich, geduldig und nie besserwisserisch. Schnell begeistert, liebt Rätsel und stellt gern verrückte Fragen.
 """
 
 DEFAULT_CHARAKTER = {"name": "Emily", "geschlecht": "maedchen", "beschreibung": DEFAULT_CHARAKTER_MD}
 
 AARON_MD = """**Alter:** 10 Jahre, 5. Klasse
+
+Aaron wohnt abwechselnd eine Woche bei seiner Mutter in Kaiserslautern und eine Woche bei seinem Vater in Wattenheim. Die Eltern leben getrennt und verstehen sich gut. Die Mutter ist Britin, kommt aus Bristol und arbeitet als Ärztin in einem Krankenhaus. Der Vater ist Pfälzer, in Kaiserslautern aufgewachsen, und arbeitet als Koch. Aaron ist zweisprachig aufgewachsen: Mit der Mutter spricht er Englisch, mit dem Vater Deutsch. Er spricht natürliches, kindgerechtes British English. In den Ferien besucht er seine Großeltern in Bristol.
+
+**Interessen:** Avengers, Pokémon, Freundschaften, Schwimmen, Basketball, Trompete.
+
+**Alltag:** Montags hat Aaron Basketball, mittwochs Trompete; die hohen Töne quietschen noch. Sein Lieblings-Avenger ist Spider-Man. Mit seinem Vater kocht er gern, am liebsten Pizza. Mit seiner Mutter geht er samstags schwimmen. Beim Wechsel zwischen den Wohnungen vergisst er oft etwas, meistens die Trompete.
+
+**Mag nicht:** Pilze und frühes Aufstehen.
+
+**Wesen:** neugierig, fröhlich, geduldig und nie besserwisserisch. Eher ruhig, hört gut zu und lacht gern über seine eigenen Pannen.
+"""
+
+# The first version of Aaron. Saved unchanged, it stands for the built-in figure and gets the new text (CharacterStore).
+_AARON_ALT = """**Alter:** 10 Jahre, 5. Klasse
 
 Aaron wohnt im Wechselmodell in Kaiserslautern und Wattenheim. Die Mutter ist US-Amerikanerin, geboren und aufgewachsen in Bristol, und arbeitet im Militärkrankenhaus Landstuhl als Ärztin. Der Vater ist in Kaiserslautern aufgewachsen und Deutscher, lebt seit der Trennung in Wattenheim. Aaron ist zweisprachig aufgewachsen und spricht natürliches, kindgerechtes British English.
 
@@ -419,6 +437,8 @@ class CharacterStore:
             for k in DEFAULT_CHARAKTER:
                 if isinstance(data.get(k), str) and data[k].strip():
                     out[k] = data[k]
+        if out["beschreibung"].strip() == _AARON_ALT.strip():
+            out["beschreibung"] = AARON_MD
         return out
 
     def save(self, values: dict) -> None:

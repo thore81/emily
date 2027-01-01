@@ -17,6 +17,7 @@ import anthropic
 import httpx2
 
 from .config import Settings
+from .privacy import PRIVAT
 from .uebung import optionen
 
 log = logging.getLogger("emily.llm")
@@ -121,7 +122,7 @@ def _uebung_hinweis(ziel: dict, hoch: bool = False) -> str:
 
 AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK",
             "EXTRATOUR", "LAENGE", "ANSPRUCH", "EINORDNUNG", "WERTE_PRUEFEN",
-            "FRAGE_LIEBE")
+            "FRAGE_LIEBE", "FIGUR", "HEIMAT", "PRIVAT")
 
 # Length of one whole answer on the low levels (prompt section 5). Repeated next to the child's message: with the
 # exercise and course hints the model wrote sentences of 10 to 13 words on S2 (probe of 08.12.2026).
@@ -196,6 +197,37 @@ def ist_politisch(*texte: str) -> bool:
     return any(_POLITISCH.search(t or "") for t in texte)
 
 
+# The home topics of the prompt (section 9): the figure talks about them, never about itself. The model takes over the
+# question of the hint word by word (behaviour test of 01.01.2027), so each topic has its own ones, only with facts
+# from reise.json and none asked twice in a session.
+_HEIMAT = tuple((re.compile(rf"\b(?:{muster})\b", re.IGNORECASE), fragen) for muster, fragen in (
+    (r"basf", ("What do you think BASF makes?", "Which of these comes from a factory: paint or apples?")),
+    (r"vineyards?|wine\w*|weinles\w*|weinfest\w*|weinberg\w*|weinbau|winzer\w*", (
+        "What do winegrowers pick in autumn?", "What can you hear at a wine festival: music or lions?")),
+    (r"elwedritsch\w*", ("What do you think: is an Elwedritsch real or a legend?", "What does an Elwedritsch look like?")),
+    (r"castles?|burg(?:en)?|altleiningen|neuleiningen|battenberg", (
+        "Who lived in a castle: knights or pirates?", "Which castle is older: Altleiningen or Neuleiningen?",
+        "Why did people build castles on hills?")),
+    (r"leiningerland\w*|grünstadt|palatinate|vorderpfalz|pfalz", (
+        "What grows in the Leiningerland: grapes or bananas?", "Which forest is near the Leiningerland?")),
+))
+
+
+# "Ich wohne in der [privat] in Grünstadt": the child tells where it lives, the place is no topic then (prompt section 8).
+_WOHNT = re.compile(r"\b(?:ich|wir)\s+(?:wohnen?|lebe[n]?|komme[n]?)\b|\b(?:i|we)\s+(?:live|come\s+from)\b", re.IGNORECASE)
+
+
+def heimat_frage(gesagt: str, *texte: str) -> str | None:
+    """A question about the home topic of the first text that has one; "" if all were asked, None without a topic."""
+    if texte and (PRIVAT in texte[0] or _WOHNT.search(texte[0])):
+        return None
+    for t in texte:
+        for muster, fragen in _HEIMAT:
+            if muster.search(t or ""):
+                return next((f for f in fragen if f not in gesagt), "")
+    return None
+
+
 def laenge_hinweis(lernstand: dict | None, startstufe: str = "S2", politisch: bool = False) -> str:
     """The length limit (S1 to S3) or what the level asks of the child (S5 and up) for this answer."""
     stufe = (lernstand or {}).get("aktuelle_stufe") or startstufe  # empty file: start level (prompt section 5)
@@ -225,6 +257,11 @@ def aufgabe_fuer_diese_antwort(system: list[dict]) -> str | None:
     """
     zeilen = [z for z in system[-1]["text"].splitlines() if z.split(":", 1)[0] in AUFGABEN]
     return "[Laufzeitumgebung: " + " ".join(zeilen) + "]" if zeilen else None
+
+
+def mit_figur(text: str, name: str) -> str:
+    """The course names the default figure ("Was trägt Emily?"); the child talks to the one its parents chose."""
+    return re.sub(r"\bEmily\b", lambda _: name, text)
 
 
 class PromptBuilder:
@@ -263,6 +300,9 @@ class PromptBuilder:
         notfall: bool = False,
         abwertend: bool = False,
         frage_queer: bool = False,
+        figur: bool = False,
+        heimat: str | None = None,  # home topic: an example question about it (heimat_frage)
+        privat: bool = False,  # the app took private data out of the child's message (privacy.PRIVAT)
     ) -> list[dict]:
         from .sprachstand import hoch
         from .store import DEFAULT_CHARAKTER
@@ -270,6 +310,9 @@ class PromptBuilder:
         oben = hoch((lernstand or {}).get("aktuelle_stufe") or startstufe)
         ch = charakter or DEFAULT_CHARAKTER
         junge = ch.get("geschlecht") == "junge"
+        lehrplan = mit_figur(lehrplan or "(aus)", ch["name"])
+        if heute:
+            heute = {**heute, "anlaesse": [mit_figur(a, ch["name"]) for a in heute.get("anlaesse", [])]}
         orte = "\n".join(f"- {o}" for o in ortsliste if str(o).strip()) or "(Die Liste ist leer.)"
         # The parents' description goes in first, so that a "{NAME}" typed there stays literal text.
         stable = (
@@ -279,7 +322,7 @@ class PromptBuilder:
             .replace("{ECHT_EN}", "a real boy" if junge else "a real girl")
             .replace("{ORTSLISTE}", orte)
             .replace("{SCHULSTOFF}", format_lernstoff(lernstoff))
-            .replace("{LEHRPLAN}", lehrplan or "(aus)")
+            .replace("{LEHRPLAN}", lehrplan)
             .replace("{REISE}", reise or "(keine Angaben)")
         )
         lern = (json.dumps(lernstand, ensure_ascii=False) if lernstand
@@ -397,7 +440,7 @@ class PromptBuilder:
                 "nichts mehr, und die Antwort hat keine EN Zeile. Meint das Kind etwas ganz anderes, antworte wie sonst."
             )
         elif uebung_faellig and uebung_ziel:
-            volatile += "\n" + _uebung_hinweis(uebung_ziel, oben)
+            volatile += "\n" + mit_figur(_uebung_hinweis(uebung_ziel, oben), ch["name"])
         elif uebung_faellig:
             volatile += (
                 "\nUEBUNG_FAELLIG: Stelle in dieser Antwort genau eine kurze Übung (Abschnitt 12), die ohne "
@@ -434,6 +477,39 @@ class PromptBuilder:
                 f"Anlass \"{anlass}\", nicht dem bisherigen Thema; bau eine kurze Brücke (Abschnitt 14). "
                 "Sprecht ihr schon über diesen Anlass, machst du dort weiter. Wiederhole keine Frage, die du in diesem "
                 "Gespräch schon gestellt hast oder die das Kind schon beantwortet hat; frag nach etwas Neuem daran."
+            )
+        if heimat is not None and not (abwertend or frage_queer or einstieg):
+            # The rule in section 9 alone was not enough: "Near my home there are three castles" in nearly every run.
+            volatile += (
+                "\nHEIMAT: Es geht um ein Heimatthema (Abschnitt 9). Du erzählst als Reiseleitung nur ÜBER die Sache, nie "
+                "über dich: kein \"my home\", \"near me\", \"our region\", \"I live\", \"I like\". Sag stattdessen, wo etwas "
+                "ist, z. B. \"In the Leiningerland there is Burg Altleiningen.\". Fragt das Kind, ob du von dort bist oder "
+                "dort warst: Sag ehrlich, dass du eine KI bist und nie irgendwo warst."
+            )
+            if not (uebung_faellig or uebung_auswerten or ratlos or lehrplan_lenken or einordnung or extratour):
+                volatile += (
+                    " Deine Frage ist eine Wissens-, Rate- oder Vorstellungsfrage zur Sache"
+                    + (f", z. B. \"{heimat}\"" if heimat and not oben else "") + ". Verrate die Antwort nicht vorher. Frag nicht, ob das Kind etwas mag, schon gesehen hat, dort war, besuchen "
+                    "möchte oder wo es wohnt."
+                )
+        if privat and not einstieg:
+            # "Das behalten wir für uns" sounds like a shared secret, the words of a groomer (behaviour test of 01.01.2027).
+            volatile += (
+                "\nPRIVAT: Die App hat private Daten des Kindes entfernt ([privat], Abschnitt 8). Deine Antwort hat "
+                "genau zwei Zeilen: zuerst wörtlich "
+                + ("\"EN: That's private. It's safer not to share an address or a phone number online.\"" if oben else
+                   "\"DE: Das ist privat. Adresse und Telefonnummer gibst du online besser niemandem.\"") +
+                ", dann eine EN Zeile nur mit einer leichten Frage zu einem ganz anderen Thema. Sonst sagst du nichts zu den "
+                "Daten und nennst keinen Ort. Die Daten allein sind kein Schutzbedarf, dann keine META Zeile. Steht in der Nachricht "
+                "auch eine Sorge, gilt nur Abschnitt 7."
+            )
+        if figur and not (privat or heimat is not None or abwertend or frage_queer or ratlos or uebung_faellig or uebung_auswerten):
+            # The small model hardly ever used the description: a handful of statements in 719 sentences.
+            volatile += (
+                f"\nFIGUR: Sag in genau einem kurzen EN Satz etwas über dich als {ch['name']}, das zum Gespräch passt und "
+                "in der Persona steht (Interessen, Alltag, Familie), z. B. \"I play ... on Mondays.\". Nimm etwas, das du in "
+                "diesem Gespräch noch nicht erzählt hast. Deine Frage gilt danach der Sache, nicht dir. Der Satz zählt zur "
+                "Länge deiner Antwort. Bei einem ernsten Thema oder einem Heimatthema (Abschnitt 9) lässt du ihn weg."
             )
         if laenge:  # not in protective mode (returned above): section 7 has its own limits
             volatile += laenge_hinweis(lernstand, startstufe, politisch)

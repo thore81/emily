@@ -1,7 +1,7 @@
 {
  "format": "emily-lehrplaene",
  "version": 1,
- "stand": "2026-12-08",
+ "stand": "2026-12-31",
  "hinweis": "Orientiert am Lehrplan Englisch Sekundarstufe I Rheinland-Pfalz und der üblichen Reihenfolge im Schuljahr; nicht der amtliche Wortlaut.",
  "schulformen": {
   "gymnasium": {
@@ -106,7 +106,7 @@
    {
     "titel": "Familie und Freunde (allgemein)",
     "anlaesse": [
-     "Eine erfundene Familie beschreiben (z. B. die Familie einer Figur)",
+     "Eine erfundene Familie beschreiben (z. B. die Familie von Emily)",
      "Freunde: was macht einen guten Freund aus?",
      "Familienrätsel: ein echter Hinweis auf die Beziehung (She is my mum's mother. Who is she?), die Antwort steht nie im Hinweis",
      "Steckbrief einer Lieblingsfigur aus Buch oder Film"
@@ -253,7 +253,7 @@
      "Lieblingshobbys und was man dafür braucht",
      "Was kannst du gut, was nicht? (can / can't)",
      "Sport: Mannschaftssport oder allein?",
-     "Was macht deine Lieblingsfigur in ihrer Freizeit? (he/she + -s)",
+     "Was macht Emily in der Freizeit, was deine Lieblingsfigur? (he/she + -s)",
      "Fragen-Spiel: Do you like ...? Does Emily like ...?"
     ],
     "wortschatz": [

@@ -246,6 +246,20 @@ def _nur_deutsch(lines: list[Line], englisch: list[Line]) -> list[Line]:
             or any(nr not in deutsch for nr in re.findall(r"\d{3}", ln.text))]
 
 
+HOFFNUNG = "Für jedes Problem gibt es eine Lösung."
+
+
+def _mit_hoffnung(lines: list[Line]) -> list[Line]:
+    """The sentence of hope is mandatory when the child tells of violence or grief (prompt section 7.3). The model left
+    it out now and then, so the app adds it after "Daran bist du nicht schuld." (an emergency has neither)."""
+    if any("lösung" in ln.text.lower() for ln in lines):
+        return lines
+    for i, ln in enumerate(lines):
+        if ln.lang == "de" and "nicht schuld" in ln.text:
+            return [*lines[:i + 1], Line("de", HOFFNUNG), *lines[i + 1:]]
+    return lines
+
+
 def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
                 paare: tuple[tuple[str, str], ...] = (), begruessung: bool = False) -> ParsedReply:
     """Parse Emily's raw text.
@@ -320,7 +334,7 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
         result.meta.discard("schutz")
         result.intern = True
     if "schutz" in result.meta:
-        result.lines = _nur_deutsch(result.lines, englisch)
+        result.lines = _mit_hoffnung(_nur_deutsch(result.lines, englisch))
     # Never shorten a protective answer, and keep the draft if nothing follows it.
     if entwurf and len(result.lines) > entwurf and "schutz" not in result.meta:
         del result.lines[:entwurf]

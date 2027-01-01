@@ -2,8 +2,11 @@
 from datetime import date, timedelta
 from types import SimpleNamespace
 
+import pytest
+
 from emily.abfrage import runde
-from emily.dienste.gespraech import uebungsziel
+from emily.dienste.gespraech import falsch_merken, uebung_festlegen, uebungsziel
+from emily.dienste.sitzungen import Session
 from emily.lehrplan import heute_dran
 from emily.store import WiederholStore
 
@@ -108,6 +111,32 @@ def test_exercises_alternate_and_mix_due_items_with_current_material(env):
     assert w["vokabel|uncle"]["box"] == 2 and w["grammatik|have got / has got"]["box"] == 1
 
 
+@pytest.mark.parametrize("stoff", [{}, {"vokabeln": [{"en": f"school{i}", "de": f"s{i}"} for i in range(9)],
+                                        "grammatik": [{"thema": f"rule {i}"} for i in range(9)]}])
+@pytest.mark.parametrize("nr", range(4))
+def test_a_wrong_answer_comes_back_two_exercises_later_once(env, stoff, nr):
+    k = env[2].state.kontext
+    p = k.kinder.standard()
+    for i in range(6):
+        p.wiederholung.neu("vokabel", f"oldword{i}", sofort=True, de=f"alt{i}")
+        p.wiederholung.neu("grammatik", f"old rule {i}", sofort=True)
+    heute = heute_dran(p.lehrplan.get(), k.katalog)
+    sess = Session("x", profil=p.id)
+    folge = []
+    for i in range(nr + 5):
+        z = uebungsziel(k, p, sess, stoff, heute)
+        sess.uebung_ziel = z
+        uebung_festlegen(p, sess, SimpleNamespace(meta=set(), wahl=1, lines=[], uebungen=[], woerter=[]))
+        z = sess.uebung_ziel or z
+        folge.append(z["inhalt"])
+        sess.exercises_given += 1
+        falsch = i in (nr, nr + 2)
+        p.wiederholung.ergebnis(z["art"], z["inhalt"], "falsch" if falsch else "richtig")
+        if falsch:
+            falsch_merken(sess, z)
+    assert folge[nr + 2] == folge[nr] and folge.count(folge[nr]) <= 3 and folge[nr + 1] != folge[nr]
+
+
 def test_due_words_do_not_crowd_out_the_block(env):
     """The block's words get their exercise although many old words are due; a begun word of the block comes back
     before the block's next new one."""
@@ -117,7 +146,7 @@ def test_due_words_do_not_crowd_out_the_block(env):
         p.wiederholung.neu("vokabel", f"oldword{i}", sofort=True, de=f"alt{i}")
         p.wiederholung.neu("grammatik", f"old rule {i}", sofort=True)
     heute = heute_dran(p.lehrplan.get(), k.katalog)
-    sess = SimpleNamespace(exercises_given=0, reply_lines=[], geuebt=set(), vokabelbuch_n=0)
+    sess = SimpleNamespace(exercises_given=0, reply_lines=[], geuebt=set(), vokabelbuch_n=0, nochmal={})
     quellen = []
     for i in range(4):
         sess.exercises_given = i

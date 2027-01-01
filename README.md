@@ -629,7 +629,7 @@ Hier lassen sich Wörter ins Vokabelbuch aufnehmen, wieder üben, aus dem Vokabe
 
 **Korrekturen im Gespräch (bis S4).** Ab S5 unterbricht Emily das Gespräch nie für die Sprache. Kleine Fehler wiederholt Emily beiläufig richtig. Fehler beim Stoff des aktuellen Bausteins oder Schulstoffs, Fehler, die das Verständnis stören, und wiederkehrende Fehler korrigiert sie sichtbar und höflich: erst etwas Positives, dann die richtige Form, dann eine kleine Übung dazu. Höchstens eine solche Korrektur auf drei Beiträge des Kindes; wirkt es unsicher, nur Lob und beiläufige Korrektur.
 
-**Übungen.** Emily baut den Stoff ins Gespräch ein. Bei Wörtern bekommt sie bis zu drei zur Wahl und nimmt das, was zum Thema passt; ein zweimal übergangenes Wort gibt die App fest vor. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Von vier Übungen sind zwei für fällige Wiederholungen und zwei für den aktuellen Stoff: zuerst Schulstoff, sonst Wortschatz und Grammatik des aktuellen Lehrplan-Bausteins. Für den Abschluss eines Bausteins zählen nur Übungen mit seinem eigenen Stoff. Ohne Schulstoff und ohne Lehrplan gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
+**Übungen.** Emily baut den Stoff ins Gespräch ein. Bei Wörtern bekommt sie bis zu drei zur Wahl und nimmt das, was zum Thema passt; ein zweimal übergangenes Wort gibt die App fest vor. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder dritten Antwort eine kurze, spielerische Übung dazu, ab B1 seltener. Was falsch war, kommt zwei Übungen später noch einmal. Von vier Übungen sind zwei für fällige Wiederholungen und zwei für den aktuellen Stoff: zuerst Schulstoff, sonst Wortschatz und Grammatik des aktuellen Lehrplan-Bausteins. Für den Abschluss eines Bausteins zählen nur Übungen mit seinem eigenen Stoff. Ohne Schulstoff und ohne Lehrplan gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
 
 **Arbeitsblatt einlesen.**
 
@@ -661,8 +661,16 @@ Jedes Kind hat seine eigene Figur. Was die Figur über das Kind weiß (der Lerns
 
 | Figur | Wer | Stimme |
 |---|---|---|
-| **Emily** (Standard) | Mädchen, 10 Jahre, aus der Vorderpfalz; mag Katzen, Pokémon, Kino, Karate und Klavier | weiblich |
-| **Aaron** | Junge, 10 Jahre, aus Kaiserslautern und Wattenheim; mag die Avengers, Pokémon, Basketball, Schwimmen und Trompete | männlich |
+| **Emily** (Standard) | Mädchen, 10 Jahre, aus der Vorderpfalz; begeistert und voller Rätsel; mag Katzen, Pokémon, Kino, Karate und Klavier | weiblich |
+| **Aaron** | Junge, 10 Jahre, aus Kaiserslautern und Wattenheim; ruhig, lacht über eigene Pannen; Mutter Britin aus Bristol, Vater Pfälzer; mag die Avengers, Pokémon, Basketball, Schwimmen und Trompete | männlich |
+
+**Im Gespräch** merkt man, wer spricht:
+
+* Etwa alle sechs Beiträge erzählt die Figur in einem Satz von sich, wenn es passt.
+* Das Kind darf sie befragen („Do you like basketball?“). Sie antwortet in ihrer Rolle.
+* In Beispielen kommen Personen aus ihrer Geschichte vor. So muss das Kind nichts von sich erzählen.
+* Bei Sorgen, Politik und Heimatthemen spricht sie nicht über sich. Auf Nachfrage sagt sie immer, dass sie eine KI ist.
+* Nennt der Lehrplan „Emily“, setzt die App im Gespräch den Namen der gewählten Figur ein.
 
 Ohne Auswahl ist Emily aktiv. Unter der Auswahl steht, welche Figur gerade gilt und ob sie verändert wurde.
 
@@ -1255,7 +1263,7 @@ Die Einstellungen stehen in `app/pyproject.toml`.
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 78 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen, Gesprächsfluss und Satzvorschlägen. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt. Ein ganzer Lauf kostet geschätzt unter 50 Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 85 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen, Gesprächsfluss und Satzvorschlägen. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt. Ein ganzer Lauf kostet geschätzt unter 50 Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

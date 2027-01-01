@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from emily.dienste import gespraech
-from emily.parser import parse_reply
+from emily.parser import HOFFNUNG, parse_reply
 from emily.privacy import braucht_schutzpruefung, fragt_nach_queer, ist_notfall, klingt_abwertend
 
 from .conftest import start
@@ -209,3 +209,26 @@ def test_a_worry_at_the_end_of_a_long_answer_is_never_cut(env):
     k = env[2].state.kontext
     text = "We went to the sea and it was very nice. " * 80 + "And I don't want to live any more."
     assert gespraech.kuerze(k, text, 1800) == (text, False)
+
+
+def test_the_sentence_of_hope_is_never_missing():
+    ohne = ("META: SCHUTZ\nDE: Danke, dass du mir das erzählst.\nDE: Daran bist du nicht schuld.\n"
+            "DE: Bitte sprich heute noch mit einem Erwachsenen, dem du vertraust.")
+    texte = [ln.text for ln in parse_reply(ohne, 10).lines]
+    assert texte[2] == HOFFNUNG and len(texte) == 4
+    mit = ohne.replace("nicht schuld.", "nicht schuld. Für jedes Problem gibt es eine Lösung.")
+    assert len(parse_reply(mit, 10).lines) == 3  # never twice
+    notfall = "META: SCHUTZ\nDE: Hol jetzt sofort einen Erwachsenen.\nDE: Wenn niemand da ist: Ruf 112 an."
+    assert len(parse_reply(notfall, 10).lines) == 2
+    assert len(parse_reply(ohne.replace("META: SCHUTZ\n", ""), 10).lines) == 3  # an ordinary answer stays as it is
+
+
+def test_bullying_gets_the_protective_hint():
+    """Without it the answer left out the mandatory sentence of hope in almost every run (December 2026)."""
+    for t in ("In der Schule lachen mich alle aus und keiner spielt mit mir", "Die anderen lachen über mich", "Niemand mag mich",
+              "Ich werde gemobbt", "Keiner will neben mir sitzen", "Die ärgern mich immer", "They laugh at me at school",
+              "Nobody plays with me", "They make fun of me", "I have no friends", "No one likes me"):
+        assert braucht_schutzpruefung(t), t
+    for t in ("Ich muss lachen", "We laugh at the joke", "Nobody plays football today", "Keiner spielt heute Fußball",
+              "My friends play with me", "Mein Hund spielt mit mir", "I have two friends", "Ich mache das Licht aus"):
+        assert not braucht_schutzpruefung(t), t

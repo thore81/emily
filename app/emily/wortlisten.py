@@ -33,6 +33,10 @@ OHNE_STUFE = "nicht eingestuft"
 UNBESTIMMT = "unbestimmt"  # part of speech not known; still part of the key
 WORTARTEN = ("noun", "verb", "adjective", "adverb", "pronoun", "determiner", "preposition", "conjunction", "number",
              "interjection", "phrase", UNBESTIMMT)
+# German names, as the pages show them
+WORTART_NAME = {"noun": "Nomen", "verb": "Verb", "adjective": "Adjektiv", "adverb": "Adverb", "pronoun": "Pronomen",
+                "determiner": "Begleiter", "preposition": "Präposition", "conjunction": "Konjunktion",
+                "number": "Zahl", "interjection": "Ausruf", "phrase": "Wendung", UNBESTIMMT: ""}
 _WORTART_NAMEN = {
     "n": "noun", "nomen": "noun", "substantiv": "noun", "hauptwort": "noun", "v": "verb", "adj": "adjective",
     "adjektiv": "adjective", "adv": "adverb", "pron": "pronoun", "pronomen": "pronoun", "artikel": "determiner",
@@ -281,6 +285,7 @@ class Wortlisten:
 
     def __init__(self, data_dir: Path):
         self.ordner = data_dir / "wortlisten"
+        self._gelesen: tuple[tuple, list[dict]] | None = None  # state of the files, the entries
 
     # ---- files ----
 
@@ -330,8 +335,25 @@ class Wortlisten:
 
     # ---- reading ----
 
+    def _stand(self) -> tuple:
+        out = []
+        for pfad in (self.ordner / "eigene.json", *(self._quelle_datei(q) for q in QUELLEN)):
+            try:
+                s = pfad.stat()
+                out.append((s.st_mtime_ns, s.st_size))
+            except OSError:
+                out.append((0, 0))
+        return tuple(out)
+
     def alle(self) -> list[dict]:
-        """Every entry as it counts now, by level and word. zustand: aktiv, ohne_bedeutung, aus or gesperrt."""
+        """Every entry as it counts now, by level and word, for reading only. zustand: aktiv, ohne_bedeutung, aus or
+        gesperrt. Built again only after a change: checking ten thousand words takes a while."""
+        stand = self._stand()
+        if self._gelesen is None or self._gelesen[0] != stand:
+            self._gelesen = (stand, self._baue())
+        return self._gelesen[1]
+
+    def _baue(self) -> list[dict]:
         quellen, eigene = self._quellen(), self._eigene()
         out = []
         for k in quellen.keys() | eigene.keys():

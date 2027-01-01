@@ -98,7 +98,13 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Die erste Antwort zu jedem Wort einer Runde zählt im Lerngedächtnis („Almost!“ wie halb richtig). Wörter, die sitzen, kommen seltener: etwa ein Fünftel der Runde, bis zur Hälfte, solange welche von ihnen fällig sind. Das Kind sieht keine Zähler.
   * Nur die lokale Spracherkennung hört zu (Englisch, mit allen Wörtern der Runde als Hinweis, nicht nur dem richtigen). Claude wird nicht gefragt. Die Zeit zählt nicht zum Tageslimit; eine Runde geht auch noch, wenn die Zeit um ist.
   * Warten mehr als 30 Wörter auf eine Wiederholung, empfiehlt die Figur auf der Reisekarte zuerst eine Vokabel-Abfrage. Das Kind darf trotzdem weiterreisen.
+  * Ein anderes Wort mit derselben Bedeutung und Wortart ist kein Fehler („Good! Another word is furious.“). Die App kennt es aus den Wortlisten. Das gesuchte Wort kommt noch einmal dran, mit seinem Anfangsbuchstaben.
   * Neue Wörter, nach denen das Kind nicht gefragt hat, kommen dosiert dazu: höchstens fünf pro Gespräch, bei zwölf wartenden Wörtern zwei, ab 24 vorerst keine. Wörter, die schon sitzen, zählen dabei nicht mit. Erfragte Wörter kommen immer ins Vokabelbuch.
+* **Wortlisten üben:** Haben die Eltern Stufen freigeschaltet, wählt das Kind auf der Reisekarte eine Stufe von A1 bis C2, auf Wunsch eine Wortart oder ein Thema. Die Runde läuft wie die Vokabel-Abfrage.
+  * Zur deutschen Bedeutung steht die Wortart. Haben mehrere Wörter genau dieselbe Bedeutung, steht auch der Anfangsbuchstabe da.
+  * Fällige Wörter kommen zuerst, dann neue. Was sitzt, kommt seltener.
+  * Der Stand liegt getrennt vom Lerngedächtnis. So kommen Listenwörter nicht ins Gespräch und verdrängen keine Schulwörter. Kennt das Lerngedächtnis ein Wort schon mit dieser Bedeutung, zählt das Ergebnis dort.
+  * Gesperrte und abgeschaltete Wörter kommen nicht vor. Kurzformen (`'re`) und Endungen (`-herzig`) lassen sich nicht einzeln abfragen.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Zeit zum Ausreden:** Wie lang eine Antwort sein darf, hängt von der Stufe oder der Klasse ab; es zählt, was höher ist.
   * Bis A2+: 45 Sekunden. B1 und B1+: 90 Sekunden. Ab B2, am Gymnasium also in Klasse 12 und 13: 2 Minuten.
@@ -120,7 +126,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 * Bis zu 6 Kinder, jedes mit eigenem Lernweg, eigenen Wörtern, eigenem Schulstoff und Tageslimit.
 * Tageslimit festlegen, für heute eine Ausnahme erlauben, im Demo-Modus selbst ausprobieren.
 * Schulstoff (Vokabeln, Themen, Grammatik) eintippen, als Datei hochladen oder von einem Foto des Arbeitsblatts einlesen lassen.
-* Wortlisten von A1 bis C2 ansehen, durchsuchen, ändern, hoch- und herunterladen. Sie wirken noch nicht beim Üben.
+* Wortlisten von A1 bis C2 ansehen, durchsuchen, sortieren, ändern, hoch- und herunterladen. Je Kind freischalten, welche Stufen es gezielt üben darf.
 * Name und Charakter der Figur ändern.
 * Berichte lesen:
   * neue Wörter;
@@ -579,6 +585,7 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 | Wortliste auf der Kinderseite anzeigen | An (Standard): Neue Wörter erscheinen rechts neben dem Gespräch, mit Übungsblatt zum Herunterladen. Aus: keine Liste und kein Download. |
 | Neue Wörter erst einzeln vorsprechen | An (Standard): Auf den Stufen S1/S2 sagt die Figur ein neues Wort erst allein („Chase.“) und erklärt es dann („Das heißt jagen.“). Aus: Sie erklärt es direkt („«Chase» heißt jagen.“). Für Kinder, die schon sicherer sind, wirkt das Aus natürlicher. |
 | Vokabel-Abfrage: Wörter pro Runde | 5 bis 50 (Standard 20). Bei wenigen Wörtern ist die Runde kürzer. |
+| Wortlisten zum gezielten Üben | A1 bis C2, einzeln anzukreuzen (Standard: keine). Sieh die Liste vorher durch. |
 
 ### Lernweg
 
@@ -763,9 +770,11 @@ EMILY ist für Claude gebaut und nur mit Claude geprüft. Der Code für OpenAI u
 
 **Adresse für andere Geräte:** zeigt, unter welcher Adresse andere Geräte Emily öffnen. Sie ergibt sich aus `.env` und lässt sich hier nicht ändern.
 
-**Wortlisten A1 bis C2:** der Wortschatz nach Sprachniveau, für die ganze Familie. Die Listen sind anfangs leer und wirken noch nicht beim Üben.
+**Wortlisten A1 bis C2:** der Wortschatz nach Sprachniveau, für die ganze Familie. Die Listen sind anfangs leer. Zum Üben schaltest du die Stufen für jedes Kind einzeln frei (Dashboard, „Zeit und Kinderseite“). Im Gespräch nutzt die Figur sie noch nicht.
 
 * Jede Stufe klappst du auf. Die Suche findet englische und deutsche Wörter und Themen.
+* Ein Klick auf einen Spaltennamen sortiert die ganze Liste, ein zweiter dreht die Reihenfolge um. Leere Felder stehen immer am Ende.
+* Unter „Stand“ zeigst du nur gesperrte, abgeschaltete, aktive Wörter oder solche ohne Bedeutung, über alle Stufen.
 * Jedes Wort lässt sich ändern, abschalten und wieder einschalten. „Zurücksetzen“ verwirft deine Änderung.
 * Eine CSV-Datei hat die Spalten `aktion;wort;wortart;stufe;de;thema`. Nur `wort` ist Pflicht. Unter `aktion` steht `neu`, `aendern` oder `aus`. Vor dem Übernehmen siehst du eine Vorschau.
 * Die Listen sind vollständig: Auch Wörter, die der Filter für ungeeignet hält, kommen hinein. Sie bleiben gesperrt, bis du auf „Freigeben“ klickst. Alles andere kannst du abschalten.
@@ -1018,6 +1027,7 @@ Je Kind im Ordner `kinder/<Kennung>/`:
 | `lernstand.json` | Lernstand |
 | `lehrplan.json` | Stand auf dem Lernweg |
 | `wiederholung.json` | Lerngedächtnis: alle Wörter und Grammatik mit Fach, Vokabelbuch |
+| `listen.json` | Stand der Wörter, die das Kind aus den Wortlisten A1 bis C2 übt |
 
 Lade regelmäßig eine Sicherung im Elternbereich herunter, siehe [Sichern](#sichern). Sie enthält alles aus diesen Tabellen außer den PINs, `api_key` und den geladenen Quellen in `wortlisten/`.
 

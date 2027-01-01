@@ -193,6 +193,12 @@ details.roh > summary { cursor: pointer; color: var(--akzent); margin: 0.25rem 0
 .wl-tabelle { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding-bottom: 0.75rem; }
 .wl-tabelle .tabelle-rahmen { width: 100%; }
 .wl-tabelle td:nth-child(1), .wl-tabelle td:nth-child(3) { white-space: normal; min-width: 7rem; }
+.wl-sortieren { background: none; border: 0; padding: 0.25rem 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; text-align: left; }
+.wl-sortieren::after { content: " ↕"; color: var(--leise); }
+th[aria-sort="ascending"] .wl-sortieren::after { content: " ↑"; color: inherit; }
+th[aria-sort="descending"] .wl-sortieren::after { content: " ↓"; color: inherit; }
+.stufen-wahl { border: 1px solid var(--rand); border-radius: 0.5rem; margin: 0.75rem 0; padding: 0.5rem 1rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.stufen-wahl p { flex-basis: 100%; margin: 0.25rem 0; }
 .wl-inaktiv td:not(.wl-knoepfe) { color: var(--leise); }
 .wl-knoepfe button { padding: 0.25rem 0.6rem; margin-right: 0.3rem; }
 .lp-auswahl input[type="text"] { width: 100%; max-width: 28rem; }

@@ -452,6 +452,7 @@ async function ladeHeute() {
   $("wort-einzeln").checked = e.wort_einzeln !== false;
   $("wortliste").checked = e.wortliste !== false;
   $("abfrage-anzahl").value = e.abfrage_anzahl || 20;
+  for (const x of $("uebe-stufen").querySelectorAll("input")) x.checked = (e.uebe_stufen || []).includes(x.value);
 }
 
 // Lernstand: what the figure noted (help, sessions), the daily numbers and the raw file.
@@ -743,6 +744,7 @@ $("kind-einstellungen-speichern").addEventListener("click", () => speichereEinst
   wort_einzeln: $("wort-einzeln").checked,
   wortliste: $("wortliste").checked,
   abfrage_anzahl: Number($("abfrage-anzahl").value),
+  uebe_stufen: [...$("uebe-stufen").querySelectorAll("input:checked")].map((x) => x.value),
 }, "Tageslimit 1 bis 30 Minuten, Abfrage 5 bis 50 Wörter.", ladeHeute));
 
 $("schutz-speichern").addEventListener("click", () => speichereEinstellungen({
@@ -1021,6 +1023,11 @@ function wortStand(w, ab) {
 }
 
 function zeigeWoerterTabelle(d) {
+  if (d.listen) {
+    $("w-listen").hidden = !d.listen.length;
+    $("w-listen").textContent = "Aus den Wortlisten geübt: " + d.listen.map((s) =>
+      `${s.stufe || "nicht eingestuft"}: ${s.geuebt} Wörter, ${s.sitzt} sitzen`).join("; ") + ".";
+  }
   const tbody = $("w-tabelle");
   tbody.replaceChildren();
   for (const w of d.woerter) {

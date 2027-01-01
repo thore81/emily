@@ -248,6 +248,17 @@
             <input id="abfrage-anzahl" type="number" min="5" max="50">
             <span class="leise-text">Bei wenigen Wörtern wird die Runde kürzer: Jedes Wort kommt höchstens dreimal.</span>
           </div>
+          <fieldset id="uebe-stufen" class="stufen-wahl">
+            <legend>Wortlisten zum gezielten Üben</legend>
+            <label class="schalter"><input type="checkbox" value="A1"> A1</label>
+            <label class="schalter"><input type="checkbox" value="A2"> A2</label>
+            <label class="schalter"><input type="checkbox" value="B1"> B1</label>
+            <label class="schalter"><input type="checkbox" value="B2"> B2</label>
+            <label class="schalter"><input type="checkbox" value="C1"> C1</label>
+            <label class="schalter"><input type="checkbox" value="C2"> C2</label>
+            <p class="leise-text">Dein Kind kann angekreuzte Stufen auf der Reisekarte unter „Wortlisten üben“ wählen. Es sieht
+              dann alle aktiven Wörter dieser Stufe. Die Wörter verwaltest du unter Familie, „Wortlisten“.</p>
+          </fieldset>
           <button id="kind-einstellungen-speichern" type="button">Speichern</button>
         </div>
       </section>
@@ -465,6 +476,7 @@
           <p id="w-leer" class="leise-text" hidden>Noch keine Wörter.</p>
           <p class="leise-text">„Verstanden“: was die Figur am Ende der letzten Sitzung mit diesem Wort notiert hat
             (ja, teilweise, nein). Neue Wörter aus dem Gespräch kommen mit ihrer Bedeutung von selbst in die Tabelle.</p>
+          <p id="w-listen" class="leise-text" hidden></p>
           <p class="leise-text">Von der Figur zum Wiederholen vorgemerkt: <span id="b-wiederholen">–</span></p>
           <form id="vb-form" class="zeile" autocomplete="off">
             <input id="vb-en" type="text" maxlength="60" placeholder="englisches Wort" aria-label="Englisches Wort">
@@ -637,10 +649,14 @@
           <h2>Wortlisten A1 bis C2</h2>
           <p>Der Wortschatz nach Sprachniveau. Jedes Wort steht nur in seiner niedrigsten Stufe; eine höhere Stufe
             umfasst alle unteren.</p>
-          <p class="warnung">Diese Listen wirken noch nicht beim Üben, das kommt mit einem späteren Schritt. Was dein
-            Kind jetzt lernen soll, trägst du im Dashboard unter „Schulstoff“ ein.</p>
+          <p>Zum Üben schaltest du die Stufen für jedes Kind einzeln frei: im Dashboard unter „Zeit und Kinderseite“. Sieh
+            vorher die Liste durch. Der Filter erkennt nicht jedes derbe Wort. Was du abschaltest, wird nicht geübt.</p>
+          <p class="leise-text">Im Gespräch nutzt die Figur die Listen noch nicht. Ein Klick auf einen Spaltennamen sortiert
+            die Liste, ein zweiter dreht die Reihenfolge um.</p>
           <label for="wl-suche">Suchen (Englisch, Deutsch oder Thema)</label>
           <input id="wl-suche" type="text" maxlength="60" autocomplete="off">
+          <label for="wl-stand">Stand</label>
+          <select id="wl-stand"><option value="">alle</option></select>
           <div id="wl-treffer" hidden></div>
           <div id="wl-stufen"></div>
           <div class="zeile"><a class="knopf leise" href="api/eltern/wortlisten/datei" download>Alle Listen als Datei herunterladen</a></div>

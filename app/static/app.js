@@ -1293,6 +1293,7 @@ async function ladeKarte() {
   karte.scrollTop = 0;
   if (aktuell && !d.vokabeln && !d.bild) aktuell.scrollIntoView({ block: "nearest" });
   ladeVokabelbuch();
+  ladeListen();
   sprichKarte(d.satz, (d.zeilen || []).length); // may stay silent until the first tap (autoplay rules)
 }
 
@@ -1615,9 +1616,19 @@ function abfAntippbar(blase, text, wort) {
 
 function zeigeFrage() {
   abf.deBlase = abfBlase("abf-de", abf.frage.de, "de");
+  const hilfe = [abf.frage.wortart, abf.frage.hinweis].filter(Boolean).join(", ");
+  if (hilfe) {
+    const p = document.createElement("p");
+    p.className = "abf-hilfe";
+    p.textContent = hilfe;
+    abf.deBlase.appendChild(p);
+  }
 }
 
-async function abfrageStarten() {
+let abfWahl = {};  // {} = the child's own words, else {stufe, wortart, thema}; "Noch eine Runde" keeps it
+
+async function abfrageStarten(auswahl = {}) {
+  abfWahl = auswahl;
   stoppeWiedergabe();
   ansicht("abfrage");
   abfVerlauf.replaceChildren();
@@ -1627,7 +1638,7 @@ async function abfrageStarten() {
   abfSperren(true);
   abfStatus("Einen Moment …");
   let r;
-  try { r = await post("api/abfrage/start", {}); } catch (_) { abfStatus("Keine Verbindung."); return; }
+  try { r = await post("api/abfrage/start", abfWahl); } catch (_) { abfStatus("Keine Verbindung."); return; }
   if (!r.ok) {
     if (pruefeEnde(r)) return;
     abfStatus(r.data.fehler || "Das hat nicht geklappt.");
@@ -1646,7 +1657,7 @@ function zeigeAbfrageSchritt(d) {
   if (d.gehoert) abfBlase("kind", d.gehoert, "en");
   else if (d.ergebnis === "weiss_nicht") abfBlase("kind", "Weiß ich nicht.", "de");
   const b = abfBlase("abf-emily", d.satz, "en-GB");
-  if (d.ergebnis === "richtig") b.classList.add("richtig");
+  if (d.ergebnis === "richtig" || d.ergebnis === "auch") b.classList.add("richtig");
   abf.wortEn = d.en;
   abfAntippbar(b, d.satz, d.form);
   if (abf.deBlase) {  // the German word, now answered: tapping it puts the pair into the Vokabelbuch
@@ -1711,9 +1722,50 @@ function textAbfrage(body) {
 }
 
 for (const id of ["abfrage-los", "karte-abfrage", "ende-abfrage"]) {
-  document.getElementById(id).addEventListener("click", abfrageStarten);
+  document.getElementById(id).addEventListener("click", () => abfrageStarten());
 }
-document.getElementById("abfrage-weiter").addEventListener("click", abfrageStarten);
+document.getElementById("abfrage-weiter").addEventListener("click", () => abfrageStarten(abfWahl));
+
+// ---------- Wortlisten üben: a level the parents switched on ----------
+
+let listenStufen = [];
+
+function zeigeListenWahl() {
+  const s = listenStufen.find((x) => x.stufe === document.getElementById("listen-stufe").value);
+  const was = document.getElementById("listen-was");
+  was.replaceChildren(new Option("Alle Wörter", ""));
+  const gruppe = (name, art, liste) => {
+    if (!liste.length) return;
+    const g = document.createElement("optgroup");
+    g.label = name;
+    g.append(...liste.map((x) => new Option(x.name, `${art}:${x.id}`)));
+    was.appendChild(g);
+  };
+  gruppe("Wortart", "wortart", s ? s.wortarten : []);
+  gruppe("Thema", "thema", (s ? s.themen : []).map((t) => ({ id: t, name: t })));
+}
+
+async function ladeListen() {
+  try {
+    const r = await holen("api/abfrage/auswahl", { credentials: "same-origin" });
+    if (!r.ok) return;
+    listenStufen = (await r.json()).stufen;
+  } catch (_) { return; /* the map works without it */ }
+  const wahl = document.getElementById("listen-stufe"), vorher = wahl.value;
+  wahl.replaceChildren(...listenStufen.map((s) => new Option(s.stufe, s.stufe)));
+  if (listenStufen.some((s) => s.stufe === vorher)) wahl.value = vorher;
+  document.getElementById("listen").hidden = !listenStufen.length;
+  zeigeListenWahl();
+}
+
+document.getElementById("listen-stufe").addEventListener("change", zeigeListenWahl);
+document.getElementById("listen-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const [art, ...rest] = document.getElementById("listen-was").value.split(":");
+  const auswahl = { stufe: document.getElementById("listen-stufe").value };
+  if (art) auswahl[art] = rest.join(":");
+  abfrageStarten(auswahl);
+});
 document.getElementById("abfrage-nochmal").addEventListener("click", () => { if (abf) sprichAbfrage(["frage"]); });
 document.getElementById("abfrage-weiss-nicht").addEventListener("click", () => textAbfrage({ weiss_nicht: true }));
 document.getElementById("abfrage-eingabe").addEventListener("submit", (ev) => {

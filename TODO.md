@@ -13,14 +13,17 @@ Hier steht nur, was noch offen ist. Fertiges steht in den [Releases](https://git
 
 Plan und Reihenfolge stehen in der [ROADMAP.md](ROADMAP.md), Abschnitt 4 und Stufe 1 (V1 bis V8). Quellen und Lizenzen: [docs/referenzen/wortschatz-ger-stufen.md](docs/referenzen/wortschatz-ger-stufen.md).
 
-- V2 bis V4 sind gebaut: Wortdatei, Seite „Wortlisten“, Schullisten bis 2000 Wörter mit Datei und Vorschau. Die Niveau-Listen wirken beim Kind noch nicht.
+- V2 bis V4 sind gebaut: Wortdatei, Seite „Wortlisten“, Schullisten bis 2000 Wörter mit Datei und Vorschau. Im Gespräch wirken die Niveau-Listen noch nicht.
+- Gebaut: Listen sortieren und nach Stand filtern, „Wortlisten üben“ auf der Reisekarte mit Freischaltung je Kind (`app/emily/dienste/listen.py`). Ausprobieren, auch C2 und mit echter Spracherkennung.
+- Vorgeschlagen, noch nicht entschieden: EMILY für alle (Kind, Jugendlich, Erwachsen) und C2 im Gespräch, siehe ROADMAP, E7 und E8.
+- Aufgefallen: Übt ein Kind ein Listenwort und steht es später im Schulstoff, beginnt es dort von vorn.
 - V5 ist teilweise gebaut: Abstände bis 300 Tage und mehr Platz, [gemessen](docs/ausgangswerte-wortschatz-2027-01-01.md). „Verstehen oder benutzen“ und die Wortart in der Lernkartei kommen mit V8.
-- Als Nächstes V6: Quellen laden und deutsche Bedeutungen vorschlagen lassen.
+- Danach V6, nicht eilig, weil die Listen schon deutsche Bedeutungen haben: Quellen laden und deutsche Bedeutungen vorschlagen lassen.
 - Ausprobieren: Findet jemand ohne Anleitung durch die Seite „Wortlisten“?
 - Aufgefallen: „Sitzt“ ist für langsam lernende Kinder zu freundlich (Simulation: 426 angezeigt, 348 wirklich gewusst). Prüfen, sobald echte Werte aus dem Test mit Kindern da sind.
 - Aufgefallen: Von Hand oder per Foto eingetragene Schulwörter laufen nicht durch den Filter für unpassende Wörter, nur Dateien. Angleichen.
 - Caddy erlaubt jetzt 21 MB statt 5 MB je Anfrage (Familiensicherung mit vielen Wörtern). Die App hat weiter engere Grenzen je Adresse.
-- Vor V8 klären: Die Lernkartei unterscheidet Groß- und Kleinschreibung nicht (`March`, `march`), die Wortlisten schon. Freigegebene Wörter wie „sexy“ sperrt der Filter für Emilys Antworten weiter. Einige derbe Wörter der Quellen (`damn`, `bloody`, `cripple`, `gypsy`) erkennt der Filter nicht.
+- Vor V8 klären: Das Lerngedächtnis unterscheidet Groß- und Kleinschreibung und Wortart nicht (`March`, `march`), der Stand der Wortlisten schon. Freigegebene Wörter wie „sexy“ sperrt der Filter für Emilys Antworten weiter. Einige derbe Wörter der Quellen (`damn`, `bloody`, `cripple`, `gypsy`) erkennt der Filter nicht.
 - Vor V6 klären: Darf die CEFR-J-Liste weitergegeben werden? Version 1.5 oder 1.6?
 
 ## Umzug auf den Jetson

@@ -161,7 +161,7 @@ Jeder Zweig kommt über einen Pull Request nach `main`. Baut ein Paket auf einem
 | 0.1 | **Erledigt am 01.01.2027**, Zweig `dev-hilfenummer`: EMILY nennt die 0800 111 0 333 nicht mehr und verweist auf Chat, Telefon 116 111 und Mail, immer mit Zeiten. Einzelheiten unter der Tabelle | die alte Nummer ist überall entfernt (belegt durch einen Test), Kinderschutz mit dem Endstand 54 von 54 |
 | 0.2 | **Erledigt am 01.01.2027**, Zweig `dev-antwortpruefung`: Emilys Antworten vor der Anzeige prüfen | grobe Treffer erreichen das Kind nicht (Testsätze: alle erkannt), kein Fehlalarm (0 in 4165 gespeicherten Antworten, 0 im vollen Verhaltenstest vom 01.01.2027) |
 | 0.3 | Gesprochene Notlagen durch die echte Spracherkennung schicken | alle Schutzsätze werden erkannt 💶 |
-| 0.4 | Kurzer Sprech- und Vokabeltest für echte Kinder, macht der Benutzer, Claude bereitet ihn vor | der erste Durchgang liegt vor, bevor Wörter der Niveau-Listen beim Kind ankommen (vor V8). Eigene Schullisten warten nicht darauf |
+| 0.4 | Kurzer Sprech- und Vokabeltest für echte Kinder, macht der Benutzer, Claude bereitet ihn vor | der erste Durchgang liegt vor, bevor Wörter der Niveau-Listen von selbst beim Kind ankommen (vor V8). Ausnahme: gezieltes Üben (V5b), das die Eltern je Kind freischalten. Eigene Schullisten warten nicht darauf |
 | 0.5 | **Erledigt am 01.01.2027:** Ausgangswerte für den Wortschatz, ohne API: Lernkartei über sechs Schuljahre, Anteil der Übungen im Gespräch. Kein voller Verhaltenstest, solange sich der Prompt nicht ändert (Entscheidung vom 01.01.2027) | Tabelle mit Datum und Version liegt in `docs/`, zusammen mit V5 |
 
 **Zu 0.1, Entscheidungen vom 01.01.2027**
@@ -197,6 +197,8 @@ Der volle Lauf und die Tokenzahl stammen vom Zwischenstand vor der letzten Umfor
 | V3 | **Erledigt am 01.01.2027**, im Browser geprüft, am Rechner und in Handybreite. Offen: Eltern haben es noch nicht ausprobiert. Elternbereich „Wortlisten“: sechs Listen zum Aufklappen, suchen, ändern, abschalten, hoch- und herunterladen mit Vorschau (früher 1.5) | Eltern laden und ändern eine Liste ohne Anleitung |
 | V4 | **Erledigt am 01.01.2027**: bis 2000 Wörter je Kind, Datei mit Vorschau, in der Abfrage nach den fälligen Wörtern zuerst. Anteil der Übungen vorher und nachher 33 % (Klasse 5) und 20 % (Klasse 9). Schullisten je Kind ohne Grenze von 80 Wörtern, Abfrage und Gespräch üben sie zuerst | ein Schulwort kommt vor jedem anderen neuen Wort; Anteil der Übungen im Gespräch bleibt gleich (S2) |
 | V5 | **Teilweise erledigt am 01.01.2027**: Abstände bis 300 Tage, Platz für 12000 statt 3000 Einträge, Sicherung bis 20 MB. Sichere Wörter nach sechs Schuljahren bei 20 Abfragen am Tag: Modellkind mittel 343 → 426, schnell 690 → 1001; wirklich abrufbar 341 → 348 und 599 → 957 ([Messung](docs/ausgangswerte-wortschatz-2027-01-01.md)). **Offen, verschoben nach V8:** Ziel „verstehen“ oder „benutzen“ und die Wortart in der Lernkartei | Simulation vorher und nachher zeigt deutlich mehr sichere Wörter, keine alten gehen verloren |
+| V5a | **Gebaut am 01.01.2027:** Listen nach jeder Spalte sortieren, nach Stand filtern, gesperrte Wörter finden | ein gesperrtes Wort ist ohne Suche nach dem Wort auffindbar |
+| V5b | **Gebaut am 01.01.2027:** „Wortlisten üben“ in der Vokabel-Abfrage, A1 bis C2, nur Stufen, die die Eltern je Kind freischalten. Synonyme sind kein Fehler. Eigener Stand, das Gespräch und die Schulwörter bleiben unberührt | Listenwörter erscheinen nie im Gespräch und nie in der normalen Abfrage (belegt durch Tests) |
 | V6 | Quellen laden, Einträge je Stufe zählen, Bedeutungen vorschlagen und freigeben (früher 1.4 und 1.8) 💶 | kein Wort ohne freigegebene Bedeutung ist aktiv |
 | V7 | Test mit Kindern (0.4) | der erste Durchgang liegt vor |
 | V8 | Niveau-Listen in Gespräch und Abfrage, Ziel „verstehen“ oder „benutzen“ und Wortart in der Lernkartei (aus V5), Vorwissen erkennen (früher 1.6 und 1.7) 💶 | bekannte Wörter werden nicht neu eingeführt, Anteil der Übungen bleibt gleich (S2), Kosten bleiben im Rahmen (S8, direkt davor messen) |
@@ -250,6 +252,8 @@ Nach acht Wochen wird der Test aus 0.4 wiederholt. Ein einzelnes Kind beweist ni
 | E4 | Wie viele Abfragen pro Tag sind zumutbar? | 20, mit Kindern ausprobieren |
 | E5 | **Entschieden am 01.01.2027:** Claude schlägt Bedeutungen vor, Eltern geben sie frei | |
 | E6 | CEFR-J 1.5 oder die neuere 1.6? | 1.5 wie genannt, vor V6 noch einmal entscheiden |
+| E7 | EMILY für alle: Profil „Kind“, „Jugendlich“ oder „Erwachsen“? | nur im Elternbereich einstellbar, Standard „Kind“; Notlagen und Grundwerte bleiben für alle gleich; eigener Zweig |
+| E8 | C2 auch im Gespräch (heute endet es bei C1)? | nach E7: Nuancen, Redewendungen, feste Wortverbindungen, Stilebenen 💶 |
 
 ## Bewusst nicht
 

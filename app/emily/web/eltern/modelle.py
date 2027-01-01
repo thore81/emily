@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -60,6 +61,7 @@ class EinstellungenIn(BaseModel):
     wort_einzeln: bool | None = None
     wortliste: bool | None = None
     abfrage_anzahl: int | None = Field(default=None, ge=5, le=50)
+    uebe_stufen: list[Literal["A1", "A2", "B1", "B2", "C1", "C2"]] | None = Field(default=None, max_length=6)
     # family
     ortsliste: list[str] | None = Field(default=None, max_length=30)
     sperrliste: list[str] | None = Field(default=None, max_length=50)
@@ -92,6 +94,7 @@ class KindEinstellungenIn(BaseModel):
     wort_einzeln: bool = True
     wortliste: bool = True
     abfrage_anzahl: int = Field(default=20, ge=5, le=50)
+    uebe_stufen: list[Literal["A1", "A2", "B1", "B2", "C1", "C2"]] = Field(default=[], max_length=6)
 
 
 class AusnahmeIn(BaseModel):

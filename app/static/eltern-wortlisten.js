@@ -6,6 +6,8 @@ const WL_ARTEN = { noun: "Nomen", verb: "Verb", adjective: "Adjektiv", adverb: "
   determiner: "Begleiter", preposition: "Präposition", conjunction: "Konjunktion", number: "Zahl",
   interjection: "Ausruf", phrase: "Wendung", unbestimmt: "ohne Angabe" };
 const WL_ZUSTAND = { aktiv: "aktiv", ohne_bedeutung: "Bedeutung fehlt", aus: "abgeschaltet", gesperrt: "gesperrt, bis du es freigibst" };
+const WL_SPALTEN = { wort: "Wort", wortart: "Wortart", de: "Bedeutung", stufe: "Stufe", thema: "Thema", zustand: "Stand" };
+const WL_FILTER = { "": "alle", aktiv: "aktiv", gesperrt: "gesperrt", aus: "abgeschaltet", ohne_bedeutung: "ohne Bedeutung" };
 const DATEI_MAX = 1024 * 1024;
 
 function neu(tag, text, klasse) {
@@ -31,7 +33,21 @@ function wlTabelle(quelle) {
   const box = neu("div", undefined, "wl-tabelle");
   const rahmen = neu("div", undefined, "tabelle-rahmen");
   const tabelle = neu("table"), kopf = neu("tr"), tbody = neu("tbody"), thead = neu("thead");
-  for (const t of ["Wort", "Wortart", "Bedeutung", "Stufe", "Thema", "Stand", ""]) kopf.appendChild(neu("th", t));
+  let sortiert = "stufe", absteigend = false;  // as delivered: by level, then by word
+  for (const [spalte, name] of Object.entries(WL_SPALTEN)) {
+    const th = neu("th"), b = neu("button", name, "wl-sortieren");
+    b.type = "button"; b.title = `Nach „${name}“ sortieren`;
+    b.addEventListener("click", () => {
+      absteigend = sortiert === spalte && !absteigend;
+      sortiert = spalte;
+      for (const x of kopf.children) x.removeAttribute("aria-sort");
+      th.setAttribute("aria-sort", absteigend ? "descending" : "ascending");
+      lade();
+    });
+    th.appendChild(b);
+    kopf.appendChild(th);
+  }
+  kopf.appendChild(neu("th"));
   thead.appendChild(kopf);
   tabelle.append(thead, tbody);
   rahmen.appendChild(tabelle);
@@ -42,7 +58,7 @@ function wlTabelle(quelle) {
 
   async function lade(ab = 0) {
     const nr = ++anfrage;
-    const r = await api("GET", `api/eltern/wortlisten/eintraege?${new URLSearchParams({ ...quelle(), ab })}`);
+    const r = await api("GET", `api/eltern/wortlisten/eintraege?${new URLSearchParams({ ...quelle(), sortiert, absteigend, ab })}`);
     if (nr !== anfrage) return;
     if (!r.ok) { melde(fehlerText(r), true); return; }
     if (!ab) tbody.replaceChildren();
@@ -91,7 +107,8 @@ async function wlSenden(was, body, text) {
 }
 
 const wlStufen = new Map();  // level -> { details, name, zahl, tabelle }
-const wlSuche = wlTabelle(() => ({ suche: $("wl-suche").value.trim() }));
+// Search and state work together, across all levels.
+const wlSuche = wlTabelle(() => ({ suche: $("wl-suche").value.trim(), ...($("wl-stand").value && { zustand: $("wl-stand").value }) }));
 $("wl-treffer").appendChild(wlSuche.box);
 
 function wlStufe(s) {
@@ -110,6 +127,12 @@ function wlStufe(s) {
 async function ladeWortlisten() {
   const r = await api("GET", "api/eltern/wortlisten");
   if (!r.ok) { melde(fehlerText(r), true); return; }
+  const gewaehlt = $("wl-stand").value;
+  $("wl-stand").replaceChildren(...Object.entries(WL_FILTER).map(([wert, name]) => {
+    const n = r.data.stufen.reduce((summe, s) => summe + s[wert || "gesamt"], 0);
+    return new Option(`${name} (${n})`, wert);
+  }));
+  $("wl-stand").value = gewaehlt;
   for (const s of r.data.stufen) {
     const t = wlStufen.get(s.stufe) || wlStufe(s);
     const teile = s.gesamt ? [woerterZahl(s.gesamt), `${s.aktiv} aktiv`] : ["leer"];
@@ -127,12 +150,13 @@ async function ladeWortlisten() {
 }
 
 async function wlSuchen() {
-  const aktiv = Boolean($("wl-suche").value.trim());
+  const aktiv = Boolean($("wl-suche").value.trim() || $("wl-stand").value);
   $("wl-treffer").hidden = !aktiv;
   $("wl-stufen").hidden = aktiv;
   if (aktiv) await wlSuche.lade();
 }
 let wlWarte = 0;
+$("wl-stand").addEventListener("change", wlSuchen);
 $("wl-suche").addEventListener("input", () => { clearTimeout(wlWarte); wlWarte = setTimeout(wlSuchen, 250); });
 
 // ---------- one word ----------

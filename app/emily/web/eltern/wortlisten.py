@@ -13,7 +13,17 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from ...kontext import Fehler
-from ...wortlisten import OHNE_STUFE, QUELLEN, STUFEN, DateiFehler, Gelesen, als_csv, lies_csv, pruefe_eintrag
+from ...wortlisten import (
+    OHNE_STUFE,
+    QUELLEN,
+    STUFEN,
+    WORTART_NAME,
+    DateiFehler,
+    Gelesen,
+    als_csv,
+    lies_csv,
+    pruefe_eintrag,
+)
 from ..abhaengig import kontext
 from .zugang import ELTERN
 
@@ -22,6 +32,10 @@ router = APIRouter(dependencies=ELTERN)
 SEITE = 100  # entries sent at once
 OHNE = "ohne"  # entries without a level, in addresses
 STUFE_RE = "^(" + "|".join((*STUFEN, OHNE)) + ")$"
+ZUSTAND = {"aktiv": "aktiv", "ohne_bedeutung": "Bedeutung fehlt", "aus": "abgeschaltet", "gesperrt": "gesperrt"}
+ZUSTAND_RE = "^(" + "|".join(ZUSTAND) + ")$"
+SORTIERT_RE = "^(wort|wortart|de|stufe|thema|zustand)$"
+_UMLAUTE = str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss", "é": "e"})
 ZEIGEN = 200  # rows of each kind in a preview; the numbers are always complete
 
 
@@ -83,14 +97,33 @@ async def uebersicht(request: Request):
                          "geladen": geladen.get(q)} for q, info in QUELLEN.items()]}
 
 
+def _sortiere(liste: list[dict], spalte: str, absteigend: bool) -> list[dict]:
+    """By what the page shows in this column; equal values by word, empty ones always last."""
+    namen = {"wortart": WORTART_NAME, "zustand": ZUSTAND}.get(spalte, {})
+
+    def wert(e: dict) -> str:
+        return namen.get(e[spalte], e[spalte]).lower().translate(_UMLAUTE).lstrip("'’(„-")
+    nach_wort = sorted(liste, key=lambda e: e["wort"].lower().lstrip("'’"), reverse=absteigend and spalte == "wort")
+    if spalte == "wort":
+        return nach_wort
+    return (sorted((e for e in nach_wort if wert(e)), key=wert, reverse=absteigend)
+            + [e for e in nach_wort if not wert(e)])
+
+
 @router.get("/api/eltern/wortlisten/eintraege")
 async def eintraege(request: Request, stufe: str | None = Query(default=None, pattern=STUFE_RE),
-                    suche: str = Query(default="", max_length=60), ab: int = Query(default=0, ge=0, le=100_000)):
-    """One page of a level, or of everything that matches the search (English, German or topic)."""
+                    suche: str = Query(default="", max_length=60), ab: int = Query(default=0, ge=0, le=100_000),
+                    zustand: str | None = Query(default=None, pattern=ZUSTAND_RE),
+                    sortiert: str = Query(default="stufe", pattern=SORTIERT_RE), absteigend: bool = False):
+    """One page of a level, or of everything that matches the search (English, German or topic) and the state. The
+    whole list is sorted, not only the page."""
     s = " ".join(suche.lower().split())
     liste = [e for e in kontext(request).wortlisten.alle()
              if (stufe is None or e["stufe"] == ("" if stufe == OHNE else stufe))
+             and (zustand is None or e["zustand"] == zustand)
              and (not s or any(s in e[x].lower() for x in ("wort", "de", "thema")))]
+    if sortiert != "stufe" or absteigend:  # the lists are kept by level and word
+        liste = _sortiere(liste, sortiert, absteigend)
     return {"gesamt": len(liste), "ab": ab, "eintraege": liste[ab:ab + SEITE]}
 
 

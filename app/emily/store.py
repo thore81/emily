@@ -148,6 +148,7 @@ KIND_EINSTELLUNGEN: dict[str, Any] = {
     "wort_einzeln": True,  # S1/S2: repeat a new English word on its own before explaining it
     "wortliste": True,  # show the session word list (and worksheet download) on the child page
     "abfrage_anzahl": 20,  # Vokabel-Abfrage: questions per round
+    "uebe_stufen": [],  # level lists (A1 to C2) the child may practise in the Vokabel-Abfrage
     "avatar": None,  # chosen by the child itself (profile.AVATARE); None = first letter of the name
     "kleidung": None,  # what the avatar wears, place -> piece (emily.kleidung); chosen by the child itself
 }
@@ -511,12 +512,13 @@ class WiederholStore:
     "buch", "seit"}}.
     """
 
-    def __init__(self, data_dir: Path, tz: ZoneInfo | Heute):
-        self.path = data_dir / "wiederholung.json"
+    def __init__(self, data_dir: Path, tz: ZoneInfo | Heute, datei: str = "wiederholung.json"):
+        self.path = data_dir / datei
         self.heute = tagesuhr(tz)
         self.data_dir = data_dir
         self._gelesen: tuple[tuple[int, int] | None, dict] = (None, {})  # state of the file, its content
-        _uebernimm_alte_wortlisten(self)
+        if datei == "wiederholung.json":
+            _uebernimm_alte_wortlisten(self)
 
     @staticmethod
     def _key(art: str, inhalt: str) -> str:

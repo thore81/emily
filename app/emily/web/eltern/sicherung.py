@@ -39,7 +39,7 @@ router = APIRouter(dependencies=ELTERN)
 
 EXPORT_FORMAT = "emily-sicherung"
 EXPORT_VERSION = 3  # 3: the figure is part of each child (2: one figure for the family)
-TAGESDATEN = ("nutzung", "zaehler", "uebungen", "sprechen", "nachbereitung", "wiederholung")
+TAGESDATEN = ("nutzung", "zaehler", "uebungen", "sprechen", "nachbereitung", "wiederholung", "listen")
 ALTE_WORTLISTEN = ("vokabelbuch", "abfrage")  # before the one learning memory
 
 
@@ -64,6 +64,7 @@ def kind_daten(k: Kontext, p: Profil) -> dict:
         "sprechen": p.sprechen.all(),
         "nachbereitung": p.nachbereitung.all(),
         "wiederholung": p.wiederholung.all(),  # all words and grammar, Vokabelbuch included
+        "listen": p.listen.all(),  # words practised from the level lists
     }
 
 
@@ -213,6 +214,7 @@ def schreibe_kind(p: Profil, werte: dict) -> None:
     p.nachbereitung.replace(werte["nachbereitung"])  # older backups: empty
     # older backups bring the Vokabelbuch and the Vokabel-Abfrage separately: merged into the memory
     p.wiederholung.replace(werte["wiederholung"], werte.get("vokabelbuch"), werte.get("abfrage"))
+    p.listen.replace(werte["listen"])  # older backups: empty
 
 
 @router.post("/api/eltern/sicherung")

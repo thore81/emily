@@ -18,6 +18,7 @@ from ..profile import Profil
 from ..store import SITZT_AB, WiederholStore
 from ..wortlisten import STUFEN, WORTART_NAME
 
+ALLE = "alle"  # all levels switched on for the child, mixed
 THEMA_AB = 5  # a topic with fewer words is no choice of its own
 
 
@@ -51,10 +52,9 @@ def auswahl(k: Kontext, p: Profil) -> list[dict]:
         return []
     woerter = [e for e in k.wortlisten.alle() if e["stufe"] in frei and _uebbar(e)]
     out = []
-    for s in frei:
-        liste = [e for e in woerter if e["stufe"] == s]
-        if not liste:
-            continue
+    belegt = [s for s in frei if any(e["stufe"] == s for e in woerter)]
+    for s in belegt + [ALLE] * (len(belegt) > 1):
+        liste = [e for e in woerter if s in (ALLE, e["stufe"])]
         themen = [e["thema"] for e in liste if e["thema"]]
         arten = {e["wortart"] for e in liste}
         out.append({"stufe": s,
@@ -63,14 +63,15 @@ def auswahl(k: Kontext, p: Profil) -> list[dict]:
     return out
 
 
-def _gedaechtnis(p: Profil, f: dict) -> dict | None:
-    """The word in the learning memory, if it stands there with this meaning."""
-    x = p.wiederholung.all().get(WiederholStore._key("vokabel", f["en"]))
+def _gedaechtnis(alle: dict, f: dict) -> dict | None:
+    """The word in the learning memory (all of it, read once: thousands of words are looked up), if it stands there
+    with this meaning."""
+    x = alle.get(WiederholStore._key("vokabel", f["en"]))
     return x if x and teile(x.get("de") or "") & teile(f["de"]) else None
 
 
 def merke_ergebnis(p: Profil, f: dict, ergebnis: str) -> None:
-    if _gedaechtnis(p, f) is not None:
+    if _gedaechtnis(p.wiederholung.all(), f) is not None:
         p.wiederholung.ergebnis("vokabel", f["en"], ergebnis, de=f["de"])
     else:
         p.listen.ergebnis("vokabel", f["id"], ergebnis, de=f["de"])
@@ -78,16 +79,17 @@ def merke_ergebnis(p: Profil, f: dict, ergebnis: str) -> None:
 
 def fragen(k: Kontext, p: Profil, anzahl: int, stufe: str, wortart: str = "", thema: str = "",
            rng: random.Random | None = None) -> list[dict]:
-    """The questions of a round from one level: due words first, then new ones at random."""
+    """The questions of a round from one level (or ALLE): due words first, then new ones at random."""
+    stufen = freie_stufen(p) if stufe == ALLE else [stufe]
     alle = [e for e in k.wortlisten.alle() if _uebbar(e)]
     vorrat = {kennung(e): {"id": kennung(e), "en": e["wort"], "de": e["de"], "art": e["wortart"]} for e in alle
-              if e["stufe"] == stufe and wortart in ("", e["wortart"]) and thema in ("", e["thema"])}
+              if e["stufe"] in stufen and wortart in ("", e["wortart"]) and thema in ("", e["thema"])}
     heute = p.listen.heute().isoformat()
     sitzt: set[str] = set()
     faellig: list[tuple[bool, str, str]] = []
-    eigene = p.listen.all()
+    eigene, gemeinsam = p.listen.all(), p.wiederholung.all()
     for kenn, f in vorrat.items():
-        x = _gedaechtnis(p, f) or eigene.get(WiederholStore._key("vokabel", kenn))
+        x = _gedaechtnis(gemeinsam, f) or eigene.get(WiederholStore._key("vokabel", kenn))
         if x is None:
             continue
         if x["box"] >= SITZT_AB:
@@ -133,15 +135,25 @@ def mit_gleichen(k: Kontext, fragen: Iterable[dict]) -> list[dict]:
 
 
 def stand(k: Kontext, p: Profil) -> list[dict]:
-    """For the parents: words practised and words that sit, per level (only levels with practised words)."""
-    eigene = p.listen.all()
-    if not eigene:
-        return []
-    zahlen: dict[str, dict] = {}
+    """Per level: all words that can be asked, words being practised and words that sit. Both stores count, a word the
+    learning memory knows with this meaning by its state there (as in a round)."""
+    eigene, gemeinsam = p.listen.all(), p.wiederholung.all()
+    zahlen: dict[str, dict] = {s: {"stufe": s, "gesamt": 0, "uebt": 0, "sitzt": 0} for s in STUFEN}
     for e in k.wortlisten.alle():
-        x = eigene.get(WiederholStore._key("vokabel", kennung(e)))
+        if e["stufe"] not in zahlen or not _uebbar(e):
+            continue
+        z = zahlen[e["stufe"]]
+        z["gesamt"] += 1
+        x = (_gedaechtnis(gemeinsam, {"en": e["wort"], "de": e["de"]})
+             or eigene.get(WiederholStore._key("vokabel", kennung(e))))
         if x:
-            z = zahlen.setdefault(e["stufe"], {"stufe": e["stufe"], "geuebt": 0, "sitzt": 0})
-            z["geuebt"] += 1
-            z["sitzt"] += x["box"] >= SITZT_AB
-    return list(zahlen.values())
+            z["sitzt" if x["box"] >= SITZT_AB else "uebt"] += 1
+    return [z for z in zahlen.values() if z["gesamt"]]
+
+
+def zaehler(k: Kontext, p: Profil) -> list[dict]:
+    """For the child, only if the parents switched it on: what it can and what it practises. Never the whole size of a
+    level ("3 of 2800" only discourages) and no level at zero."""
+    if p.einstellungen.get().get("wortzahl") is not True:
+        return []
+    return [{x: z[x] for x in ("stufe", "uebt", "sitzt")} for z in stand(k, p) if z["uebt"] or z["sitzt"]]

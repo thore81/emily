@@ -48,7 +48,7 @@ def test_only_switched_on_levels(welt):
     assert _start(client, stufe="C2").status_code == 403
     assert _start(client, stufe="X9").status_code == 422
     p.einstellungen.save({"uebe_stufen": []})
-    assert client.get("/api/abfrage/auswahl").json() == {"stufen": []}
+    assert client.get("/api/abfrage/auswahl").json() == {"stufen": [], "zaehler": []}
     assert _start(client, stufe="A1").status_code == 403
     assert _start(client).status_code == 404  # the lists never slip into the child's own words
 
@@ -63,6 +63,23 @@ def test_questions_of_one_level(welt):
     nur = _runde(k, _start(client, stufe="A1", wortart="verb").json())
     assert {f["de"] for f in nur.fragen} == {"buchen"}
     assert _start(client, stufe="A1", thema="Tiere").status_code == 404
+
+
+def test_a_topic_across_all_levels_the_child_may_practise(welt):
+    client, k, p = welt
+    k.wortlisten.uebernehmen(lies_csv(("wort;wortart;stufe;de;thema\n" + "".join(
+        f"animal{c};noun;{s};Tier{c};Tiere\n" for c, s in zip("abcdef", ("A1", "A1", "A2", "A2", "C2", "C2"), strict=True)
+    )).encode()))
+    assert [s["stufe"] for s in client.get("/api/abfrage/auswahl").json()["stufen"]] == ["A1"]  # one level: no "alle"
+    p.einstellungen.save({"uebe_stufen": ["A1", "A2", "B1", "C2"]})
+    a = {s["stufe"]: s["themen"] for s in client.get("/api/abfrage/auswahl").json()["stufen"]}
+    assert a == {"A1": [], "A2": [], "C2": [], "alle": ["Tiere"]}  # enough words only together
+    tiere = lambda: {f["en"] for f in _runde(k, _start(client, stufe="alle", thema="Tiere").json()).fragen}  # noqa: E731
+    assert tiere() == {f"animal{c}" for c in "abcdef"}
+    p.einstellungen.save({"uebe_stufen": ["A1", "A2"]})
+    assert tiere() == {f"animal{c}" for c in "abcd"}  # never a level that is switched off
+    p.einstellungen.save({"uebe_stufen": []})
+    assert _start(client, stufe="alle").status_code == 403
 
 
 def test_locked_and_switched_off_words_are_not_asked(welt):
@@ -97,9 +114,9 @@ def test_state_stays_out_of_the_learning_memory(welt):
     d = _start(client, stufe="A1", wortart="noun").json()
     client.post("/api/abfrage/text", params={"id": d["id"]}, json={"text": "book"})
     assert not p.wiederholung.all() and [x["box"] for x in p.listen.all().values()] == [2]
-    assert listen.stand(k, p) == [{"stufe": "A1", "geuebt": 1, "sitzt": 0}]
+    assert listen.stand(k, p)[0] == {"stufe": "A1", "gesamt": 5, "uebt": 1, "sitzt": 0}
     verb = _runde(k, _start(client, stufe="A1", wortart="verb").json())
-    assert listen._gedaechtnis(p, verb.fragen[0]) is None
+    assert listen._gedaechtnis(p.wiederholung.all(), verb.fragen[0]) is None
 
 
 def test_a_known_word_keeps_its_one_state(welt):
@@ -137,13 +154,28 @@ def test_parents_switch_levels_on_and_see_the_state(welt):
     assert client.get(e + "uebersicht").json()["einstellungen"]["uebe_stufen"] == ["A1", "C2"]
     assert client.post(e + "einstellungen", json={"uebe_stufen": ["D1"]}).status_code == 422
     p.listen.ergebnis("vokabel", "noun:book", "richtig")
-    assert client.get(e + "woerter").json()["listen"] == [{"stufe": "A1", "geuebt": 1, "sitzt": 0}]
+    assert client.get(e + "verlauf").json()["wortschatz"] == [  # "'re", "-herzig" and the locked word do not count
+        {"stufe": "A1", "gesamt": 5, "uebt": 1, "sitzt": 0}, {"stufe": "C2", "gesamt": 1, "uebt": 0, "sitzt": 0}]
     sicherung = client.get(e + "sicherung").json()
     vorher = p.listen.all()
     p.listen.replace({})
     assert client.post(e + "sicherung", json=sicherung).status_code == 200
     neu = k.kinder.standard()
     assert neu.listen.all().keys() == vorher.keys() and neu.einstellungen.get()["uebe_stufen"] == ["A1", "C2"]
+
+
+def test_counter_adds_both_stores_and_the_child_sees_it_only_when_switched_on(welt):
+    client, k, p = welt
+    p.listen.replace({"a": {"art": "vokabel", "inhalt": "verb:book", "de": "buchen", "box": 4},
+                      "b": {"art": "vokabel", "inhalt": "noun:book", "de": "Buch", "box": 1}})
+    p.wiederholung.replace({"c": {"art": "vokabel", "inhalt": "book", "de": "Buch", "box": 5},
+                            "d": {"art": "vokabel", "inhalt": "angry", "de": "böse", "box": 5}})  # another meaning
+    assert listen.stand(k, p)[0] == {"stufe": "A1", "gesamt": 5, "uebt": 0, "sitzt": 2}  # "book" (Buch) only once
+    assert client.get("/api/abfrage/auswahl").json()["zaehler"] == []
+    eltern(client)
+    assert client.post("/api/eltern/einstellungen", json={"wortzahl": True}).status_code == 200
+    a = client.get("/api/abfrage/auswahl").json()
+    assert a["zaehler"] == [{"stufe": "A1", "uebt": 0, "sitzt": 2}]  # no total, no level it has nothing to do with
 
 
 def test_parents_sort_and_filter_the_lists(welt):

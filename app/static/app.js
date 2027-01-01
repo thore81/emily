@@ -1746,15 +1746,27 @@ function zeigeListenWahl() {
 }
 
 async function ladeListen() {
+  let zaehler;
   try {
     const r = await holen("api/abfrage/auswahl", { credentials: "same-origin" });
     if (!r.ok) return;
-    listenStufen = (await r.json()).stufen;
+    ({ stufen: listenStufen, zaehler } = await r.json());
   } catch (_) { return; /* the map works without it */ }
   const wahl = document.getElementById("listen-stufe"), vorher = wahl.value;
-  wahl.replaceChildren(...listenStufen.map((s) => new Option(s.stufe, s.stufe)));
+  wahl.replaceChildren(...listenStufen.map((s) => new Option(s.stufe === "alle" ? "Alle Stufen" : s.stufe, s.stufe)));
   if (listenStufen.some((s) => s.stufe === vorher)) wahl.value = vorher;
-  document.getElementById("listen").hidden = !listenStufen.length;
+  document.getElementById("listen").hidden = !listenStufen.length && !zaehler.length;
+  document.getElementById("listen-form").hidden = !listenStufen.length;
+  // Only if the parents switched it on: words the child can, never the size of the level.
+  const ul = document.getElementById("listen-zaehler");
+  ul.hidden = !zaehler.length;
+  ul.replaceChildren(...zaehler.map((s) => {
+    const li = document.createElement("li"), stufe = document.createElement("span"), text = document.createElement("span");
+    stufe.className = "vb-en"; stufe.textContent = s.stufe;
+    text.textContent = `${s.sitzt} ${s.sitzt === 1 ? "Wort" : "Wörter"} gekonnt, ${s.uebt} in Übung`;
+    li.append(stufe, text);
+    return li;
+  }));
   zeigeListenWahl();
 }
 

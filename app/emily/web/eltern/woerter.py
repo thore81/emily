@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
 
-from ...dienste import listen
 from ...dienste.bericht import neue_woerter
 from ...kontext import Fehler
 from ...privacy import filter_text
@@ -36,8 +35,8 @@ def woerter_antwort(p: Profil) -> dict:
 
 
 @router.get("/api/eltern/woerter")
-async def woerter(request: Request, p: Profil = Depends(kind_fuer_eltern)):
-    return {**woerter_antwort(p), "listen": listen.stand(kontext(request), p)}
+async def woerter(p: Profil = Depends(kind_fuer_eltern)):
+    return woerter_antwort(p)
 
 
 @router.post("/api/eltern/woerter/aufnehmen")

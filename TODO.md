@@ -15,6 +15,7 @@ Plan und Reihenfolge stehen in der [ROADMAP.md](ROADMAP.md), Abschnitt 4 und Stu
 
 - V2 bis V4 sind gebaut: Wortdatei, Seite „Wortlisten“, Schullisten bis 2000 Wörter mit Datei und Vorschau. Im Gespräch wirken die Niveau-Listen noch nicht.
 - Gebaut: Listen sortieren und nach Stand filtern, „Wortlisten üben“ auf der Reisekarte mit Freischaltung je Kind (`app/emily/dienste/listen.py`). Ausprobieren, auch C2 und mit echter Spracherkennung.
+- Idee: kurzer Stichprobentest je Stufe, damit der Zähler bekannte Wörter nicht als „noch nicht geübt“ führt (gehört zu „Vorwissen erkennen“, V8).
 - Vorgeschlagen, noch nicht entschieden: EMILY für alle (Kind, Jugendlich, Erwachsen) und C2 im Gespräch, siehe ROADMAP, E7 und E8.
 - Aufgefallen: Übt ein Kind ein Listenwort und steht es später im Schulstoff, beginnt es dort von vorn.
 - V5 ist teilweise gebaut: Abstände bis 300 Tage und mehr Platz, [gemessen](docs/ausgangswerte-wortschatz-2027-01-01.md). „Verstehen oder benutzen“ und die Wortart in der Lernkartei kommen mit V8.

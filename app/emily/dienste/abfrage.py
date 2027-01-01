@@ -97,8 +97,9 @@ def starte(k: Kontext, p: Profil, demo: bool) -> tuple[str, AbfrageRunde]:
 
 
 def starte_liste(k: Kontext, p: Profil, demo: bool, stufe: str, wortart: str, thema: str) -> tuple[str, AbfrageRunde]:
-    """A round from one level list, only if the parents switched this level on for the child."""
-    if stufe not in listen.freie_stufen(p):
+    """A round from one level list, or from all of them, only with levels the parents switched on for the child."""
+    frei = listen.freie_stufen(p)
+    if not frei or stufe not in (*frei, listen.ALLE):
         raise Fehler(403, "Diese Stufe ist nicht freigeschaltet. Deine Eltern können das im Elternbereich tun.")
     fragen = listen.fragen(k, p, _anzahl(p), stufe, wortart, thema)
     if not fragen:

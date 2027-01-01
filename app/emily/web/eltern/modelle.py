@@ -62,6 +62,7 @@ class EinstellungenIn(BaseModel):
     wortliste: bool | None = None
     abfrage_anzahl: int | None = Field(default=None, ge=5, le=50)
     uebe_stufen: list[Literal["A1", "A2", "B1", "B2", "C1", "C2"]] | None = Field(default=None, max_length=6)
+    wortzahl: bool | None = None
     # family
     ortsliste: list[str] | None = Field(default=None, max_length=30)
     sperrliste: list[str] | None = Field(default=None, max_length=50)
@@ -95,6 +96,7 @@ class KindEinstellungenIn(BaseModel):
     wortliste: bool = True
     abfrage_anzahl: int = Field(default=20, ge=5, le=50)
     uebe_stufen: list[Literal["A1", "A2", "B1", "B2", "C1", "C2"]] = Field(default=[], max_length=6)
+    wortzahl: bool = False
 
 
 class AusnahmeIn(BaseModel):

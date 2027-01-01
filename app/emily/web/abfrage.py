@@ -24,7 +24,7 @@ ABFRAGE_AUDIO_PATH = "/api/abfrage/antwort"  # the child's spoken answer, recogn
 class StartIn(BaseModel):
     """Without a level: the child's own words. With one: this level list, maybe one part of speech or topic."""
     model_config = ConfigDict(extra="forbid")
-    stufe: str | None = Field(default=None, pattern="^(" + "|".join(STUFEN) + ")$")
+    stufe: str | None = Field(default=None, pattern="^(" + "|".join((*STUFEN, listen.ALLE)) + ")$")
     wortart: str = Field(default="", pattern="^(" + "|".join(WORTARTEN) + ")?$")
     thema: str = Field(default="", max_length=60)
 
@@ -43,8 +43,9 @@ class AbfrageTextIn(BaseModel):
 
 @router.get("/api/abfrage/auswahl")
 async def abfrage_auswahl(request: Request, p: Profil = Depends(kind)):
-    """The level lists this child may practise."""
-    return {"stufen": listen.auswahl(kontext(request), p)}
+    """The level lists this child may practise, and its words per level if the parents show them."""
+    k = kontext(request)
+    return {"stufen": listen.auswahl(k, p), "zaehler": listen.zaehler(k, p)}
 
 
 @router.post("/api/abfrage/start")

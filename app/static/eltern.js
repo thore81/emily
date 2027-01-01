@@ -452,6 +452,7 @@ async function ladeHeute() {
   $("wort-einzeln").checked = e.wort_einzeln !== false;
   $("wortliste").checked = e.wortliste !== false;
   $("abfrage-anzahl").value = e.abfrage_anzahl || 20;
+  $("wortzahl").checked = !!e.wortzahl;
   for (const x of $("uebe-stufen").querySelectorAll("input")) x.checked = (e.uebe_stufen || []).includes(x.value);
 }
 
@@ -637,6 +638,25 @@ async function ladeUebersicht() {
   $("g-mut-text").textContent = `Anteil der Antworten über das Mikrofon, zuletzt ${prozentText(d.wochen, "gesprochen")}. `
     + "Steigt er, traut sich dein Kind mehr.";
 
+  // words per level: known, in practice, not asked yet
+  $("ws-rahmen").hidden = !d.wortschatz.length;
+  $("ws-leer").hidden = d.wortschatz.length > 0;
+  $("ws-zeilen").replaceChildren(...d.wortschatz.map((s) => {
+    const tr = document.createElement("tr");
+    for (const t of [s.stufe, s.sitzt, s.uebt, s.gesamt - s.sitzt - s.uebt, s.gesamt]) {
+      const td = document.createElement("td"); td.textContent = String(t); tr.appendChild(td);
+    }
+    const balken = document.createElement("div");
+    balken.className = "ws-balken"; balken.setAttribute("aria-hidden", "true");
+    for (const [n, klasse] of [[s.sitzt, "gekonnt"], [s.uebt, "uebt"]]) {
+      const teil = document.createElement("span");
+      teil.className = klasse; teil.style.width = `${100 * n / s.gesamt}%`;
+      balken.appendChild(teil);
+    }
+    tr.firstChild.appendChild(balken);
+    return tr;
+  }));
+
   // revision boxes: well known, in revision, new; a stacked bar
   const boxen = w.boxen || {};
   const neu = boxen["1"] || 0;
@@ -744,6 +764,7 @@ $("kind-einstellungen-speichern").addEventListener("click", () => speichereEinst
   wort_einzeln: $("wort-einzeln").checked,
   wortliste: $("wortliste").checked,
   abfrage_anzahl: Number($("abfrage-anzahl").value),
+  wortzahl: $("wortzahl").checked,
   uebe_stufen: [...$("uebe-stufen").querySelectorAll("input:checked")].map((x) => x.value),
 }, "Tageslimit 1 bis 30 Minuten, Abfrage 5 bis 50 Wörter.", ladeHeute));
 
@@ -1023,11 +1044,6 @@ function wortStand(w, ab) {
 }
 
 function zeigeWoerterTabelle(d) {
-  if (d.listen) {
-    $("w-listen").hidden = !d.listen.length;
-    $("w-listen").textContent = "Aus den Wortlisten geübt: " + d.listen.map((s) =>
-      `${s.stufe || "nicht eingestuft"}: ${s.geuebt} Wörter, ${s.sitzt} sitzen`).join("; ") + ".";
-  }
   const tbody = $("w-tabelle");
   tbody.replaceChildren();
   for (const w of d.woerter) {

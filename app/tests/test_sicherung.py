@@ -13,7 +13,7 @@ from .conftest import FakeLLM, FakeSpeech
 FAMILIE = {"ortsliste": ["Grünstadt"], "sperrliste": ["Maxi"], "stt_modell": "base", "modell": "claude-sonnet-5-5",
            "anbieter": None, "openai_modell": None, "ollama_modell": None, "ollama_url": None}
 KIND = {"tageslimit_min": 20, "untertitel_standard": False, "wort_einzeln": False, "wortliste": False,
-        "abfrage_anzahl": 12, "uebe_stufen": ["A1", "B2"]}
+        "abfrage_anzahl": 12, "uebe_stufen": ["A1", "B2"], "wortzahl": True}
 
 
 def _app(tmp_path):

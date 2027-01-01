@@ -101,6 +101,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Ein anderes Wort mit derselben Bedeutung und Wortart ist kein Fehler („Good! Another word is furious.“). Die App kennt es aus den Wortlisten. Das gesuchte Wort kommt noch einmal dran, mit seinem Anfangsbuchstaben.
   * Neue Wörter, nach denen das Kind nicht gefragt hat, kommen dosiert dazu: höchstens fünf pro Gespräch, bei zwölf wartenden Wörtern zwei, ab 24 vorerst keine. Wörter, die schon sitzen, zählen dabei nicht mit. Erfragte Wörter kommen immer ins Vokabelbuch.
 * **Wortlisten üben:** Haben die Eltern Stufen freigeschaltet, wählt das Kind auf der Reisekarte eine Stufe von A1 bis C2, auf Wunsch eine Wortart oder ein Thema. Die Runde läuft wie die Vokabel-Abfrage.
+  * „Alle Stufen“ mischt alle freigeschalteten Stufen, zum Beispiel für ein Thema quer durch A1 bis C2.
   * Zur deutschen Bedeutung steht die Wortart. Haben mehrere Wörter genau dieselbe Bedeutung, steht auch der Anfangsbuchstabe da.
   * Fällige Wörter kommen zuerst, dann neue. Was sitzt, kommt seltener.
   * Der Stand liegt getrennt vom Lerngedächtnis. So kommen Listenwörter nicht ins Gespräch und verdrängen keine Schulwörter. Kennt das Lerngedächtnis ein Wort schon mit dieser Bedeutung, zählt das Ergebnis dort.
@@ -527,6 +528,7 @@ Die Übersicht zeigt auf einen Blick, wie es läuft. Sie hat nichts zum Einstell
 * **Übungen: richtig pro Woche:** Vokabeln und Grammatik über sechs Wochen. Teilweise richtig zählt halb.
 * **Mut: gesprochen statt getippt:** Anteil der Antworten über das Mikrofon pro Woche. Ein steigender Anteil zeigt mehr Sprechmut.
 * **Wiederholen:** gefestigt, in Wiederholung und neu als Balken, dazu was heute fällig ist und was noch Übung braucht. Siehe Seite „Didaktik“ (`/emily/didaktik`), Abschnitt 2.
+* **Wortschatz nach Stufen:** je Stufe A1 bis C2, wie viele Wörter der Listen dein Kind kann, gerade übt und noch nicht geübt hat. „Gekonnt“ heißt: an drei verschiedenen Tagen richtig. „Noch nicht geübt“ heißt nicht „kann es nicht“.
 * **Wenn du dir Sorgen machst:** eine feste Karte mit Anzeichen, Tipps zum Nachfragen und Beratungsstellen für Eltern (Elterntelefon, Hilfe-Telefon Sexueller Missbrauch, Jugendamt). Sie sieht immer gleich aus und hängt an nichts, was das Kind erzählt hat. Eine Meldung über Schutzgespräche gibt es bewusst nicht: Die Sorge kann auch die Familie betreffen, und schon ein Hinweis könnte einen Täter warnen.
 
 Die Grafiken sind kleine SVGs ohne fremde Bibliothek. Der Elternbereich lädt nichts aus dem Internet.
@@ -586,6 +588,7 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 | Neue Wörter erst einzeln vorsprechen | An (Standard): Auf den Stufen S1/S2 sagt die Figur ein neues Wort erst allein („Chase.“) und erklärt es dann („Das heißt jagen.“). Aus: Sie erklärt es direkt („«Chase» heißt jagen.“). Für Kinder, die schon sicherer sind, wirkt das Aus natürlicher. |
 | Vokabel-Abfrage: Wörter pro Runde | 5 bis 50 (Standard 20). Bei wenigen Wörtern ist die Runde kürzer. |
 | Wortlisten zum gezielten Üben | A1 bis C2, einzeln anzukreuzen (Standard: keine). Sieh die Liste vorher durch. |
+| Dem Kind zeigen, wie viele Wörter je Stufe es kann | Standard: aus. Das Kind sieht „gekonnt“ und „in Übung“ je Stufe, nie die Gesamtzahl. |
 
 ### Lernweg
 

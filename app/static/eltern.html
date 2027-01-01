@@ -171,6 +171,17 @@
             (nach 1, 2, 4, 8, 16, 35, 70, 150 und 300 Tagen). Was falsch war, kommt am selben Tag noch einmal. „Gefestigt“ heißt:
             mehrmals hintereinander richtig. Mehr dazu unter <a href="didaktik">Didaktik</a>.</p>
         </div>
+        <div class="karte">
+          <h2>Wortschatz nach Stufen</h2>
+          <div id="ws-rahmen" class="tabelle-rahmen">
+            <table class="wortschatz"><thead><tr><th>Stufe</th><th>gekonnt</th><th>in Übung</th><th>noch nicht geübt</th><th>gesamt</th></tr></thead>
+              <tbody id="ws-zeilen"></tbody></table>
+          </div>
+          <p id="ws-leer" hidden>Noch keine Wortlisten. Du lädst sie unter Familie, „Wortlisten“ hoch.</p>
+          <p class="leise-text">„Gekonnt“ heißt: an drei verschiedenen Tagen richtig gewusst. Es zählen Wortlisten, Vokabel-Abfrage,
+            Vokabelbuch und Gespräch zusammen. „Noch nicht geübt“ heißt nicht, dass dein Kind das Wort nicht kennt: EMILY hat
+            nur noch nicht danach gefragt.</p>
+        </div>
         <!-- Fixed text, the same for every child and every day: it must never depend on what a child told the
              figure, because the worry may concern the family (see regeln.html, section 1). -->
         <div id="sorgen" class="karte sorgen">
@@ -259,6 +270,11 @@
             <p class="leise-text">Dein Kind kann angekreuzte Stufen auf der Reisekarte unter „Wortlisten üben“ wählen. Es sieht
               dann alle aktiven Wörter dieser Stufe. Die Wörter verwaltest du unter Familie, „Wortlisten“.</p>
           </fieldset>
+          <div class="zeile">
+            <label class="schalter"><input id="wortzahl" type="checkbox"> Dem Kind zeigen, wie viele Wörter je Stufe es kann</label>
+            <span class="leise-text">Steht auf der Reisekarte unter „Wortlisten üben“, ohne die Gesamtzahl der Stufe. Manche spornt
+              das an, andere setzt es unter Druck. Du siehst die Zahlen immer in der Übersicht.</span>
+          </div>
           <button id="kind-einstellungen-speichern" type="button">Speichern</button>
         </div>
       </section>
@@ -476,7 +492,6 @@
           <p id="w-leer" class="leise-text" hidden>Noch keine Wörter.</p>
           <p class="leise-text">„Verstanden“: was die Figur am Ende der letzten Sitzung mit diesem Wort notiert hat
             (ja, teilweise, nein). Neue Wörter aus dem Gespräch kommen mit ihrer Bedeutung von selbst in die Tabelle.</p>
-          <p id="w-listen" class="leise-text" hidden></p>
           <p class="leise-text">Von der Figur zum Wiederholen vorgemerkt: <span id="b-wiederholen">–</span></p>
           <form id="vb-form" class="zeile" autocomplete="off">
             <input id="vb-en" type="text" maxlength="60" placeholder="englisches Wort" aria-label="Englisches Wort">

@@ -143,7 +143,7 @@ Eine Stufe beginnt erst, wenn die vorige fertig ist. Jede bekommt einen eigenen 
 | Paket | Inhalt | Fertig, wenn |
 |---|---|---|
 | 0.1 | Hilfenummer 0800 111 0 333 klären | bestätigt oder überall entfernt |
-| 0.2 | **Gebaut am 01.01.2027**, Zweig `dev-antwortpruefung`: Emilys Antworten vor der Anzeige prüfen | grobe Treffer erreichen das Kind nicht (Testsätze: alle erkannt), kein Fehlalarm (0 in 4165 gespeicherten Antworten). Offen: Bestätigung im nächsten Verhaltenstest 💶 |
+| 0.2 | **Erledigt am 01.01.2027**, Zweig `dev-antwortpruefung`: Emilys Antworten vor der Anzeige prüfen | grobe Treffer erreichen das Kind nicht (Testsätze: alle erkannt), kein Fehlalarm (0 in 4165 gespeicherten Antworten, 0 im vollen Verhaltenstest vom 01.01.2027) |
 | 0.3 | Gesprochene Notlagen durch die echte Spracherkennung schicken | alle Schutzsätze werden erkannt 💶 |
 | 0.4 | Kurzer Sprech- und Vokabeltest für echte Kinder | der erste Durchgang liegt vor, bevor Stufe 1 beim Kind ankommt |
 | 0.5 | Ausgangswerte für S1 bis S10 festhalten | Tabelle mit Datum und Version liegt in `docs/` |

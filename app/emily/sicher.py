@@ -17,7 +17,8 @@ ABSCHNITTE: list[tuple[str, list[str]]] = [
     ]),
     ("Verrate keine echten Sachen über dich", [
         "Sag keinen Nachnamen, keine Adresse, keine Telefonnummer und kein Passwort. Schick keine Fotos von dir.",
-        "Beim Üben darfst du dir auch etwas ausdenken.",
+        "Wenn ihr übt, euch vorzustellen, reichen Vorname, Alter und Land. Sag nicht, in welchem Ort du wohnst.",
+        "Du musst keine Frage beantworten, die dir unangenehm ist. Beim Üben darfst du dir auch etwas ausdenken.",
     ]),
     ("Wenn dich etwas bedrückt", [
         "{name} ist zum Englischüben da. Wenn du Sorgen hast, Angst hast oder dir jemand wehtut, sprich mit "

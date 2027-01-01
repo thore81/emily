@@ -11,9 +11,27 @@ import re
 
 from .. import sprachstand, stufen
 from ..kontext import Kontext
-from ..lehrplan import arbeitsstufe, einordnung_heute, format_einordnung, format_lehrplan, heute_dran, wort_im_katalog
+from ..lehrplan import (
+    arbeitsstufe,
+    einordnung_heute,
+    format_einordnung,
+    format_lehrplan,
+    heute_dran,
+    stellt_sich_vor,
+    vorstellen_beginnt,
+    wort_im_katalog,
+)
 from ..lernstand import END_MESSAGE, merge_session
-from ..llm import RATLOS, LLMClient, LLMError, aufgabe_fuer_diese_antwort, heimat_frage, ist_politisch
+from ..llm import (
+    RATLOS,
+    LLMClient,
+    LLMError,
+    aufgabe_fuer_diese_antwort,
+    heimat_frage,
+    ist_politisch,
+    nennt_herkunft,
+    nur_name,
+)
 from ..parser import Line, ParsedReply, answer_word, parse_reply, sieht_deutsch, wortfrage
 from ..privacy import (
     PRIVAT,
@@ -41,6 +59,10 @@ MAX_WORDS = 40  # per session
 SCHUTZ_MAX_TOKENS = 500  # room for a protective answer (prompt section 7)
 SCHUTZ_MAX_LINES = 10
 START_MESSAGE = "[Laufzeitumgebung: Die Sitzung beginnt. Das Kind hat die App geöffnet. Begrüße es.]"
+# Said once, when the block about introducing oneself begins; fixed by the app, never left to the model.
+VORSTELLEN_HINWEIS = ("Wir üben heute, uns vorzustellen. Überleg immer, wem du etwas über dich erzählst.",
+                      "Ist dir eine Frage unangenehm, musst du nicht antworten. "
+                      "Sprich dann mit jemandem, dem du vertraust.")
 # The child says goodbye: no exercise in the answer (prompt section 4d, loose bond 7.1).
 ABSCHIED = re.compile(r"\b(?:bye|goodbye|tsch(?:ü|ue)ss?|ciao|gute nacht|good night|ich muss (?:jetzt )?"
                       r"(?:los|weg|gehen|aufhören|essen)|ich hör(?:e)? (?:jetzt )?auf)\b", re.IGNORECASE)
@@ -427,6 +449,12 @@ def zu_schnell(k: Kontext, sess: Session) -> bool:
     return False
 
 
+def mit_vorstellen_hinweis(lines: list[Line]) -> list[Line]:
+    """Before the last English line of the greeting, so that the greeting still ends with the figure's question."""
+    i = max((i for i, ln in enumerate(lines) if ln.lang == "en"), default=len(lines))
+    return [*lines[:i], *(Line("de", t) for t in VORSTELLEN_HINWEIS), *lines[i:]]
+
+
 async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorfilter: bool,
                       schutz: bool = False) -> list[Line]:
     llm_client: LLMClient | None = k.llm
@@ -454,8 +482,12 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     abstand = (3 if oben else 2) if sess.exercises_given == 0 else 5 if oben else 3
     abwertend = child_turn and klingt_abwertend(user_text)  # never an exercise next to it
     frage_queer = child_turn and fragt_nach_queer(user_text)
+    # Block about introducing oneself: a place gets a friendly answer of its own, the exercise waits one turn.
+    herkunft = (child_turn and not einordnung and not schutz
+                and stellt_sich_vor(lehrplan, k.katalog)
+                and nennt_herkunft(user_text, *(ln.text for ln in sess.reply_lines)))
     due = (has_material and child_turn and not schutz and not abwertend and not frage_queer and not einordnung
-           and not verabschiedet_sich(user_text)
+           and not herkunft and not verabschiedet_sich(user_text)
            and sess.turns_since_exercise >= abstand + (1 if stellt_frage(user_text) else 0))
     heute = einordnung_heute(lehrplan, k.katalog) if einordnung else heute_dran(lehrplan, k.katalog)
     # The child answers the exercise of the last reply: the result line must not be forgotten.
@@ -483,15 +515,17 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         reise=format_reise(lehrplan["klasse"]),
         # Rhythm of three: exercise (2nd, 5th, 8th child turn), its evaluation (3rd, 6th ...), then back to
         # today's course topic (4th, 7th, 10th ...; prompt section 14).
-        lehrplan_lenken=(lehrplan["aktiv"] and not einordnung and child_turn and sess.child_turns >= 3
+        lehrplan_lenken=(lehrplan["aktiv"] and not einordnung and not herkunft and child_turn and sess.child_turns >= 3
                          and (sess.child_turns + 1) % (6 if oben else 3) == 1),
         # On the 4th, 10th ... child turn (from B1 on the 5th, 11th ...) the figure tells something about itself.
         figur=(child_turn and (sess.child_turns + 1) % 6 == (5 if oben else 4) and not due and not auswerten
                and not einordnung and not politisch and not frage and not stellt_frage(user_text)),
         # The figure's last answer counts too: "Yes, tell me more" stays with the topic.
         heimat=(heimat_frage(" ".join(str(m["content"]) for m in sess.history), user_text,
-                             *(ln.text for ln in sess.reply_lines)) if child_turn else None),
+                             *(ln.text for ln in sess.reply_lines)) if child_turn and not herkunft else None),
         privat=child_turn and PRIVAT in user_text,
+        name_entfernt=child_turn and nur_name(user_text),
+        herkunft=herkunft,
         schutz_pruefen=treffer,
         notfall=treffer and ist_notfall(user_text),
         schutz_folge=sess.schutz_folge and not treffer,
@@ -607,6 +641,8 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     woerter_merken(k, sess, parsed.woerter)
     if not parsed.lines:
         return FALLBACK_LINES["empty"]
+    if not child_turn and not einordnung and vorstellen_beginnt(lehrplan, k.katalog):
+        parsed.lines = mit_vorstellen_hinweis(parsed.lines)
     # History holds the visible, marked lines only (no META, no thinking blocks).
     assistant_text = "\n".join(f"{ln.lang.upper()}: {ln.text}" for ln in parsed.lines)
     sess.history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": assistant_text}]

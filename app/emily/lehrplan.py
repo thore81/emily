@@ -57,6 +57,9 @@ def _texte(werte, max_anzahl: int, max_laenge: int, min_anzahl: int = 1) -> list
     return out
 
 
+VORSTELLEN_KLASSE = 5  # a downloaded course file cannot allow the personal questions anywhere else
+
+
 def _bedeutungen(werte, wortschatz: list[str]) -> dict[str, str] | None:
     """German meanings of a block's words (optional): {english word of the block: German meaning}."""
     if not isinstance(werte, dict) or len(werte) > len(wortschatz):
@@ -105,6 +108,9 @@ def pruefe_katalog(data) -> dict | str:
                 return f"Klasse {k}: Titel „{b['titel']}“ doppelt."
             titel.add(b["titel"])
             bs.append({"titel": b["titel"].strip(), **felder, "bedeutungen": bedeutungen})
+            # The block about introducing oneself: only there may the figure ask for age and country (prompt section 8).
+            if b.get("vorstellen") is True and int(k) == VORSTELLEN_KLASSE:
+                bs[-1]["vorstellen"] = True
         klassen[int(k)] = bs
     sf_roh = data.get("schulformen")
     if not isinstance(sf_roh, dict) or not (1 <= len(sf_roh) <= 10):
@@ -512,9 +518,14 @@ def _je_klasse(g) -> dict:
             and _datum_oder_none(v)} if isinstance(g, dict) else {}
 
 
+def _thema(b: dict) -> str:
+    """A block's topic outside the block itself: never the one that asks the child about itself."""
+    return b["anlaesse"][1 if b.get("vorstellen") and len(b["anlaesse"]) > 1 else 0]
+
+
 def einordnung_themen(pos: dict, katalog: Katalog) -> list[str]:
     """Topics for station 0: the first conversation starter of the stage's first blocks."""
-    return [b["anlaesse"][0] for b in katalog.bausteine(pos.get("klasse", 5))][:3]
+    return [_thema(b) for b in katalog.bausteine(pos.get("klasse", 5))][:3]
 
 
 def einordnung_heute(pos: dict, katalog: Katalog) -> dict:
@@ -577,13 +588,35 @@ def _check_inhalt(pos: dict, katalog: Katalog) -> dict:
     liste = katalog.bausteine(pos.get("klasse", 5))
     c = pos.get("check") or {}
     n = c.get("sitzungen", 0)
-    anlaesse = [b["anlaesse"][0] for b in liste]
+    anlaesse = [_thema(b) for b in liste]
     start = (n * 2) % len(anlaesse) if anlaesse else 0
     offen = sorted((i for i in c.get("inhalte") or [] if i["stand"] != "richtig"), key=lambda i: i["stand"] is not None)
     return {"anlaesse": (anlaesse[start:] + anlaesse[:start])[:2],
             "woerter": [i["inhalt"] for i in offen if i["art"] == "vokabel"],
             "grammatik": [i["inhalt"] for i in offen if i["art"] == "grammatik"], "check": True,
             "bedeutungen": {en: de for b in liste for en, de in b.get("bedeutungen", {}).items()}}
+
+
+def _heutiger(pos: dict | None, katalog: Katalog | None) -> dict | None:
+    """The block practised now, current or repeated; None without the course and in the look back at a stage."""
+    if not pos or not pos.get("aktiv") or katalog is None:
+        return None
+    w = pos.get("wiederholung")
+    if pos.get("check") is not None and not w:
+        return None
+    return katalog.bausteine(w["klasse"] if w else pos.get("klasse", 5))[w["baustein"] if w else pos["baustein"]]
+
+
+def stellt_sich_vor(pos: dict | None, katalog: Katalog | None) -> bool:
+    """Figure and child introduce themselves today: "How old are you?" and "Where are you from?" are allowed."""
+    b = _heutiger(pos, katalog)
+    return bool(b and b.get("vorstellen"))
+
+
+def vorstellen_beginnt(pos: dict | None, katalog: Katalog | None) -> bool:
+    """The first session of that block: the app says once what to think of (VORSTELLEN_HINWEIS)."""
+    return (stellt_sich_vor(pos, katalog) and pos is not None and not pos.get("wiederholung")
+            and not pos.get("extratour") and pos.get("schritt", 0) == 0)
 
 
 def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
@@ -632,8 +665,18 @@ def format_lehrplan(pos: dict | None, katalog: Katalog | None) -> str:
     if b["redemittel"]:
         teile.append("Redemittel: " + " / ".join(b["redemittel"]))
     # Privacy (prompt section 8): vocabulary like "age" or "live" must not turn into personal questions.
-    teile.append("Alter, Wohnort, Adresse und Telefonnummer übst du nur an erfundenen Personen, nie am Kind "
-                 "(kein \"How old are you?\", kein \"Where do you live?\").")
+    if b.get("vorstellen"):
+        teile.append("VORSTELLEN: Ihr stellt euch gegenseitig vor. Nur in diesem Baustein darfst du das Kind "
+                     "\"How old are you?\" und \"Where are you from?\" fragen, jede Frage "
+                     "höchstens einmal. Land oder Region reicht. "
+                     "Sag zuerst selbst den Satz, den das Kind braucht, über dich (dein Alter, \"I'm from Germany.\", "
+                     "keinen Ort). Möchte das Kind nicht antworten, ist das völlig in Ordnung: Frag nicht "
+                     "nach, sondern nimm eine erfundene Person. Tabu bleiben Nachname, Wohnort "
+                     "(kein \"Where do you live?\"), Straße, Schule, "
+                     "Telefonnummer, Geburtsdatum und Fotos. Frag auch nicht, woher die Familie kommt.")
+    else:
+        teile.append("Alter, Wohnort, Adresse und Telefonnummer übst du nur an erfundenen Personen, nie am Kind "
+                     "(kein \"How old are you?\", kein \"Where are you from?\", kein \"Where do you live?\").")
     if schritt > 0:
         teile.append("Schon besprochen: " + " | ".join(b["anlaesse"][:schritt]))
     gleiche_etappe = not w or w["klasse"] == pos.get("klasse", 5)

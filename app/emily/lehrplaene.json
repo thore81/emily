@@ -1,7 +1,7 @@
 {
  "format": "emily-lehrplaene",
  "version": 1,
- "stand": "2026-12-31",
+ "stand": "2027-01-01",
  "hinweis": "Orientiert am Lehrplan Englisch Sekundarstufe I Rheinland-Pfalz und der üblichen Reihenfolge im Schuljahr; nicht der amtliche Wortlaut.",
  "schulformen": {
   "gymnasium": {
@@ -63,10 +63,11 @@
   "5": [
    {
     "titel": "Hello! Das bin ich",
+    "vorstellen": true,
     "anlaesse": [
-     "Eine erfundene Person vorstellen: kurzer Steckbrief vorgeben (Name, Alter, Stadt in Großbritannien), das Kind stellt sie vor (This is ...) oder spielt sie",
-     "Buchstabieren: den Namen der erfundenen Person oder Lieblingswörter buchstabieren lassen",
-     "Zahlen bis 100: Alter der erfundenen Person, Hausnummern-Spiel mit erfundenen Zahlen, Telefon-Ratespiel ohne echte Nummern",
+     "Sich gegenseitig vorstellen: Emily beginnt (My name is ... I'm ... years old. I'm from Germany.), dann das Kind (How old are you? Where are you from?); Land oder Region reicht",
+     "Eine erfundene Person vorstellen: kurzen Steckbrief vorgeben (Name, Alter, Stadt in Großbritannien), das Kind stellt sie vor (This is ...) oder spielt sie",
+     "Buchstabieren und Zahlen bis 100: Namen und Alter erfundener Personen, Lieblingswörter, Hausnummern-Spiel mit erfundenen Zahlen, keine echten Nummern",
      "Lieblingssachen der erfundenen Person: favourite colour, food, animal, number; eigene nur, wenn das Kind möchte"
     ],
     "wortschatz": [
@@ -98,8 +99,10 @@
      "Fragewörter what, how old, where"
     ],
     "redemittel": [
+     "My name is ... I'm ... years old.",
+     "How old are you? Where are you from?",
+     "I'm from Germany.",
      "This is ... He's / She's ... years old.",
-     "My name is ...",
      "How do you spell ...?"
     ]
    },

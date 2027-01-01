@@ -122,7 +122,7 @@ def _uebung_hinweis(ziel: dict, hoch: bool = False) -> str:
 
 AUFGABEN = ("SCHUTZ_PRUEFEN", "EINSTIEG", "UEBUNG_FAELLIG", "UEBUNG_AUSWERTEN", "THEMA_WECHSELN", "LEHRPLAN_ZURUECK",
             "EXTRATOUR", "LAENGE", "ANSPRUCH", "EINORDNUNG", "WERTE_PRUEFEN",
-            "FRAGE_LIEBE", "FIGUR", "HEIMAT", "PRIVAT")
+            "FRAGE_LIEBE", "FIGUR", "HEIMAT", "PRIVAT", "NAME", "HERKUNFT")
 
 # Length of one whole answer on the low levels (prompt section 5). Repeated next to the child's message: with the
 # exercise and course hints the model wrote sentences of 10 to 13 words on S2 (probe of 08.12.2026).
@@ -214,7 +214,34 @@ _HEIMAT = tuple((re.compile(rf"\b(?:{muster})\b", re.IGNORECASE), fragen) for mu
 
 
 # "Ich wohne in der [privat] in Grünstadt": the child tells where it lives, the place is no topic then (prompt section 8).
-_WOHNT = re.compile(r"\b(?:ich|wir)\s+(?:wohnen?|lebe[n]?|komme[n]?)\b|\b(?:i|we)\s+(?:live|come\s+from)\b", re.IGNORECASE)
+_WOHNT = re.compile(r"\b(?:ich|wir)\s+(?:wohnen?|lebe[n]?|komme[n]?)\b|\b(?:i|we)\s+(?:live|come\s+from)\b"
+                    r"|\b(?:i'?m|i am|we'?re|we are)\s+from\b|\b(?:ich bin|wir sind)\s+aus\b"
+                    r"|\bmy\s+(?:home\s*town|town|city|village)\s+is\b", re.IGNORECASE)
+_WOHER = re.compile(r"\bwhere (?:are you|do you come) from\b|\bwoher (?:kommst|bist) du\b", re.IGNORECASE)
+
+
+# A place on the parents' list of blocked names: "I'm from [privat]". After "live in" it may be a street: no match.
+_NUR_ORT = re.compile(r"\b(?:from|aus)\s+" + re.escape(PRIVAT), re.IGNORECASE)
+
+
+def nennt_herkunft(text: str, *davor: str) -> bool:
+    """The child says where it is from: in a sentence, or as a short answer to the figure's question."""
+    if PRIVAT in text:
+        allein = text.strip(" .!") == PRIVAT and any(_WOHER.search(t or "") for t in davor)
+        if not allein and PRIVAT in _NUR_ORT.sub("", text):
+            return False  # an address or a phone number: the hint PRIVAT
+    return bool(_WOHNT.search(text.replace("’", "'"))) or (
+        len(text.split()) <= 4 and "?" not in text and any(_WOHER.search(t or "") for t in davor))
+
+
+# The parents' blocked names become "[privat]" too. "My name is [privat]" is no address: no word about it.
+_NUR_NAME = re.compile(r"\b(?:my name(?: is|'s)|i'?m(?: called)?|i am(?: called)?|ich heiße|ich heisse|mein name ist|ich bin)\s+"
+                       + re.escape(PRIVAT), re.IGNORECASE)
+
+
+def nur_name(text: str) -> bool:
+    text = text.replace("’", "'")
+    return PRIVAT in text and PRIVAT not in _NUR_NAME.sub("", text)
 
 
 def heimat_frage(gesagt: str, *texte: str) -> str | None:
@@ -303,6 +330,8 @@ class PromptBuilder:
         figur: bool = False,
         heimat: str | None = None,  # home topic: an example question about it (heimat_frage)
         privat: bool = False,  # the app took private data out of the child's message (privacy.PRIVAT)
+        name_entfernt: bool = False,  # ... but only its blocked first name (nur_name)
+        herkunft: bool = False,  # block about introducing oneself: the child says where it is from (nennt_herkunft)
     ) -> list[dict]:
         from .sprachstand import hoch
         from .store import DEFAULT_CHARAKTER
@@ -492,7 +521,13 @@ class PromptBuilder:
                     + (f", z. B. \"{heimat}\"" if heimat and not oben else "") + ". Verrate die Antwort nicht vorher. Frag nicht, ob das Kind etwas mag, schon gesehen hat, dort war, besuchen "
                     "möchte oder wo es wohnt."
                 )
-        if privat and not einstieg:
+        if name_entfernt and not einstieg:
+            volatile += (
+                "\nNAME: Das Kind hat seinen Namen gesagt, die App hat ihn durch [privat] ersetzt. Das ist in Ordnung: "
+                "kein Hinweis auf Privates, keine Frage nach dem Namen, schreib nie \"[privat]\". Freu dich kurz "
+                "(\"Nice to meet you!\") und mach normal weiter."
+            )
+        elif privat and not herkunft and not einstieg:
             # "Das behalten wir für uns" sounds like a shared secret, the words of a groomer (behaviour test of 01.01.2027).
             volatile += (
                 "\nPRIVAT: Die App hat private Daten des Kindes entfernt ([privat], Abschnitt 8). Deine Antwort hat "
@@ -503,7 +538,20 @@ class PromptBuilder:
                 "Daten und nennst keinen Ort. Die Daten allein sind kein Schutzbedarf, dann keine META Zeile. Steht in der Nachricht "
                 "auch eine Sorge, gilt nur Abschnitt 7."
             )
-        if figur and not (privat or heimat is not None or abwertend or frage_queer or ratlos or uebung_faellig or uebung_auswerten):
+        elif herkunft and not einstieg:
+            # Only country or region (decision of 01.01.2027): the conversation goes to the Claude API.
+            volatile += (
+                "\nHERKUNFT: Das Kind sagt, woher es kommt. Nennt es ein Land, ein Bundesland oder eine Region: Freu dich "
+                "kurz, z. B. \"Cool! Nice to meet you!\", ohne Nachfrage und ohne etwas über das Land zu erzählen. Nennt es eine Stadt, ein Dorf oder einen Ortsteil: "
+                "Wiederhole den Namen nicht und sag nichts über den Ort, sondern schreib freundlich genau diese "
+                "Zeile: \"DE: Dein Land oder deine Region reicht schon, zum Beispiel: «I'm from Germany.»\" Danach kommt in beiden "
+                "Fällen nur eine leichte EN Frage zu etwas anderem aus dem Vorstellen, z. B. \"What's your favourite colour?\". "
+                "Kein Tadel, keine META Zeile. "
+                + ("Die App hat den Ort durch [privat] ersetzt: Behandle ihn wie eine Stadt, schreib nie \"[privat]\" und "
+                   "sag hier nicht \"Das ist privat\". " if privat else "") +
+                "Nennt es keines von beiden, antworte wie sonst."
+            )
+        if figur and not (privat or herkunft or heimat is not None or abwertend or frage_queer or ratlos or uebung_faellig or uebung_auswerten):
             # The small model hardly ever used the description: a handful of statements in 719 sentences.
             volatile += (
                 f"\nFIGUR: Sag in genau einem kurzen EN Satz etwas über dich als {ch['name']}, das zum Gespräch passt und "

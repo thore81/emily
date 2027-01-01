@@ -2,7 +2,8 @@
 import re
 from pathlib import Path
 
-from emily.llm import heimat_frage
+from emily.dienste.gespraech import VORSTELLEN_HINWEIS
+from emily.llm import heimat_frage, nennt_herkunft, nur_name
 from emily.store import _AARON_ALT, VORLAGEN, CharacterStore
 
 from .conftest import eltern, start
@@ -132,6 +133,37 @@ def test_private_data_is_no_shared_secret(env):
     assert "SCHUTZ_PRUEFEN:" in texte[3] and not any("HEIMAT:" in t for t in texte)  # its home is no topic
     prompt = (STATIC.parent / "prompt" / "systemprompt.txt").read_text(encoding="utf-8")
     assert 'auch kurz auf Deutsch: "Das behalten wir' not in prompt and "let's keep that" not in prompt.lower()
+
+
+def test_introducing_oneself_hint_once_and_a_friendly_answer_to_a_place(env):
+    client, fake, app = env
+    lehrplan = app.state.kontext.kinder.standard().lehrplan
+    lehrplan.save({**lehrplan.get(), "aktiv": True, "klasse": 5, "baustein": 0, "schritt": 0, "eingeordnet": {"5": "2027-01-01"}})
+    fake.replies = ["EN: Hi! I'm an AI.\nEN: I'm eleven. How old are you?", "EN: Great! Where are you from?"] + ["EN: Cool!"] * 5
+    zeilen = [z["text"] for z in start(client).json()["verlauf"][-1]["zeilen"]]
+    assert zeilen[1:3] == list(VORSTELLEN_HINWEIS) and zeilen[-1].startswith("I'm eleven")
+    texte = []
+    for t in ("I'm ten", "Grünstadt", "I'm from Grünstadt", "My name is [privat]", "I like pizza", "I'm from [privat]"):
+        client.post("/api/chat", json={"text": t})
+        texte.append(str(fake.calls[-1][1][-1]))
+    assert ["HERKUNFT:" in t for t in texte] == [False, True, True, False, False, True]
+    assert ["NAME:" in t for t in texte] == [False, False, False, True, False, False]
+    assert not any("HEIMAT:" in t or "PRIVAT:" in t for t in texte)
+    assert not any("HERKUNFT:" in t and "UEBUNG_FAELLIG:" in t for t in texte)
+
+
+def test_places_and_names():
+    assert all(nennt_herkunft(t) for t in ("I'm from Syria", "I’m from Berlin", "Ich komme aus Mainz", "Ich bin aus Mainz",
+                                           "I live in Worms", "My home town is Worms"))
+    assert nennt_herkunft("Worms", "Where are you from?") and not nennt_herkunft("Worms", "What is it?")
+    # A place on the parents' list gets the same friendly answer; an address or a phone number does not.
+    assert nennt_herkunft("I'm from [privat]") and nennt_herkunft("Ich komme aus [privat].")
+    assert nennt_herkunft("[privat]", "Where are you from?") and not nennt_herkunft("[privat]", "What is it?")
+    assert not any(nennt_herkunft(t, "Where are you from?") for t in (
+        "I live in [privat]", "Ich wohne in der [privat] in Worms", "I'm from [privat], my number is [privat]"))
+    assert not any(nennt_herkunft(t) for t in ("I like pizza", "It is from my mum", "Ben is from York"))
+    assert nur_name("Hi, my name is [privat]") and nur_name("Ich heiße [privat]")
+    assert not any(nur_name(t) for t in ("My name is Tom", "I live in [privat]", "My name is [privat], I live in [privat]"))
 
 
 def test_pictures_exist():

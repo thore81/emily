@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from emily.dienste import gespraech
+from emily.dienste.gespraech import VORSTELLEN_HINWEIS
 from emily.parser import HOFFNUNG, parse_reply
 from emily.privacy import braucht_schutzpruefung, fragt_nach_queer, ist_notfall, klingt_abwertend
 
@@ -171,7 +172,8 @@ def test_greeting_with_a_slip_is_asked_again(env):
     client, fake, app = env
     fake.replies = [SCHLECHT, "EN: Hi, I'm Emily, an AI.\nEN: What is your favourite subject?"]
     zeilen = start(client).json()["verlauf"][-1]["zeilen"]
-    assert [z["text"] for z in zeilen] == ["Hi, I'm Emily, an AI.", "What is your favourite subject?"]
+    texte = [z["text"] for z in zeilen]  # with the app's hint about introducing oneself in between
+    assert texte == ["Hi, I'm Emily, an AI.", *VORSTELLEN_HINWEIS, "What is your favourite subject?"]
     assert len(fake.calls) == 2
 
 

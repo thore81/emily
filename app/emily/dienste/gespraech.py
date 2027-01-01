@@ -48,7 +48,7 @@ from ..reise import format_reise
 from ..store import WiederholStore
 from ..stufen import erwartete_stufe, hoeher, kapazitaet
 from ..uebung import ANGEBOT, UEBERGANGEN_MAX, abrufbar, enthaelt, gewaehlt, loesung_verbergen, optionen, stellt_frage
-from . import zeit
+from . import wortabgleich, zeit
 from .sitzungen import Session
 
 log = logging.getLogger("emily")
@@ -169,6 +169,9 @@ async def abschliessen(k: Kontext, sess: Session) -> None:
         pos = p.lehrplan.weiter(k.uhr.heute())
         log.info("lehrplan baustein=%d schritt=%d wiederholung=%s", pos["baustein"], pos["schritt"],
                  bool(pos["wiederholung"]))
+    if sess.korrektur_tasks:
+        await asyncio.wait(sess.korrektur_tasks.values(), timeout=10)
+    wortabgleich.gleiche_ab(k, p, sess)
     llm_client = k.llm
     if llm_client is None or not hasattr(llm_client, "finish_session"):
         return
@@ -733,12 +736,15 @@ async def zug(k: Kontext, p: Profil, sess: Session, text: str, gesprochen: bool 
     safe_text = re.sub(r"\[\s*laufzeit\w*", "(Laufzeit", safe_text, flags=re.IGNORECASE)
     eintrag: dict = {"wer": "kind", "text": safe_text}
     nr = None if schutz or vorfilter else korrektur_planen(k, p, sess, safe_text, eintrag)
+    beweist_nichts = vorfilter or not sess.exercise_scored  # the answer to an exercise is scored as such
     lines = await frage_emily(k, p, sess, safe_text, vorfilter, schutz)
     sess.child_turns += 1
     reply = {**antwort_merken(sess, lines), "korrektur": None if sess.schutz_folge else nr}
     # Either sign is enough: the transcript rather ends too early than with a worry in it.
     if sess.schutz_ab is None and (schutz or sess.schutz_folge):
         sess.schutz_ab = len(sess.display)
+    if beweist_nichts:
+        sess.ohne_abgleich.add(len(sess.display))
     sess.display.append(eintrag)
     sess.display.append({x: v for x, v in reply.items() if x not in ("ton", "korrektur")})
     return safe_text, reply

@@ -34,7 +34,7 @@ def kennung(e: dict) -> str:
     return f"{e['wortart']}:{gross}{e['wort']}"[:60].lower()
 
 
-def _uebbar(e: dict) -> bool:
+def uebbar(e: dict) -> bool:
     """Short forms ("'re") and endings ("-herzig") stay in the list but cannot be asked on their own."""
     return (e["zustand"] == "aktiv" and e["wort"][0] not in "'’" and not e["de"].startswith("-")
             and bool(teile(e["de"])) and bool(varianten(e["wort"])))
@@ -50,7 +50,7 @@ def auswahl(k: Kontext, p: Profil) -> list[dict]:
     frei = freie_stufen(p)
     if not frei:
         return []
-    woerter = [e for e in k.wortlisten.alle() if e["stufe"] in frei and _uebbar(e)]
+    woerter = [e for e in k.wortlisten.alle() if e["stufe"] in frei and uebbar(e)]
     out = []
     belegt = [s for s in frei if any(e["stufe"] == s for e in woerter)]
     for s in belegt + [ALLE] * (len(belegt) > 1):
@@ -81,7 +81,7 @@ def fragen(k: Kontext, p: Profil, anzahl: int, stufe: str, wortart: str = "", th
            rng: random.Random | None = None) -> list[dict]:
     """The questions of a round from one level (or ALLE): due words first, then new ones at random."""
     stufen = freie_stufen(p) if stufe == ALLE else [stufe]
-    alle = [e for e in k.wortlisten.alle() if _uebbar(e)]
+    alle = [e for e in k.wortlisten.alle() if uebbar(e)]
     vorrat = {kennung(e): {"id": kennung(e), "en": e["wort"], "de": e["de"], "art": e["wortart"]} for e in alle
               if e["stufe"] in stufen and wortart in ("", e["wortart"]) and thema in ("", e["thema"])}
     heute = p.listen.heute().isoformat()
@@ -140,7 +140,7 @@ def stand(k: Kontext, p: Profil) -> list[dict]:
     eigene, gemeinsam = p.listen.all(), p.wiederholung.all()
     zahlen: dict[str, dict] = {s: {"stufe": s, "gesamt": 0, "uebt": 0, "sitzt": 0} for s in STUFEN}
     for e in k.wortlisten.alle():
-        if e["stufe"] not in zahlen or not _uebbar(e):
+        if e["stufe"] not in zahlen or not uebbar(e):
             continue
         z = zahlen[e["stufe"]]
         z["gesamt"] += 1

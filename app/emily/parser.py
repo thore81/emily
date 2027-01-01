@@ -61,6 +61,15 @@ def sieht_deutsch(text: str) -> bool:
     return de >= 2 and de + umlaut > en
 
 
+_BEIDES = {"die", "man", "hat", "was"}  # German and English
+
+
+def mit_deutsch(text: str) -> bool:
+    """Any German in it, also a single function word or umlaut (stricter than sieht_deutsch)."""
+    return any(w in _DE_WOERTER - _BEIDES or re.search(r"[äöüß]", w)
+               for w in re.findall(r"[a-zäöüß']+", text.lower()))
+
+
 _ANFUEHRUNG = re.compile(r'["“„]([^"“”„«»]{1,80})["”“]')
 _VOR_ENGLISCH = re.compile(r"(englisch|sagt man|sag|heißt es|say)\W*$", re.IGNORECASE)
 

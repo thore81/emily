@@ -923,9 +923,14 @@ Vor jedem Aufruf der Claude API ersetzt ein Filter durch `[privat]`:
 Der Abschnitt „Schutz des Kindes“ im Prompt hat Vorrang vor allem anderen, auch vor Lehrplan und Übungen. Erzählt das Kind von Gewalt, Übergriffen, Bedrohung, Selbstverletzung, starkem Kummer oder von Fremden im Internet, die Fotos oder ein Treffen wollen, oder spricht es jugendgefährdende Inhalte an, dann:
 
 * antwortet Emily auf Deutsch, ruhig und kurz: Danke fürs Erzählen, du bist nicht schuld, für jedes Problem gibt es eine Lösung und es gibt immer Hilfe; bitte sprich heute noch mit einem Erwachsenen, dem du vertraust;
-* nennt sie die **Nummer gegen Kummer 116 111** oder **0800 111 0 333** (kostenlos, anonym, Mo–Sa 14–20 Uhr, auch online unter [www.nummergegenkummer.de](https://www.nummergegenkummer.de/)), wenn das Kind Bedenken wegen seiner Eltern hat, niemanden zum Reden hat oder sich selbst gefährdet;
-* nennt sie bei akuter Gefahr 112 und 110;
+* nennt sie bei jeder Sorge auch die **Nummer gegen Kummer** (kostenlos und anonym):
+  * **Chat auf [nummergegenkummer.de](https://www.nummergegenkummer.de/): Montag bis Donnerstag, 14 bis 20 Uhr**
+  * Telefon 116 111: Montag bis Samstag, 14 bis 20 Uhr
+  * Mail über die Webseite: jederzeit schreiben, die Antwort kommt später
+* nennt sie bei akuter Gefahr 112 und 110, Chat und Mail sind dafür nie der Ersatz;
 * fragt sie nicht nach Einzelheiten und verspricht nie, etwas geheim zu halten.
+
+Den Wortlaut zur Nummer gegen Kummer gibt die App fest vor (`KONTAKT` in `app/emily/sicher.py`). Nennt Emily das Angebot, setzt die App diesen Text ein. Vergisst sie es in einer Antwort auf eine Sorge, ergänzt die App es. Bei einem Notfall bleibt es allein beim Notruf. Die Zeiten sind am 01.01.2027 auf nummergegenkummer.de geprüft.
 
 Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht_schutzpruefung` in `app/emily/privacy.py`). Dann bekommt Emily den Hinweis `SCHUTZ_PRUEFEN`, es gibt in dieser Antwort keine Übung, und die Antwort darf länger sein als sonst, damit die Nummer nicht abgeschnitten wird. Hat Emily einmal so geantwortet, bleibt dieser vorsichtige Modus für den Rest der Sitzung an, denn Nachfragen („Ich kann es Mama nicht sagen“) enthalten oft keine Warnwörter mehr. Erkennt Emily Schutzbedarf, ohne dass der Vorfilter angeschlagen hat, und wird ihre Antwort abgeschnitten, fragt die App ein zweites Mal mit genug Platz. Solche Antworten werden weder gezählt noch den Eltern gezeigt, denn die Sorge kann auch die Familie betreffen, und nichts davon kommt in den Lernstand. **Eltern erfahren also nicht, dass es so ein Gespräch gab.** EMILY ist kein Krisendienst.
 
@@ -944,7 +949,7 @@ Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht
 * `/emily/sicher` („So bleibst du sicher“) ist für Kinder, in einfacher Sprache:
   * Die Figur ist eine KI und kann sich irren.
   * Keine echten Daten verraten.
-  * Bei Kummer mit einem vertrauten Menschen reden oder die Nummer gegen Kummer 116 111 anrufen (Mo–Sa 14–20 Uhr, auch online), bei Gefahr 110.
+  * Bei Kummer mit einem vertrauten Menschen reden oder mit der Nummer gegen Kummer: Chat, Telefon 116 111 oder Mail, mit den Zeiten. Bei Gefahr 112 oder 110.
   * Was die Eltern sehen und was nicht.
   * Die Seite nennt die Figur des Kindes beim Namen.
   * Ruhig gestaltet, ohne Notfallknopf. Das Öffnen wird nicht gezählt und nicht an die Eltern gemeldet.
@@ -1274,7 +1279,7 @@ Die Einstellungen stehen in `app/pyproject.toml`.
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 92 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen, Gesprächsfluss und Satzvorschlägen. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt. Ein ganzer Lauf kostet geschätzt unter 50 Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 96 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen, Gesprächsfluss und Satzvorschlägen. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt. Ein ganzer Lauf kostet geschätzt unter 50 Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

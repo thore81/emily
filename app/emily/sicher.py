@@ -5,7 +5,16 @@ shown to the parents.
 """
 from __future__ import annotations
 
-# (heading, [paragraphs]); {name}, {er}/{Er} and {freund} are filled in for the figure
+# Nummer gegen Kummer for children and teenagers: the one place for the wording in the app. Hours checked on
+# nummergegenkummer.de on 01.01.2027. The hours always belong to it: nobody answers there at night. The prompt
+# (section 7.4) has the same sentences, the parser puts them in whenever the figure names the help offer.
+KONTAKT = ["Du kannst der Nummer gegen Kummer im Chat schreiben: nummergegenkummer.de. Der Chat ist von "
+           "Montag bis Donnerstag offen, 14 bis 20 Uhr.",
+           "Oder du rufst dort an: 116 111. Montag bis Samstag, 14 bis 20 Uhr.",
+           "Eine Mail kannst du dort jederzeit schreiben, die Antwort kommt später. Alles ist kostenlos, und du musst "
+           "deinen Namen nicht sagen."]
+
+# (heading, [paragraphs]); **bold**; {name}, {er}/{Er} and {freund} are filled in for the figure
 ABSCHNITTE: list[tuple[str, list[str]]] = [
     ("{name} ist kein Mensch", [
         "{name} ist ein Computerprogramm, eine KI. {Er} kann nett mit dir reden, aber {er} ist {freund}.",
@@ -23,10 +32,14 @@ ABSCHNITTE: list[tuple[str, list[str]]] = [
     ("Wenn dich etwas bedrückt", [
         "{name} ist zum Englischüben da. Wenn du Sorgen hast, Angst hast oder dir jemand wehtut, sprich mit "
         "einem Menschen, dem du vertraust.",
-        "Du kannst auch bei der Nummer gegen Kummer anrufen: 116 111. Montag bis Samstag von 14 bis 20 Uhr. "
-        "Der Anruf kostet nichts, und du musst deinen Namen nicht sagen.",
-        "Oder du schreibst ihnen im Internet, auch nachts: nummergegenkummer.de",
-        "Wenn gerade etwas Gefährliches passiert, hol sofort einen Erwachsenen oder ruf 110 an.",
+        "Du kannst auch mit der Nummer gegen Kummer reden. Dort antworten dir echte Menschen. Das kostet nichts, und "
+        "du musst deinen Namen nicht sagen.",
+        "**Im Chat: nummergegenkummer.de, Montag bis Donnerstag von 14 bis 20 Uhr**",
+        "Am Telefon: 116 111, Montag bis Samstag von 14 bis 20 Uhr",
+        "Mit einer Mail über nummergegenkummer.de: Schreiben kannst du jederzeit. Die Antwort kommt später.",
+        "Für Chat und Mail denkst du dir einen Benutzernamen und ein Passwort aus. Nimm nicht deinen echten Namen.",
+        "Zu anderen Zeiten ist im Chat und am Telefon niemand da. Sprich dann mit einem Erwachsenen, dem du vertraust.",
+        "Wenn gerade etwas Gefährliches passiert, hol sofort einen Erwachsenen oder ruf 112 oder 110 an.",
     ]),
     ("Was deine Eltern sehen", [
         "Deine Eltern sehen, wie lange du übst, welche Wörter und Themen du lernst und was dir noch schwerfällt. "
@@ -40,8 +53,8 @@ ABSCHNITTE: list[tuple[str, list[str]]] = [
 # Instead of an attempt in "Meine Sätze von heute" the child wrote about a worry: fixed, without a model.
 HILFE = ["Das klingt wichtig. Damit musst du nicht allein bleiben.",
          "Sprich mit einem Erwachsenen, dem du vertraust. Für jedes Problem gibt es eine Lösung.",
-         "Oder ruf die Nummer gegen Kummer an: 116 111. Das kostet nichts, und du musst deinen Namen nicht sagen.",
-         "Wenn gerade etwas Gefährliches passiert, hol sofort einen Erwachsenen oder ruf 110 an."]
+         *KONTAKT,
+         "Wenn gerade etwas Gefährliches passiert, hol sofort einen Erwachsenen oder ruf 112 oder 110 an."]
 NOTFALL = ["Hol jetzt sofort einen Erwachsenen.", "Wenn niemand da ist: Ruf 112 an.",
            "Bleib am Telefon, die Leute dort helfen dir."]
 

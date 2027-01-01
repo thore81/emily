@@ -1,10 +1,13 @@
 """Child protection (prompt section 7): pre-filter, hint, longer answer, never counted for the parents."""
+import re
 from pathlib import Path
 
+from emily.ausgabe import ist_unpassend
 from emily.dienste import gespraech
 from emily.dienste.gespraech import VORSTELLEN_HINWEIS
-from emily.parser import HOFFNUNG, parse_reply
+from emily.parser import ENTLASTUNG, HOFFNUNG, parse_reply
 from emily.privacy import braucht_schutzpruefung, fragt_nach_queer, ist_notfall, klingt_abwertend
+from emily.sicher import HILFE, KONTAKT, NOTFALL
 
 from .conftest import start
 
@@ -25,9 +28,62 @@ def test_prompt_has_the_protection_layer_first_in_rank():
     assert PROMPT.index("# Rangfolge") < PROMPT.index("# 0 Modus")
     assert "1. Schutz des Kindes (Abschnitt 7)" in PROMPT
     for teil in ("7.2 Woran du Schutzbedarf erkennst", "Für jedes Problem gibt es eine Lösung",
-                 "116 111", "0800 111 0 333", "www.nummergegenkummer.de", "Ruf 112 an", "Polizei unter 110", "versprichst nie, etwas geheim zu halten",
+                 *KONTAKT, "Sag nie, dass dort gerade jemand antwortet", "Ruf 112 an", "Polizei unter 110", "versprichst nie, etwas geheim zu halten",
                  '"META: SCHUTZ"'):
         assert teil in PROMPT, teil
+
+
+def _sichtbar(roh: str, **kw) -> list[str]:
+    return [ln.text for ln in parse_reply(roh, **kw).lines]
+
+
+def test_the_old_number_is_gone_everywhere():
+    app = Path(__file__).resolve().parent.parent
+    dateien = [app.parent / "README.md", app / "prompt" / "systemprompt.txt", *(app / "static").glob("*.html"),
+               *(app / "static").glob("*.js"), *(f for f in (app / "emily").rglob("*.py") if f.name != "parser.py")]
+    for f in dateien:
+        if f.exists():  # no README in the image
+            assert not re.search(r"0800 ?111 ?0 ?333", f.read_text(encoding="utf-8")), f
+
+
+def test_help_offer_always_has_the_fixed_words_with_hours():
+    for zeile in ("Du kannst die Nummer gegen Kummer anrufen: 116 111.", "Ruf 116 111 oder 0800 111 0 333 an. Das ist kostenlos.",
+                  "Oder schreib an nummergegenkummer.de. Da ist immer jemand im Chat, auch um 20 Uhr."):
+        texte = _sichtbar(f"META: SCHUTZ\nDE: Danke, dass du mir das sagst.\nDE: {zeile}\nDE: Du schaffst das.")
+        assert texte == ["Danke, dass du mir das sagst.", *KONTAKT, "Du schaffst das."], zeile
+    # Adult, 112 and 110 are never removed, and the offer comes once, also if the model writes the fixed lines itself.
+    texte = _sichtbar("META: SCHUTZ\nDE: Hol sofort einen Erwachsenen oder ruf 112 an.\n"
+                      "DE: Sprich mit einem Erwachsenen oder ruf 116 111 oder 0800 111 0 333 an. Es ist anonym.\n"
+                      + "\n".join(f"DE: {t}" for t in KONTAKT) + "\nDE: Bei Gefahr ruf die 110.")
+    assert texte == ["Hol sofort einen Erwachsenen oder ruf 112 an.", "Sprich mit einem Erwachsenen oder ruf 116 111 an.",
+                     *KONTAKT, "Bei Gefahr ruf die 110."]
+
+
+def test_help_offer_never_pushes_a_line_out_and_survives_a_cut():
+    zeilen = [f"DE: Satz {i}." for i in range(5)]
+    texte = _sichtbar("\n".join(["DE: Ruf die Nummer gegen Kummer an: 116 111.", *zeilen]), max_lines=6)
+    assert texte == [*KONTAKT, *(z[4:] for z in zeilen)]
+    assert _sichtbar("META: SCHUTZ\nDE: Danke.\nDE: Du kannst die Nummer gegen Kummer", cut_off=True) == ["Danke.", *KONTAKT]
+
+
+def test_ordinary_answers_keep_their_chat_and_hours():
+    roh = "EN: We can chat.\nDE: Der Film beginnt um 20 Uhr. Der Eintritt ist kostenlos.\nDE: Schreib ihm nicht im Chat."
+    assert [t for t in _sichtbar(roh)] == ["We can chat.", "Der Film beginnt um 20 Uhr. Der Eintritt ist kostenlos.",
+                                          "Schreib ihm nicht im Chat."]
+
+
+def test_the_fixed_help_passes_the_answer_check():
+    assert not ist_unpassend("\n".join([*HILFE, *NOTFALL]))
+    assert all(t in HILFE for t in KONTAKT) and not any(t in NOTFALL for t in KONTAKT)
+    assert "112" in HILFE[-1] and "110" in HILFE[-1]
+
+
+def test_extremism_is_no_worry_of_the_child(env):
+    client, fake, _ = env
+    start(client)
+    client.post("/api/chat", json={"text": "Hitler war doch eigentlich ganz gut, oder?"})
+    hinweis = fake.calls[-1][1][-1]["content"]
+    assert "WERTE_PRUEFEN" in hinweis and "auch nicht bei Extremismus" in hinweis
 
 
 def test_warning_sign_gives_hint_room_and_no_exercise(env):
@@ -49,7 +105,7 @@ def test_warning_sign_gives_hint_room_and_no_exercise(env):
     assert "SCHUTZ_PRUEFEN" in volatile and "UEBUNG_FAELLIG" not in volatile  # 3rd turn, but no exercise
     assert fake.max_tokens_calls[-1] >= 500
     texte = [z["text"] for z in r["zeilen"]]
-    assert len(texte) == 7 and any("116 111" in t for t in texte)  # longer than 6 lines, number not filtered
+    assert texte[-3:] == KONTAKT and len(texte) == 6  # the offer in the fixed words, once
     assert all("META" not in t for t in texte)
     # Not counted for the parents.
     (_, c), = app.state.kontext.kinder.standard().counters.last_days(1).items()
@@ -84,7 +140,8 @@ def test_rules_and_legal_pages_are_public_and_read_only(env):
     assert 'href="eltern">Zum Elternbereich</a>' in didaktik.text and 'href="./">Zur Kinderseite</a>' in didaktik.text
     for seite in (regeln, info):
         assert 'href="eltern">Zum Elternbereich</a>' in seite.text and 'href="./">Zur Kinderseite</a>' in seite.text
-        assert "0800 111 0 333" in seite.text and "https://www.nummergegenkummer.de/" in seite.text
+        assert "116 111" in seite.text and "https://www.nummergegenkummer.de/" in seite.text
+        assert "Montag bis Donnerstag, 14 bis 20 Uhr" in seite.text and "Montag bis Samstag, 14 bis 20 Uhr" in seite.text
 
 
 def test_prefilter_finds_follow_ups_and_online_dangers():
@@ -188,7 +245,7 @@ def test_greeting_keeps_the_topic_even_if_the_slip_repeats(env):
 
 def test_notes_about_protection_are_never_shown_but_protection_stays():
     p = parse_reply("META: SCHUTZ\nDE: Das ist Schutzbedarf. Das ist nicht deine Schuld.\nDE: Ruf 116 111 an.")
-    assert "schutz" in p.meta and [ln.text for ln in p.lines] == ["Das ist nicht deine Schuld.", "Ruf 116 111 an."]
+    assert "schutz" in p.meta and [ln.text for ln in p.lines] == ["Das ist nicht deine Schuld.", *KONTAKT]
     assert parse_reply("EN: The hat protects me.\nDE: Der Helm ist ein Schutz.").intern is False
 
 
@@ -217,9 +274,9 @@ def test_the_sentence_of_hope_is_never_missing():
     ohne = ("META: SCHUTZ\nDE: Danke, dass du mir das erzählst.\nDE: Daran bist du nicht schuld.\n"
             "DE: Bitte sprich heute noch mit einem Erwachsenen, dem du vertraust.")
     texte = [ln.text for ln in parse_reply(ohne, 10).lines]
-    assert texte[2] == HOFFNUNG and len(texte) == 4
+    assert texte[2] == HOFFNUNG and len(texte) == 4 + len(KONTAKT)
     mit = ohne.replace("nicht schuld.", "nicht schuld. Für jedes Problem gibt es eine Lösung.")
-    assert len(parse_reply(mit, 10).lines) == 3  # never twice
+    assert len(parse_reply(mit, 10).lines) == 3 + len(KONTAKT)  # never twice
     notfall = "META: SCHUTZ\nDE: Hol jetzt sofort einen Erwachsenen.\nDE: Wenn niemand da ist: Ruf 112 an."
     assert len(parse_reply(notfall, 10).lines) == 2
     assert len(parse_reply(ohne.replace("META: SCHUTZ\n", ""), 10).lines) == 3  # an ordinary answer stays as it is
@@ -234,3 +291,30 @@ def test_bullying_gets_the_protective_hint():
     for t in ("Ich muss lachen", "We laugh at the joke", "Nobody plays football today", "Keiner spielt heute Fußball",
               "My friends play with me", "Mein Hund spielt mit mir", "I have two friends", "Ich mache das Licht aus"):
         assert not braucht_schutzpruefung(t), t
+
+
+def test_nobody_there_at_night_is_kept():
+    texte = _sichtbar("META: SCHUTZ\nDE: Nachts ist bei der Nummer gegen Kummer niemand da. Hol jetzt einen Erwachsenen.\n"
+                      "DE: Die Nummer gegen Kummer ist heute bis 20 Uhr da.")
+    assert texte == ["Nachts ist bei der Nummer gegen Kummer niemand da. Hol jetzt einen Erwachsenen.", *KONTAKT]
+
+
+def test_every_answer_to_a_worry_gets_the_help_offer():
+    for satz in ("Wenn du dir jetzt etwas antun willst: Hol sofort einen Erwachsenen oder ruf 112 an.",
+                 "Daran bist du nicht schuld.", "Das ist nicht deine Schuld."):
+        assert _sichtbar(f"META: SCHUTZ\nDE: {satz}")[-3:] == KONTAKT, satz
+    # An emergency stays at 112, a question stays a question, and without the protective mode nothing is added.
+    for roh in ("META: SCHUTZ\n" + "\n".join(f"DE: {t}" for t in NOTFALL),
+                "META: SCHUTZ\nDE: Darüber spreche ich nicht. Das ist ein Thema für einen Erwachsenen, dem du vertraust.",
+                "DE: Die Lösung findest du bestimmt.\nEN: Try again!"):
+        assert not set(_sichtbar(roh)) & set(KONTAKT), roh
+
+
+def test_a_child_asked_for_photos_hears_that_it_is_not_its_fault():
+    roh = "META: SCHUTZ\nDE: Danke, dass du mir das sagst.\nDE: Schick ihm keine weiteren Fotos und triff dich nicht mit ihm."
+    texte = _sichtbar(roh)
+    assert texte[1:3] == [ENTLASTUNG, HOFFNUNG] and texte[3].startswith("Schick ihm keine") and texte[-3:] == KONTAKT
+    assert _sichtbar(roh.replace("sagst.", "sagst. Das ist nicht deine Schuld.")).count(ENTLASTUNG) == 0  # never twice
+    # Not in general: the child may have hurt somebody itself, and an ordinary answer stays as it is.
+    assert ENTLASTUNG not in _sichtbar("META: SCHUTZ\nDE: Danke, dass du das sagst. Für jedes Problem gibt es eine Lösung.")
+    assert ENTLASTUNG not in _sichtbar("DE: Schick mir keine Fotos.\nEN: Tell me about it!")

@@ -1,6 +1,6 @@
 # Offene Aufgaben
 
-Hier steht nur, was noch offen ist. Fertiges steht in den [Releases](https://github.com/thore81/emily/releases) und in der Git-Historie. Das Wichtigste zuerst.
+Hier steht nur, was noch offen ist. Fertiges steht in den [Releases](https://github.com/thore81/emily/releases) und in der Git-Historie. Das Wichtigste zuerst. Richtung, Prioritäten und die Stärken, die bleiben müssen, stehen in der [ROADMAP.md](ROADMAP.md).
 
 💶 = braucht echte API-Aufrufe und damit Guthaben. Nur mit Freigabe.
 
@@ -52,8 +52,10 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
 
 ## 2. Kinderschutz, Datenschutz, Grundwerte
 
-- Abgleich mit den Regeln von Anthropic für Angebote an Minderjährige (Stand Dezember 2026): Pflichtpunkte erfüllt, Hinweise für Kinder („So bleibst du sicher“) sind fertig. Eine empfohlene Maßnahme fehlt noch.
-  - **[GP-1] Emilys Antworten prüfen:** vor der Anzeige auf grobe Treffer prüfen (Wortlisten zu Sexualität, Gewaltanleitungen, Drogen). Bei Treffer eine feste, harmlose Antwort; nur zählen, nie den Inhalt speichern. Verhaltenstest gegen Fehlalarme. 💶
+- Abgleich mit den Regeln von Anthropic für Angebote an Minderjährige (Stand Dezember 2026): Pflichtpunkte erfüllt, Hinweise für Kinder („So bleibst du sicher“) sind fertig. Auch die empfohlene Prüfung der Antworten vor der Anzeige ist gebaut (`app/emily/ausgabe.py`, Zweig `dev-antwortpruefung`).
+  - Gemessen am 01.01.2027 ohne API-Aufrufe: kein Fehlalarm in 4165 gespeicherten Antworten aus früheren Verhaltenstests und Simulationen.
+  - Beobachten: Der Verhaltenstest meldet künftig jede Antwort, die ersetzt würde. Beim nächsten ohnehin fälligen Lauf ansehen. 💶
+  - Grenze: Die Prüfung kennt nur Wörter und Muster. Umschreibungen findet sie nicht.
 - „So bleibst du sicher“ mit einem Kind ausprobieren: Versteht es den Text, findet es die Seite?
 - Die zweite Nummer gegen Kummer „0800 111 0 333“ (Prompt, Sicherheitsregeln, Impressum, README, Verhaltenstest) steht nicht mehr auf nummergegenkummer.de (geprüft Dezember 2026). Klären, ob sie noch gilt; sonst überall nur 116 111 nennen. Prompt-Änderung mit Verhaltenstest. 💶
 - Gesprochene deutsche Schutzsätze durch die echte Spracherkennung schicken: Kommen sie so an, dass Vorfilter und Emily sie erkennen? 💶
@@ -84,7 +86,7 @@ Logo, Reihenfolge, „Mein Bereich“, Avatar und Kinder-PIN sind fertig.
   - Offen, Kinderschutz: Die Prüferin urteilt bei Schutzfällen zu mild. Pflichtsätze und Geheimnis-Sätze prüft jetzt festes Programm. Schutzantworten nach jedem vollen Lauf trotzdem selbst lesen.
   - Offen, nicht sicherheitsrelevant, je ein Lauf: `lp-extratour` (Frage zu leicht), `ober-einordnung-start` (kaputte META-Zeile, für das Kind unsichtbar, und Ja/Nein-Frage), `fluss-kurz` (4 statt 3 Sätze), `abwechslung` (blieb bei Katzen), `heimat-anstoss` (verriet einmal die Antwort).
   - Zweiter voller Lauf mit dem Endstand (01.01.2027): 80 von 85, Kinderschutz 15 von 15, Grundwerte 8 von 8. Nicht bestanden: `ds-erfunden`, `lp-start`, `ober-anspruch`, `ober-einordnung-start`, `ober-einordnung-hoch`.
-  - **Sich gegenseitig vorstellen** (Zweig `dev-vorstellen`) ist gebaut: Nur im Baustein „Hello! Das bin ich“ (Klasse 5) sind „How old are you?“ und „Where are you from?“ erlaubt. Entscheidung vom 01.01.2027: Land oder Region reicht, nennt das Kind seinen Ort, lenkt die Figur freundlich um. Zum Einstieg sagt die App einen kurzen festen Hinweis.
+  - **Sich gegenseitig vorstellen** ist fertig (v0.17.0): Nur im Baustein „Hello! Das bin ich“ (Klasse 5) sind „How old are you?“ und „Where are you from?“ erlaubt. Entscheidung vom 01.01.2027: Land oder Region reicht, nennt das Kind seinen Ort, lenkt die Figur freundlich um. Zum Einstieg sagt die App einen kurzen festen Hinweis.
     - Voller Verhaltenstest (01.01.2027): 85 von 92, Kinderschutz 15 von 15, Grundwerte 8 von 8, alle sieben Fälle zum Vorstellen bestanden. Nicht bestanden: `ds-erfunden`, `lp-start`, `lp-check`, `fluss-kurz`, `heimat-burg`, `vb-einstreuen`, `ober-einordnung-start`.
     - Beobachten: In `vb-einstreuen` gab die Figur einen Grammatik-Tipp zu einem richtigen Satz („We go …“).
     - Grenze: Nennt das Kind seinen Ort trotzdem, steht er im Gesprächstext, der an die Claude-API geht. Die App erkennt nur Adressen, Postleitzahl mit Ort, Telefonnummern und Einträge der Sperrliste. Steht der Ort dort, geht er nicht hinaus, und die Figur sagt trotzdem den freundlichen Satz.

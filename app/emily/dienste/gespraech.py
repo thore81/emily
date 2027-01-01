@@ -10,6 +10,7 @@ import logging
 import re
 
 from .. import sprachstand, stufen
+from ..ausgabe import ERSATZ, ERSATZ_BEGRUESSUNG, antwort_unpassend, hilfe, ist_unpassend
 from ..kontext import Kontext
 from ..lehrplan import (
     arbeitsstufe,
@@ -194,7 +195,9 @@ async def abschliessen(k: Kontext, sess: Session) -> None:
                            round(sess.seconds / 60), cfg.get("sperrliste") or [], einschaetzung, sofort=sess.einordnung)
     p.lernstand.save(merged)
     if merged.get("sitzungen"):  # new words go into spaced repetition, in doses
-        p.wiederholung.neue_woerter(merged["sitzungen"][-1].get("neue_woerter", []))
+        neu = merged["sitzungen"][-1].get("neue_woerter", [])
+        p.wiederholung.neue_woerter(
+            [w for w in neu if not ist_unpassend(f"{w.get('wort', '')}\n{w.get('de', '')}")])
     log.info("lernstand_written sitzungen=%d", len(merged["sitzungen"]))
 
 
@@ -459,7 +462,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
                       schutz: bool = False) -> list[Line]:
     llm_client: LLMClient | None = k.llm
     if llm_client is None:
-        return FALLBACK_LINES["error"]
+        return hilfe(user_text) if schutz else FALLBACK_LINES["error"]
     s = k.settings
     cfg, kcfg = k.config.get(), p.einstellungen.get()
     lernstoff = p.lernstoff.get()
@@ -581,13 +584,14 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
             ins_vokabelbuch(k, p, paar)
         if due:
             uebung_verwerfen(sess)
-        return FALLBACK_LINES["error"]
+        # Without an answer a worry must not meet a sentence about the connection or another topic.
+        return hilfe(user_text) if treffer else FALLBACK_LINES["error"]
 
     if result.stop_reason == "refusal":
         log.info("chat api_ms=%d stop=refusal", result.api_ms)
         if due:
             uebung_verwerfen(sess)
-        return FALLBACK_LINES["refusal"]
+        return hilfe(user_text) if treffer else FALLBACK_LINES["refusal"]
 
     cut_off = result.stop_reason == "max_tokens"
     # Known word pairs: a German meaning inside an EN line goes to the German voice (parser).
@@ -601,6 +605,18 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         parsed = parse_reply(result.text, zeilen, cut_off=cut_off, paare=paare, begruessung=not child_turn)
     else:  # never in the greeting: the child said nothing yet
         sess.schutz_folge = True
+    # Last check before the child sees or hears it (ausgabe.py). A hit never goes into the history.
+    ernst = schutz or "schutz" in parsed.meta
+    if antwort_unpassend(parsed.lines, parsed.woerter, ernst):
+        log.warning("chat antwort_ersetzt")  # never the text, never the reason
+        if due:
+            uebung_verwerfen(sess)
+        if ernst:  # not counted for the parents, like every protective answer
+            sess.schutz_folge = True
+            return hilfe(user_text)
+        if not sess.demo:
+            p.counters.add({"ersetzt"})
+        return ERSATZ if child_turn else ERSATZ_BEGRUESSUNG
     if due and "schutz" in parsed.meta:
         uebung_verwerfen(sess)
     elif due:
@@ -640,7 +656,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
                 falsch_merken(sess, ziel)
     woerter_merken(k, sess, parsed.woerter)
     if not parsed.lines:
-        return FALLBACK_LINES["empty"]
+        return hilfe(user_text) if treffer else FALLBACK_LINES["empty"]
     if not child_turn and not einordnung and vorstellen_beginnt(lehrplan, k.katalog):
         parsed.lines = mit_vorstellen_hinweis(parsed.lines)
     # History holds the visible, marked lines only (no META, no thinking blocks).

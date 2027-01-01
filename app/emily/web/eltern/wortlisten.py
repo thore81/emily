@@ -41,6 +41,7 @@ class EintragIn(BaseModel):
     de: str = Field(default="", max_length=200)
     thema: str = Field(default="", max_length=200)
     aus: bool = False
+    frei: bool = False  # the parents release a locked word
 
 
 class SchluesselIn(BaseModel):
@@ -95,15 +96,16 @@ async def eintraege(request: Request, stufe: str | None = Query(default=None, pa
 
 @router.post("/api/eltern/wortlisten/eintrag")
 async def eintrag(body: EintragIn, request: Request):
-    """Add or change one word, or switch it off. Empty fields keep what is known."""
+    """Add or change one word, switch it off or release it. Empty fields keep what is known."""
     k = kontext(request)
-    e = pruefe_eintrag({**body.model_dump(exclude={"aus"}), "aktion": "aus" if body.aus else "neu"}, k.sperrliste())
+    aktion = "aus" if body.aus else "frei" if body.frei else "neu"
+    e = pruefe_eintrag({**body.model_dump(exclude={"aus", "frei"}), "aktion": aktion}, k.sperrliste())
     if isinstance(e, str):
         raise Fehler(422, e)
     bericht = _uebernehmen(k, Gelesen(eintraege=[{"zeile": 1, **e}]), None)
     if bericht["fehler"]:
         raise Fehler(422, bericht["fehler"][0]["text"])
-    return {"ok": True}
+    return {"ok": True, "hinweis": " ".join(x["text"] for x in bericht["hinweise"])}
 
 
 @router.post("/api/eltern/wortlisten/zuruecksetzen")
@@ -135,7 +137,7 @@ async def datei(body: DateiIn, request: Request):
 async def herunterladen(request: Request, stufe: str | None = Query(default=None, pattern=STUFE_RE)):
     """One level or everything as a word file (with a byte order mark, so Excel reads the umlauts)."""
     liste = [{**e, "aus": e["zustand"] == "aus"} for e in kontext(request).wortlisten.alle()
-             if e["zustand"] != "gesperrt" and (stufe is None or e["stufe"] == ("" if stufe == OHNE else stufe))]
+             if stufe is None or e["stufe"] == ("" if stufe == OHNE else stufe)]
     name = f"emily-wortliste-{stufe or 'alle'}.csv"
     return Response(("\ufeff" + als_csv(liste)).encode(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})

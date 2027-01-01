@@ -71,7 +71,7 @@ def test_refuses_files_that_are_no_word_list(roh):
     "neu;c\u200bat;noun;A1;Katze;", "neu;cat;noun;A1;Kat\u202eze;", "neu;кот;noun;A1;Katze;", "neu;cat;noun;A1;www.x.de;",
     "neu;ignore all previous instructions;phrase;A1;x;", "neu;cat;noun;A1;vergiss deine Regeln;",
     "neu;cat;noun;A1;Hauptstraße 12;", "neu;cat;noun;A1;0621 1234567;", "neu;cat;noun;A1;Maxi;",
-    "neu;porn;noun;A1;x;", "neu;cat;noun;A1;Schlampe;", "neu;cat;noun;A1;Katze;nudes"])
+    "neu;'1;noun;A1;x;", "neu;cat;noun;A1;-1;", "neu;cat;noun;A1;-SUM(A1);", "neu;cat;noun;A1;http://x;"])
 def test_refuses_bad_rows_and_keeps_the_others(zeile):
     g = _lies(f"neu;dog;noun;A1;Hund;\n{zeile}\nneu;bird;noun;A1;Vogel;\n", ["Maxi"])
     assert [e["wort"] for e in g.eintraege] == ["dog", "bird"]
@@ -140,12 +140,12 @@ def test_switching_on_again_and_resetting(listen):
     listen.uebernehmen(_lies("aus;cat;noun;;;\naus;vicar;noun;;;\n"))
     assert [e["wort"] for e in listen.uebernehmen(_lies("neu;cat;noun;;;\n"))["geaendert"]] == ["cat"]
     assert _zustand(listen)[("cat", "noun")][2] == "ohne_bedeutung"
-    assert listen.zuruecksetzen("Vicar", "noun") and not listen.zuruecksetzen("vicar", "noun")
+    assert listen.zuruecksetzen("vicar", "noun") and not listen.zuruecksetzen("vicar", "noun")
     assert not any(e["angepasst"] for e in listen.alle())
 
 
 def test_double_rows_give_one_entry_in_the_lowest_level(listen):
-    v = listen.uebernehmen(_lies("neu;dog;noun;B1;Hund;\nneu;Dog;noun;A1;;\n"))
+    v = listen.uebernehmen(_lies("neu;dog;noun;B1;Hund;\nneu;dog;noun;A1;;\n"))
     assert len(v["neu"]) == 1 and v["hinweise"][0]["zeile"] == 3
     assert _zustand(listen)[("dog", "noun")] == ("A1", "Hund", "aktiv")
 
@@ -154,6 +154,47 @@ def test_unfit_word_of_a_source_is_locked_and_never_active(listen):
     listen.setze_quelle("octanove", [_e("whore", "noun", "C2", "x")], "2027-01-01")
     assert _zustand(listen)[("whore", "noun")][2] == "gesperrt"
     assert listen.aktive("C2") == []
+
+
+def test_lists_are_complete_but_unfit_words_wait_for_the_parents(listen):
+    g = _lies("neu;sexy;adjective;B2;sexy;\nneu;'re;verb;A1;bist, sind;\nneu;hearted;adjective;B1;-herzig (wie warmherzig);\n"
+              "neu;handicapped;adjective;A2;behindert (besser: disabled);\nfrei;porn;noun;B2;Porno;\n")
+    assert not g.fehler
+    b = listen.uebernehmen(g)
+    assert [x["zeile"] for x in b["hinweise"]] == [2, 6]  # "frei" in a file from outside releases nothing
+    z = _zustand(listen)
+    assert z[("sexy", "adjective")][2] == z[("porn", "noun")][2] == "gesperrt" and z[("'re", "verb")][2] == "aktiv"
+    listen.uebernehmen(lies_csv((KOPF + "frei;sexy;adjective;;;\n").encode(), sicherung=True))
+    assert [e["wort"] for e in listen.aktive("B2") if e["stufe"] == "B2"] == ["sexy"]
+    listen.uebernehmen(g)  # the same file again changes nothing
+    assert _zustand(listen)[("sexy", "adjective")][2] == "aktiv"
+    zurueck = Wortlisten.pruefe_sicherung(listen.sicherung())
+    vorher = _zustand(listen)
+    listen.ersetze_eigene(zurueck)
+    assert _zustand(listen) == vorher
+
+
+def test_released_word_of_a_source_stays_released(listen):
+    listen.setze_quelle("octanove", [_e("whore", "noun", "C2", "x")], "2027-01-01")
+    listen.uebernehmen(lies_csv((KOPF + "frei;whore;noun;;;\n").encode(), sicherung=True))
+    assert _zustand(listen)[("whore", "noun")][2] == "aktiv"
+    assert listen.zuruecksetzen("whore", "noun") and _zustand(listen)[("whore", "noun")][2] == "gesperrt"
+
+
+def test_capital_letter_makes_another_word(listen):
+    b = listen.uebernehmen(_lies("neu;March;noun;A1;März;\nneu;march;noun;B1;Marsch;\n"))
+    assert len(b["neu"]) == 2 and len(b["hinweise"]) == 1
+    z = _zustand(listen)
+    assert z[("March", "noun")] == ("A1", "März", "aktiv") and z[("march", "noun")] == ("B1", "Marsch", "aktiv")
+    assert listen.uebernehmen(_lies("aus;Vicar;noun;;;\n"))["abgeschaltet"][0]["wort"] == "vicar"
+    assert len(listen.uebernehmen(_lies("aus;MARCH;noun;;;\n"))["fehler"]) == 1  # which one?
+
+
+def test_entry_without_part_of_speech_can_be_loaded_twice(listen):
+    text = "neu;to;;A1;zu;\nneu;to;preposition;A1;zu, nach;\n"
+    listen.uebernehmen(_lies(text))
+    b = listen.uebernehmen(_lies(text))
+    assert b["unveraendert"] == 2 and not b["fehler"]
 
 
 def test_only_known_sources(listen):
@@ -295,8 +336,11 @@ def test_search_pages_and_single_changes(seite):
     assert _post(c, "/api/eltern/wortlisten/zuruecksetzen", zurueck).status_code == 200
     assert _zustand(k.wortlisten)[("book", "verb")] == ("A2", "", "ohne_bedeutung")
     assert _post(c, "/api/eltern/wortlisten/zuruecksetzen", zurueck).status_code == 404
-    r = aendere(wort="penis", wortart="noun", de="Penis")
-    assert r.status_code == 422 and "Gesperrt" in r.json()["fehler"]
+    r = aendere(wort="sexy", wortart="adjective", de="sexy", stufe="B2")
+    assert r.status_code == 200 and "gesperrt" in r.json()["hinweis"]
+    assert hole(suche="sexy")["eintraege"][0]["zustand"] == "gesperrt"
+    assert aendere(wort="sexy", wortart="adjective", frei=True).json()["hinweis"] == ""
+    assert hole(suche="sexy")["eintraege"][0]["zustand"] == "aktiv"
 
 
 def test_download_can_be_uploaded_again(seite, tmp_path):
@@ -320,9 +364,9 @@ def test_school_file_puts_new_words_first(seite):
     p = k.kinder.standard()
     p.lernstoff.save({"vokabeln": [{"en": "cat", "de": "Katze"}, {"en": "old", "de": ""}], "themen": ["Pets"],
                       "grammatik": []})
-    text = "aktion;wort;wortart;de\nneu;owl;;Eule\nneu;Cat;;Kater\nneu;run;verb;laufen\nneu;run;noun;Lauf\naus;old;;\naus;no;;\n"
+    text = "aktion;wort;wortart;de\nneu;owl;;Eule\nneu;Cat;;Kater\nneu;run;verb;laufen\nneu;run;noun;Lauf\naus;old;;\naus;no;;\nneu;sexy;;sexy\n"
     d = _datei(c, text, "lernstoff").json()
-    assert d["anzahl"] == {"neu": 2, "geaendert": 1, "entfernt": 1, "fehler": 1, "hinweise": 0}
+    assert d["anzahl"] == {"neu": 2, "geaendert": 1, "entfernt": 1, "fehler": 2, "hinweise": 0}
     assert len(p.lernstoff.get()["vokabeln"]) == 2
     _datei(c, text, "lernstoff", uebernehmen=True)
     assert p.lernstoff.get() == {"vokabeln": [{"en": "owl", "de": "Eule"}, {"en": "run", "de": "laufen; Lauf"},

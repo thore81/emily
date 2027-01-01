@@ -4,13 +4,15 @@ Like filter lists in an ad blocker: loaded sources below, the parents' own entri
 changes one or switches it off; loading a source again never touches it.
 
 Rules (docs/referenzen/wortschatz-ger-stufen.md):
-* the key is always word plus part of speech ("book" noun A1, "book" verb A2);
+* the key is always word plus part of speech ("book" noun A1, "book" verb A2), as written ("March" is not "march");
 * every entry stands only in its lowest level; a higher level includes the lower ones;
 * a level is never guessed: without one the entry is "nicht eingestuft" (stufe "");
-* without a German meaning an entry is not active.
+* without a German meaning an entry is not active;
+* the lists are complete: a word unfit for children is kept, but locked until the parents release it ("frei").
 
-A file is foreign text: size, characters and length are limited, and private data, unfit words and text that looks
-like an instruction to the model are refused, with the line number. Nothing here reaches the child yet.
+A file is foreign text: size, characters and length are limited, and private data and text that looks like an
+instruction to the model are refused, with the line number. The school's words of a child act at once, so there
+unfit words are refused too. Nothing of the level lists reaches the child yet.
 """
 from __future__ import annotations
 
@@ -38,7 +40,7 @@ _WORTART_NAMEN = {
     "konjunktion": "conjunction", "zahl": "number", "zahlwort": "number", "ausruf": "interjection",
     "interjektion": "interjection", "wendung": "phrase", "ausdruck": "phrase", "redewendung": "phrase",
 }
-AKTIONEN = ("neu", "aendern", "aus")
+AKTIONEN = ("neu", "aendern", "aus", "frei")  # frei: released by the parents; counts in a backup only
 _AKTION_NAMEN = {"": "neu", "ändern": "aendern"}
 
 # The sources that may be loaded, each in a file of its own with version and licence.
@@ -60,12 +62,14 @@ _PAKET = 2500  # rows of a backup checked at once (stays below MAX_BYTES)
 MAX_LAENGE = 60  # like the learning memory (store.WiederholStore)
 
 _BUCHSTABE = r"A-Za-zÀ-ÖØ-öø-ÿŒœ"
-# The first character is a letter or digit: a spreadsheet then never takes the cell for a formula.
-_WORT = re.compile(rf"(?=.*[{_BUCHSTABE}])[{_BUCHSTABE}0-9][{_BUCHSTABE}0-9 '’.,!?/()&…-]*")
-_DEUTSCH = re.compile(rf"(?=.*[{_BUCHSTABE}0-9])[{_BUCHSTABE}0-9(„][{_BUCHSTABE}0-9 '’.,;!?/()&„“”\"…%–-]*")
+# The first character is a letter or digit, so a spreadsheet does not take the cell for a formula. Short forms ("'re")
+# and endings ("-herzig") may begin with their mark.
+_WORT = re.compile(rf"(?=.*[{_BUCHSTABE}])(?:['’](?=[{_BUCHSTABE}]))?[{_BUCHSTABE}0-9][{_BUCHSTABE}0-9 '’.,!?/()&…-]*")
+_DEUTSCH = re.compile(rf"(?=.*[{_BUCHSTABE}0-9])(?:-(?=[a-zäöüß]+(?:[ ,;]|$)))?"
+                      rf"[{_BUCHSTABE}0-9(„][{_BUCHSTABE}0-9 '’.,:;!?/()&„“”\"…%–-]*")
 _ADRESSE = re.compile(r"\bwww\.|//", re.IGNORECASE)
 
-Schluessel = tuple[str, str]  # (word in lower case, part of speech)
+Schluessel = tuple[str, str]  # (word as written, part of speech)
 
 
 class DateiFehler(Exception):
@@ -80,7 +84,7 @@ class Gelesen:
 
 
 def schluessel(e: dict) -> Schluessel:
-    return e["wort"].lower(), e["wortart"]
+    return e["wort"], e["wortart"]
 
 
 def _rang(stufe: str) -> int:
@@ -147,15 +151,18 @@ def pruefe_eintrag(roh: dict[str, str], sperrliste: Iterable[str]) -> dict | str
                               (z["thema"], "Das Thema", _DEUTSCH)):
         if text and (grund := _pruefe_text(text, was, muster, sperrliste)):
             return grund
-    if ist_unpassend("\n".join((z["wort"], z["de"], z["thema"]))):
-        return "Gesperrt: Das passt nicht in eine App für Kinder."
     return {"aktion": aktion, "wort": z["wort"], "wortart": wortart, "stufe": stufe, "de": z["de"],
-            "thema": z["thema"]}
+            "thema": z["thema"], "gesperrt": _unpassend(z)}
 
 
-def lies_csv(roh: bytes, sperrliste: Iterable[str] = ()) -> Gelesen:
+def _unpassend(e: dict) -> bool:
+    return ist_unpassend("\n".join((e["wort"], e["de"], e["thema"])))
+
+
+def lies_csv(roh: bytes, sperrliste: Iterable[str] = (), sicherung: bool = False) -> Gelesen:
     """Read and check a word file. Bad rows are listed with their line number, the good ones remain.
-    An empty part of speech stays empty here: ``Wortlisten.vorschau`` knows the other entries."""
+    An empty part of speech stays empty here: ``Wortlisten.vorschau`` knows the other entries. Only a backup of this
+    family (sicherung) may release words; in a file from anywhere else "frei" means "neu"."""
     text, windows = _dekodiere(roh)
     sperrliste = list(sperrliste)
     erste = next((z for z in text.splitlines() if z.strip()), "")
@@ -190,6 +197,8 @@ def lies_csv(roh: bytes, sperrliste: Iterable[str] = ()) -> Gelesen:
             if isinstance(e, str):
                 out.fehler.append({"zeile": leser.line_num, "text": e})
             else:
+                if e["aktion"] == "frei" and not sicherung:
+                    e["aktion"] = "neu"
                 out.eintraege.append({"zeile": leser.line_num, **e})
     except csv.Error:
         raise DateiFehler(f"Zeile {leser.line_num} ist nicht lesbar. Oft fehlt ein Anführungszeichen.") from None
@@ -204,7 +213,8 @@ def als_csv(eintraege: Iterable[dict]) -> str:
     w = csv.writer(puffer, delimiter=";", lineterminator="\n")
     w.writerow(SPALTEN)
     for e in eintraege:
-        w.writerow(["aus" if e.get("aus") else "neu", e["wort"], e["wortart"], e.get("stufe") or "", e.get("de") or "",
+        aktion = "aus" if e.get("aus") else "frei" if e.get("frei") else "neu"
+        w.writerow([aktion, e["wort"], e["wortart"], e.get("stufe") or "", e.get("de") or "",
                     e.get("thema") or ""])
     return puffer.getvalue()
 
@@ -221,7 +231,9 @@ def schulliste(vokabeln: list[dict], gelesen: Gelesen) -> tuple[dict, list[dict]
     for z in gelesen.eintraege:
         k = z["wort"].lower()
         zeigen = {"wort": z["wort"], "de": z["de"]}
-        if z["aktion"] == "aus":
+        if z["gesperrt"]:
+            bericht["fehler"].append({"zeile": z["zeile"], "text": "Gesperrt: Das passt nicht in eine App für Kinder."})
+        elif z["aktion"] == "aus":
             if alt.pop(k, None) or neu.pop(k, None):
                 bericht["entfernt"].append(zeigen)
             else:
@@ -328,12 +340,13 @@ class Wortlisten:
             for x in ("stufe", "de", "thema"):
                 e[x] = (oben or {}).get(x) or (unten or {}).get(x) or ""
             # the rules against unfit words may have grown since the entry was stored
-            e["zustand"] = ("gesperrt" if ist_unpassend(f"{e['wort']}\n{e['de']}\n{e['thema']}")
+            e["frei"] = bool((oben or {}).get("frei"))
+            e["zustand"] = ("gesperrt" if not e["frei"] and _unpassend(e)
                             else "aus" if (oben or {}).get("aus") else "aktiv" if e["de"] else "ohne_bedeutung")
             e["quelle"] = unten["quelle"] if unten else "eigene"
             e["angepasst"] = oben is not None
             out.append(e)
-        out.sort(key=lambda e: (_rang(e["stufe"]), e["wort"].lower(), e["wortart"]))
+        out.sort(key=lambda e: (_rang(e["stufe"]), e["wort"].lower(), e["wortart"], e["wort"]))
         return out
 
     def aktive(self, bis: str) -> list[dict]:
@@ -359,16 +372,23 @@ class Wortlisten:
     def _abgleich(self, gelesen: Gelesen, stufe: str | None) -> tuple[dict, dict[Schluessel, dict]]:
         quellen, eigene = self._quellen(), self._eigene()
         arten: dict[str, set[str]] = {}
+        formen: dict[str, set[str]] = {}  # the ways a word is written
         for wort, art in quellen.keys() | eigene.keys():
             arten.setdefault(wort, set()).add(art)
+            formen.setdefault(wort.lower(), set()).add(wort)
         fehler, hinweise = list(gelesen.fehler), list(gelesen.hinweise)
         bericht: dict[Schluessel, str] = {}
         in_datei: dict[Schluessel, dict] = {}
         for z in gelesen.eintraege:
-            wort = z["wort"].lower()
+            wort = z["wort"]
+            andere = formen.get(wort.lower(), set()) - {wort}
+            if z["aktion"] != "neu" and wort not in arten and len(andere) == 1:
+                wort = next(iter(andere))  # change "Cat": only "cat" can be meant
             art = z["wortart"]
             if not art:  # the key always has a part of speech: take the known one, never guess between two
                 bekannt = arten.get(wort, set())
+                if UNBESTIMMT in bekannt:
+                    bekannt = {UNBESTIMMT}
                 if len(bekannt) > 1:
                     fehler.append({"zeile": z["zeile"],
                                    "text": "Die Wortart fehlt. Bekannt sind: " + ", ".join(sorted(bekannt)) + "."})
@@ -381,6 +401,9 @@ class Wortlisten:
                 continue
             if unten is None and alt is None and not z["stufe"]:
                 z = {**z, "stufe": stufe or ""}
+            if z["aktion"] == "neu" and andere and wort not in arten:
+                hinweise.append({"zeile": z["zeile"], "text": "Das Wort steht auch in anderer Schreibweise (groß oder "
+                                                              "klein) in den Listen. Beide bleiben."})
             vorher = in_datei.get(k)
             if vorher is not None:
                 hinweise.append({"zeile": z["zeile"], "text": "Der Eintrag steht mehrfach in der Datei."})
@@ -390,12 +413,17 @@ class Wortlisten:
             basis = alt or {"wort": (unten or z)["wort"], "wortart": art, "stufe": "", "de": "", "thema": ""}
             neu = {**basis, **{x: z[x] or basis.get(x) or "" for x in ("stufe", "de", "thema")},
                    "aus": z["aktion"] == "aus"}
+            if z["aktion"] == "frei":
+                neu["frei"] = True
+            elif not neu.get("frei") and _unpassend(neu):
+                hinweise.append({"zeile": z["zeile"], "text": "Das Wort kommt in die Liste, bleibt aber gesperrt, bis "
+                                                              "du es freigibst."})
             # what the source says anyway is no own entry: a later update of the source then counts
             if unten is not None:
                 for x in ("stufe", "de", "thema"):
                     if neu[x] == unten.get(x):
                         neu[x] = ""
-                if not neu["aus"] and not any(neu[x] for x in ("stufe", "de", "thema")):
+                if not neu["aus"] and not neu.get("frei") and not any(neu[x] for x in ("stufe", "de", "thema")):
                     if eigene.pop(k, None) is None:
                         bericht.setdefault(k, "unveraendert")
                     else:  # an own change or a switched-off word is back to what the source says
@@ -408,6 +436,7 @@ class Wortlisten:
                           bericht.get(k) == "neu") else "geaendert")
             eigene[k] = neu
             arten.setdefault(wort, set()).add(art)
+            formen.setdefault(wort.lower(), set()).add(wort)
 
         def zeigen(was: str) -> list[dict]:
             return [{x: eigene.get(k, {}).get(x) or quellen.get(k, {}).get(x) or ""
@@ -422,7 +451,7 @@ class Wortlisten:
         """Drop one own entry: the source counts again, a word of the parents' own is gone."""
         with _lock:
             eigene = self._eigene()
-            if eigene.pop((wort.lower(), wortart), None) is None:
+            if eigene.pop((wort, wortart), None) is None:
                 return False
             self._schreibe_eigene(eigene)
         return True
@@ -446,12 +475,13 @@ class Wortlisten:
         out: dict[Schluessel, dict] = {}
         for i in range(0, max(1, len(zeilen)), _PAKET):
             try:
-                g = lies_csv("\n".join([teile[0], *zeilen[i:i + _PAKET]]).encode(), sperrliste)
+                g = lies_csv("\n".join([teile[0], *zeilen[i:i + _PAKET]]).encode(), sperrliste,
+                             sicherung=True)
             except DateiFehler:
                 return None
             for e in g.eintraege:
                 e = {**{x: e[x] for x in ("wort", "stufe", "de", "thema")}, "wortart": e["wortart"] or UNBESTIMMT,
-                     "aus": e["aktion"] == "aus"}
+                     "aus": e["aktion"] == "aus", **({"frei": True} if e["aktion"] == "frei" else {})}
                 out[schluessel(e)] = e
         return list(out.values())
 

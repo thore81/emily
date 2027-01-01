@@ -20,6 +20,7 @@ Plan und Reihenfolge stehen in der [ROADMAP.md](ROADMAP.md), Abschnitt 4 und Stu
 - Aufgefallen: „Sitzt“ ist für langsam lernende Kinder zu freundlich (Simulation: 426 angezeigt, 348 wirklich gewusst). Prüfen, sobald echte Werte aus dem Test mit Kindern da sind.
 - Aufgefallen: Von Hand oder per Foto eingetragene Schulwörter laufen nicht durch den Filter für unpassende Wörter, nur Dateien. Angleichen.
 - Caddy erlaubt jetzt 21 MB statt 5 MB je Anfrage (Familiensicherung mit vielen Wörtern). Die App hat weiter engere Grenzen je Adresse.
+- Vor V8 klären: Die Lernkartei unterscheidet Groß- und Kleinschreibung nicht (`March`, `march`), die Wortlisten schon. Freigegebene Wörter wie „sexy“ sperrt der Filter für Emilys Antworten weiter. Einige derbe Wörter der Quellen (`damn`, `bloody`, `cripple`, `gypsy`) erkennt der Filter nicht.
 - Vor V6 klären: Darf die CEFR-J-Liste weitergegeben werden? Version 1.5 oder 1.6?
 
 ## Umzug auf den Jetson

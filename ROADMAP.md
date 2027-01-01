@@ -139,7 +139,8 @@ Das Vorbild sind Filterlisten wie in AdGuard: empfohlene Listen zum Laden, eigen
 
 * Vor dem Übernehmen zeigt EMILY eine Vorschau: neu, geändert, abgeschaltet, Fehler mit Zeilennummer.
 * Die Datei ist fremder Text. Länge und Zeichen werden begrenzt, der Filter für private Daten läuft, und Inhalte werden nie als Anweisung an Claude verstanden.
-* Jede Liste läuft durch `ist_unpassend()`. Treffer bleiben gesperrt, und die Eltern sehen sie.
+* **Die Listen enthalten alle Einträge der Quellen, die Eltern streichen** (Entscheidung vom 01.01.2027).
+* Jede Liste läuft durch `ist_unpassend()`. Treffer stehen in der Liste, bleiben aber gesperrt, bis die Eltern sie freigeben. Der Filter für Emilys Antworten bleibt unverändert.
 * Ein abgeschaltetes Wort behält seinen Lernstand.
 * Ins Gespräch gehen immer nur wenige passende Wörter, nie die ganze Liste. Sonst steigen Kosten und Fehler (S2, S8).
 

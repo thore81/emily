@@ -5,7 +5,7 @@
 const WL_ARTEN = { noun: "Nomen", verb: "Verb", adjective: "Adjektiv", adverb: "Adverb", pronoun: "Pronomen",
   determiner: "Begleiter", preposition: "Präposition", conjunction: "Konjunktion", number: "Zahl",
   interjection: "Ausruf", phrase: "Wendung", unbestimmt: "ohne Angabe" };
-const WL_ZUSTAND = { aktiv: "aktiv", ohne_bedeutung: "Bedeutung fehlt", aus: "abgeschaltet", gesperrt: "gesperrt (nicht für Kinder)" };
+const WL_ZUSTAND = { aktiv: "aktiv", ohne_bedeutung: "Bedeutung fehlt", aus: "abgeschaltet", gesperrt: "gesperrt, bis du es freigibst" };
 const DATEI_MAX = 1024 * 1024;
 
 function neu(tag, text, klasse) {
@@ -67,6 +67,9 @@ function wlZeile(e) {
     const aus = e.zustand === "aus";
     td.appendChild(leiserKnopf(aus ? "Einschalten" : "Abschalten", aus ? "Das Wort gilt wieder" : "Das Wort bleibt in der Liste, wird aber nicht benutzt",
       () => wlSenden("eintrag", { wort: e.wort, wortart: e.wortart, aus: !aus }, aus ? "Eingeschaltet." : "Abgeschaltet.")));
+  } else {
+    td.appendChild(leiserKnopf("Freigeben", "Der Filter hält das Wort für ungeeignet für Kinder. Du entscheidest.",
+      () => wlSenden("eintrag", { wort: e.wort, wortart: e.wortart, frei: true }, "Freigegeben.")));
   }
   if (e.angepasst) {
     const eigen = e.quelle === "eigene";
@@ -166,7 +169,7 @@ $("wl-form").addEventListener("submit", async (ev) => {
     stufe: $("wl-stufe").value, de: $("wl-de").value, thema: $("wl-thema").value });
   if (!r.ok) { $("wl-form-fehler").textContent = fehlerText(r); return; }
   wlFormular(null);
-  melde("Gespeichert.");
+  melde(["Gespeichert.", r.data.hinweis].filter(Boolean).join(" "));
   await ladeWortlisten();
 });
 

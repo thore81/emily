@@ -768,7 +768,9 @@ EMILY ist für Claude gebaut und nur mit Claude geprüft. Der Code für OpenAI u
 * Jede Stufe klappst du auf. Die Suche findet englische und deutsche Wörter und Themen.
 * Jedes Wort lässt sich ändern, abschalten und wieder einschalten. „Zurücksetzen“ verwirft deine Änderung.
 * Eine CSV-Datei hat die Spalten `aktion;wort;wortart;stufe;de;thema`. Nur `wort` ist Pflicht. Unter `aktion` steht `neu`, `aendern` oder `aus`. Vor dem Übernehmen siehst du eine Vorschau.
-* Nicht kindgerechte Wörter lehnt die App ab.
+* Die Listen sind vollständig: Auch Wörter, die der Filter für ungeeignet hält, kommen hinein. Sie bleiben gesperrt, bis du auf „Freigeben“ klickst. Alles andere kannst du abschalten.
+* Im Schulstoff ist es strenger, weil er sofort beim Kind ankommt: Dort lehnt die App solche Wörter aus Dateien ab.
+* Groß- und Kleinschreibung zählt: `March` (März) und `march` (Marsch) sind zwei Wörter.
 * „Herunterladen“ gibt dir alle Listen als Datei für Excel.
 
 **Sichern und wiederherstellen:**

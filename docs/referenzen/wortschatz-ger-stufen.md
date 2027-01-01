@@ -47,9 +47,9 @@ Beide liegen im Repository [openlanguageprofiles/olp-en-cefrj](https://github.co
 
 ## 3. Regeln
 
-1. Schlüssel ist immer Wort plus Wortart, nie das Wort allein.
+1. Schlüssel ist immer Wort plus Wortart, nie das Wort allein. Groß- und Kleinschreibung zählt (`March`, `march`).
 2. Wörter und Stufen werden nie aus Modellwissen ergänzt. Fehlt ein Eintrag, gilt er als „nicht eingestuft“.
-3. Die Listen sind ein Kernwortschatz, keine Obergrenze. Ein fehlendes Wort ist weder falsch noch automatisch C2.
+3. Die Listen sind ein Kernwortschatz, keine Obergrenze. Ein fehlendes Wort ist weder falsch noch automatisch C2. Alle Einträge der Quellen bleiben drin, die Eltern streichen. Was der Filter für ungeeignet hält, ist gesperrt, bis die Eltern es freigeben.
 4. Jeder Eintrag steht nur in seiner niedrigsten Stufe. Eine höhere Stufe umfasst die unteren.
 5. Jede Quelle bleibt in einer eigenen Datei, mit Version und Lizenz.
 6. Britische und amerikanische Fassung werden nicht gemischt. Es gilt die britische.

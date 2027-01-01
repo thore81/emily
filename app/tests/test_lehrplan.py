@@ -69,7 +69,8 @@ def test_progress_completes_blocks_and_counts_sessions(tmp_path):
     store = _store(tmp_path)
     b0 = KAT.klassen[5][0]
     n = -(-len(b0["anlaesse"]) // ANLAESSE_PRO_SITZUNG)
-    store.uebung([("vokabel", "richtig")] * 3)  # the block sits: it is completed on time
+    wort = {"art": "vokabel", "inhalt": b0["wortschatz"][0]}
+    store.uebung([("vokabel", "richtig")] * 3, HEUTE, wort)  # the block sits: it is completed on time
     for _ in range(n):
         pos = store.weiter(HEUTE)
     assert pos["baustein"] == 1 and pos["schritt"] == 0
@@ -81,7 +82,8 @@ def test_block_gets_one_more_session_when_it_does_not_sit_yet(tmp_path):
     store = _store(tmp_path)
     b0 = KAT.klassen[5][0]
     n = -(-len(b0["anlaesse"]) // ANLAESSE_PRO_SITZUNG)
-    store.uebung([("grammatik", "falsch"), ("grammatik", "falsch"), ("vokabel", "richtig")])  # 33 %
+    store.uebung([("grammatik", "falsch"), ("grammatik", "falsch"), ("vokabel", "richtig")], HEUTE,
+                 {"art": "grammatik", "inhalt": b0["grammatik"][0]})  # 33 %
     for _ in range(n):
         pos = store.weiter(HEUTE)
     assert pos["baustein"] == 0 and pos["schritt"] == len(b0["anlaesse"]) - ANLAESSE_PRO_SITZUNG
@@ -100,8 +102,9 @@ def test_repetition_returns_to_the_current_block(tmp_path):
     text = format_lehrplan(store.get(), KAT)
     assert "WIEDERHOLUNG von Baustein 2" in text and KAT.klassen[5][1]["anlaesse"][0] in text
     assert "weiter mit Baustein 5" in text or "mit Baustein 5" in text
-    store.uebung([("vokabel", "richtig"), ("grammatik", "falsch")])
     b1 = KAT.klassen[5][1]
+    store.uebung([("vokabel", "richtig"), ("grammatik", "falsch")], HEUTE,
+                 {"art": "vokabel", "inhalt": b1["wortschatz"][0]})
     for _ in range(-(-len(b1["anlaesse"]) // ANLAESSE_PRO_SITZUNG)):
         pos = store.weiter(HEUTE)
     assert pos["wiederholung"] is None
@@ -111,6 +114,16 @@ def test_repetition_returns_to_the_current_block(tmp_path):
     assert e["abgeschlossen"] is None  # a repetition does not complete a block
     with pytest.raises(ValueError):
         store.wiederholen(4)  # the current block is not a repetition
+
+
+def test_only_the_blocks_own_exercises_count_for_it(tmp_path):
+    store = _store(tmp_path)
+    b0, b1 = KAT.klassen[5][:2]
+    store.uebung([("vokabel", "richtig")], HEUTE, {"art": "vokabel", "inhalt": b1["wortschatz"][0]})
+    store.uebung([("vokabel", "richtig")], HEUTE)  # not clear which word it was
+    assert store.get()["fortschritt"] == {}
+    store.uebung([("grammatik", "richtig")], HEUTE, {"art": "grammatik", "inhalt": b0["grammatik"][-1]})
+    assert store.get()["fortschritt"]["5"][b0["titel"]]["uebungen"]["richtig"] == 1
 
 
 def test_course_off_records_nothing(tmp_path):
@@ -216,9 +229,9 @@ def test_emily_steers_back_to_the_course(env):
 
 def test_exercise_result_counts_for_the_block(env):
     client, fake, app = env
-    fake.replies = ["EN: Hi!", "EN: a", "EN: b", "EN: How do you say Hund?", "EN: Yes!\nMETA: UEBUNG vokabel richtig"]
+    fake.replies = ["EN: Hi!", "EN: a", "EN: How do you say that?\nMETA: WAHL 1", "EN: Yes!\nMETA: UEBUNG vokabel richtig"]
     start(client)
-    for t in ["hi", "x", "y", "dog"]:
+    for t in ["hi", "x", "y"]:
         client.post("/api/chat", json={"text": t})
     e = app.state.kontext.kinder.standard().lehrplan.get()["fortschritt"]["5"][KAT.klassen[5][0]["titel"]]
     assert e["uebungen"]["richtig"] == 1
@@ -343,7 +356,7 @@ def test_backup_keeps_course_progress(env):
 def test_answer_to_an_exercise_is_scored(env):
     client, fake, app = env
     start(client)
-    fake.replies = ["EN: a", "EN: How do you say Fahrrad?", "EN: Yes, bike!\nMETA: UEBUNG vokabel richtig"]
+    fake.replies = ["EN: a", "EN: How do you say that?\nMETA: WAHL 1", "EN: Yes!\nMETA: UEBUNG vokabel richtig"]
     for _ in range(3):
         client.post("/api/chat", json={"text": "hi"})
     assert "UEBUNG_AUSWERTEN" in fake.calls[-1][0][1]["text"]

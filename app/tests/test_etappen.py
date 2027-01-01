@@ -30,7 +30,13 @@ def _am_ende(store: LehrplanStore, klasse: int = 5, schulklasse: int = 5, vorspr
     b = KAT.klassen[klasse][-1]
     pos["schritt"] = len(b["anlaesse"]) - 2
     store.save(pos)
-    store.uebung([R, R, R])
+    store.uebung([R, R, R], HEUTE, _wort(store))
+
+
+def _wort(store: LehrplanStore) -> dict:
+    """A word of the block practised right now: only its own exercises count for it."""
+    pos = store.get()
+    return {"art": "vokabel", "inhalt": KAT.klassen[pos["klasse"]][pos["baustein"]]["wortschatz"][0]}
 
 
 def _antworte(store: LehrplanStore, ergebnis: str, n: int | None = None) -> None:
@@ -113,10 +119,10 @@ def test_lead_switched_off(tmp_path):
 def test_a_block_with_only_right_answers_is_done_early(tmp_path):
     store = LehrplanStore(tmp_path, KAT)
     store.setze(True, "gymnasium", 5, 0)
-    store.uebung([R] * 8)
+    store.uebung([R] * 8, HEUTE, _wort(store))
     pos = store.weiter(HEUTE)  # first session of the block: the rest of its starters is not needed
     assert pos["baustein"] == 1 and pos["schritt"] == 0
-    store.uebung([R] * 7 + [F])  # one wrong: the block runs its normal course
+    store.uebung([R] * 7 + [F], HEUTE, _wort(store))  # one wrong: the block runs its normal course
     pos = store.weiter(HEUTE)
     assert pos["baustein"] == 1 and pos["schritt"] == 2
 

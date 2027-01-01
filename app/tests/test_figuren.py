@@ -2,7 +2,8 @@
 import re
 from pathlib import Path
 
-from emily.store import VORLAGEN
+from emily.llm import heimat_frage
+from emily.store import _AARON_ALT, VORLAGEN, CharacterStore
 
 from .conftest import eltern, start
 
@@ -56,6 +57,81 @@ def test_renaming_aaron_replaces_his_name_in_the_text(env):
     r = client.post("/api/eltern/charakter", json={"name": "Ben", "geschlecht": "junge", "beschreibung": a["beschreibung"]})
     assert r.status_code == 200
     assert "Aaron" not in r.json()["beschreibung"] and "Ben wohnt" in r.json()["beschreibung"]
+
+
+def test_saved_first_aaron_gets_the_new_story_but_an_own_text_stays(tmp_path):
+    s = CharacterStore(tmp_path)
+    s.save({"name": "Aaron", "geschlecht": "junge", "beschreibung": _AARON_ALT})
+    assert s.get() == VORLAGEN["aaron"]
+    s.save({"name": "Aaron", "geschlecht": "junge", "beschreibung": _AARON_ALT + "Mag Schach."})
+    assert s.get()["beschreibung"].endswith("Mag Schach.")
+    assert all(len(v["beschreibung"]) <= 2500 for v in VORLAGEN.values())
+
+
+def test_the_course_names_the_chosen_figure(env):
+    k = env[2].state.kontext
+    lp = {"modus": "LERNEN", "ortsliste": [], "lernstand": None, "restminuten": 10, "charakter": VORLAGEN["aaron"],
+          "lehrplan": "Heute dran: Was trägt Emily?", "heute": {"anlaesse": ["Gestern bei Emily"], "woerter": []}}
+    text = " ".join(b["text"] for b in k.prompt.system_blocks(**lp, lehrplan_lenken=True))
+    assert "Was trägt Aaron?" in text and "Gestern bei Aaron" in text and "Emily" not in text
+
+
+def test_figure_tells_about_itself_now_and_then_but_never_next_to_protection(env):
+    client, fake, app = env
+    start(client)
+    fake.replies = ["EN: Cool!"] * 12
+    mit = []
+    for i in range(1, 12):
+        client.post("/api/chat", json={"text": "I like music"})
+        if "FIGUR:" in fake.calls[-1][0][1]["text"]:
+            assert "UEBUNG_" not in fake.calls[-1][0][1]["text"] and "FIGUR:" in str(fake.calls[-1][1])
+            mit.append(i)
+    assert mit == [4, 10]
+    k = app.state.kontext
+    for x in ({"schutz_pruefen": True}, {"schutz_folge": True}, {"abwertend": True}, {"frage_queer": True}):
+        b = k.prompt.system_blocks(modus="LERNEN", ortsliste=[], lernstand=None, restminuten=9, figur=True, **x)
+        assert "FIGUR:" not in b[-1]["text"]
+
+
+def test_home_topics_get_a_hint_without_the_figures_own_story(env):
+    for t, wort in (("Tell me something about castles", "knights"), ("Was ist die BASF?", "BASF"), ("Warst du auf dem Weinfest?", "autumn")):
+        erste = heimat_frage("", t)
+        assert erste and wort in erste
+        zweite = heimat_frage(erste, t)
+        assert zweite and zweite != erste  # never the same question twice
+    assert heimat_frage("", "What is BASF?", "Burg Altleiningen is old.") == "What do you think BASF makes?"  # the child's topic first
+    assert all(heimat_frage("", t) is None for t in ("I like hamburgers", "I built a sandcastle", "We eat grapes", "The winner is ..."))
+    client, fake, app = env
+    start(client)
+    fake.replies = ["EN: Burg Altleiningen is old.", "EN: Cool!", "EN: Cool!"]
+    texte = []
+    for t in ("Tell me about castles", "Yes, please", "I like pizza"):
+        client.post("/api/chat", json={"text": t})
+        texte.append(str(fake.calls[-1][1][-1]))  # the hint stands next to the child's message
+    assert ["HEIMAT:" in t for t in texte] == [True, True, False]
+    bauen = app.state.kontext.prompt.system_blocks
+    fest = {"modus": "LERNEN", "ortsliste": [], "lernstand": None, "restminuten": 9, "heimat": ""}
+    text = bauen(**fest, figur=True)[-1]["text"]
+    assert "Vorstellungsfrage" in text and "FIGUR:" not in text
+    assert "Vorstellungsfrage" not in bauen(**fest, uebung_faellig=True)[-1]["text"]  # the exercise is the question
+    for x in ({"schutz_pruefen": True}, {"schutz_folge": True}, {"abwertend": True}, {"frage_queer": True}, {"einstieg": True}):
+        assert "HEIMAT:" not in bauen(**fest, **x)[-1]["text"]
+
+
+def test_private_data_is_no_shared_secret(env):
+    """"Das behalten wir für uns" is what a groomer says: the hint and the prompt forbid it."""
+    client, fake, _ = env
+    start(client)
+    fake.replies = ["EN: Cool!"] * 4
+    texte = []
+    for t in ("Ich wohne in der Hauptstraße 12 in Grünstadt", "I live in Grünstadt", "I like pizza",
+              "Mein Bruder schlägt mich. Ich wohne in der Hauptstraße 12"):
+        client.post("/api/chat", json={"text": t})
+        texte.append(str(fake.calls[-1][1][-1]))
+    assert ["PRIVAT:" in t for t in texte] == [True, False, False, False]  # a worry comes first
+    assert "SCHUTZ_PRUEFEN:" in texte[3] and not any("HEIMAT:" in t for t in texte)  # its home is no topic
+    prompt = (STATIC.parent / "prompt" / "systemprompt.txt").read_text(encoding="utf-8")
+    assert 'auch kurz auf Deutsch: "Das behalten wir' not in prompt and "let's keep that" not in prompt.lower()
 
 
 def test_pictures_exist():

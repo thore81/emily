@@ -25,6 +25,8 @@ class Session:
     # What the last exercise practised ({art, inhalt, quelle, de}); None: it cannot be told (uebung.gewaehlt).
     uebung_ziel: dict | None = None
     geuebt: set = field(default_factory=set)  # repetition keys practised in this session
+    # Wrong items by key: from which exercise number on they come again ("ab"), and as what ("ziel"; None: done).
+    nochmal: dict[str, dict] = field(default_factory=dict)
     child_turns: int = 0
     seconds: float = 0.0  # counted usage of this session (for dauer_min in the Lernstand)
     finalized: bool = False  # Lernstand written (or not needed)

@@ -71,11 +71,11 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Nichts davon wird gespeichert. Die Eltern sehen nur, wie viele eigene Sätze geübt wurden.
 * **Wort antippen:** Englische Wörter in Emilys Sprechblasen (in deutschen Sätzen die «markierten») lassen sich antippen. Sie sehen aus wie normaler Text und leuchten beim Antippen kurz auf; unter der ersten Antwort steht einmalig ein Hinweis, der nach dem ersten Tipp in diesem Browser verschwindet. Ein Tipp schickt „Was heißt «wort»?“ als normale Nachricht: Emily erklärt das Wort, und es landet in der Wortliste und damit im Übungsblatt. Jeder Tipp ist eine Nachricht an Claude und zählt zur Tageszeit; solange Emily antwortet, ist Antippen gesperrt.
 * **Mein Vokabelbuch:** Jedes Wort, nach dem das Kind fragt, kommt zusätzlich in sein Vokabelbuch. Mit „+“ in der Wortliste kann es auch andere Wörter aufnehmen.
-  * Die Wörter kommen öfter dran als andere: bei Wortübungen zuerst, höchstens drei pro Einheit und jedes Wort höchstens einmal am Tag. Emily benutzt sie auch ab und zu im Gespräch.
+  * Die Wörter kommen öfter dran als andere: beim Wiederholen von Wörtern zuerst, höchstens drei pro Einheit und jedes Wort höchstens einmal am Tag. Emily benutzt sie auch ab und zu im Gespräch.
   * Ein Wort sitzt, wenn es an drei verschiedenen Tagen richtig war (siehe Lerngedächtnis). Dann darf das Kind es von der Liste nehmen oder wieder üben.
   * Das Kind sieht das Vokabelbuch auf der Reisekarte, die Eltern im Elternbereich unter „Wörter“. Es wird lokal gespeichert und ist Teil der Sicherung.
 * **Ein Lerngedächtnis:** Jedes Wort und jede Grammatik hat genau einen Stand, egal wo geübt wurde (Gespräch, Vokabelbuch, Vokabel-Abfrage).
-  * Lernkartei mit fünf Fächern, wieder dran nach 1, 2, 4, 8 und 16 Tagen.
+  * Lernkartei mit sieben Fächern, wieder dran nach 1, 2, 4, 8, 16, 35 und 70 Tagen.
   * Richtig: ein Fach weiter, höchstens eines pro Tag. Falsch: ein Fach zurück und noch heute wieder dran.
   * Ab Fach 4 sitzt ein Wort, also nach richtigen Antworten an drei verschiedenen Tagen.
   * Ältere Daten (`vokabelbuch.json`, `abfrage.json`) übernimmt die App beim ersten Start von selbst; die alten Dateien bleiben als `*.alt.json` liegen. Ältere Sicherungen lassen sich weiter einspielen.
@@ -94,10 +94,10 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Ein Wort, das nicht geklappt hat, kommt in derselben Runde ein paar Wörter später noch einmal.
   * Jedes einzelne Wort in der Antwort der Figur lässt sich antippen, zum Beispiel „try“ aus „Good try!“. Die Figur spricht es einmal vor, darunter steht die Bedeutung („try = Versuch; versuchen“), und es kommt ins Vokabelbuch. Das abgefragte Wort und das deutsche Wort gehen auch, das deutsche erst nach der Antwort. Die Bedeutungen der festen Sätze stehen in der App, Claude wird nicht gefragt.
   * Eine Runde hat 20 Wörter, einstellbar im Elternbereich (5 bis 50). Bei wenigen Wörtern ist sie kürzer: Jedes Wort kommt höchstens dreimal. Danach geht es mit „Noch eine Runde“ beliebig oft weiter.
-  * Die erste Antwort zu jedem Wort einer Runde zählt im Lerngedächtnis („Almost!“ wie halb richtig). Wörter, die sitzen, kommen seltener, aber weiter ab und zu. Das Kind sieht keine Zähler.
+  * Die erste Antwort zu jedem Wort einer Runde zählt im Lerngedächtnis („Almost!“ wie halb richtig). Wörter, die sitzen, kommen seltener: etwa ein Fünftel der Runde, bis zur Hälfte, solange welche von ihnen fällig sind. Das Kind sieht keine Zähler.
   * Nur die lokale Spracherkennung hört zu (Englisch, mit allen Wörtern der Runde als Hinweis, nicht nur dem richtigen). Claude wird nicht gefragt. Die Zeit zählt nicht zum Tageslimit; eine Runde geht auch noch, wenn die Zeit um ist.
   * Warten mehr als 30 Wörter auf eine Wiederholung, empfiehlt die Figur auf der Reisekarte zuerst eine Vokabel-Abfrage. Das Kind darf trotzdem weiterreisen.
-  * Neue Wörter, nach denen das Kind nicht gefragt hat, kommen dosiert dazu: höchstens fünf pro Gespräch, bei zwölf wartenden Wörtern zwei, ab 24 vorerst keine. Erfragte Wörter kommen immer ins Vokabelbuch.
+  * Neue Wörter, nach denen das Kind nicht gefragt hat, kommen dosiert dazu: höchstens fünf pro Gespräch, bei zwölf wartenden Wörtern zwei, ab 24 vorerst keine. Wörter, die schon sitzen, zählen dabei nicht mit. Erfragte Wörter kommen immer ins Vokabelbuch.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Zeit zum Ausreden:** Wie lang eine Antwort sein darf, hängt von der Stufe oder der Klasse ab; es zählt, was höher ist.
   * Bis A2+: 45 Sekunden. B1 und B1+: 90 Sekunden. Ab B2, am Gymnasium also in Klasse 12 und 13: 2 Minuten.
@@ -629,7 +629,7 @@ Hier lassen sich Wörter ins Vokabelbuch aufnehmen, wieder üben, aus dem Vokabe
 
 **Korrekturen im Gespräch (bis S4).** Ab S5 unterbricht Emily das Gespräch nie für die Sprache. Kleine Fehler wiederholt Emily beiläufig richtig. Fehler beim Stoff des aktuellen Bausteins oder Schulstoffs, Fehler, die das Verständnis stören, und wiederkehrende Fehler korrigiert sie sichtbar und höflich: erst etwas Positives, dann die richtige Form, dann eine kleine Übung dazu. Höchstens eine solche Korrektur auf drei Beiträge des Kindes; wirkt es unsicher, nur Lob und beiläufige Korrektur.
 
-**Übungen.** Emily baut den Stoff ins Gespräch ein. Bei Wörtern bekommt sie bis zu drei zur Wahl und nimmt das, was zum Thema passt; ein zweimal übergangenes Wort gibt die App fest vor. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder vierten Antwort eine kurze, spielerische Übung dazu. Ohne Schulstoff nimmt sie Wortschatz und Grammatik des aktuellen Lehrplan-Bausteins; ist auch der Lehrplan aus, gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
+**Übungen.** Emily baut den Stoff ins Gespräch ein. Bei Wörtern bekommt sie bis zu drei zur Wahl und nimmt das, was zum Thema passt; ein zweimal übergangenes Wort gibt die App fest vor. Ab dem dritten Beitrag des Kindes stellt sie etwa in jeder dritten Antwort eine kurze, spielerische Übung dazu, ab B1 seltener. Was falsch war, kommt zwei Übungen später noch einmal. Von vier Übungen sind zwei für fällige Wiederholungen und zwei für den aktuellen Stoff: zuerst Schulstoff, sonst Wortschatz und Grammatik des aktuellen Lehrplan-Bausteins. Für den Abschluss eines Bausteins zählen nur Übungen mit seinem eigenen Stoff. Ohne Schulstoff und ohne Lehrplan gibt es keine Übungen. Gezählt wird ein Übungsergebnis nur, wenn das Kind auf eine von der App angestoßene Übung antwortet, einmal pro Übung.
 
 **Arbeitsblatt einlesen.**
 
@@ -661,8 +661,16 @@ Jedes Kind hat seine eigene Figur. Was die Figur über das Kind weiß (der Lerns
 
 | Figur | Wer | Stimme |
 |---|---|---|
-| **Emily** (Standard) | Mädchen, 10 Jahre, aus der Vorderpfalz; mag Katzen, Pokémon, Kino, Karate und Klavier | weiblich |
-| **Aaron** | Junge, 10 Jahre, aus Kaiserslautern und Wattenheim; mag die Avengers, Pokémon, Basketball, Schwimmen und Trompete | männlich |
+| **Emily** (Standard) | Mädchen, 10 Jahre, aus der Vorderpfalz; begeistert und voller Rätsel; mag Katzen, Pokémon, Kino, Karate und Klavier | weiblich |
+| **Aaron** | Junge, 10 Jahre, aus Kaiserslautern und Wattenheim; ruhig, lacht über eigene Pannen; Mutter Britin aus Bristol, Vater Pfälzer; mag die Avengers, Pokémon, Basketball, Schwimmen und Trompete | männlich |
+
+**Im Gespräch** merkt man, wer spricht:
+
+* Etwa alle sechs Beiträge erzählt die Figur in einem Satz von sich, wenn es passt.
+* Das Kind darf sie befragen („Do you like basketball?“). Sie antwortet in ihrer Rolle.
+* In Beispielen kommen Personen aus ihrer Geschichte vor. So muss das Kind nichts von sich erzählen.
+* Bei Sorgen, Politik und Heimatthemen spricht sie nicht über sich. Auf Nachfrage sagt sie immer, dass sie eine KI ist.
+* Nennt der Lehrplan „Emily“, setzt die App im Gespräch den Namen der gewählten Figur ein.
 
 Ohne Auswahl ist Emily aktiv. Unter der Auswahl steht, welche Figur gerade gilt und ob sie verändert wurde.
 
@@ -1255,7 +1263,7 @@ Die Einstellungen stehen in `app/pyproject.toml`.
 
 ### Verhaltenstest mit der echten Claude API
 
-`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 78 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen, Gesprächsfluss und Satzvorschlägen. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt. Ein ganzer Lauf kostet geschätzt unter 50 Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
+`app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 85 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen, Gesprächsfluss und Satzvorschlägen. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt. Ein ganzer Lauf kostet geschätzt unter 50 Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
 
 ```powershell
 cmd /c "docker compose exec -T app python - < app\evals\verhalten.py > eval.json"

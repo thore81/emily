@@ -11,10 +11,14 @@ from emily.lehrplan import (
     EINGEBAUT,
     Katalog,
     LehrplanStore,
+    einordnung_heute,
+    format_einordnung,
     format_lehrplan,
     heute_dran,
     lade_katalog,
     pruefe_katalog,
+    stellt_sich_vor,
+    vorstellen_beginnt,
 )
 
 from .conftest import eltern, start
@@ -146,6 +150,34 @@ def test_broken_file_is_cleaned(tmp_path):
     assert pos["fortschritt"] == {"5": {"Titel": {"sitzungen": 0, "zuletzt": None, "abgeschlossen": None,
                                                   "wiederholt": 0, "festigung": None, "uebungen": {"richtig": 2, "teilweise": 0,
                                                                                 "falsch": 0}}}}
+
+
+def test_personal_questions_only_in_the_block_about_introducing_oneself():
+    pos = {"aktiv": True, "schulform": "gymnasium", "klasse": 5, "baustein": 0, "schritt": 0, "wiederholung": None}
+    assert stellt_sich_vor(pos, KAT) and vorstellen_beginnt(pos, KAT)
+    text = format_lehrplan(pos, KAT)
+    assert "VORSTELLEN:" in text and "Land oder Region reicht" in text and "Tabu bleiben Nachname, Wohnort" in text
+    assert "nie am Kind" not in text
+    assert stellt_sich_vor({**pos, "schritt": 2}, KAT) and not vorstellen_beginnt({**pos, "schritt": 2}, KAT)
+    wdh = {**pos, "baustein": 4, "wiederholung": {"klasse": 5, "baustein": 0, "schritt": 0}}
+    assert stellt_sich_vor(wdh, KAT) and not vorstellen_beginnt(wdh, KAT)  # known already: no second hint
+    for anders in ({**pos, "aktiv": False}, {**pos, "check": {"inhalte": [], "sitzungen": 0}}, None,
+                   *({**pos, "klasse": k, "baustein": i} for k, liste in KAT.klassen.items()
+                     for i in range(len(liste)) if (k, i) != (5, 0))):
+        assert not stellt_sich_vor(anders, KAT)
+        assert "VORSTELLEN:" not in format_lehrplan(anders, KAT)
+    # Outside the block (placement, look back at the stage) its first topic is the invented person.
+    check = format_lehrplan({**pos, "check": {"inhalte": [], "sitzungen": 0}}, KAT)
+    for aussen in (check, format_einordnung(pos, KAT, None), str(einordnung_heute(pos, KAT))):
+        assert "Where are you from" not in aussen and "erfundene Person" in aussen
+
+
+def test_a_downloaded_course_cannot_allow_personal_questions_elsewhere():
+    daten = json.loads(json.dumps(ROH))
+    daten["klassen"]["7"][0]["vorstellen"] = True
+    daten["klassen"]["5"][1]["vorstellen"] = "ja"
+    k = pruefe_katalog(daten)["klassen"]
+    assert k[5][0]["vorstellen"] is True and "vorstellen" not in k[5][1] and "vorstellen" not in k[7][0]
 
 
 def test_prompt_text():

@@ -9,6 +9,7 @@ from ... import llm as llm_mod
 from ...profile import MAX_PROFILE
 from ...speech import STT_WAHL_RE
 from ...store import FAMILIE_EINSTELLUNGEN, KIND_EINSTELLUNGEN, VORLAGEN
+from ...wortlisten import MAX_SCHULWOERTER
 
 NAME_RE = re.compile(r"^[A-Za-zÄÖÜäöüßÀ-ÿ][A-Za-zÄÖÜäöüßÀ-ÿ \-]{0,19}$")
 NewPin = Field(pattern=r"^[0-9]{4,12}$")
@@ -112,7 +113,7 @@ class Grammatik(BaseModel):
 
 class LernstoffIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    vokabeln: list[Vokabel] = Field(max_length=80)
+    vokabeln: list[Vokabel] = Field(max_length=MAX_SCHULWOERTER)
     themen: list[str] = Field(max_length=20)
     grammatik: list[Grammatik] = Field(max_length=10)
 

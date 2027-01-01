@@ -155,12 +155,13 @@ $("abmelden").addEventListener("click", async () => {
 const laden = { uebersicht: ladeUebersicht, heute: ladeHeute, lernweg: ladeLernweg, woerter: ladeWoerter,
   schulstoff: ladeSchulstoff, figur: ladeCharakter, lernstand: ladeLernstand };
 const ANSICHTEN = {
-  familie: ["kinder", "schutz", "sicherung", "pinwechsel"],
+  familie: ["kinder", "wortlisten", "schutz", "sicherung", "pinwechsel"],
   einstellungen: ["sprachmodell", "spracherkennung", "system"],
 };
 const ALLE_KINDER = Object.values(ANSICHTEN).flat();
 const ansichtVon = (reiter) => Object.keys(ANSICHTEN).find((a) => ANSICHTEN[a].includes(reiter)) || "dashboard";
 ALLE_KINDER.forEach((r) => { laden[r] = ladeEinstellungen; });
+laden.wortlisten = () => Promise.all([ladeWortlisten(), ladeEinstellungen()]);  // eltern-wortlisten.js
 let aktiverReiter = "uebersicht";
 // The tab each button in the header returns to.
 const zuletzt = { dashboard: "uebersicht", familie: "kinder", einstellungen: "sprachmodell" };
@@ -187,6 +188,7 @@ async function zeigeReiter(ziel) {
   zeigeModellHinweis();
   ladeSchluessel();  // on every tab: an empty credit balance must not stay unnoticed
   if (!geladen) await laden[ziel]();
+  else if (ziel === "wortlisten") await ladeWortlisten();
   if (ansicht === "dashboard" && ziel !== "lernweg") await ladeLehrplan();  // the Lernweg on the side shows the chosen child
 }
 
@@ -834,7 +836,7 @@ $("ls-datei").addEventListener("change", () => {
 $("ls-import").addEventListener("click", async () => {
   const datei = $("ls-datei").files[0];
   if (!datei) return;
-  if (datei.size > 2 * 1024 * 1024) { $("ls-fehler").textContent = "Die Datei ist zu groß (höchstens 2 MB)."; return; }
+  if (datei.size > 20 * 1024 * 1024) { $("ls-fehler").textContent = "Die Datei ist zu groß (höchstens 20 MB)."; return; }
   if (!window.confirm("Lernstand einspielen? Der aktuelle Lernstand wird durch die Datei ersetzt.")) return;
   const r = await api("POST", "api/eltern/lernstand/import", datei, { "Content-Type": "application/json" });
   if (r.ok) {
@@ -935,7 +937,7 @@ $("sicherung-datei").addEventListener("change", () => {
 $("sicherung-einspielen").addEventListener("click", async () => {
   const datei = $("sicherung-datei").files[0];
   if (!datei) return;
-  if (datei.size > 2 * 1024 * 1024) { $("sicherung-fehler").textContent = "Die Datei ist zu groß (höchstens 2 MB)."; return; }
+  if (datei.size > 20 * 1024 * 1024) { $("sicherung-fehler").textContent = "Die Datei ist zu groß (höchstens 20 MB)."; return; }
   if (!window.confirm("Familiensicherung einspielen? Alle Kinder mit ihren Daten, die Einstellungen und die Figur werden durch die Datei ersetzt.")) return;
   const r = await api("POST", "api/eltern/sicherung", datei, { "Content-Type": "application/json" });
   if (r.ok) {
@@ -971,7 +973,7 @@ $("sk-kind").addEventListener("change", () => zeigeSicherungKind($("sk-kind").va
 async function kindEinspielen(ziel) {
   const datei = $("sk-datei").files[0];
   if (!datei) return;
-  if (datei.size > 2 * 1024 * 1024) { $("sk-fehler").textContent = "Die Datei ist zu groß (höchstens 2 MB)."; return; }
+  if (datei.size > 20 * 1024 * 1024) { $("sk-fehler").textContent = "Die Datei ist zu groß (höchstens 20 MB)."; return; }
   const sel = $("sk-kind");
   const name = sel.selectedOptions[0] ? sel.selectedOptions[0].text : "";
   if (ziel === "ersetzen" && !window.confirm(`Daten von ${name} ersetzen? Figur, Lernstand, Lernweg, Wörter, Schulstoff `
@@ -1116,7 +1118,7 @@ function zeilen(id) {
 }
 
 const SCHULSTOFF = {
-  vokabeln: { max: 80, links: 80, rechts: 80, name: "Vokabeln" },
+  vokabeln: { max: 2000, links: 80, rechts: 80, name: "Vokabeln" },
   themen: { max: 20, links: 80, rechts: 0, name: "Themen" },
   grammatik: { max: 10, links: 80, rechts: 160, name: "Grammatikthemen" },
 };
@@ -1520,7 +1522,7 @@ async function speichereSchulstoff() {
   $("schulstoff-fehler").textContent = "";
   const r = await api("POST", "api/eltern/lernstoff", body);
   if (r.ok) { melde("Schulstoff gespeichert."); await ladeSchulstoff(); }
-  else melde(r.status === 422 ? "Höchstens 80 Vokabeln, 20 Themen, 10 Grammatikthemen; Einträge bis 80 Zeichen." : fehlerText(r), true);
+  else melde(r.status === 422 ? "Höchstens 2000 Vokabeln, 20 Themen, 10 Grammatikthemen; Einträge bis 80 Zeichen." : fehlerText(r), true);
 }
 $("schulstoff-speichern").addEventListener("click", speichereSchulstoff);
 
@@ -1612,14 +1614,13 @@ $("uebernehmen").addEventListener("click", async () => {
   if (!vorschlag) return;
   const gewaehlt = (gruppe, liste) => [...document.querySelectorAll(`input[data-gruppe="${gruppe}"]`)]
     .filter((cb) => cb.checked).map((cb) => liste[Number(cb.dataset.index)]);
-  const anhaengen = (id, neue) => {
+  const nachOben = (id, neue) => {  // what stands first is practised first: the new page before the old ones
     if (!neue.length) return;
-    const alt = $(id).value.replace(/\s+$/, "");
-    $(id).value = (alt ? alt + "\n" : "") + neue.join("\n");
+    $(id).value = `${neue.join("\n")}\n${$(id).value}`.trim();
   };
-  anhaengen("vokabeln", gewaehlt("Vokabeln", vorschlag.vokabeln).map((v) => (v.de ? `${v.en} = ${v.de}` : v.en)));
-  anhaengen("themen", gewaehlt("Themen", vorschlag.themen));
-  anhaengen("grammatik", gewaehlt("Grammatik", vorschlag.grammatik).map((g) => (g.hinweis ? `${g.thema} = ${g.hinweis}` : g.thema)));
+  nachOben("vokabeln", gewaehlt("Vokabeln", vorschlag.vokabeln).map((v) => (v.de ? `${v.en} = ${v.de}` : v.en)));
+  nachOben("themen", gewaehlt("Themen", vorschlag.themen));
+  nachOben("grammatik", gewaehlt("Grammatik", vorschlag.grammatik).map((g) => (g.hinweis ? `${g.thema} = ${g.hinweis}` : g.thema)));
   zaehleSchulstoff();
   vorschlag = null;
   $("analyse").hidden = true;

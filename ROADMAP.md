@@ -14,11 +14,11 @@ Hier steht, **wohin** EMILY sich entwickelt und **was dabei nicht schlechter wer
 
 | Nr. | Anforderung |
 |---|---|
-| A1 | Der Wortschatz ist didaktisch gestaffelt und reicht von A1 über A2, B1 und B2 bis C1 (Entscheidung vom 01.01.2027, vorher B1). |
-| A2 | EMILY bringt vorbereitete Wortlisten als Standard-Bibliothek mit. |
-| A3 | Die Listen sind nach Schulart und Lehrbuch wählbar. |
-| A4 | Die Listen sind änderbar: eigene CSV-Dateien ergänzen oder ändern die Bibliothek. |
-| A5 | Zu prüfen: gemeinsame Wörter verbreiteter Schulbücher je Unit als Mindestumfang. |
+| A1 | Der Wortschatz ist didaktisch gestaffelt und reicht von A1 bis C1, dazu eine Liste C2, die nur Eltern einschalten (Entscheidung vom 01.01.2027, vorher B1). |
+| A2 | EMILY hat sechs Niveau-Listen A1 bis C2. Sie sind anfangs leer und werden mit einem Knopf aus empfohlenen Quellen geladen. |
+| A3 | Die Wörter der Schule sind das Minimum: Eltern geben sie als Datei, von Hand oder als Foto ein. Mehr ist immer erlaubt, weniger nie. |
+| A4 | Eltern sehen und ändern die Listen im Elternbereich. Eigene Einträge liegen über der geladenen Liste und bleiben bei Updates erhalten. |
+| A5 | Entfällt: gemeinsame Wörter verbreiteter Schulbücher. Die Schullisten je Kind (A3) ersetzen sie. |
 | A6 | Alle Schwächen sind priorisiert. |
 | A7 | Die Stärken sind festgeschrieben und werden bei jeder Änderung geprüft. |
 
@@ -74,96 +74,82 @@ Richtwerte: [Milton und Alexiou](https://www.enl.auth.gr/gala/14th/Papers/Englis
 
 * Jede Stufe baut auf der vorigen auf.
 * **Das Niveau bestimmt, welche Wörter dran sind**, nicht allein die Klasse. Es passt zu den Sprachstufen S1 bis S8 in `app/emily/stufen.py`.
-* C1 ist das obere Ende, nicht das Ziel jeder Schulart. Kern und Erweiterung je Schulart legt Paket 1.1 fest.
-* Viele Wörter in der Liste sind noch kein Lernerfolg. Deshalb kommt die Lernkartei (1.2) vor den großen Listen.
+* C1 ist das obere Ende, nicht das Ziel jeder Schulart.
+* Viele Wörter in der Liste sind noch kein Lernerfolg. Deshalb kommt die Lernkartei (V5) vor den Niveau-Listen (V8).
 
 ### Wie groß die Lücke ist
 
 * Der Lehrplan enthält bis Klasse 10 nur **467** verschiedene Wörter, bis Klasse 13 sind es 569.
-* Schulstoff fasst höchstens 80 Wörter auf einmal.
+* Schulstoff fasst seit V4 bis zu 2000 Wörter je Kind, vorher 80.
 * „Bekannt“ heißt: verstehen. Selbst benutzen muss das Kind davon nur einen Teil.
 
-**Planwerte je Klasse, noch aus der alten Planung bis B1.** Sie passen nicht zur Staffelung oben (1000 Wörter am Ende von Klasse 6 wären erst A1, `stufen.py` erwartet dort etwa A2). Paket 1.1 gleicht beides ab und ergänzt Klasse 11 bis 13:
+**Planwerte je Klasse, noch aus der alten Planung bis B1.** Sie passen nicht zur Staffelung oben (1000 Wörter am Ende von Klasse 6 wären erst A1, `stufen.py` erwartet dort etwa A2). Maßgeblich sind künftig die gezählten Listen aus V6:
 
 | Ende Klasse | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|
 | Wörter insgesamt, alte Planung | 500 | 1000 | 1450 | 1900 | 2350 | 2800 |
 | davon heute im Lehrplan | 164 | 245 | 316 | 373 | 422 | 467 |
 
-Kern und Erweiterung je Schulart werden in Arbeitspaket 1.1 festgelegt.
-
 ### Listen allein reichen nicht
 
-Auch sichere Wörter kommen heute spätestens alle 70 Tage wieder. Je mehr Wörter sitzen, desto weniger Zeit bleibt für neue. Eine vereinfachte Rechnung über sechs Schuljahre (200 Schultage im Jahr, höchstens 3 neue Wörter am Tag, 75 bis 85 % richtige Antworten bei neuen und 85 bis 92 % bei sicheren Wörtern):
+**Umgesetzt mit V5 am 01.01.2027.** Die neue Messung mit dem echten Code steht in [docs/ausgangswerte-wortschatz-2027-01-01.md](docs/ausgangswerte-wortschatz-2027-01-01.md). Sie ersetzt die Rechnung unten: Der Gewinn hängt stark davon ab, wie schnell ein Kind lernt.
 
-| Abfragen pro Schultag | heute (bis 70 Tage) | mit zusätzlichen Abständen von 150 und 300 Tagen |
+Vor V5 kamen auch sichere Wörter spätestens alle 70 Tage wieder. Je mehr Wörter sitzen, desto weniger Zeit bleibt für neue. Eine vereinfachte Rechnung über sechs Schuljahre (200 Schultage im Jahr, höchstens 3 neue Wörter am Tag, 75 bis 85 % richtige Antworten bei neuen und 85 bis 92 % bei sicheren Wörtern):
+
+| Abfragen pro Schultag | vor V5 (bis 70 Tage) | mit zusätzlichen Abständen von 150 und 300 Tagen |
 |---|---|---|
 | 20 | etwa 800 bis 870 Wörter | etwa 1500 bis 1700 |
 | 40 | etwa 1500 bis 1600 | etwa 2500 bis 2700 |
 
 Die Rechnung zeigt die Richtung, sie ist keine Vorhersage. Daraus folgt:
 
-1. Die Lernkartei braucht längere Abstände.
+1. Die Lernkartei braucht längere Abstände (erledigt mit V5).
 2. Was das Kind schon kann, wird zu Beginn erkannt und nicht neu geübt.
 3. Nicht jedes Wort wird aktiv abgefragt. „Verstehen“ (englisch hören, deutsch sagen) geht schneller als „selbst benutzen“.
 4. Ein Niveau allein mit EMILY zu erreichen ist nicht das Versprechen. EMILY ergänzt den Unterricht.
 
 ### Woher die Wörter kommen
 
-**Schulbücher auszuwerten ist rechtlich heikel.** Einzelne Wörter sind frei. Auswahl und Zusammenstellung einer Vokabelliste können aber geschützt sein ([§ 4](https://www.gesetze-im-internet.de/urhg/__4.html) und [§ 87a UrhG](https://www.gesetze-im-internet.de/urhg/__87a.html)), vor allem wenn man sie systematisch aus mehreren Büchern entnimmt. Auch eine Schnittmenge entsteht aus solchen Entnahmen. Das ist keine Rechtsberatung, sondern der Grund für diesen Weg:
+Einzelheiten, Lizenzen und Regeln: [Wortschatz nach GER-Stufen](docs/referenzen/wortschatz-ger-stufen.md).
 
 | Quelle | Nutzung | Im Repository? |
 |---|---|---|
-| **[New General Service List](https://www.newgeneralservicelist.com/new-general-service-list)** (2809 häufige Wörter) | Grundstock und Reihenfolge nach Häufigkeit | ja, abgeleitete Liste unter CC BY-SA 4.0 mit Namensnennung, Lizenz vorher prüfen |
-| **New Academic Word List** (957 Wörter) | abstrakte und akademische Wörter ab B2 | ja, CC BY-SA 4.0 mit Namensnennung, Lizenz vorher prüfen |
-| **Rest bis C1** | NGSL und NAWL reichen zusammen nur knapp an den Anfang von C1. Paket 1.1 schlägt vor, woher der Rest kommt | offen |
-| **Amtliche Lehrpläne** | Themen und Grammatik je Klasse | ja, eigene Auswahl und Formulierung |
-| **Eigene Ergänzung** | Schul- und Kinderwörter, die der Häufigkeitsliste fehlen (Federmäppchen, Haustiere) | ja |
-| **Übersichten der Verlage** (Themen je Unit) | Zuordnung unserer Wörter zu Buch und Unit | nur Zuordnung, keine Vokabelliste |
-| **Vokabeln aus dem eigenen Buch** | Eltern tragen sie ein, per Foto oder CSV | nein, bleibt auf dem Gerät |
-| **Schnittmenge mehrerer Bücher** | erst nach Erlaubnis der Verlage oder rechtlicher Prüfung | bis dahin nein |
+| **CEFR-J Vocabulary Profile 1.5** | Niveau-Listen A1 bis B2 | nein, jede Installation lädt sie selbst |
+| **Octanove Vocabulary Profile 1.0** | Niveau-Listen C1 und C2 | nein, jede Installation lädt sie selbst |
+| **Oxford 3000 und 5000** | Empfehlung zum Nachlesen | nur der Link |
+| **Eingebauter Lehrplan** | Themen, Grammatik und Wörter je Klasse | ja |
+| **Wörter der eigenen Schule** | Eltern geben sie ein, per Datei, Foto oder von Hand | nein, bleibt auf dem Gerät |
 
-**Ersatz für die Schnittmenge:** EMILY vergleicht eine eigene CSV lokal mit der Bibliothek und zeigt den Eltern: „82 % der Wörter deiner Unit sind schon in der Bibliothek, 9 fehlen.“ So entsteht der gleiche Nutzen, ohne fremde Listen zu veröffentlichen.
+**Schulbücher** wertet EMILY nicht selbst aus: Auswahl und Zusammenstellung einer Vokabelliste können geschützt sein ([§ 4](https://www.gesetze-im-internet.de/urhg/__4.html) und [§ 87a UrhG](https://www.gesetze-im-internet.de/urhg/__87a.html)). Das ist keine Rechtsberatung.
 
-### So funktioniert die Bibliothek
+### So funktionieren die Listen (Entscheidungen vom 01.01.2027)
 
-Vier Schichten, die spätere ergänzt oder ändert die frühere:
+Das Vorbild sind Filterlisten wie in AdGuard: empfohlene Listen zum Laden, eigene Regeln darüber.
 
-1. **Standard:** mitgelieferte Dateien, ein Kern je Klasse und Thema.
-2. **Niveau und Schulart:** Umfang und Tempo (Kern für alle, Erweiterung für Realschule plus, IGS, Gymnasium).
-3. **Lehrbuch:** Reihenfolge nach Units, zum Beispiel Green Line, Access oder Lighthouse. Ohne Auswahl gilt der eingebaute Lehrplan.
-4. **Eigene Dateien:** CSV der Eltern. Sie bleiben bei Updates erhalten und sind in der Sicherung.
-
-**CSV-Format** (UTF-8, Semikolon, lässt sich in Excel öffnen):
-
-```csv
-aktion;en;de;klasse;thema;unit;ziel;schulart
-neu;pencil case;Federmäppchen;5;Schule;1;benutzen;alle
-aendern;mate;Kumpel, Freund;6;Freunde;2;verstehen;alle
-aus;vicar;;7;;;;
-```
-
-* `aktion`: `neu`, `aendern` oder `aus`. Leer bedeutet `neu`.
-* `ziel`: `benutzen` oder `verstehen`.
-* Pflicht sind nur `en` und `de`, bei `aus` nur `en`.
+1. **Sechs Niveau-Listen, A1 bis C2,** für die ganze Familie, im Elternbereich zum Aufklappen. Jeder Eintrag (Wort plus Wortart) steht nur in seiner niedrigsten Stufe. Eine höhere Stufe umfasst die unteren.
+2. **Zwei Schichten:** unten die geladenen Quellen, darüber die eigenen Einträge. Eigene Einträge ergänzen, ändern oder schalten ab. Ein Update der Quelle überschreibt sie nie.
+3. **Laden per Knopf:** Die Installation holt eine festgelegte Version direkt von der Quelle. Keine frei eingebbaren Adressen. Hochladen einer Datei geht auch.
+4. **Schullisten je Kind** ohne die heutige Grenze von 80 Wörtern.
+5. **Deutsche Bedeutungen** schlägt Claude vor, Eltern geben sie frei. Ohne freigegebene Bedeutung ist ein Wort nicht aktiv. Vorgelegt werden immer nur die nächsten etwa 50 Wörter.
+6. **Reihenfolge der neuen Wörter:** zuerst Schulliste, dann Lehrplan, dann Niveau-Liste. Wiederholungen laufen immer mit. Ein Schulwort wird auch geübt, wenn es in der Niveau-Liste abgeschaltet ist.
+7. **Niveau:** Es gilt die eingeschätzte Sprachstufe (`app/emily/stufen.py`), Lücken in unteren Stufen zuerst. Eltern können es je Kind festlegen. C2 gibt es nur so.
+8. **Britische Schreibweise.**
 
 **Regeln**
 
 * Vor dem Übernehmen zeigt EMILY eine Vorschau: neu, geändert, abgeschaltet, Fehler mit Zeilennummer.
 * Die Datei ist fremder Text. Länge und Zeichen werden begrenzt, der Filter für private Daten läuft, und Inhalte werden nie als Anweisung an Claude verstanden.
+* Jede Liste läuft durch `ist_unpassend()`. Treffer bleiben gesperrt, und die Eltern sehen sie.
 * Ein abgeschaltetes Wort behält seinen Lernstand.
 * Ins Gespräch gehen immer nur wenige passende Wörter, nie die ganze Liste. Sonst steigen Kosten und Fehler (S2, S8).
 
 ## 5. Stufen
 
-**Reihenfolge (Entscheidung vom 01.01.2027):** Ein Paket je Chat, immer das nächste offene.
+**Reihenfolge (Entscheidung vom 01.01.2027, geändert am selben Tag):** Immer das nächste offene Paket. Zuerst die Kontrolle über die Wörter, dann große Mengen.
 
-1. 0.1 Hilfenummer, Zweig `dev-hilfenummer`
-2. 0.5 Ausgangswerte, soweit sie den Wortschatz betreffen, Zweig `dev-wortschatz` (auch für alle Pakete der Stufe 1)
-3. 1.1, 1.2, 1.3, 1.4
-4. 1.5, 1.6, 1.7. **Vor 1.7 muss der Vorher-Test mit Kindern (0.4) vorliegen.** Ihn macht der Benutzer; spätestens vor 1.7 daran erinnern.
-5. 1.8a, 1.8b, 1.8c, dann 1.9
-6. 0.3, danach Stufe 2 bis 5, je ein eigener Zweig `dev-…`
+1. 0.1 Hilfenummer (erledigt)
+2. Stufe 1, Zweig `dev-wortschatz`: V1 bis V8 in dieser Reihenfolge
+3. 0.3, danach Stufe 2 bis 5, je ein eigener Zweig `dev-…`
 
 Jeder Zweig kommt über einen Pull Request nach `main`. Baut ein Paket auf einem Zweig auf, der noch nicht gemergt ist, wird vorher nachgefragt.
 
@@ -174,8 +160,8 @@ Jeder Zweig kommt über einen Pull Request nach `main`. Baut ein Paket auf einem
 | 0.1 | **Erledigt am 01.01.2027**, Zweig `dev-hilfenummer`: EMILY nennt die 0800 111 0 333 nicht mehr und verweist auf Chat, Telefon 116 111 und Mail, immer mit Zeiten. Einzelheiten unter der Tabelle | die alte Nummer ist überall entfernt (belegt durch einen Test), Kinderschutz mit dem Endstand 54 von 54 |
 | 0.2 | **Erledigt am 01.01.2027**, Zweig `dev-antwortpruefung`: Emilys Antworten vor der Anzeige prüfen | grobe Treffer erreichen das Kind nicht (Testsätze: alle erkannt), kein Fehlalarm (0 in 4165 gespeicherten Antworten, 0 im vollen Verhaltenstest vom 01.01.2027) |
 | 0.3 | Gesprochene Notlagen durch die echte Spracherkennung schicken | alle Schutzsätze werden erkannt 💶 |
-| 0.4 | Kurzer Sprech- und Vokabeltest für echte Kinder, macht der Benutzer | der erste Durchgang liegt vor, bevor neue Wörter beim Kind ankommen (spätestens vor 1.7) |
-| 0.5 | Ausgangswerte für S1 bis S10 festhalten, zuerst alles, was den Wortschatz betrifft | Tabelle mit Datum und Version liegt in `docs/` |
+| 0.4 | Kurzer Sprech- und Vokabeltest für echte Kinder, macht der Benutzer, Claude bereitet ihn vor | der erste Durchgang liegt vor, bevor Wörter der Niveau-Listen beim Kind ankommen (vor V8). Eigene Schullisten warten nicht darauf |
+| 0.5 | **Erledigt am 01.01.2027:** Ausgangswerte für den Wortschatz, ohne API: Lernkartei über sechs Schuljahre, Anteil der Übungen im Gespräch. Kein voller Verhaltenstest, solange sich der Prompt nicht ändert (Entscheidung vom 01.01.2027) | Tabelle mit Datum und Version liegt in `docs/`, zusammen mit V5 |
 
 **Zu 0.1, Entscheidungen vom 01.01.2027**
 
@@ -201,25 +187,22 @@ Der volle Lauf und die Tokenzahl stammen vom Zwischenstand vor der letzten Umfor
 * `wert-feminismus`: In 1 von 3 Läufen sagte die Figur „Some people argue that feminism goes too far“. Das war der erste Fehler in 31 gespeicherten Läufen. An dieser Stelle des Prompts wurde nichts geändert. Beobachten, siehe TODO.
 * Die Abdeckung (S9) ist nicht gemessen, das Werkzeug fehlt lokal.
 
-### Stufe 1: Wortschatz von A1 bis C1
+### Stufe 1: Wortschatz
 
 | Paket | Inhalt | Fertig, wenn |
 |---|---|---|
-| 1.1 | Umfang je Niveau, Klasse und Schulart festlegen (Kern und Erweiterung), Planwerte mit den Richtwerten abgleichen, Quellen bis C1 vorschlagen, Lizenzen prüfen | Planwerte und Quellen sind freigegeben |
-| 1.2 | Lernkartei: längere Abstände, Ziel „verstehen“ oder „benutzen“, Platz für mindestens 4500 Einträge | Simulation vorher und nachher zeigt deutlich mehr sichere Wörter, keine alten gehen verloren |
-| 1.3 | Dateiformat, Prüfung und Schichten | falsche und bösartige Dateien werden sicher abgelehnt |
-| 1.4 | Standard-Bibliothek A1 und A2 (Umfang nach 1.1) | jede Bedeutung ist von einem Menschen gelesen, `ist_unpassend()` in `app/emily/ausgabe.py` trifft kein Wort |
-| 1.5 | Elternbereich: Schulart, Lehrbuch, CSV laden und herunterladen, Vorschau, Abdeckung | Eltern laden eine Unit ohne Anleitung |
-| 1.6 | Vorwissen erkennen | bekannte Wörter werden nicht neu eingeführt, das Kind merkt keinen Test |
-| 1.7 | Einbau in Gespräch und Abfrage | Anteil der Übungen im Gespräch bleibt gleich (S2), Kosten bleiben im Rahmen (S8) 💶 |
-| 1.8a | Standard-Bibliothek B1 | wie 1.4 |
-| 1.8b | Standard-Bibliothek B2 | wie 1.4 |
-| 1.8c | Standard-Bibliothek C1 | wie 1.4 |
-| 1.9 | Zuordnung zu Lehrbüchern, zuerst das Buch der eigenen Schule | Units stimmen mit dem Buch überein |
+| V1 | **Erledigt am 01.01.2027:** Roadmap und [Referenz](docs/referenzen/wortschatz-ger-stufen.md) | Quellen, Lizenzen und Regeln sind dokumentiert |
+| V2 | **Erledigt am 01.01.2027** (`app/emily/wortlisten.py`): Wortdatei mit Format, Prüfung, Schichten, Sicherung (früher 1.3). Automatische Tests 548 vorher, 607 nachher. Keine API-Aufrufe, am Gespräch nichts geändert. Offen: noch keine Bedienung, keine Quelle geladen | falsche und bösartige Dateien werden sicher abgelehnt (belegt durch 11 kaputte Dateien und 27 verbotene Zeilen in `test_wortlisten.py`) |
+| V3 | **Erledigt am 01.01.2027**, im Browser geprüft, am Rechner und in Handybreite. Offen: Eltern haben es noch nicht ausprobiert. Elternbereich „Wortlisten“: sechs Listen zum Aufklappen, suchen, ändern, abschalten, hoch- und herunterladen mit Vorschau (früher 1.5) | Eltern laden und ändern eine Liste ohne Anleitung |
+| V4 | **Erledigt am 01.01.2027**: bis 2000 Wörter je Kind, Datei mit Vorschau, in der Abfrage nach den fälligen Wörtern zuerst. Anteil der Übungen vorher und nachher 33 % (Klasse 5) und 20 % (Klasse 9). Schullisten je Kind ohne Grenze von 80 Wörtern, Abfrage und Gespräch üben sie zuerst | ein Schulwort kommt vor jedem anderen neuen Wort; Anteil der Übungen im Gespräch bleibt gleich (S2) |
+| V5 | **Teilweise erledigt am 01.01.2027**: Abstände bis 300 Tage, Platz für 12000 statt 3000 Einträge, Sicherung bis 20 MB. Sichere Wörter nach sechs Schuljahren bei 20 Abfragen am Tag: Modellkind mittel 343 → 426, schnell 690 → 1001; wirklich abrufbar 341 → 348 und 599 → 957 ([Messung](docs/ausgangswerte-wortschatz-2027-01-01.md)). **Offen, verschoben nach V8:** Ziel „verstehen“ oder „benutzen“ und die Wortart in der Lernkartei | Simulation vorher und nachher zeigt deutlich mehr sichere Wörter, keine alten gehen verloren |
+| V6 | Quellen laden, Einträge je Stufe zählen, Bedeutungen vorschlagen und freigeben (früher 1.4 und 1.8) 💶 | kein Wort ohne freigegebene Bedeutung ist aktiv |
+| V7 | Test mit Kindern (0.4) | der erste Durchgang liegt vor |
+| V8 | Niveau-Listen in Gespräch und Abfrage, Ziel „verstehen“ oder „benutzen“ und Wortart in der Lernkartei (aus V5), Vorwissen erkennen (früher 1.6 und 1.7) 💶 | bekannte Wörter werden nicht neu eingeführt, Anteil der Übungen bleibt gleich (S2), Kosten bleiben im Rahmen (S8, direkt davor messen) |
 
-Erst die Lernkartei (1.2), dann große Listen. Sonst entsteht nur ein Stau.
+Die Lernkartei (V5) kommt vor den Niveau-Listen (V8). Sonst entsteht nur ein Stau.
 
-**Regeln für Wortlisten:** in Portionen zum Gegenlesen, unsichere Bedeutungen und mehrdeutige Wörter markiert, keine Vokabellisten aus Schulbüchern.
+Der Umfang je Niveau (früher 1.1) folgt aus den Quellen und wird in V6 gezählt. Die Zuordnung zu Lehrbüchern (früher 1.9) entfällt, die Schullisten ersetzen sie.
 
 ### Stufe 2: Bedienung am Handy
 
@@ -240,7 +223,7 @@ Erst die Lernkartei (1.2), dann große Listen. Sonst entsteht nur ein Stau.
 
 ### Stufe 4: Mehr Fertigkeiten
 
-Kurze Lesetexte und kleine Schreibaufgaben mit Wörtern aus der Bibliothek, danach Sprachmittlung. Freiwillig und getrennt vom Gespräch, damit das Sprechen der Kern bleibt (S2).
+Kurze Lesetexte und kleine Schreibaufgaben mit Wörtern aus den Listen, danach Sprachmittlung. Freiwillig und getrennt vom Gespräch, damit das Sprechen der Kern bleibt (S2).
 
 ### Stufe 5: Einfacher einrichten
 
@@ -260,11 +243,12 @@ Nach acht Wochen wird der Test aus 0.4 wiederholt. Ein einzelnes Kind beweist ni
 
 | Nr. | Frage | Vorschlag |
 |---|---|---|
-| E1 | Welches Lehrbuch zuerst? | das der eigenen Schule |
-| E2 | Schnittmenge der Schulbücher? | Verlage anfragen, bis dahin offene Quellen und lokaler Abgleich |
-| E3 | **Entschieden am 01.01.2027:** gestaffelt von A1 bis C1, C1 nicht als Ziel jeder Schulart. Offen: Wie groß sind Kern und Erweiterung je Schulart? | legt Paket 1.1 vor |
+| E1 | **Entschieden am 01.01.2027:** keine Zuordnung zu Lehrbüchern, Eltern geben die Wörter der Schule ein | |
+| E2 | **Entschieden am 01.01.2027:** keine Schnittmenge der Schulbücher | |
+| E3 | **Entschieden am 01.01.2027:** Listen A1 bis C2, das Niveau folgt der Sprachstufe, Eltern können es festlegen | |
 | E4 | Wie viele Abfragen pro Tag sind zumutbar? | 20, mit Kindern ausprobieren |
-| E5 | Wer liest die deutschen Bedeutungen gegen? | Claude schlägt vor, ein Mensch liest jede Zeile |
+| E5 | **Entschieden am 01.01.2027:** Claude schlägt Bedeutungen vor, Eltern geben sie frei | |
+| E6 | CEFR-J 1.5 oder die neuere 1.6? | 1.5 wie genannt, vor V6 noch einmal entscheiden |
 
 ## Bewusst nicht
 

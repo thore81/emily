@@ -37,6 +37,7 @@ class Session:
     woerter: list[dict] = field(default_factory=list)  # new words of this session ({en, de}), memory only
     frei: bool = False  # free practice chosen on the map: no course, the course does not move on
     einordnung: bool = False  # station 0 chosen on the map: placement of the level, the course does not move on
+    schulwoerter: tuple[list, list] | None = None  # the whole school list and its part in the prompt (lernstoff_prompt)
     vokabelbuch_n: int = 0  # exercises with words from the child's Vokabelbuch in this session
     korrekturen: list[dict] = field(default_factory=list)  # errors found so far (sprachstand.py), memory only
     korrektur_tasks: dict[int, asyncio.Task] = field(default_factory=dict)  # by number of the child's turn

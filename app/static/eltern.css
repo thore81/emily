@@ -184,6 +184,19 @@ body.eltern .eltern-seite { max-width: 80rem; }
 .stapel-neu { background: #a8a49a; }
 details.roh > summary { cursor: pointer; color: var(--akzent); margin: 0.25rem 0 0.75rem; }
 
+/* Word lists: one fold-out per level */
+#wl-vorschau .zeile, #sl-vorschau .zeile { margin-top: 0.75rem; }
+.wl-stufe { border-top: 1px solid var(--rand); }
+.wl-stufe:last-child { border-bottom: 1px solid var(--rand); }
+.wl-stufe > summary { cursor: pointer; padding: 0.6rem 0.25rem; }
+.wl-stufe > summary strong { margin-right: 0.75rem; }
+.wl-tabelle { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding-bottom: 0.75rem; }
+.wl-tabelle .tabelle-rahmen { width: 100%; }
+.wl-tabelle td:nth-child(1), .wl-tabelle td:nth-child(3) { white-space: normal; min-width: 7rem; }
+.wl-inaktiv td:not(.wl-knoepfe) { color: var(--leise); }
+.wl-knoepfe button { padding: 0.25rem 0.6rem; margin-right: 0.3rem; }
+.lp-auswahl input[type="text"] { width: 100%; max-width: 28rem; }
+
 .empfehlung { background: var(--emily); border-radius: 0.5rem; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 details.mehr > summary { cursor: pointer; color: var(--akzent); margin: 0.25rem 0 0.5rem; }
 .reiter-gruppe { align-self: center; color: var(--leise); font-size: 0.8rem; text-transform: none; margin-right: 0.1rem; }

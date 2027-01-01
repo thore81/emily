@@ -20,7 +20,8 @@
 
 (emily) {
 	request_body {
-		max_size 5MB
+		# the app has narrower limits for each kind of request; a family backup may have 20 MB
+		max_size 21MB
 	}
 	header -Server
 }

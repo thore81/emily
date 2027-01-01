@@ -81,12 +81,13 @@ def vorrat(*quellen: list[dict]) -> list[dict]:
 
 
 def runde(woerter: list[dict], gelernt: set[str], anzahl: int, rng: random.Random | None = None,
-          zuerst: list[str] | None = None) -> list[dict]:
+          zuerst: list[str] | None = None, schule: list[str] | None = None) -> list[dict]:
     """The questions of one round, random and mixed. Words not yet learned come first, each about equally
     often; learned ones come back now and then so they stay: about one in five, up to half the round while
     learned words are due (``zuerst``). If not all words fit into the
-    round, the due ones (``zuerst``, lower case, most urgent first) get at most three of four places, the rest is
-    random. Never the same word twice in a row if it can be helped."""
+    round, the due ones (``zuerst``, lower case, most urgent first) get at most three of four places. The other
+    places go to the school's words the child has not met yet (``schule``, lower case, in the parents' order), then
+    at random. Never the same word twice in a row if it can be helped."""
     rng = rng or _ZUFALL
     if not woerter:
         return []
@@ -95,7 +96,8 @@ def runde(woerter: list[dict], gelernt: set[str], anzahl: int, rng: random.Rando
     anzahl = max(1, min(anzahl, len(woerter) * PRO_WORT))
     if not offen:
         offen, sitzt = sitzt, []
-    auffrischen = sum(1 for w in sitzt if w["en"].lower() in set(zuerst or []))
+    dran_jetzt = set(zuerst or [])
+    auffrischen = sum(1 for w in sitzt if w["en"].lower() in dran_jetzt)
     n_sitzt = min(len(sitzt), max(anzahl // 5, min(anzahl // 2, auffrischen)))
     n_offen = min(anzahl - n_sitzt, len(offen) * PRO_WORT)
     n_sitzt = min(anzahl - n_offen, len(sitzt) * PRO_WORT)
@@ -105,10 +107,10 @@ def runde(woerter: list[dict], gelernt: set[str], anzahl: int, rng: random.Rando
             continue
         je, rest = divmod(n, len(gruppe))
         extra: set[str] = set()
-        if not je and zuerst:
-            rang = {en: i for i, en in enumerate(zuerst)}
-            dran = sorted((w for w in gruppe if w["en"].lower() in rang), key=lambda w: rang[w["en"].lower()])
-            extra = {w["en"] for w in dran[: (rest * 3 + 3) // 4]}
+        if not je:
+            extra = {w["en"] for w in _der_reihe_nach(gruppe, zuerst)[: (rest * 3 + 3) // 4]}
+            neu = [w["en"] for w in _der_reihe_nach(gruppe, schule) if w["en"] not in extra]
+            extra |= set(neu[: rest - len(extra)])
         uebrig = [w for w in gruppe if w["en"] not in extra]
         extra |= {w["en"] for w in rng.sample(uebrig, min(rest - len(extra), len(uebrig)))}
         for w in gruppe:
@@ -116,6 +118,12 @@ def runde(woerter: list[dict], gelernt: set[str], anzahl: int, rng: random.Rando
                 wie_oft[w["en"]] = je + (w["en"] in extra)
     nach_en = {w["en"]: w for w in woerter}
     return [nach_en[en] for en in _mischen(wie_oft, rng)]
+
+
+def _der_reihe_nach(gruppe: list[dict], reihe: list[str] | None) -> list[dict]:
+    """The words of the group that stand in ``reihe`` (lower case), in that order."""
+    rang = {en: i for i, en in enumerate(reihe or [])}
+    return sorted((w for w in gruppe if w["en"].lower() in rang), key=lambda w: rang[w["en"].lower()])
 
 
 def _mischen(wie_oft: dict[str, int], rng: random.Random) -> list[str]:

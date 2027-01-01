@@ -230,3 +230,28 @@ def test_a_tapped_word_goes_into_the_vokabelbuch(env):
     assert buch == {"try": "Versuch; versuchen", offen: {"rubber": "Radiergummi", "dog": "Hund"}[offen]}
     assert client.post("/api/abfrage/merken", params={"id": "vorbei"}, json={"en": "try"}).status_code == 404
     assert not fake.calls
+
+
+def test_new_school_words_take_the_free_places_in_their_order():
+    woerter = [{"en": f"w{i}", "de": f"W{i}"} for i in range(200)]
+    schule = [f"w{i}" for i in range(150, 200)]
+    fragen = abfrage.runde(woerter, set(), 20, random.Random(3), zuerst=[], schule=schule)
+    assert {f["en"] for f in fragen} == set(schule[:20])
+    faellig = [f"w{i}" for i in range(40)]
+    fragen = {f["en"] for f in abfrage.runde(woerter, set(), 20, random.Random(3), zuerst=faellig, schule=schule)}
+    assert fragen == set(faellig[:15]) | set(schule[:5])  # due words still get three of four places
+    fragen = {f["en"] for f in abfrage.runde(woerter, set(), 20, random.Random(3), zuerst=[], schule=schule[:4])}
+    assert set(schule[:4]) < fragen and len(fragen) == 20  # a short list leaves the rest to chance
+
+
+def test_quiz_asks_new_school_words_before_course_words(env):
+    client, _, app = env
+    p = app.state.kontext.kinder.standard()
+    p.lehrplan.setze(True, "gymnasium", 7, 1)
+    p.lernstoff.save({"vokabeln": [{"en": f"school{i}", "de": f"Schule{i}"} for i in range(60)], "themen": [],
+                      "grammatik": []})
+    p.wiederholung.ergebnis("vokabel", "school0", "richtig")  # known already: no new word, due in two days
+    d = _start(client)
+    assert d["anzahl"] == 20
+    runde = app.state.kontext.abfragen.hole(d["id"], app.state.kontext.uhr.jetzt())
+    assert {f["en"] for f in runde.fragen} == {f"school{i}" for i in range(1, 21)}

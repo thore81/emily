@@ -78,7 +78,11 @@ def starte(k: Kontext, p: Profil, demo: bool) -> tuple[str, AbfrageRunde]:
         anzahl = max(5, min(50, int(p.einstellungen.get().get("abfrage_anzahl") or abfrage.ANZAHL_STANDARD)))
     except (TypeError, ValueError):
         anzahl = abfrage.ANZAHL_STANDARD
-    fragen = abfrage.runde(woerter, p.wiederholung.sitzt(), anzahl, zuerst=p.wiederholung.zuerst_fragen())
+    gedaechtnis = p.wiederholung.bekannte_woerter()
+    schule = [en for v in p.lernstoff.get()["vokabeln"]
+              if (en := " ".join(str(v.get("en") or "").lower().split())) not in gedaechtnis]
+    fragen = abfrage.runde(woerter, p.wiederholung.sitzt(), anzahl, zuerst=p.wiederholung.zuerst_fragen(),
+                           schule=schule)
     hinweis = list({f["en"]: 1 for f in fragen})
     secrets.SystemRandom().shuffle(hinweis)
     r = AbfrageRunde(profil=p.id, fragen=fragen, woerter=hinweis, demo=demo, last_tick=k.uhr.jetzt())

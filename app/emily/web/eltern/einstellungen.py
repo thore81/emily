@@ -17,13 +17,13 @@ from ...lernstand import clean_file
 from ...profile import Profil
 from ...version import lade as lade_version
 from ..abhaengig import kontext
+from ..sicherheit import MAX_IMPORT_BYTES
 from .modelle import ApiKeyIn, OpenAIKeyIn
 from .zugang import ELTERN, kind_fuer_eltern
 
 log = logging.getLogger("emily.eltern")
 router = APIRouter(dependencies=ELTERN)
 
-MAX_IMPORT_BYTES = 2 * 1024 * 1024
 MAX_MODELLABFRAGEN = 20  # model list requests per minute
 
 
@@ -50,7 +50,7 @@ async def lies_json(request: Request):
     async for chunk in request.stream():
         size += len(chunk)
         if size > MAX_IMPORT_BYTES:
-            raise Fehler(413, "Die Datei ist zu groß (höchstens 2 MB).")
+            raise Fehler(413, "Die Datei ist zu groß (höchstens 20 MB).")
         chunks.append(chunk)
     try:
         return json.loads(b"".join(chunks).decode("utf-8"))
@@ -59,7 +59,7 @@ async def lies_json(request: Request):
 
 
 def json_datei(data, name: str) -> Response:
-    return Response(json.dumps(data, ensure_ascii=False, indent=2), media_type="application/json",
+    return Response(json.dumps(data, ensure_ascii=False, separators=(",", ":")), media_type="application/json",
                     headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
 
 

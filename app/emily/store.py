@@ -32,12 +32,14 @@ def _read(path: Path, default):
         return default
 
 
-def _write(path: Path, data) -> None:
+def _write(path: Path, data, kompakt: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+            # json.dumps uses the fast C encoder, json.dump does not
+            f.write(json.dumps(data, ensure_ascii=False, separators=(",", ":")) if kompakt
+                    else json.dumps(data, ensure_ascii=False, indent=2))
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
@@ -481,10 +483,10 @@ class MaterialStore:
 
 # Spaced repetition (Leitner): box 1 is due the next day, each correct answer moves the item up and doubles the
 # gap. Retrieval at growing intervals is one of the best-proven learning methods (testing and spacing effect).
-# The last two gaps are for keeping words over a school year (Cepeda et al. 2008) and leave time for new ones.
-WIEDERHOL_ABSTAND = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 6: 35, 7: 70}  # box -> days until due again
+# The last four gaps are for keeping words over school years (Cepeda et al. 2008) and leave time for new ones.
+WIEDERHOL_ABSTAND = {1: 1, 2: 2, 3: 4, 4: 8, 5: 16, 6: 35, 7: 70, 8: 150, 9: 300}  # box -> days until due again
 LETZTES_FACH = max(WIEDERHOL_ABSTAND)
-WIEDERHOL_MAX = 3000  # several years of words; words of the Vokabelbuch are the last to go
+WIEDERHOL_MAX = 12000  # the whole way to C1 with room to spare; words of the Vokabelbuch are the last to go
 # More waiting words than this: the figure recommends a round of the Vokabel-Abfrage (its time does not count).
 VOKABELN_EMPFEHLEN_AB = 30
 # New words of a conversation that go into the memory on their own: (waiting words from, at most per session).
@@ -513,6 +515,7 @@ class WiederholStore:
         self.path = data_dir / "wiederholung.json"
         self.heute = tagesuhr(tz)
         self.data_dir = data_dir
+        self._gelesen: tuple[tuple[int, int] | None, dict] = (None, {})  # state of the file, its content
         _uebernimm_alte_wortlisten(self)
 
     @staticmethod
@@ -522,23 +525,49 @@ class WiederholStore:
     def _heute(self) -> date:
         return self.heute()
 
+    def _stand(self) -> tuple[int, int] | None:
+        try:
+            s = self.path.stat()
+        except OSError:
+            return None
+        return s.st_mtime_ns, s.st_size
+
     def _data(self) -> dict:
-        data = _read(self.path, {})
-        return data if isinstance(data, dict) else {}
+        """The whole memory, for reading only. The file is parsed again only after a change from outside: one
+        exercise asks dozens of times, and thousands of words take a while to parse."""
+        stand = self._stand()
+        if stand is None:
+            return {}
+        if stand != self._gelesen[0]:
+            data = _read(self.path, {})
+            self._gelesen = (stand, data if isinstance(data, dict) else {})
+        return self._gelesen[1]
+
+    def _aendern(self) -> dict:
+        """The memory for changing: a new dict; an entry is copied before it changes (_eintrag, _kopie)."""
+        return dict(self._data())
+
+    @staticmethod
+    def _kopie(data: dict, key: str) -> dict | None:
+        if key in data:
+            data[key] = dict(data[key])
+        return data.get(key)
 
     def _save(self, data: dict) -> None:
         if len(data) > WIEDERHOL_MAX:  # forget the best-known items outside the Vokabelbuch first
             alt = sorted(data, key=lambda k: (bool(data[k].get("buch")), -data[k]["box"], data[k].get("zuletzt") or ""))
             for k in alt[: len(data) - WIEDERHOL_MAX]:
                 data.pop(k)
-        _write(self.path, data)
+        _write(self.path, data, kompakt=True)
+        self._gelesen = (self._stand(), data)
 
     @staticmethod
     def _sauber(text) -> str:
         return " ".join(str(text or "").split())[:60]
 
     def _eintrag(self, data: dict, art: str, inhalt: str, faellig: str | None) -> dict:
-        e = data.setdefault(self._key(art, inhalt), {
+        key = self._key(art, inhalt)
+        e = self._kopie(data, key) or data.setdefault(key, {
             "art": art, "inhalt": inhalt, "box": 1, "richtig": 0, "falsch": 0, "zuletzt": None, "faellig": faellig})
         if art == "vokabel":
             e.setdefault("de", "")
@@ -555,7 +584,7 @@ class WiederholStore:
             return
         heute = self._heute()
         with _lock:
-            data = self._data()
+            data = self._aendern()
             e = self._eintrag(data, art, inhalt, (heute if sofort else heute + timedelta(days=1)).isoformat())
             if art == "vokabel" and de and not e.get("de"):
                 e["de"] = self._sauber(de)
@@ -568,7 +597,7 @@ class WiederholStore:
             return
         heute = self._heute()
         with _lock:
-            data = self._data()
+            data = self._aendern()
             e = self._eintrag(data, art, inhalt, None)
             if art == "vokabel" and de and not e.get("de"):
                 e["de"] = self._sauber(de)
@@ -654,8 +683,8 @@ class WiederholStore:
     def uebergehen(self, art: str, inhalt: str) -> None:
         """The figure was offered this item and took another one that fits the conversation better."""
         with _lock:
-            data = self._data()
-            e = data.get(self._key(art, inhalt))
+            data = self._aendern()
+            e = self._kopie(data, self._key(art, inhalt))
             if e is not None:
                 e["uebergangen"] = e.get("uebergangen", 0) + 1
                 self._save(data)
@@ -666,6 +695,10 @@ class WiederholStore:
         faellig = [v for v in self._data().values() if v["art"] == "vokabel" and (v.get("faellig") or "") <= heute]
         faellig.sort(key=lambda v: (v["box"] == 1, v.get("faellig") or ""))
         return [v["inhalt"].lower() for v in faellig]
+
+    def bekannte_woerter(self) -> set[str]:
+        """Words (lower case) the memory knows, in whatever box."""
+        return {v["inhalt"].lower() for v in self._data().values() if v["art"] == "vokabel"}
 
     def sitzt(self) -> set[str]:
         """Words (lower case) that sit."""
@@ -681,7 +714,7 @@ class WiederholStore:
             return False
         heute = self._heute().isoformat()
         with _lock:
-            data = self._data()
+            data = self._aendern()
             e = self._eintrag(data, "vokabel", en, heute)
             e["de"] = e.get("de") or de
             if not e.get("buch"):
@@ -704,8 +737,8 @@ class WiederholStore:
     def buch_entfernen(self, en: str, eltern: bool = False) -> bool:
         """Take a word out of the Vokabelbuch (it stays in the memory). The child may only do so once it sits."""
         with _lock:
-            data = self._data()
-            e = data.get(self._key("vokabel", en))
+            data = self._aendern()
+            e = self._kopie(data, self._key("vokabel", en))
             if e is None or not e.get("buch") or not (eltern or e["box"] >= SITZT_AB):
                 return False
             e["buch"] = False
@@ -753,7 +786,7 @@ class WiederholStore:
     def vergessen(self, art: str, inhalt: str) -> bool:
         """The parents take an item out of the memory completely."""
         with _lock:
-            data = self._data()
+            data = self._aendern()
             if data.pop(self._key(art, inhalt), None) is None:
                 return False
             self._save(data)
@@ -774,6 +807,7 @@ class WiederholStore:
         }
 
     def all(self) -> dict:
+        """Every item, for reading only."""
         return self._data()
 
     def replace(self, data: dict, vokabelbuch: dict | None = None, abfrage: dict | None = None) -> None:
@@ -848,7 +882,7 @@ def _uebernimm_alte_wortlisten(store: WiederholStore) -> None:
         return
     werte = {name: _read(p, {}) if p.exists() else {} for name, p in alt.items()}
     with _lock:
-        data = store._data()
+        data = {k: dict(v) for k, v in store._data().items()}
         for e in data.values():
             if e.get("art") == "vokabel":
                 e.setdefault("de", "")

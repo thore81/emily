@@ -9,7 +9,20 @@ Hier steht nur, was noch offen ist. Fertiges steht in den [Releases](https://git
 - **Abschnitte 1 bis 8:** laufende Aufgaben, jede für sich machbar.
 - **Großprojekte (GP-…):** zurückgestellte Vorhaben mit eigenem Plan in `docs/projekte/`. Sie beginnen nur, wenn es ausdrücklich gesagt wird. Aufgaben aus den anderen Abschnitten, die dort mitgelöst werden, tragen die Markierung **[GP-1]**. Sie dürfen auch vorher einzeln erledigt werden.
 
-## Als Nächstes: Umzug auf den Jetson
+## Als Nächstes: Wortschatz (Zweig `dev-wortschatz`)
+
+Plan und Reihenfolge stehen in der [ROADMAP.md](ROADMAP.md), Abschnitt 4 und Stufe 1 (V1 bis V8). Quellen und Lizenzen: [docs/referenzen/wortschatz-ger-stufen.md](docs/referenzen/wortschatz-ger-stufen.md).
+
+- V2 bis V4 sind gebaut: Wortdatei, Seite „Wortlisten“, Schullisten bis 2000 Wörter mit Datei und Vorschau. Die Niveau-Listen wirken beim Kind noch nicht.
+- V5 ist teilweise gebaut: Abstände bis 300 Tage und mehr Platz, [gemessen](docs/ausgangswerte-wortschatz-2027-01-01.md). „Verstehen oder benutzen“ und die Wortart in der Lernkartei kommen mit V8.
+- Als Nächstes V6: Quellen laden und deutsche Bedeutungen vorschlagen lassen.
+- Ausprobieren: Findet jemand ohne Anleitung durch die Seite „Wortlisten“?
+- Aufgefallen: „Sitzt“ ist für langsam lernende Kinder zu freundlich (Simulation: 426 angezeigt, 348 wirklich gewusst). Prüfen, sobald echte Werte aus dem Test mit Kindern da sind.
+- Aufgefallen: Von Hand oder per Foto eingetragene Schulwörter laufen nicht durch den Filter für unpassende Wörter, nur Dateien. Angleichen.
+- Caddy erlaubt jetzt 21 MB statt 5 MB je Anfrage (Familiensicherung mit vielen Wörtern). Die App hat weiter engere Grenzen je Adresse.
+- Vor V6 klären: Darf die CEFR-J-Liste weitergegeben werden? Version 1.5 oder 1.6?
+
+## Umzug auf den Jetson
 
 Ziel: EMILY läuft auf dem Jetson so wie bisher, alles auf einem Gerät, Gespräche mit Claude. Danach wird dort eine bessere Spracherkennung getestet. Das ist **nicht** GP-1.
 

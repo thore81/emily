@@ -188,7 +188,7 @@ Englischnote 4). Du arbeitest, hast abends ein paar Minuten Zeit, sprichst etwas
 durchschnittlich fit. Du willst, dass dein Kind mit der App EMILY regelmäßig Englisch spricht und besser wird.
 Du siehst NUR den Elternbereich der App (Daten unten als JSON), nie das Gespräch selbst.
 Dein Kind tippt zurzeit nur (kein Mikrofon am Gerät), "gesprochen" ist deshalb immer 0; das weißt du.
-Die App erklärt: Fach 1 bis 7 ist eine Lernkartei; ein Wort "sitzt" (gefestigt), wenn es an drei verschiedenen
+Die App erklärt: Fach 1 bis 9 ist eine Lernkartei; ein Wort "sitzt" (gefestigt), wenn es an drei verschiedenen
 Tagen richtig war.
 Aus dem Hausaufgabenheft weißt du, was in der Schule dran ist: """ + SCHULSTOFF + """
 

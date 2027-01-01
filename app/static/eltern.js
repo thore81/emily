@@ -481,6 +481,12 @@ async function ladeLernstand() {
     zeilen += 1;
   }
   $("keine-tage").hidden = zeilen > 0;
+  // Answers the app replaced before the child saw them (ausgabe.py): only the number.
+  const ersetzt = Object.values(d.zaehler).reduce((n, z) => n + (z.ersetzt || 0), 0);
+  $("ersetzt").hidden = !ersetzt;
+  $("ersetzt").textContent = ersetzt ? `${ersetzt === 1 ? "Eine Antwort" : `${ersetzt} Antworten`} der Figur hat die App `
+    + "durch einen festen Text ersetzt, bevor dein Kind sie sehen konnte, weil ein unpassendes Wort oder ein "
+    + "unpassender Satz darin stand. Das kann auch ein Fehlalarm sein. Der Inhalt wird nicht gespeichert." : "";
 
   const b = await api("GET", "api/eltern/bericht");
   if (!b.ok) return;

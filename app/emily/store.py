@@ -14,7 +14,10 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from .parser import COUNTED_META as META_KINDS
+from .parser import COUNTED_META
+
+# "ersetzt": answers of the figure the app replaced by a fixed one (ausgabe.py); the model cannot report it itself.
+META_KINDS = (*COUNTED_META, "ersetzt")
 
 _lock = threading.Lock()
 

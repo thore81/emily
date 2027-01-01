@@ -14,6 +14,7 @@ import json
 import re
 from difflib import SequenceMatcher
 
+from .ausgabe import ist_unpassend
 from .privacy import braucht_schutzpruefung, filter_text
 from .stufen import STUFEN, naechste
 
@@ -115,6 +116,8 @@ def pruefe_korrekturen(daten: dict, text: str, hoechstens: int, sperrliste: list
             eintrag["beispiel"] = ""
         if any("[privat]" in v for v in eintrag.values()) or any(e["gesagt"] == eintrag["gesagt"] for e in out):
             continue
+        if ist_unpassend("\n".join(eintrag.values())):  # the child sees and hears it (ausgabe.py)
+            continue
         out.append(eintrag)
     return out[:hoechstens]
 
@@ -180,6 +183,8 @@ def pruefe_saetze(daten: dict, beitraege: list[dict], sperrliste: list[str]) -> 
             continue
         eintrag = {x: " ".join(filter_text(s[x], sperrliste).split())[:320] for x in ("gesagt", "besser")}
         if any("[privat]" in v for v in eintrag.values()) or braucht_schutzpruefung(eintrag["besser"]):
+            continue
+        if ist_unpassend("\n".join(eintrag.values())):
             continue
         if any(_kern(e["gesagt"]) == gesagt for e in out):
             continue

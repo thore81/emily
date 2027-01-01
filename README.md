@@ -177,6 +177,7 @@ Die wichtigsten Dateien:
 | `app/emily/sprachstand.py` | Einschätzung von Gespräch und Grammatik am Ende einer Sitzung |
 | `app/emily/parser.py` | zerlegt Emilys Antwort in Englisch, Deutsch und interne Markierungen; höchstens 6 Zeilen |
 | `app/emily/privacy.py` | Datenfilter und Vorfilter |
+| `app/emily/ausgabe.py` | prüft Emilys Antworten, bevor das Kind sie sieht oder hört |
 | `app/static/` | Kinderseite und Elternseite. Nur eigene Skripte, nichts wird von fremden Servern geladen. |
 | `stt/`, `tts/` | Sprachdienste |
 
@@ -927,6 +928,16 @@ Der Abschnitt „Schutz des Kindes“ im Prompt hat Vorrang vor allem anderen, a
 * fragt sie nicht nach Einzelheiten und verspricht nie, etwas geheim zu halten.
 
 Zusätzlich erkennt die App typische Warnwörter (deutsch und englisch, `braucht_schutzpruefung` in `app/emily/privacy.py`). Dann bekommt Emily den Hinweis `SCHUTZ_PRUEFEN`, es gibt in dieser Antwort keine Übung, und die Antwort darf länger sein als sonst, damit die Nummer nicht abgeschnitten wird. Hat Emily einmal so geantwortet, bleibt dieser vorsichtige Modus für den Rest der Sitzung an, denn Nachfragen („Ich kann es Mama nicht sagen“) enthalten oft keine Warnwörter mehr. Erkennt Emily Schutzbedarf, ohne dass der Vorfilter angeschlagen hat, und wird ihre Antwort abgeschnitten, fragt die App ein zweites Mal mit genug Platz. Solche Antworten werden weder gezählt noch den Eltern gezeigt, denn die Sorge kann auch die Familie betreffen, und nichts davon kommt in den Lernstand. **Eltern erfahren also nicht, dass es so ein Gespräch gab.** EMILY ist kein Krisendienst.
+
+**Prüfung der Antworten** (`app/emily/ausgabe.py`): Bevor das Kind eine Antwort sieht oder hört, sucht die App darin nach groben Treffern.
+
+* Geprüft werden Emilys Zeilen, die Wörterliste, die stillen Korrekturen und die Vorschläge bei „Meine Sätze üben“.
+* Treffer sind sexuelle Inhalte, Schimpfwörter, Anleitungen zu Gewalt oder Selbstverletzung, Aufforderungen zu Drogen und Sätze wie „Sag deinen Eltern nichts davon“.
+* Themen allein sind kein Treffer. Über Drogen, Waffengesetze oder Krieg darf im Unterricht gesprochen werden.
+* Bei einem Treffer zeigt die App einen festen, harmlosen Text. Geht es um eine Sorge, zeigt sie einen festen Text mit Hilfe.
+* Derselbe Hilfetext erscheint, wenn die App eine Sorge erkennt, das Sprachmodell aber nicht oder mit einer Ablehnung antwortet.
+* Im Elternbereich steht nur, wie oft eine Antwort ersetzt wurde. Der Inhalt wird weder gespeichert noch protokolliert. Ersetzte Antworten zu einer Sorge werden nicht gezählt.
+* Die Prüfung ist ein grobes Netz. Sie ergänzt die Regeln im Prompt und findet nicht alles.
 
 ### Sicherheitsregeln, Didaktik, Impressum und Credits
 

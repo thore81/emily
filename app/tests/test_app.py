@@ -103,9 +103,9 @@ def test_meta_removed_and_counted(env):
 
     counts = app.state.kontext.kinder.standard().counters.last_days(1)
     (day, c), = counts.items()
-    assert c == {"hausaufgabe": 1, "manipulation": 1}
+    assert c == {"hausaufgabe": 1, "manipulation": 1, "ersetzt": 0}
     stored = (app.state.kontext.kinder.standard().ordner / "zaehler.json").read_text(encoding="utf-8")
-    assert json.loads(stored) == {day: {"hausaufgabe": 1, "manipulation": 1}}
+    assert json.loads(stored) == {day: {"hausaufgabe": 1, "manipulation": 1, "ersetzt": 0}}
     assert "Kino" not in stored and "Emily" not in stored
 
 

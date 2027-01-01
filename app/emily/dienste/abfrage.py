@@ -10,10 +10,12 @@ import secrets
 from dataclasses import dataclass, field
 
 from .. import abfrage
+from ..ausgabe import ist_unpassend
 from ..kontext import Fehler, Kontext
 from ..lehrplan import gelernte_bedeutungen
 from ..privacy import filter_text
 from ..profile import Profil
+from . import listen
 
 log = logging.getLogger("emily.abfrage")
 
@@ -26,6 +28,7 @@ class AbfrageRunde:
     profil: str  # the child the round belongs to
     fragen: list[dict]
     woerter: list[str]  # the round's English words, as a hint for the speech recognition
+    liste: bool = False  # words of a level list: their state lies in Profil.listen
     demo: bool = False  # parents trying it out: nothing is stored, no time counted
     nr: int = 0  # current question
     satz: str = ""  # the figure's last answer (for its voice)
@@ -33,7 +36,10 @@ class AbfrageRunde:
     last_tick: float = 0.0
 
     def frage(self) -> dict | None:
-        return {"nr": self.nr, "de": self.fragen[self.nr]["de"]} if self.nr < len(self.fragen) else None
+        if self.nr >= len(self.fragen):
+            return None
+        f = self.fragen[self.nr]
+        return {"nr": self.nr, "de": f["de"], "wortart": f.get("wortart", ""), "hinweis": f.get("hinweis", "")}
 
     @property
     def fertig(self) -> bool:
@@ -69,19 +75,43 @@ def vorrat_des_kindes(k: Kontext, p: Profil) -> list[dict]:
                           p.wiederholung.mit_bedeutung())
 
 
+def _anzahl(p: Profil) -> int:
+    try:
+        return max(5, min(50, int(p.einstellungen.get().get("abfrage_anzahl") or abfrage.ANZAHL_STANDARD)))
+    except (TypeError, ValueError):
+        return abfrage.ANZAHL_STANDARD
+
+
 def starte(k: Kontext, p: Profil, demo: bool) -> tuple[str, AbfrageRunde]:
+    """A round with the child's own words."""
     woerter = vorrat_des_kindes(k, p)
     if not woerter:
         raise Fehler(404, "Noch keine Wörter da. Frag im Gespräch nach Wörtern, dann kommen sie in dein "
                           "Vokabelbuch. Oder deine Eltern tragen Schulstoff ein.")
-    try:
-        anzahl = max(5, min(50, int(p.einstellungen.get().get("abfrage_anzahl") or abfrage.ANZAHL_STANDARD)))
-    except (TypeError, ValueError):
-        anzahl = abfrage.ANZAHL_STANDARD
-    fragen = abfrage.runde(woerter, p.wiederholung.sitzt(), anzahl, zuerst=p.wiederholung.zuerst_fragen())
+    gedaechtnis = p.wiederholung.bekannte_woerter()
+    schule = [en for v in p.lernstoff.get()["vokabeln"]
+              if (en := " ".join(str(v.get("en") or "").lower().split())) not in gedaechtnis]
+    fragen = abfrage.runde(woerter, p.wiederholung.sitzt(), _anzahl(p), zuerst=p.wiederholung.zuerst_fragen(),
+                           schule=schule)
+    return _neue_runde(k, p, demo, fragen)
+
+
+def starte_liste(k: Kontext, p: Profil, demo: bool, stufe: str, wortart: str, thema: str) -> tuple[str, AbfrageRunde]:
+    """A round from one level list, or from all of them, only with levels the parents switched on for the child."""
+    frei = listen.freie_stufen(p)
+    if not frei or stufe not in (*frei, listen.ALLE):
+        raise Fehler(403, "Diese Stufe ist nicht freigeschaltet. Deine Eltern können das im Elternbereich tun.")
+    fragen = listen.fragen(k, p, _anzahl(p), stufe, wortart, thema)
+    if not fragen:
+        raise Fehler(404, "In dieser Liste sind noch keine Wörter zum Üben.")
+    return _neue_runde(k, p, demo, fragen, liste=True)
+
+
+def _neue_runde(k: Kontext, p: Profil, demo: bool, fragen: list[dict], liste: bool = False) -> tuple[str, AbfrageRunde]:
+    fragen = listen.mit_gleichen(k, fragen)
     hinweis = list({f["en"]: 1 for f in fragen})
     secrets.SystemRandom().shuffle(hinweis)
-    r = AbfrageRunde(profil=p.id, fragen=fragen, woerter=hinweis, demo=demo, last_tick=k.uhr.jetzt())
+    r = AbfrageRunde(profil=p.id, fragen=fragen, woerter=hinweis, liste=liste, demo=demo, last_tick=k.uhr.jetzt())
     return k.abfragen.neu(r), r
 
 
@@ -104,9 +134,16 @@ def merken(p: Profil, r: AbfrageRunde, en: str) -> dict:
     paar = (wort["en"], wort["de"]) if wort else (en, abfrage.GLOSSAR[en]) if en in abfrage.GLOSSAR else None
     if paar is None:
         raise Fehler(404, "Dieses Wort kenne ich nicht.")
+    if ist_unpassend("\n".join(paar)):  # released by the parents for the lists; the Vokabelbuch reaches the figure
+        raise Fehler(403, "Dieses Wort bleibt hier in der Abfrage.")
     neu = not p.wiederholung.im_buch(paar[0])
     p.wiederholung.buch_aufnehmen(*paar)
     return {"en": paar[0], "de": paar[1], "neu": neu}
+
+
+def bewerte(r: AbfrageRunde, gehoert: str) -> str:
+    f = r.fragen[r.nr]
+    return abfrage.bewerte(gehoert, f["en"], f["auch"])
 
 
 def schritt(k: Kontext, p: Profil, r: AbfrageRunde, ergebnis: str, gehoert: str) -> dict:
@@ -115,9 +152,15 @@ def schritt(k: Kontext, p: Profil, r: AbfrageRunde, ergebnis: str, gehoert: str)
     try right after the correction is practice."""
     r.last_tick = k.uhr.jetzt()  # practising words never counts towards the daily limit
     wort = r.fragen[r.nr]
-    if not r.demo and wort["en"] not in r.gezaehlt:
-        r.gezaehlt.add(wort["en"])
-        p.wiederholung.ergebnis("vokabel", wort["en"], abfrage.FUERS_GEDAECHTNIS[ergebnis], de=wort["de"])
+    kennung = wort.get("id", wort["en"])
+    if not r.demo and kennung not in r.gezaehlt:
+        r.gezaehlt.add(kennung)
+        if r.liste:
+            listen.merke_ergebnis(p, wort, abfrage.FUERS_GEDAECHTNIS[ergebnis])
+        else:
+            p.wiederholung.ergebnis("vokabel", wort["en"], abfrage.FUERS_GEDAECHTNIS[ergebnis], de=wort["de"])
+    if ergebnis == "auch":  # next time the child knows which word is meant
+        wort = {**wort, "hinweis": listen.anfang(wort["en"])}
     if ergebnis != "richtig":
         r.fragen = abfrage.nochmal(r.fragen, r.nr, wort)
     r.satz = abfrage.satz(ergebnis, wort["en"])

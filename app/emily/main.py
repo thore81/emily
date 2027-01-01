@@ -33,6 +33,7 @@ from .web import router
 from .web.eltern.einstellungen import make_llm
 from .web.eltern.lernweg import hole_lehrplan
 from .web.sicherheit import schuetze
+from .wortlisten import Wortlisten
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("emily")
@@ -56,6 +57,7 @@ def baue_kontext(s: Settings, llm: LLMClient | None, speech: SpeechClient | None
         openai_key=ApiKeyStore(s.data_dir, "openai_key"),
         pins=PinStore(s.data_dir, s.pin_hash),
         katalog=katalog,
+        wortlisten=Wortlisten(s.data_dir),
         kinder=ProfilVerwaltung(s.data_dir, lambda: uhr.heute(), lambda: k.katalog),  # stores follow the Uhr
         kinder_zugang=KinderZugang(uhr.jetzt),
         sessions=sessions,

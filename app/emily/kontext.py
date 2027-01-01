@@ -18,6 +18,7 @@ from .llm import LLMClient, PromptBuilder
 from .profile import Profil, ProfilVerwaltung
 from .speech import SpeechClient
 from .store import ApiKeyStore, PinStore, SettingsStore
+from .wortlisten import Wortlisten
 
 if TYPE_CHECKING:
     from .dienste.abfrage import AbfrageRunden
@@ -76,6 +77,7 @@ class Kontext:
     openai_key: ApiKeyStore
     pins: PinStore
     katalog: Katalog
+    wortlisten: Wortlisten  # level lists A1 to C2 of the family
     kinder: ProfilVerwaltung
     kinder_zugang: KinderZugang
     sessions: SessionStore

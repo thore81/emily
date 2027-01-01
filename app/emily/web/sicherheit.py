@@ -20,6 +20,11 @@ AUDIO_TYPES = {"audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg", "audio/wav"
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_BODY_BYTES = 8192  # the longest typed answer has 1800 characters, up to 4 bytes each
 MAX_ELTERN_BYTES = 65536
+# Files and long lists of the parents' area. A backup with thousands of words per child needs several megabytes.
+MAX_IMPORT_BYTES = 20 * 1024 * 1024
+ELTERN_GROSS = {"/api/eltern/sicherung": MAX_IMPORT_BYTES, "/api/eltern/sicherung/kind": MAX_IMPORT_BYTES,
+                "/api/eltern/lernstand/import": MAX_IMPORT_BYTES, "/api/eltern/wortlisten/datei": 2 * 1024 * 1024,
+                "/api/eltern/lernstoff/datei": 2 * 1024 * 1024, "/api/eltern/lernstoff": 1024 * 1024}
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; "
@@ -56,7 +61,8 @@ def schuetze(app: FastAPI, max_audio_bytes: int, max_image_bytes: int) -> None:
             if ctype not in allowed:
                 return JSONResponse({"fehler": "Nicht erlaubt."}, status_code=415)
             limit = (max_audio_bytes if is_audio else max_image_bytes if is_image
-                     else MAX_ELTERN_BYTES if path.startswith("/api/eltern/") else MAX_BODY_BYTES)
+                     else ELTERN_GROSS.get(path, MAX_ELTERN_BYTES) if path.startswith("/api/eltern/")
+                     else MAX_BODY_BYTES)
             raw_len = request.headers.get("content-length")
             if raw_len is None:
                 return JSONResponse({"fehler": "Länge fehlt."}, status_code=411)

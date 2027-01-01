@@ -1,7 +1,7 @@
 """Backup: everything the parents entered and every child's progress, as one JSON file.
 
 Two kinds of files (format "emily-sicherung", version 2):
-* "familie": family settings, the figure and all children;
+* "familie": family settings, the parents' own word list entries and all children with their figures;
 * "kind": one child (to restore it, or to move it to another installation).
 Backups of version 1 (before profiles) hold one child and the family parts; both imports accept them.
 Never in a backup: the PINs (parents and children), the recovery code, the API key.
@@ -18,6 +18,7 @@ from ...kontext import Fehler, Kontext
 from ...lernstand import clean_file
 from ...profile import AVATARE, MAX_PROFILE, Profil, pruefe_name
 from ...store import VORLAGEN
+from ...wortlisten import Wortlisten
 from ..abhaengig import kontext
 from .einstellungen import json_datei, lies_json, llm_neu
 from .modelle import (
@@ -38,7 +39,7 @@ router = APIRouter(dependencies=ELTERN)
 
 EXPORT_FORMAT = "emily-sicherung"
 EXPORT_VERSION = 3  # 3: the figure is part of each child (2: one figure for the family)
-TAGESDATEN = ("nutzung", "zaehler", "uebungen", "sprechen", "nachbereitung", "wiederholung")
+TAGESDATEN = ("nutzung", "zaehler", "uebungen", "sprechen", "nachbereitung", "wiederholung", "listen")
 ALTE_WORTLISTEN = ("vokabelbuch", "abfrage")  # before the one learning memory
 
 
@@ -63,6 +64,7 @@ def kind_daten(k: Kontext, p: Profil) -> dict:
         "sprechen": p.sprechen.all(),
         "nachbereitung": p.nachbereitung.all(),
         "wiederholung": p.wiederholung.all(),  # all words and grammar, Vokabelbuch included
+        "listen": p.listen.all(),  # words practised from the level lists
     }
 
 
@@ -80,6 +82,7 @@ async def sicherung_export(request: Request):
             "einstellungen": {**{x: cfg[x] for x in FamilieEinstellungenIn.model_fields
                                  if x not in ("stt_modell", "ollama_url")},
                               "stt_modell": cfg.get("stt_modell") or k.settings.stt_default},
+            "wortlisten": k.wortlisten.sicherung(),  # own entries only, as a word file (emily.wortlisten)
             "kinder": [kind_daten(k, p) for p in k.kinder.alle()]}
     log.info("sicherung exportiert art=familie")
     return json_datei(data, f"emily-sicherung-{data['erstellt']}.json")
@@ -175,7 +178,12 @@ def pruefe_familie(data) -> dict:
         kinder = [_pruefe_kind(x, einst["sperrliste"], figur=figur) for x in roh]
         if len({x["name"].lower() for x in kinder}) != len(kinder):
             raise Fehler(422, "Zwei Kinder in der Sicherung haben denselben Namen.")
-    return {"einstellungen": einst, "kinder": kinder}
+    wortlisten = None  # an older backup knows no word lists: the ones of this installation stay
+    if "wortlisten" in data:
+        wortlisten = Wortlisten.pruefe_sicherung(data["wortlisten"], einst["sperrliste"])
+        if wortlisten is None:
+            raise Fehler(422, "Die Wortlisten in der Sicherung sind ungültig.")
+    return {"einstellungen": einst, "kinder": kinder, "wortlisten": wortlisten}
 
 
 # ---------- restoring ----------
@@ -206,6 +214,7 @@ def schreibe_kind(p: Profil, werte: dict) -> None:
     p.nachbereitung.replace(werte["nachbereitung"])  # older backups: empty
     # older backups bring the Vokabelbuch and the Vokabel-Abfrage separately: merged into the memory
     p.wiederholung.replace(werte["wiederholung"], werte.get("vokabelbuch"), werte.get("abfrage"))
+    p.listen.replace(werte["listen"])  # older backups: empty
 
 
 @router.post("/api/eltern/sicherung")
@@ -221,6 +230,8 @@ async def sicherung_import(request: Request):
     # The Ollama address stays the one of this installation (Docker and Windows reach Ollama differently).
     k.config.save({**werte["einstellungen"], "ollama_url": k.config.get().get("ollama_url")})
     llm_neu(k)  # the backup may choose another provider
+    if werte["wortlisten"] is not None:
+        k.wortlisten.ersetze_eigene(werte["wortlisten"])
     for p, kind in zip(k.kinder.ersetze_alle(namen), werte["kinder"], strict=True):
         schreibe_kind(p, kind)
     log.info("sicherung importiert art=familie kinder=%d", len(namen))

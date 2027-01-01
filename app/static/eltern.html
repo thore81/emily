@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="static/eltern.css">
   <link rel="icon" href="static/bilder/marke_logo_emily.svg" type="image/svg+xml">
   <script src="static/eltern.js" defer></script>
+  <script src="static/eltern-wortlisten.js" defer></script>
 </head>
 <body class="eltern">
   <main class="eltern-seite">
@@ -105,6 +106,7 @@
       <nav id="reiter-familie" class="reiter reiter-familie" aria-label="Reiter der Familie">
         <button type="button" class="menue-knopf" aria-expanded="false" aria-controls="reiter-familie"><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="menue-text">Kinder</span></button>
         <button type="button" data-reiter="kinder">Kinder</button>
+        <button type="button" data-reiter="wortlisten">Wortlisten</button>
         <button type="button" data-reiter="schutz">Schutz</button>
         <button type="button" data-reiter="sicherung">Sicherung</button>
         <button type="button" data-reiter="pinwechsel">PIN</button>
@@ -166,8 +168,19 @@
           <p id="wdh-text">–</p>
           <p id="wdh-schwach" class="leise-text" hidden></p>
           <p class="leise-text">Wörter und Grammatik aus den Übungen kommen in wachsenden Abständen wieder dran
-            (nach 1, 2, 4, 8 und 16 Tagen). Was falsch war, kommt am selben Tag noch einmal. „Gefestigt“ heißt:
+            (nach 1, 2, 4, 8, 16, 35, 70, 150 und 300 Tagen). Was falsch war, kommt am selben Tag noch einmal. „Gefestigt“ heißt:
             mehrmals hintereinander richtig. Mehr dazu unter <a href="didaktik">Didaktik</a>.</p>
+        </div>
+        <div class="karte">
+          <h2>Wortschatz nach Stufen</h2>
+          <div id="ws-rahmen" class="tabelle-rahmen">
+            <table class="wortschatz"><thead><tr><th>Stufe</th><th>gekonnt</th><th>in Übung</th><th>noch nicht geübt</th><th>gesamt</th></tr></thead>
+              <tbody id="ws-zeilen"></tbody></table>
+          </div>
+          <p id="ws-leer" hidden>Noch keine Wortlisten. Du lädst sie unter Familie, „Wortlisten“ hoch.</p>
+          <p class="leise-text">„Gekonnt“ heißt: an drei verschiedenen Tagen richtig gewusst. Es zählen Wortlisten, Vokabel-Abfrage,
+            Vokabelbuch und Gespräch zusammen. „Noch nicht geübt“ heißt nicht, dass dein Kind das Wort nicht kennt: EMILY hat
+            nur noch nicht danach gefragt.</p>
         </div>
         <!-- Fixed text, the same for every child and every day: it must never depend on what a child told the
              figure, because the worry may concern the family (see regeln.html, section 1). -->
@@ -245,6 +258,22 @@
             <label for="abfrage-anzahl">Vokabel-Abfrage: Wörter pro Runde (5 bis 50)</label>
             <input id="abfrage-anzahl" type="number" min="5" max="50">
             <span class="leise-text">Bei wenigen Wörtern wird die Runde kürzer: Jedes Wort kommt höchstens dreimal.</span>
+          </div>
+          <fieldset id="uebe-stufen" class="stufen-wahl">
+            <legend>Wortlisten zum gezielten Üben</legend>
+            <label class="schalter"><input type="checkbox" value="A1"> A1</label>
+            <label class="schalter"><input type="checkbox" value="A2"> A2</label>
+            <label class="schalter"><input type="checkbox" value="B1"> B1</label>
+            <label class="schalter"><input type="checkbox" value="B2"> B2</label>
+            <label class="schalter"><input type="checkbox" value="C1"> C1</label>
+            <label class="schalter"><input type="checkbox" value="C2"> C2</label>
+            <p class="leise-text">Dein Kind kann angekreuzte Stufen auf der Reisekarte unter „Wortlisten üben“ wählen. Es sieht
+              dann alle aktiven Wörter dieser Stufe. Die Wörter verwaltest du unter Familie, „Wortlisten“.</p>
+          </fieldset>
+          <div class="zeile">
+            <label class="schalter"><input id="wortzahl" type="checkbox"> Dem Kind zeigen, wie viele Wörter je Stufe es kann</label>
+            <span class="leise-text">Steht auf der Reisekarte unter „Wortlisten üben“, ohne die Gesamtzahl der Stufe. Manche spornt
+              das an, andere setzt es unter Druck. Du siehst die Zahlen immer in der Übersicht.</span>
           </div>
           <button id="kind-einstellungen-speichern" type="button">Speichern</button>
         </div>
@@ -504,9 +533,26 @@
           <h2>Vokabeln</h2>
           <label for="vokabeln" class="leise-text">Eine Vokabel pro Zeile: <code>englisch = deutsch</code>.
             Statt „=“ geht auch ein Tabulator (aus Excel oder einer Word-Tabelle kopiert), „ - “ oder „;“.
-            Die deutsche Bedeutung darf fehlen.</label>
+            Die deutsche Bedeutung darf fehlen, dann fragt die Vokabel-Abfrage das Wort nicht ab.
+            Diese Wörter kommen vor allen anderen neuen Wörtern dran. Was oben steht, ist zuerst dran.</label>
           <textarea id="vokabeln" rows="12" spellcheck="false" placeholder="cat = Katze&#10;to feed = füttern&#10;How old are you? = Wie alt bist du?"></textarea>
-          <span id="vokabeln-zaehler" class="leise-text">0 / 80</span>
+          <span id="vokabeln-zaehler" class="leise-text">0 / 2000</span>
+          <div class="zeile">
+            <input id="sl-datei" class="datei-input" type="file" accept=".csv,text/csv,text/plain">
+            <label for="sl-datei" class="datei-knopf">CSV-Datei auswählen</label>
+            <span id="sl-datei-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
+          </div>
+          <p class="leise-text">Die erste Zeile der Datei nennt die Spalten, zum Beispiel <code>wort;de</code>. Neue Wörter
+            kommen nach oben.</p>
+          <p id="sl-datei-fehler" class="fehler" role="alert"></p>
+          <div id="sl-vorschau" hidden>
+            <h3>Vorschau</h3>
+            <div id="sl-bericht"></div>
+            <div class="zeile">
+              <button id="sl-uebernehmen" type="button">Übernehmen</button>
+              <button id="sl-verwerfen" type="button" class="leise">Verwerfen</button>
+            </div>
+          </div>
         </div>
         <div class="karte">
           <h2>Themen</h2>
@@ -612,6 +658,73 @@
           <p id="kinder-fehler" class="fehler" role="alert"></p>
         </div>
       </section>
+      <!-- Wortlisten (family) -->
+      <section id="wortlisten" class="reiter-inhalt" hidden>
+        <div class="karte">
+          <h2>Wortlisten A1 bis C2</h2>
+          <p>Der Wortschatz nach Sprachniveau. Jedes Wort steht nur in seiner niedrigsten Stufe; eine höhere Stufe
+            umfasst alle unteren.</p>
+          <p>Zum Üben schaltest du die Stufen für jedes Kind einzeln frei: im Dashboard unter „Zeit und Kinderseite“. Sieh
+            vorher die Liste durch. Der Filter erkennt nicht jedes derbe Wort. Was du abschaltest, wird nicht geübt.</p>
+          <p class="leise-text">Im Gespräch nutzt die Figur die Listen noch nicht. Ein Klick auf einen Spaltennamen sortiert
+            die Liste, ein zweiter dreht die Reihenfolge um.</p>
+          <label for="wl-suche">Suchen (Englisch, Deutsch oder Thema)</label>
+          <input id="wl-suche" type="text" maxlength="60" autocomplete="off">
+          <label for="wl-stand">Stand</label>
+          <select id="wl-stand"><option value="">alle</option></select>
+          <div id="wl-treffer" hidden></div>
+          <div id="wl-stufen"></div>
+          <div class="zeile"><a class="knopf leise" href="api/eltern/wortlisten/datei" download>Alle Listen als Datei herunterladen</a></div>
+        </div>
+        <div class="karte">
+          <h2 id="wl-form-titel">Wort hinzufügen</h2>
+          <form id="wl-form" autocomplete="off">
+            <div class="lp-auswahl">
+              <label for="wl-wort">Englisch</label><input id="wl-wort" type="text" maxlength="60" required>
+              <label for="wl-wortart">Wortart</label><select id="wl-wortart"></select>
+              <label for="wl-de">Deutsch</label><input id="wl-de" type="text" maxlength="60">
+              <label for="wl-stufe">Stufe</label><select id="wl-stufe"><option value="">nicht eingestuft</option><option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option><option value="B2">B2</option><option value="C1">C1</option><option value="C2">C2</option></select>
+              <label for="wl-thema">Thema</label><input id="wl-thema" type="text" maxlength="60" placeholder="freiwillig">
+            </div>
+            <p id="wl-form-fehler" class="fehler" role="alert"></p>
+            <div class="zeile">
+              <button id="wl-speichern" type="submit">Hinzufügen</button>
+              <button id="wl-abbrechen" type="button" class="leise" hidden>Abbrechen</button>
+            </div>
+          </form>
+        </div>
+        <div class="karte">
+          <h2>Datei hochladen</h2>
+          <p class="leise-text">Eine CSV-Datei, zum Beispiel aus Excel. Die erste Zeile nennt die Spalten:
+            <code>aktion;wort;wortart;stufe;de;thema</code>. Nur <code>wort</code> ist Pflicht. Unter <code>aktion</code>
+            steht <code>neu</code>, <code>aendern</code> oder <code>aus</code>. Übernommen wird erst nach der Vorschau.</p>
+          <div class="zeile">
+            <label for="wl-datei-stufe">Stufe für neue Wörter ohne Angabe</label>
+            <select id="wl-datei-stufe"><option value="ohne">nicht eingestuft</option><option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option><option value="B2">B2</option><option value="C1">C1</option><option value="C2">C2</option></select>
+          </div>
+          <div class="zeile">
+            <input id="wl-datei" class="datei-input" type="file" accept=".csv,text/csv,text/plain">
+            <label for="wl-datei" class="datei-knopf">CSV-Datei auswählen</label>
+            <span id="wl-datei-name" class="leise-text datei-name">Keine Datei ausgewählt</span>
+          </div>
+          <p id="wl-datei-fehler" class="fehler" role="alert"></p>
+          <div id="wl-vorschau" hidden>
+            <h3>Vorschau</h3>
+            <div id="wl-bericht"></div>
+            <div class="zeile">
+              <button id="wl-uebernehmen" type="button">Übernehmen</button>
+              <button id="wl-verwerfen" type="button" class="leise">Verwerfen</button>
+            </div>
+          </div>
+        </div>
+        <div class="karte">
+          <h2>Empfohlene Quellen</h2>
+          <ul id="wl-quellen" class="liste-text"></ul>
+          <p class="leise-text">Ein Knopf zum Laden folgt. Deine eigenen Einträge bleiben dabei immer erhalten.</p>
+          <p class="leise-text">Zum Nachlesen: <a href="https://www.oxfordlearnersdictionaries.com/about/wordlists/oxford3000-5000"
+            target="_blank" rel="noopener noreferrer">Oxford 3000 und 5000</a>, die wichtigsten Wörter für Lernende.</p>
+        </div>
+      </section>
       <section id="schutz" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Schutz: Ortsliste und Sperrliste</h2>
@@ -626,7 +739,7 @@
       <section id="sicherung" class="reiter-inhalt" hidden>
         <div class="karte">
           <h2>Sichern und wiederherstellen</h2>
-          <p class="leise-text">Eine JSON-Datei mit allem, was du eingegeben hast: Einstellungen, und für jedes Kind Figur,
+          <p class="leise-text">Eine JSON-Datei mit allem, was du eingegeben hast: Einstellungen, eigene Einträge der Wortlisten, und für jedes Kind Figur,
             Lernstand, Lernweg, Wörter, Schulstoff und Nutzungszahlen. Die PINs, der Wiederherstellungscode und der
             API-Schlüssel sind nicht dabei. Die Datei enthält den Lernstand deiner Kinder: Bewahre sie so auf, dass
             sie sie nicht finden.</p>

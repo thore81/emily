@@ -75,7 +75,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Ein Wort sitzt, wenn es an drei verschiedenen Tagen richtig war (siehe Lerngedächtnis). Dann darf das Kind es von der Liste nehmen oder wieder üben.
   * Das Kind sieht das Vokabelbuch auf der Reisekarte, die Eltern im Elternbereich unter „Wörter“. Es wird lokal gespeichert und ist Teil der Sicherung.
 * **Ein Lerngedächtnis:** Jedes Wort und jede Grammatik hat genau einen Stand, egal wo geübt wurde (Gespräch, Vokabelbuch, Vokabel-Abfrage).
-  * Lernkartei mit sieben Fächern, wieder dran nach 1, 2, 4, 8, 16, 35 und 70 Tagen.
+  * Lernkartei mit neun Fächern, wieder dran nach 1, 2, 4, 8, 16, 35, 70, 150 und 300 Tagen.
   * Richtig: ein Fach weiter, höchstens eines pro Tag. Falsch: ein Fach zurück und noch heute wieder dran.
   * Ab Fach 4 sitzt ein Wort, also nach richtigen Antworten an drei verschiedenen Tagen.
   * Ältere Daten (`vokabelbuch.json`, `abfrage.json`) übernimmt die App beim ersten Start von selbst; die alten Dateien bleiben als `*.alt.json` liegen. Ältere Sicherungen lassen sich weiter einspielen.
@@ -89,7 +89,8 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
     * Alles läuft lokal. Einschalten: [`STT_LAUTE`](#spracherkennung-stt).
     * Gemessen am 28.12.2026 (Entwicklungsstand nach v0.15.0) mit 90 Aufnahmen einer erwachsenen Person: mit den Lesarten von Hand 2 von 50 guten Wörtern bemängelt und 22 von 40 deutschen Lesarten erkannt, mit den automatischen 1 von 50 und 20 von 40. Kinderstimmen sind noch nicht gemessen.
 * **Vokabel-Abfrage:** Im aufgeklappten Vokabelbuch auf der Reisekarte startet das Kind eine Abfrage-Runde. Die deutsche Stimme sagt ein Wort, das Kind hält die Taste gedrückt und sagt es auf Englisch (oder schreibt es).
-  * Die Wörter kommen aus vier Quellen, zufällig gemischt: dem Vokabelbuch, dem Schulstoff (Vokabeln mit deutscher Bedeutung), den Stationen des Lernwegs, die das Kind schon erreicht hat (die Lehrpläne bringen zu jedem Wort die deutsche Bedeutung mit), und den neuen Wörtern aus dem Gespräch, deren Bedeutung die Figur am Ende der Sitzung notiert hat. Spätere Stationen kommen nicht dran: Abfragen hilft nur bei Wörtern, die das Kind schon kennengelernt hat.
+  * Zuerst kommt, was fällig ist. Die freien Plätze bekommen neue Wörter aus dem Schulstoff, in der Reihenfolge der Liste, dann andere.
+  * Die Wörter kommen aus vier Quellen, gemischt: dem Vokabelbuch, dem Schulstoff (Vokabeln mit deutscher Bedeutung), den Stationen des Lernwegs, die das Kind schon erreicht hat (die Lehrpläne bringen zu jedem Wort die deutsche Bedeutung mit), und den neuen Wörtern aus dem Gespräch, deren Bedeutung die Figur am Ende der Sitzung notiert hat. Spätere Stationen kommen nicht dran: Abfragen hilft nur bei Wörtern, die das Kind schon kennengelernt hat.
   * Die Figur antwortet auf Englisch mit dem Wort: Lob, wenn es stimmt („Great! Dog.“), „Almost!“, wenn bei Wörtern ab vier Buchstaben einer abweicht, sonst das richtige Wort („Good try! The word is dog.“). „Weiß ich nicht“ geht auch.
   * Ein Wort, das nicht geklappt hat, kommt in derselben Runde ein paar Wörter später noch einmal.
   * Jedes einzelne Wort in der Antwort der Figur lässt sich antippen, zum Beispiel „try“ aus „Good try!“. Die Figur spricht es einmal vor, darunter steht die Bedeutung („try = Versuch; versuchen“), und es kommt ins Vokabelbuch. Das abgefragte Wort und das deutsche Wort gehen auch, das deutsche erst nach der Antwort. Die Bedeutungen der festen Sätze stehen in der App, Claude wird nicht gefragt.
@@ -97,7 +98,14 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Die erste Antwort zu jedem Wort einer Runde zählt im Lerngedächtnis („Almost!“ wie halb richtig). Wörter, die sitzen, kommen seltener: etwa ein Fünftel der Runde, bis zur Hälfte, solange welche von ihnen fällig sind. Das Kind sieht keine Zähler.
   * Nur die lokale Spracherkennung hört zu (Englisch, mit allen Wörtern der Runde als Hinweis, nicht nur dem richtigen). Claude wird nicht gefragt. Die Zeit zählt nicht zum Tageslimit; eine Runde geht auch noch, wenn die Zeit um ist.
   * Warten mehr als 30 Wörter auf eine Wiederholung, empfiehlt die Figur auf der Reisekarte zuerst eine Vokabel-Abfrage. Das Kind darf trotzdem weiterreisen.
+  * Ein anderes Wort mit derselben Bedeutung und Wortart ist kein Fehler („Good! Another word is furious.“). Die App kennt es aus den Wortlisten. Das gesuchte Wort kommt noch einmal dran, mit seinem Anfangsbuchstaben.
   * Neue Wörter, nach denen das Kind nicht gefragt hat, kommen dosiert dazu: höchstens fünf pro Gespräch, bei zwölf wartenden Wörtern zwei, ab 24 vorerst keine. Wörter, die schon sitzen, zählen dabei nicht mit. Erfragte Wörter kommen immer ins Vokabelbuch.
+* **Wortlisten üben:** Haben die Eltern Stufen freigeschaltet, wählt das Kind auf der Reisekarte eine Stufe von A1 bis C2, auf Wunsch eine Wortart oder ein Thema. Die Runde läuft wie die Vokabel-Abfrage.
+  * „Alle Stufen“ mischt alle freigeschalteten Stufen, zum Beispiel für ein Thema quer durch A1 bis C2.
+  * Zur deutschen Bedeutung steht die Wortart. Haben mehrere Wörter genau dieselbe Bedeutung, steht auch der Anfangsbuchstabe da.
+  * Fällige Wörter kommen zuerst, dann neue. Was sitzt, kommt seltener.
+  * Der Stand liegt getrennt vom Lerngedächtnis. So kommen Listenwörter nicht ins Gespräch und verdrängen keine Schulwörter. Kennt das Lerngedächtnis ein Wort schon mit dieser Bedeutung, zählt das Ergebnis dort.
+  * Gesperrte und abgeschaltete Wörter kommen nicht vor. Kurzformen (`'re`) und Endungen (`-herzig`) lassen sich nicht einzeln abfragen.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Zeit zum Ausreden:** Wie lang eine Antwort sein darf, hängt von der Stufe oder der Klasse ab; es zählt, was höher ist.
   * Bis A2+: 45 Sekunden. B1 und B1+: 90 Sekunden. Ab B2, am Gymnasium also in Klasse 12 und 13: 2 Minuten.
@@ -118,7 +126,8 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
 **Für die Eltern**
 * Bis zu 6 Kinder, jedes mit eigenem Lernweg, eigenen Wörtern, eigenem Schulstoff und Tageslimit.
 * Tageslimit festlegen, für heute eine Ausnahme erlauben, im Demo-Modus selbst ausprobieren.
-* Schulstoff (Vokabeln, Themen, Grammatik) eintippen oder von einem Foto des Arbeitsblatts einlesen lassen.
+* Schulstoff (Vokabeln, Themen, Grammatik) eintippen, als Datei hochladen oder von einem Foto des Arbeitsblatts einlesen lassen.
+* Wortlisten von A1 bis C2 ansehen, durchsuchen, sortieren, ändern, hoch- und herunterladen. Je Kind freischalten, welche Stufen es gezielt üben darf.
 * Name und Charakter der Figur ändern.
 * Berichte lesen:
   * neue Wörter;
@@ -173,6 +182,7 @@ Die wichtigsten Dateien:
 | `app/emily/store.py` | Dateispeicher (je Datei eine Klasse, atomar geschrieben) |
 | `app/emily/llm.py` | einzige Stelle, die die Claude API aufruft |
 | `app/emily/lernstand.py` | Lernstand: Schema, Bereinigung, Zusammenführung |
+| `app/emily/wortlisten.py` | Niveau-Listen A1 bis C2: Wortdatei (CSV) lesen und prüfen, Quellen und eigene Einträge als Schichten |
 | `app/emily/uebung.py` | Wortübungen: welches Wort gewählt wurde, Lösung verbergen |
 | `app/emily/sprachstand.py` | Einschätzung von Gespräch und Grammatik am Ende einer Sitzung |
 | `app/emily/parser.py` | zerlegt Emilys Antwort in Englisch, Deutsch und interne Markierungen; höchstens 6 Zeilen |
@@ -450,7 +460,7 @@ Ist im Browser ein Schloss ohne Warnung zu sehen, ist alles richtig. Beim ersten
 
 * Caddy leitet nur an `app` weiter. Spracherkennung und Sprachausgabe erreicht Caddy nicht.
 * Caddy schreibt kein Zugriffsprotokoll, nur Start- und Zertifikatsmeldungen.
-* Anfragen über 5 MB lehnt Caddy ab. Die App prüft danach ihre eigenen, strengeren Grenzen.
+* Anfragen über 21 MB lehnt Caddy ab (so groß darf eine Familiensicherung sein). Die App prüft danach ihre eigenen, strengeren Grenzen.
 * Über HTTPS setzt die App ihre Cookies mit `Secure`. Über `http://localhost` geht das nicht, dort bleiben sie ohne `Secure`.
 * Über HTTP (Port 80) liefert Caddy Emily nur an `localhost` aus. Jede andere Adresse leitet Caddy auf HTTPS um.
 * Caddy sendet kein HSTS, denn HSTS gälte für den Namen auf allen Ports und würde `http://localhost/emily/` stören.
@@ -470,7 +480,7 @@ Oben rechts stehen vier Knöpfe: **Dashboard**, **Familie**, **⚙ Einstellungen
 
 * **Dashboard:** die Auswahl des Kindes, sieben Reiter für dieses Kind und daneben sein Lernweg. Die Reiter sind in zwei Gruppen geteilt: **Ansehen** (Übersicht, Lernstand) und **Einstellen** (Zeit und Kinderseite, Lernweg, Wörter, Schulstoff, Figur).
 * Im Elternbereich heißt ein Baustein des Lehrplans **Station**, wie auf der Reisekarte des Kindes. Alle Stationen einer Klasse bilden eine **Etappe**.
-* **Familie:** was für alle Kinder gilt, mit den Reitern Kinder, Schutz, Sicherung und PIN.
+* **Familie:** was für alle Kinder gilt, mit den Reitern Kinder, Wortlisten, Schutz, Sicherung und PIN.
 * **Einstellungen:** die Technik von EMILY, mit den Reitern Sprachmodell, Spracherkennung, Version und Adresse. Im Alltag brauchst du sie nicht.
 * In „Familie“ und „Einstellungen“ sind Kind-Auswahl, Reiter des Kindes und Lernweg ausgeblendet. Jeder Knopf führt zurück zum zuletzt offenen Reiter seines Bereichs. Alle Bereiche öffnet dieselbe PIN.
 
@@ -481,9 +491,9 @@ Oben rechts stehen vier Knöpfe: **Dashboard**, **Familie**, **⚙ Einstellungen
 | Zeit und Kinderseite | heute: genutzt, Ausnahme, Demo-Modus; dauerhaft: Zeitlimit und Einstellungen der Kinderseite | ein Kind |
 | Lernweg | Lehrplan, Fortschritt je Station mit „Wiederholen“ | ein Kind |
 | Wörter | alle Wörter mit ihrem Stand, Vokabelbuch | ein Kind |
-| Schulstoff | eigene Vokabeln, Themen, Grammatik, Arbeitsblatt einlesen | ein Kind |
+| Schulstoff | eigene Vokabeln (auch als Datei), Themen, Grammatik, Arbeitsblatt einlesen | ein Kind |
 | Figur | Standardfigur, Name und Charakter, Zurücksetzen | ein Kind |
-| Familie (Knopf oben) | Kinder, Schutz (Ortsliste, Sperrliste), Sicherung, PIN | alle Kinder |
+| Familie (Knopf oben) | Kinder, Wortlisten A1 bis C2, Schutz (Ortsliste, Sperrliste), Sicherung, PIN | alle Kinder |
 | Einstellungen (Knopf oben) | Sprachmodell mit API-Schlüssel, Spracherkennung, Version und Adresse | alle Kinder |
 
 Im Dashboard steht rechts neben den Reitern (auf dem Handy ganz unten) immer der Lernweg des gewählten Kindes.
@@ -518,6 +528,7 @@ Die Übersicht zeigt auf einen Blick, wie es läuft. Sie hat nichts zum Einstell
 * **Übungen: richtig pro Woche:** Vokabeln und Grammatik über sechs Wochen. Teilweise richtig zählt halb.
 * **Mut: gesprochen statt getippt:** Anteil der Antworten über das Mikrofon pro Woche. Ein steigender Anteil zeigt mehr Sprechmut.
 * **Wiederholen:** gefestigt, in Wiederholung und neu als Balken, dazu was heute fällig ist und was noch Übung braucht. Siehe Seite „Didaktik“ (`/emily/didaktik`), Abschnitt 2.
+* **Wortschatz nach Stufen:** je Stufe A1 bis C2, wie viele Wörter der Listen dein Kind kann, gerade übt und noch nicht geübt hat. „Gekonnt“ heißt: an drei verschiedenen Tagen richtig. „Noch nicht geübt“ heißt nicht „kann es nicht“.
 * **Wenn du dir Sorgen machst:** eine feste Karte mit Anzeichen, Tipps zum Nachfragen und Beratungsstellen für Eltern (Elterntelefon, Hilfe-Telefon Sexueller Missbrauch, Jugendamt). Sie sieht immer gleich aus und hängt an nichts, was das Kind erzählt hat. Eine Meldung über Schutzgespräche gibt es bewusst nicht: Die Sorge kann auch die Familie betreffen, und schon ein Hinweis könnte einen Täter warnen.
 
 Die Grafiken sind kleine SVGs ohne fremde Bibliothek. Der Elternbereich lädt nichts aus dem Internet.
@@ -576,6 +587,8 @@ Im Demo-Modus kannst du im Chat diese Befehle eingeben:
 | Wortliste auf der Kinderseite anzeigen | An (Standard): Neue Wörter erscheinen rechts neben dem Gespräch, mit Übungsblatt zum Herunterladen. Aus: keine Liste und kein Download. |
 | Neue Wörter erst einzeln vorsprechen | An (Standard): Auf den Stufen S1/S2 sagt die Figur ein neues Wort erst allein („Chase.“) und erklärt es dann („Das heißt jagen.“). Aus: Sie erklärt es direkt („«Chase» heißt jagen.“). Für Kinder, die schon sicherer sind, wirkt das Aus natürlicher. |
 | Vokabel-Abfrage: Wörter pro Runde | 5 bis 50 (Standard 20). Bei wenigen Wörtern ist die Runde kürzer. |
+| Wortlisten zum gezielten Üben | A1 bis C2, einzeln anzukreuzen (Standard: keine). Sieh die Liste vorher durch. |
+| Dem Kind zeigen, wie viele Wörter je Stufe es kann | Standard: aus. Das Kind sieht „gekonnt“ und „in Übung“ je Stufe, nie die Gesamtzahl. |
 
 ### Lernweg
 
@@ -622,6 +635,13 @@ Hier lassen sich Wörter ins Vokabelbuch aufnehmen, wieder üben, aus dem Vokabe
 
 **Eintragen.** Trage Vokabeln (englisch / deutsch), Themen und Grammatik ein und speichere. Zur Grammatik gehören ein Thema und ein Hinweis, zum Beispiel „simple past – regelmäßige Verben mit -ed“.
 
+**Vokabeln als Datei.** Unter dem Feld „Vokabeln“ lädst du eine CSV-Datei hoch, zum Beispiel aus Excel („CSV UTF-8“).
+* Die erste Zeile nennt die Spalten, zum Beispiel `wort;de`.
+* Du siehst zuerst eine Vorschau: was neu ist, was sich ändert und welche Zeilen Fehler haben. Gespeichert wird erst, wenn du „übernehmen“ klickst.
+* Neue Wörter kommen nach oben.
+
+**Reihenfolge.** Neue Wörter aus dem Schulstoff kommen vor allen anderen neuen Wörtern dran, im Gespräch und in der Vokabel-Abfrage. Was oben steht, ist zuerst dran. Bei mehr als 80 Vokabeln kennt Emily im Gespräch die ersten 80, die noch nicht sitzen; die Übungen nutzen die ganze Liste.
+
 **Stille Korrekturen.** Die App prüft jeden englischen Satz des Kindes, während Emily schon antwortet.
 * Unter dem Satz erscheint: gesagt → besser, dazu ein zweites Beispiel mit demselben Muster. Höchstens eine Korrektur, ab S5 höchstens zwei.
 * Sie wird nicht vorgelesen und hält das Gespräch nicht auf.
@@ -649,7 +669,7 @@ Tipp: Decke Namen auf dem Blatt vor dem Fotografieren ab.
 
 **Grenzen:**
 
-* 80 Vokabeln;
+* 2000 Vokabeln, höchstens 80 pro Foto;
 * 20 Themen;
 * 10 Grammatikthemen;
 * Bilder als JPEG, PNG oder WebP, höchstens 4 MB.
@@ -752,6 +772,18 @@ EMILY ist für Claude gebaut und nur mit Claude geprüft. Der Code für OpenAI u
 **PIN ändern:** bisherige PIN und zweimal die neue eingeben. Auf Wunsch gibt es dabei einen neuen Wiederherstellungscode. Danach musst du dich auf allen Geräten neu anmelden.
 
 **Adresse für andere Geräte:** zeigt, unter welcher Adresse andere Geräte Emily öffnen. Sie ergibt sich aus `.env` und lässt sich hier nicht ändern.
+
+**Wortlisten A1 bis C2:** der Wortschatz nach Sprachniveau, für die ganze Familie. Die Listen sind anfangs leer. Zum Üben schaltest du die Stufen für jedes Kind einzeln frei (Dashboard, „Zeit und Kinderseite“). Im Gespräch nutzt die Figur sie noch nicht.
+
+* Jede Stufe klappst du auf. Die Suche findet englische und deutsche Wörter und Themen.
+* Ein Klick auf einen Spaltennamen sortiert die ganze Liste, ein zweiter dreht die Reihenfolge um. Leere Felder stehen immer am Ende.
+* Unter „Stand“ zeigst du nur gesperrte, abgeschaltete, aktive Wörter oder solche ohne Bedeutung, über alle Stufen.
+* Jedes Wort lässt sich ändern, abschalten und wieder einschalten. „Zurücksetzen“ verwirft deine Änderung.
+* Eine CSV-Datei hat die Spalten `aktion;wort;wortart;stufe;de;thema`. Nur `wort` ist Pflicht. Unter `aktion` steht `neu`, `aendern` oder `aus`. Vor dem Übernehmen siehst du eine Vorschau.
+* Die Listen sind vollständig: Auch Wörter, die der Filter für ungeeignet hält, kommen hinein. Sie bleiben gesperrt, bis du auf „Freigeben“ klickst. Alles andere kannst du abschalten.
+* Im Schulstoff ist es strenger, weil er sofort beim Kind ankommt: Dort lehnt die App solche Wörter aus Dateien ab.
+* Groß- und Kleinschreibung zählt: `March` (März) und `march` (Marsch) sind zwei Wörter.
+* „Herunterladen“ gibt dir alle Listen als Datei für Excel.
 
 **Sichern und wiederherstellen:**
 
@@ -983,6 +1015,7 @@ Für die ganze Familie:
 | `einstellungen.json` | Einstellungen der Familie (Modelle, Ortsliste, Sperrliste) |
 | `profile.json` | Liste der Kinder: Kennung, Name, angelegt am |
 | `lehrplaene.json`, `blaetter/` | heruntergeladene neuere Lehrpläne, gespeicherte Übungsblätter der Bausteine |
+| `wortlisten/` | Niveau-Listen A1 bis C2: `eigene.json` mit den Einträgen der Eltern, je geladener Quelle eine Datei `quelle_….json` (die Quellen sind nicht in der Sicherung, sie lassen sich neu laden) |
 | `eltern_pin.json` | Eltern-PIN und Wiederherstellungscode, nur als scrypt-Hash |
 | `api_key` | Claude-API-Schlüssel aus dem Elternbereich (nur für die App lesbar, nicht in der Sicherung) |
 
@@ -997,8 +1030,9 @@ Je Kind im Ordner `kinder/<Kennung>/`:
 | `lernstand.json` | Lernstand |
 | `lehrplan.json` | Stand auf dem Lernweg |
 | `wiederholung.json` | Lerngedächtnis: alle Wörter und Grammatik mit Fach, Vokabelbuch |
+| `listen.json` | Stand der Wörter, die das Kind aus den Wortlisten A1 bis C2 übt |
 
-Lade regelmäßig eine Sicherung im Elternbereich herunter, siehe [Sichern](#sichern). Sie enthält alles aus diesen Tabellen außer `eltern_pin.json` und `api_key`.
+Lade regelmäßig eine Sicherung im Elternbereich herunter, siehe [Sichern](#sichern). Sie enthält alles aus diesen Tabellen außer den PINs, `api_key` und den geladenen Quellen in `wortlisten/`.
 
 ---
 
@@ -1277,6 +1311,10 @@ Dazu prüfen zwei Werkzeuge den Code, lokal wie in GitHub Actions:
 
 Die Einstellungen stehen in `app/pyproject.toml`.
 
+### Wortschatz messen, ohne API
+
+`app/evals/ausgangswerte.py` simuliert sechs Schuljahre mit der echten Lernkartei und misst den Anteil der Übungen im Gespräch. Das dauert etwa eine Minute und kostet nichts. Ergebnisse vom 01.01.2027 (v0.18.1 und Entwicklungsstand danach): [docs/ausgangswerte-wortschatz-2027-01-01.md](docs/ausgangswerte-wortschatz-2027-01-01.md).
+
 ### Verhaltenstest mit der echten Claude API
 
 `app/evals/verhalten.py` prüft Emilys Verhalten mit dem echten Prompt und Modell: 96 Fälle zu Kinderschutz, Grundwerten und Politik, Hausaufgaben, Umgehungsversuchen, loser Bindung, Datenschutz, Inhalten, Lehrplan, Oberstufe, Korrektur, Wortliste, Abwechslung, Heimatfragen, Gesprächsfluss und Satzvorschlägen. Feste Prüfungen (z. B. Nummer gegen Kummer genannt, META-Zeile, nur Deutsch) und eine Prüferin (Claude Sonnet) bewerten jede Antwort. Der Test läuft im Container, damit der API-Schlüssel ihn nicht verlässt. Ein ganzer Lauf kostet geschätzt unter 50 Cent. Vorher den Container neu bauen, denn der Test nutzt den Code im Image.
@@ -1403,5 +1441,6 @@ EMILY füllt eine Lücke, die kommerzielle Apps für diese Altersgruppe offen la
 ## Projektunterlagen
 
 * `docs/archiv/`: der ursprüngliche Bauauftrag und der erste Systemprompt (Version 3.2, Stand 05.12.2026). Nur zur Geschichte des Projekts; App und Prompt haben sich seitdem weit davon entfernt.
+* `docs/referenzen/`: Quellen, Lizenzen und Regeln, zum Beispiel für den Wortschatz nach GER-Stufen.
 * `docs/projekte/`: Pläne für spätere Großprojekte. Sie beschreiben Vorhaben, nicht den heutigen Stand. Den Überblick gibt `TODO.md`.
 * Aktuell gelten `app/prompt/systemprompt.txt`, die Didaktikseite (`app/static/didaktik.html`) und die Sicherheitsregeln (`app/static/regeln.html`).

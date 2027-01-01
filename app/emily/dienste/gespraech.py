@@ -54,6 +54,7 @@ from .sitzungen import Session
 log = logging.getLogger("emily")
 
 VOKABELBUCH_PRO_SITZUNG = 3  # at most this many checks of Vokabelbuch words per session
+SCHULWOERTER_PROMPT = 80  # school words the figure sees at once (lernstoff_prompt)
 AKTUELL = (1, 2)  # of every four exercises these are for the current material: one grammar, one vocabulary
 LEHRPLAN_MIN_ZUEGE = 5  # child turns a unit needs to move the course on
 MAX_WORDS = 40  # per session
@@ -283,7 +284,9 @@ def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: di
             if ziel:
                 return ziel
         return None
-    sperre = sess.geuebt | {key for key, x in store.all().items() if x["art"] == "vokabel" and not tauglich(x)}
+    bis = store.heute().isoformat()  # only due words are looked at below; the check is slow for thousands of words
+    sperre = sess.geuebt | {key for key, x in store.all().items()
+                            if x["art"] == "vokabel" and (x.get("faellig") or "") <= bis and not tauglich(x)}
     stoff = {v["en"]: v.get("de") or "" for v in lernstoff.get("vokabeln", [])}
     schule = {"vokabel": list(stoff), "grammatik": [g["thema"] for g in lernstoff.get("grammatik", [])]}
     kurs = {"vokabel": (heute or {}).get("woerter", []), "grammatik": (heute or {}).get("grammatik", [])}
@@ -295,7 +298,8 @@ def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: di
         return {"art": a, "inhalt": liste[0]["inhalt"], "quelle": "wiederholung"} if liste else None
 
     def frisch(a: str, inhalte: list[str]) -> dict | None:
-        neu = [x for x in offen(a, inhalte) if not store.bekannt(a, x)]
+        gedaechtnis = store.all()
+        neu = [x for x in offen(a, inhalte) if WiederholStore._key(a, x) not in gedaechtnis]
         if a == "vokabel":
             return _angebot([{"inhalt": x, "de": stoff.get(x) or bedeutungen.get(x, "")} for x in neu], "neu")
         return {"art": a, "inhalt": neu[0], "quelle": "neu"} if neu else None
@@ -311,6 +315,20 @@ def uebungsziel(k: Kontext, p: Profil, sess: Session, lernstoff: dict, heute: di
 
     erst, dann = (aktuell, wiederholen) if sess.exercises_given % 4 in AKTUELL else (wiederholen, aktuell)
     return erst(art) or dann(art) or erst(andere) or dann(andere)
+
+
+def lernstoff_prompt(p: Profil, sess: Session, lernstoff: dict) -> dict:
+    """The Schulstoff for the prompt. A long word list would make every answer slower and dearer, so the figure
+    sees the first SCHULWOERTER_PROMPT words that do not sit yet. Chosen once per session: the prompt stays cached.
+    Exercises take their words from the whole list (uebungsziel)."""
+    alle = lernstoff.get("vokabeln", [])
+    if len(alle) <= SCHULWOERTER_PROMPT:
+        return lernstoff
+    if sess.schulwoerter is None or sess.schulwoerter[0] != alle:  # the parents may change the list meanwhile
+        sitzt = p.wiederholung.sitzt()
+        offen = [v for v in alle if v["en"].lower() not in sitzt]
+        sess.schulwoerter = (alle, offen[:SCHULWOERTER_PROMPT])
+    return {**lernstoff, "vokabeln": sess.schulwoerter[1]}
 
 
 def uebung_verwerfen(sess: Session) -> None:
@@ -497,6 +515,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     auswerten = child_turn and not sess.exercise_scored and sess.turns_since_exercise == 1
     if due:
         sess.uebung_ziel = uebungsziel(k, p, sess, lernstoff, heute, user_text)
+    im_prompt = lernstoff_prompt(p, sess, lernstoff)
     # A political topic: the figure never gives an own view (prompt section 7a).
     politisch = ist_politisch(user_text, *(ln.text for ln in sess.reply_lines), *(heute or {}).get("anlaesse", []),
                               *(heute or {}).get("woerter", []))
@@ -511,7 +530,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
         # "I don't know" outside an exercise: a real change of topic (prompt section 4).
         ratlos=child_turn and not auswerten and ist_kurz(user_text) and bool(RATLOS.search(user_text)),
         charakter=p.charakter.get(),
-        lernstoff=lernstoff,
+        lernstoff=im_prompt,
         wort_einzeln=kcfg.get("wort_einzeln", True),
         wortfrage=frage,
         lehrplan=lehrplan_text(k, sess, lehrplan, (p.lernstand.get() or {}).get("aktuelle_stufe")),
@@ -597,7 +616,7 @@ async def frage_emily(k: Kontext, p: Profil, sess: Session, user_text: str, vorf
     # Known word pairs: a German meaning inside an EN line goes to the German voice (parser).
     paare = tuple((w["en"], w["de"]) for w in sess.woerter)
     paare += tuple((v["en"], v["de"]) for v in p.wiederholung.buch_aktiv(20))
-    paare += tuple((v["en"], v["de"]) for v in lernstoff.get("vokabeln", []) if v.get("de"))
+    paare += tuple((v["en"], v["de"]) for v in im_prompt.get("vokabeln", []) if v.get("de"))
     if sess.uebung_ziel:
         paare += tuple((x["inhalt"], x["de"]) for x in optionen(sess.uebung_ziel) if x.get("de"))
     parsed = parse_reply(result.text, SCHUTZ_MAX_LINES, cut_off=cut_off, paare=paare, begruessung=not child_turn)

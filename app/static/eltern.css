@@ -184,6 +184,31 @@ body.eltern .eltern-seite { max-width: 80rem; }
 .stapel-neu { background: #a8a49a; }
 details.roh > summary { cursor: pointer; color: var(--akzent); margin: 0.25rem 0 0.75rem; }
 
+/* Word lists: one fold-out per level */
+#wl-vorschau .zeile, #sl-vorschau .zeile { margin-top: 0.75rem; }
+.wl-stufe { border-top: 1px solid var(--rand); }
+.wl-stufe:last-child { border-bottom: 1px solid var(--rand); }
+.wl-stufe > summary { cursor: pointer; padding: 0.6rem 0.25rem; }
+.wl-stufe > summary strong { margin-right: 0.75rem; }
+.wl-tabelle { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding-bottom: 0.75rem; }
+.wl-tabelle .tabelle-rahmen { width: 100%; }
+.wl-tabelle td:nth-child(1), .wl-tabelle td:nth-child(3) { white-space: normal; min-width: 7rem; }
+.wl-sortieren { background: none; border: 0; padding: 0.25rem 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; text-align: left; }
+.wl-sortieren::after { content: " ↕"; color: var(--leise); }
+th[aria-sort="ascending"] .wl-sortieren::after { content: " ↑"; color: inherit; }
+th[aria-sort="descending"] .wl-sortieren::after { content: " ↓"; color: inherit; }
+.stufen-wahl { border: 1px solid var(--rand); border-radius: 0.5rem; margin: 0.75rem 0; padding: 0.5rem 1rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+.stufen-wahl p { flex-basis: 100%; margin: 0.25rem 0; }
+.wortschatz td:not(:first-child), .wortschatz th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.wortschatz th { white-space: normal; vertical-align: bottom; }
+.wortschatz th, .wortschatz td { padding-left: 0.3rem; padding-right: 0.3rem; }
+.ws-balken { display: flex; height: 0.5rem; min-width: 3rem; margin-top: 0.25rem; background: var(--rand); border-radius: 999px; overflow: hidden; }
+.ws-balken .gekonnt { background: var(--akzent); }
+.ws-balken .uebt { background: var(--akzent); opacity: 0.4; }
+.wl-inaktiv td:not(.wl-knoepfe) { color: var(--leise); }
+.wl-knoepfe button { padding: 0.25rem 0.6rem; margin-right: 0.3rem; }
+.lp-auswahl input[type="text"] { width: 100%; max-width: 28rem; }
+
 .empfehlung { background: var(--emily); border-radius: 0.5rem; padding: 0.5rem 0.75rem; margin: 0.5rem 0; }
 details.mehr > summary { cursor: pointer; color: var(--akzent); margin: 0.25rem 0 0.5rem; }
 .reiter-gruppe { align-self: center; color: var(--leise); font-size: 0.8rem; text-transform: none; margin-right: 0.1rem; }

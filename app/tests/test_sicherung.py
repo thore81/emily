@@ -13,7 +13,7 @@ from .conftest import FakeLLM, FakeSpeech
 FAMILIE = {"ortsliste": ["Grünstadt"], "sperrliste": ["Maxi"], "stt_modell": "base", "modell": "claude-sonnet-5-5",
            "anbieter": None, "openai_modell": None, "ollama_modell": None, "ollama_url": None}
 KIND = {"tageslimit_min": 20, "untertitel_standard": False, "wort_einzeln": False, "wortliste": False,
-        "abfrage_anzahl": 12}
+        "abfrage_anzahl": 12, "uebe_stufen": ["A1", "B2"], "wortzahl": True}
 
 
 def _app(tmp_path):
@@ -167,7 +167,7 @@ def test_import_rejects_bad_files_and_writes_nothing(tmp_path):
     assert r.status_code == 422
     assert schick(mit_kind(lernstand={"aktuelle_stufe": "S9", "sitzungen": "x"})).status_code == 422
     assert schick(mit_kind(nutzung=[])).status_code == 422
-    assert schick(b"{" + b" " * (2 * 1024 * 1024) + b"}").status_code == 413
+    assert schick(b"{" + b" " * (20 * 1024 * 1024) + b"}").status_code == 413
     assert {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*.json")} == vorher
     client.__exit__(None, None, None)
 

@@ -29,10 +29,10 @@ def test_tabs_of_the_parents_area_have_their_section():
     reiter = re.findall(r'data-reiter="([a-z]+)"', html)
     assert reiter == ["uebersicht", "lernstand", "heute", "lernweg", "woerter", "schulstoff", "figur",
                       # Familie and Einstellungen, opened with the buttons in the header
-                      "kinder", "schutz", "sicherung", "pinwechsel", "sprachmodell", "spracherkennung", "system"]
+                      "kinder", "wortlisten", "schutz", "sicherung", "pinwechsel", "sprachmodell", "spracherkennung", "system"]
     # every view has its tabs in its own bar, and the script knows the same ones
     js = (STATIC / "eltern.js").read_text(encoding="utf-8")
-    for ansicht, erwartet in (("familie", reiter[7:11]), ("einstellungen", reiter[11:])):
+    for ansicht, erwartet in (("familie", reiter[7:12]), ("einstellungen", reiter[12:])):
         leiste = re.search(rf'<nav id="reiter-{ansicht}".*?</nav>', html, re.S).group(0)
         assert re.findall(r'data-reiter="([a-z]+)"', leiste) == erwartet
         assert re.findall(r'"([a-z]+)"', re.search(rf"^  {ansicht}: \[(.*?)\]", js, re.M).group(1)) == erwartet

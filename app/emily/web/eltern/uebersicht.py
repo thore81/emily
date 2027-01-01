@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from ... import llm as llm_mod
-from ...dienste import zeit
+from ...dienste import listen, zeit
 from ...dienste.bericht import build_report, build_verlauf, einschaetzung, sprachstand
 from ...kontext import Fehler
 from ...profile import Profil
@@ -22,7 +22,8 @@ def einstellungen_antwort(request: Request, p: Profil) -> dict:
     """The settings as the page shows them: the child's and the family's together."""
     k = kontext(request)
     s, cfg, kcfg = k.settings, k.config.get(), p.einstellungen.get()
-    return {**{x: kcfg[x] for x in ("untertitel_standard", "wort_einzeln", "wortliste", "abfrage_anzahl")},
+    return {**{x: kcfg[x] for x in ("untertitel_standard", "wort_einzeln", "wortliste", "abfrage_anzahl",
+                                "uebe_stufen", "wortzahl")},
             **{x: cfg[x] for x in ("ortsliste", "sperrliste")},
             "tageslimit_min": kcfg.get("tageslimit_min") or s.default_daily_minutes,
             "stt_modell": cfg.get("stt_modell") or s.stt_default,
@@ -91,6 +92,7 @@ async def verlauf(request: Request, p: Profil = Depends(kind_fuer_eltern)):
         "limit": zeit.limit_heute(k, p),
         "wochen": wochen,
         "wiederholung": wdh,
+        "wortschatz": listen.stand(k, p),
         "sitzt_ab": SITZT_AB,
     }
 

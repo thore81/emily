@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -9,6 +10,7 @@ from ... import llm as llm_mod
 from ...profile import MAX_PROFILE
 from ...speech import STT_WAHL_RE
 from ...store import FAMILIE_EINSTELLUNGEN, KIND_EINSTELLUNGEN, VORLAGEN
+from ...wortlisten import MAX_SCHULWOERTER
 
 NAME_RE = re.compile(r"^[A-Za-zÄÖÜäöüßÀ-ÿ][A-Za-zÄÖÜäöüßÀ-ÿ \-]{0,19}$")
 NewPin = Field(pattern=r"^[0-9]{4,12}$")
@@ -59,6 +61,8 @@ class EinstellungenIn(BaseModel):
     wort_einzeln: bool | None = None
     wortliste: bool | None = None
     abfrage_anzahl: int | None = Field(default=None, ge=5, le=50)
+    uebe_stufen: list[Literal["A1", "A2", "B1", "B2", "C1", "C2"]] | None = Field(default=None, max_length=6)
+    wortzahl: bool | None = None
     # family
     ortsliste: list[str] | None = Field(default=None, max_length=30)
     sperrliste: list[str] | None = Field(default=None, max_length=50)
@@ -91,6 +95,8 @@ class KindEinstellungenIn(BaseModel):
     wort_einzeln: bool = True
     wortliste: bool = True
     abfrage_anzahl: int = Field(default=20, ge=5, le=50)
+    uebe_stufen: list[Literal["A1", "A2", "B1", "B2", "C1", "C2"]] = Field(default=[], max_length=6)
+    wortzahl: bool = False
 
 
 class AusnahmeIn(BaseModel):
@@ -112,7 +118,7 @@ class Grammatik(BaseModel):
 
 class LernstoffIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    vokabeln: list[Vokabel] = Field(max_length=80)
+    vokabeln: list[Vokabel] = Field(max_length=MAX_SCHULWOERTER)
     themen: list[str] = Field(max_length=20)
     grammatik: list[Grammatik] = Field(max_length=10)
 

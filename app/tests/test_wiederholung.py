@@ -163,11 +163,11 @@ def test_words_that_sit_hold_up_no_new_ones_but_still_ask_for_a_round(tmp_path):
     w = WiederholStore(tmp_path, lambda: tag[0])
     for i in range(31):
         w.neu("vokabel", f"word{i}", de=f"wort{i}")
-    for _ in range(7):
+    for _ in range(9):
         for i in range(31):
             w.ergebnis("vokabel", f"word{i}", "richtig")
-        tag[0] += timedelta(days=80)
-    assert {x["box"] for x in w.all().values()} == {7}  # the last gap: 70 days
+        tag[0] += timedelta(days=310)
+    assert {x["box"] for x in w.all().values()} == {9}  # the last gap: 300 days
     assert w.wartende_woerter() == 0 and w.vokabeln_empfehlen()
     fragen = runde(w.mit_bedeutung() + [{"en": f"new{i}", "de": f"neu{i}"} for i in range(30)], w.sitzt(), 20,
                    zuerst=w.zuerst_fragen())
@@ -185,3 +185,37 @@ def test_speaking_share_and_repetition_for_parents(env):
     (tag, sp), = d["sprechen"].items()
     assert sp == {"gesprochen": 1, "geschrieben": 1}
     assert d["wiederholung"]["gesamt"] == 1 and d["wiederholung"]["schwach"][0]["inhalt"] == "aunt"
+
+
+def test_gaps_grow_up_to_300_days(tmp_path):
+    tag = {"d": date(2026, 1, 1)}
+    w = WiederholStore(tmp_path, lambda: tag["d"])
+    abstaende = []
+    for _ in range(10):
+        w.ergebnis("vokabel", "owl", "richtig")
+        faellig = date.fromisoformat(w.all()["vokabel|owl"]["faellig"])
+        abstaende.append((faellig - tag["d"]).days)
+        tag["d"] = faellig
+    assert abstaende == [2, 4, 8, 16, 35, 70, 150, 300, 300, 300]
+    w.ergebnis("vokabel", "owl", "falsch")
+    assert w.all()["vokabel|owl"]["box"] == 8  # a mistake costs one step, also at the top
+
+
+def test_memory_holds_many_words_and_notices_changes_from_outside(tmp_path, monkeypatch):
+    from emily import store
+    assert store.WIEDERHOL_MAX >= 12000
+    monkeypatch.setattr(store, "WIEDERHOL_MAX", 3)
+    w = WiederholStore(tmp_path, lambda: date(2026, 1, 1))
+    for wort in ("one", "two", "three"):
+        w.neu("vokabel", wort, de="x")
+    w.ergebnis("vokabel", "two", "richtig")
+    w.neu("vokabel", "four", de="x")
+    assert set(w.all()) == {"vokabel|one", "vokabel|three", "vokabel|four"}  # the best-known one goes
+    vorher = w.all()
+    w.ergebnis("vokabel", "one", "richtig")
+    assert vorher["vokabel|one"]["box"] == 1 and w.all()["vokabel|one"]["box"] == 2  # a reader keeps its state
+    zweiter = WiederholStore(tmp_path, lambda: date(2026, 1, 1))  # same file, other object
+    zweiter.vergessen("vokabel", "one")
+    assert not w.bekannt("vokabel", "one")
+    w.path.unlink()
+    assert w.all() == {}

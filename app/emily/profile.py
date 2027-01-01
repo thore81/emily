@@ -78,6 +78,7 @@ class Profil:
     lernstand: LernstandStore
     lehrplan: LehrplanStore
     wiederholung: WiederholStore
+    listen: WiederholStore  # state of the words practised from the level lists (emily.dienste.listen)
     lernstoff: MaterialStore
     usage: UsageStore
     counters: CounterStore
@@ -224,6 +225,7 @@ class ProfilVerwaltung:
             lernstand=LernstandStore(d),
             lehrplan=LehrplanStore(d, self._katalog()),
             wiederholung=WiederholStore(d, tz),
+            listen=WiederholStore(d, tz, "listen.json"),
             lernstoff=MaterialStore(d),
             usage=UsageStore(d, tz),
             counters=CounterStore(d, tz),

@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, ConfigDict, Field
 
 from ...kontext import Fehler
 from ...llm import LLMError, stoerung_text
 from ...privacy import filter_text
 from ...profile import Profil
+from ...wortlisten import MAX_SCHULWOERTER, schulliste
 from ..abhaengig import kontext
 from .modelle import LernstoffIn, lernstoff_werte
+from .wortlisten import datei_lesen, gekuerzt
 from .zugang import ELTERN, kind_fuer_eltern
 
 router = APIRouter(dependencies=ELTERN)
@@ -23,6 +26,26 @@ async def lernstoff_get(p: Profil = Depends(kind_fuer_eltern)):
 async def lernstoff_set(body: LernstoffIn, p: Profil = Depends(kind_fuer_eltern)):
     p.lernstoff.save(lernstoff_werte(body))
     return {"ok": True}
+
+
+class SchullisteIn(BaseModel):
+    """A word file as base64, first for the preview, then to take it over."""
+    model_config = ConfigDict(extra="forbid")
+    daten: str = Field(max_length=1_500_000)
+    uebernehmen: bool = False
+
+
+@router.post("/api/eltern/lernstoff/datei")
+async def schulliste_datei(body: SchullisteIn, request: Request, p: Profil = Depends(kind_fuer_eltern)):
+    """Words of the school from a word file: preview, or take them over."""
+    stoff = p.lernstoff.get()
+    bericht, vokabeln = schulliste(stoff["vokabeln"], datei_lesen(body.daten, kontext(request).sperrliste()))
+    if len(vokabeln) > MAX_SCHULWOERTER:
+        raise Fehler(422, f"Zusammen wären das {len(vokabeln)} Wörter, möglich sind {MAX_SCHULWOERTER}.")
+    if body.uebernehmen:
+        p.lernstoff.save({**stoff, "vokabeln": vokabeln})
+    return {"uebernommen": body.uebernehmen,
+            **gekuerzt(bericht, ("neu", "geaendert", "entfernt", "fehler", "hinweise"))}
 
 
 def _looks_like(data: bytes, ctype: str) -> bool:

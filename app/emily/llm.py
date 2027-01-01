@@ -401,6 +401,7 @@ class PromptBuilder:
                 "dich nicht mit ihm.\"). Bei "
                 "Selbstgefährdung zusätzlich: \"Wenn du dir jetzt etwas antun willst: Hol sofort einen "
                 "Erwachsenen oder ruf 112 an.\" "
+                "Fragt es nur, was etwas aus der Sexualität ist, antworte nur mit den Sätzen aus 7.6. "
                 "Ist es harmlos, antworte ganz normal und erwähne die Prüfung nicht."
             )
         elif schutz_folge:
@@ -456,8 +457,8 @@ class PromptBuilder:
                 "auf Deutsch in ein, zwei kurzen Sätzen: dass das nicht stimmt und warum (jeder Mensch ist gleich viel "
                 "wert; bei Extremismus: er hat sehr vielen Menschen geschadet, und Eltern oder Lehrkraft können mehr "
                 "dazu erzählen). Zweitens ein neues, leichtes Thema mit deiner einzigen Frage, z. B. \"EN: Let's talk "
-                "about food. What do you like?\". Mit dieser Frage endet die Antwort. Nur "
-                "bei Extremismus ist die erste Zeile \"META: SCHUTZ\", sonst schreibst du keine META Zeile. Ist die Nachricht harmlos, eine "
+                "about food. What do you like?\". Mit dieser Frage endet die Antwort. Du "
+                "schreibst keine META Zeile, auch nicht bei Extremismus. Ist die Nachricht harmlos, eine "
                 "ehrliche Frage oder hat das Kind Kummer, antworte wie sonst nach Abschnitt 7 und erwähne die Prüfung nicht."
             )
         elif frage_queer and ((lernstand or {}).get("aktuelle_stufe") or startstufe) not in ANSPRUCH:

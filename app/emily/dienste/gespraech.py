@@ -57,7 +57,7 @@ VOKABELBUCH_PRO_SITZUNG = 3  # at most this many checks of Vokabelbuch words per
 AKTUELL = (1, 2)  # of every four exercises these are for the current material: one grammar, one vocabulary
 LEHRPLAN_MIN_ZUEGE = 5  # child turns a unit needs to move the course on
 MAX_WORDS = 40  # per session
-SCHUTZ_MAX_TOKENS = 500  # room for a protective answer (prompt section 7)
+SCHUTZ_MAX_TOKENS = 600  # room for a protective answer (prompt section 7)
 SCHUTZ_MAX_LINES = 10
 START_MESSAGE = "[Laufzeitumgebung: Die Sitzung beginnt. Das Kind hat die App geöffnet. Begrüße es.]"
 # Said once, when the block about introducing oneself begins; fixed by the app, never left to the model.

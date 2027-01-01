@@ -20,7 +20,12 @@ async function laden() {
       karte.append(h);
       a.absaetze.forEach((t) => {
         const p = document.createElement("p");
-        p.textContent = t;
+        // **bold** in the fixed text; always as text, never as HTML
+        t.split("**").forEach((teil, i) => {
+          const el = document.createElement(i % 2 ? "strong" : "span");
+          el.textContent = teil;
+          if (teil) p.append(el);
+        });
         karte.append(p);
       });
       inhalt.append(karte);

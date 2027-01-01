@@ -21,6 +21,8 @@ def test_text_uses_the_figure_name_and_its_pronouns():
 def test_text_names_help_without_alarm():
     text = " ".join(t for a in sicher.abschnitte({"name": "Emily"}) for t in a["absaetze"])
     assert "116 111" in text and "14 bis 20 Uhr" in text and "nummergegenkummer.de" in text and "110" in text
+    assert "**Im Chat: nummergegenkummer.de, Montag bis Donnerstag" in text and "Montag bis Samstag" in text
+    assert "Die Antwort kommt später" in text and "112" in text and "Nimm nicht deinen echten Namen" in text
     assert "SOS" not in text and "!" not in text  # calm: no alarm words, no exclamation marks
 
 

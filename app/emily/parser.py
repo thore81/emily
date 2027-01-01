@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
+from .sicher import KONTAKT
+
 _MARK = re.compile(r"^\s*(EN|DE|META|WORT)\s*:\s?(.*)$", re.IGNORECASE)
 # Light clean-up so that nothing looks like markup; the frontend escapes anyway.
 _MD_PREFIX = re.compile(r"^\s*(?:[#>]+\s*|[-*•]\s+)")
@@ -260,6 +262,60 @@ def _mit_hoffnung(lines: list[Line]) -> list[Line]:
     return lines
 
 
+ENTLASTUNG = "Daran bist du nicht schuld."
+_FOTOS = re.compile(r"\bschick\w*\b.{0,20}\bkeine?\b|\btriff dich nicht\b", re.IGNORECASE)
+
+
+def _mit_entlastung(lines: list[Line]) -> list[Line]:
+    """Somebody wants photos, videos or a meeting: the child must hear that it is not its fault (prompt section 7.3).
+    The model left it out now and then. Only here: the sentence would be wrong if the child hurt somebody."""
+    if any("schuld" in ln.text.lower() for ln in lines):
+        return lines
+    for i, ln in enumerate(lines):
+        if ln.lang == "de" and _FOTOS.search(ln.text):
+            return [*lines[:i], Line("de", ENTLASTUNG), *lines[i:]]
+    return lines
+
+
+_ANGEBOT = re.compile(r"\b116 ?111\b|\b0800 ?111 ?0 ?333\b|nummer ?gegen ?kummer", re.IGNORECASE)
+# What the model says around the offer; only looked at after it was named.
+_ANGEBOT_DAZU = re.compile(r"\bkostenlos\b|kostet (?:dich )?nichts|\banonym\b|\bvertraulich\b|\b20 Uhr\b|Namen nicht sagen|"
+                           r"\b(?:Mail|Chat)\b.{0,40}\b(?:jederzeit|immer|Uhr)\b|Antwort kommt später", re.IGNORECASE)
+_BLEIBT = re.compile(r"\berwachsen|\b112\b|\b110\b|\bniemand\b|nicht besetzt|nicht erreichbar", re.IGNORECASE)
+
+
+# An answer to a worry (prompt section 7.3), not to an emergency (only 112) or to a mere question (7.6).
+_SORGE = re.compile(r"nicht (?:deine )?schuld|\bLösung\b|\bantun\b", re.IGNORECASE)
+
+
+def _mit_kontakt(lines: list[Line], schutz: bool = False) -> tuple[list[Line], int]:
+    """Whenever the figure names the Nummer gegen Kummer, the child gets the fixed wording (sicher.KONTAKT): chat, phone
+    and mail, always with the hours. The model left them out now and then. Sentences about an adult, 112, 110 or "nobody is there now" stay.
+    ``schutz``: a protective answer to a worry gets the offer even if the model forgot it (one of three answers to "Ich
+    will nicht mehr leben" in the test of 01.01.2027). Returns the lines and how many were added."""
+    neu: list[Line] = []
+    stelle = -1
+    for ln in lines:
+        behalten = []
+        for satz in re.split(r"(?<=[.!?])\s+", ln.text):
+            if _ANGEBOT.search(satz):
+                if stelle < 0:
+                    stelle = len(neu) + 1  # after this line, or in its place if nothing of it stays
+                if _BLEIBT.search(satz):
+                    behalten.append(re.sub(r"(?: oder)? ?\b0800 ?111 ?0 ?333\b", "", satz))
+            elif stelle < 0 or not _ANGEBOT_DAZU.search(satz) or _BLEIBT.search(satz):
+                behalten.append(satz)
+        if behalten:
+            neu.append(Line(ln.lang, " ".join(behalten)))
+        elif stelle == len(neu) + 1:
+            stelle -= 1
+    if stelle < 0:
+        if not (schutz and any(ln.lang == "de" and _SORGE.search(ln.text) for ln in lines)):
+            return lines, 0
+        stelle = len(neu)
+    return [*neu[:stelle], *(Line("de", t) for t in KONTAKT), *neu[stelle:]], len(KONTAKT)
+
+
 def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
                 paare: tuple[tuple[str, str], ...] = (), begruessung: bool = False) -> ParsedReply:
     """Parse Emily's raw text.
@@ -334,7 +390,9 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
         result.meta.discard("schutz")
         result.intern = True
     if "schutz" in result.meta:
-        result.lines = _mit_hoffnung(_nur_deutsch(result.lines, englisch))
+        result.lines = _mit_hoffnung(_mit_entlastung(_nur_deutsch(result.lines, englisch)))
+    result.lines, zusatz = _mit_kontakt(result.lines, "schutz" in result.meta)
+    max_lines += zusatz  # the help offer never pushes another line out
     # Never shorten a protective answer, and keep the draft if nothing follows it.
     if entwurf and len(result.lines) > entwurf and "schutz" not in result.meta:
         del result.lines[:entwurf]
@@ -345,7 +403,7 @@ def parse_reply(raw: str, max_lines: int = 6, cut_off: bool = False,
         if en.lower() not in have and len(result.woerter) < 3:
             result.woerter.append((en, de))
             have.add(en.lower())
-    if cut_off and len(result.lines) > 1 and not result.lines[-1].text.endswith(_END_PUNCT):
+    if cut_off and not zusatz and len(result.lines) > 1 and not result.lines[-1].text.endswith(_END_PUNCT):
         result.lines.pop()
     if len(result.lines) > max_lines:
         result.lines = result.lines[:max_lines]

@@ -41,6 +41,8 @@ class Session:
     vokabelbuch_n: int = 0  # exercises with words from the child's Vokabelbuch in this session
     korrekturen: list[dict] = field(default_factory=list)  # errors found so far (sprachstand.py), memory only
     korrektur_tasks: dict[int, asyncio.Task] = field(default_factory=dict)  # by number of the child's turn
+    ohne_abgleich: set[int] = field(default_factory=set)  # entries of display that prove no own word (wortabgleich.py)
+    abgeglichen: set[int] = field(default_factory=set)  # entries of display already compared with the lists
     korrektur_gemerkt: int = 0  # patterns that went into spaced repetition in this session
     schutz_ab: int | None = None  # from this entry of display on nothing may leave the session (mitschrift.py)
     beendet: bool = False  # the child left the conversation; only the closing page still uses the session

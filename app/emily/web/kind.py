@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..blatt import uebungsblatt
-from ..dienste import gespraech, mitschrift, saetze, zeit
+from ..dienste import gespraech, mitschrift, saetze, wortabgleich, zeit
 from ..dienste.sitzungen import Session
 from ..dienste.sprache import stimme as stimme_der_figur
 from ..kontext import Fehler, Kontext
@@ -169,6 +169,7 @@ async def puls(request: Request, p: Profil = Depends(kind)):
     if sess is None or sess.beendet:
         raise Fehler(409, "Bitte die Seite neu laden.")
     zeit.tick(k, p, sess)
+    wortabgleich.gleiche_ab(k, p, sess)  # the last message, once its quiet correction is known
     rest = zeit.restminuten(k, p, sess)
     if rest == 0:
         gespraech.abschluss_planen(k, sess)

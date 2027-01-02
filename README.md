@@ -105,6 +105,10 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Zur deutschen Bedeutung steht die Wortart. Haben mehrere Wörter genau dieselbe Bedeutung, steht auch der Anfangsbuchstabe da.
   * Fällige Wörter kommen zuerst, dann neue. Was sitzt, kommt seltener.
   * Der Stand liegt getrennt vom Lerngedächtnis. So kommen Listenwörter nicht ins Gespräch und verdrängen keine Schulwörter. Kennt das Lerngedächtnis ein Wort schon mit dieser Bedeutung, zählt das Ergebnis dort.
+  * **Abgleich mit dem Gespräch:** Schon während des Gesprächs vergleicht EMILY die eigenen Sätze des Kindes mit den Listen. Das läuft in Python auf dem Gerät, ohne API und ohne Token.
+    * Ein sicher benutztes Wort zählt wie eine richtige Antwort: höchstens ein Schritt am Tag, gekonnt nach drei verschiedenen Tagen.
+    * Im Zweifel zählt es nicht und wartet auf das Üben in der Liste. Das gilt für mehrdeutige Wörter (`book`, `March`), Wörter, die auf Deutsch gleich aussehen (`pizza`), Nachgesprochenes, verbesserte Stellen, andere Formen (`dogs`), mögliche Namen, Antworten auf Übungen, sehr kurze oder teils deutsche Nachrichten.
+    * Ab einem Schutzmoment wird nichts mehr abgeglichen. Gespeichert wird nur der Stand des Wortes, nie der Satz.
   * Gesperrte und abgeschaltete Wörter kommen nicht vor. Kurzformen (`'re`) und Endungen (`-herzig`) lassen sich nicht einzeln abfragen.
 * **Mitlesen:** Das Gespräch steht auch als Text auf dem Bildschirm. Die eigenen Nachrichten stehen rechts, Emilys links, Deutsches ist kursiv. Die Untertitel lassen sich abschalten. Mit „Nochmal hören“ wird die letzte Antwort wiederholt.
 * **Zeit zum Ausreden:** Wie lang eine Antwort sein darf, hängt von der Stufe oder der Klasse ab; es zählt, was höher ist.
@@ -182,6 +186,7 @@ Die wichtigsten Dateien:
 | `app/emily/store.py` | Dateispeicher (je Datei eine Klasse, atomar geschrieben) |
 | `app/emily/llm.py` | einzige Stelle, die die Claude API aufruft |
 | `app/emily/lernstand.py` | Lernstand: Schema, Bereinigung, Zusammenführung |
+| `app/emily/dienste/wortabgleich.py` | Eigene Wörter des Kindes aus dem Gespräch mit den Niveau-Listen vergleichen, ohne Sprachmodell |
 | `app/emily/wortlisten.py` | Niveau-Listen A1 bis C2: Wortdatei (CSV) lesen und prüfen, Quellen und eigene Einträge als Schichten |
 | `app/emily/uebung.py` | Wortübungen: welches Wort gewählt wurde, Lösung verbergen |
 | `app/emily/sprachstand.py` | Einschätzung von Gespräch und Grammatik am Ende einer Sitzung |

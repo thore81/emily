@@ -105,7 +105,7 @@ Wie Emily lehrt (Abrufübungen, verteiltes Wiederholen, Feedback-Treppe, Mut zum
   * Zur deutschen Bedeutung steht die Wortart. Haben mehrere Wörter genau dieselbe Bedeutung, steht auch der Anfangsbuchstabe da.
   * Fällige Wörter kommen zuerst, dann neue. Was sitzt, kommt seltener.
   * Der Stand liegt getrennt vom Lerngedächtnis. So kommen Listenwörter nicht ins Gespräch und verdrängen keine Schulwörter. Kennt das Lerngedächtnis ein Wort schon mit dieser Bedeutung, zählt das Ergebnis dort.
-  * **Abgleich mit dem Gespräch:** Am Ende jedes Gesprächs vergleicht EMILY die eigenen Sätze des Kindes mit den Listen. Das läuft in Python auf dem Gerät, ohne API und ohne Token.
+  * **Abgleich mit dem Gespräch:** Schon während des Gesprächs vergleicht EMILY die eigenen Sätze des Kindes mit den Listen. Das läuft in Python auf dem Gerät, ohne API und ohne Token.
     * Ein sicher benutztes Wort zählt wie eine richtige Antwort: höchstens ein Schritt am Tag, gekonnt nach drei verschiedenen Tagen.
     * Im Zweifel zählt es nicht und wartet auf das Üben in der Liste. Das gilt für mehrdeutige Wörter (`book`, `March`), Wörter, die auf Deutsch gleich aussehen (`pizza`), Nachgesprochenes, verbesserte Stellen, andere Formen (`dogs`), mögliche Namen, Antworten auf Übungen, sehr kurze oder teils deutsche Nachrichten.
     * Ab einem Schutzmoment wird nichts mehr abgeglichen. Gespeichert wird nur der Stand des Wortes, nie der Satz.

@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from emily.dienste import listen, wortabgleich
+from emily.dienste import gespraech, listen, wortabgleich
 from emily.wortlisten import lies_csv
 
 from .conftest import start
@@ -66,6 +66,7 @@ def test_echo_and_corrected_passages_do_not_count(welt):
 def _chat(client, *texte):
     for t in texte:
         assert client.post("/api/chat", json={"text": t}).status_code == 200
+        assert client.post("/api/puls", json={}).status_code == 200  # by then the quiet correction is known
 
 
 def test_three_days_make_a_word_known(welt, monkeypatch):
@@ -76,9 +77,10 @@ def test_three_days_make_a_word_known(welt, monkeypatch):
         start(client)
         fake.replies = ["EN: Nice!", "EN: Oh, really?"]
         _chat(client, "My dad is always tired", "He is always at home")
+        sess = k.sessions.offen()[-1]
         aufrufe = len(fake.calls)
-        wortabgleich.gleiche_ab(k, p, k.sessions.offen()[-1])
-        wortabgleich.gleiche_ab(k, p, k.sessions.offen()[-1])  # once a day only
+        sess.abgeglichen.clear()
+        wortabgleich.gleiche_ab(k, p, sess)  # once a day only
         assert len(fake.calls) == aufrufe  # no model
         x = p.listen.all()["vokabel|adverb:always"]
         assert x["box"] == n + 2 and x["richtig"] == n + 1
@@ -98,20 +100,57 @@ def test_runs_when_the_conversation_ends(welt):
     assert not any("hungry" in x for x in p.wiederholung.all())  # the conversation does not get them
 
 
-def test_exercise_answers_known_words_and_protection(welt):
+def test_words_count_during_the_conversation_and_after_an_unscored_exercise(welt):
+    """The model often reports no result for an exercise: only the message right after it is an answer."""
+    client, fake, k, p = welt
+    start(client)
+    sess = k.sessions.offen()[-1]
+    fake.replies = ["EN: Nice!"] * 3
+    _chat(client, "My dad is always tired")
+    assert set(p.listen.all()) == {"vokabel|adverb:always"}  # seen at once, without ending the conversation
+    sess.exercise_scored, sess.turns_since_exercise = False, 0
+    _chat(client, "I think it is banana")
+    assert len(p.listen.all()) == 1
+    sess.exercise_scored = False  # still no result
+    assert sess.turns_since_exercise >= 1
+    _chat(client, "I am so hungry now")
+    assert set(p.listen.all()) == {"vokabel|adverb:always", "vokabel|adjective:hungry"}
+    assert listen.stand(k, p)[0]["uebt"] == 2
+
+
+def test_waits_for_the_quiet_correction(welt, monkeypatch):
+    client, fake, k, p = welt
+    start(client)
+    sess = k.sessions.offen()[-1]
+    fake.replies = ["EN: Nice!"]
+
+    class Laeuft:
+        fertig = False
+
+        def done(self):
+            return self.fertig
+
+    monkeypatch.setattr(gespraech, "korrektur_planen", lambda *a: None)
+    sess.korrektur_tasks[1] = task = Laeuft()
+    _chat(client, "I play always in the garden")
+    assert not p.listen.all()
+    next(x for x in sess.display if x["wer"] == "kind")["korrektur"] = [{"gesagt": "play always"}]
+    task.fertig = True
+    assert client.post("/api/puls", json={}).status_code == 200
+    assert set(p.listen.all()) == {"vokabel|noun:garden"}
+    sess.korrektur_tasks.clear()
+
+
+def test_known_words_and_protection(welt):
     client, fake, k, p = welt
     p.wiederholung.buch_aufnehmen("garden", "Garten")
     start(client)
     sess = k.sessions.offen()[-1]
     fake.replies = ["EN: Nice!"] * 4
     _chat(client, "I am in the garden")  # the learning memory decides about this one
-    sess.exercise_scored = False
-    _chat(client, "I think it is banana")  # an answer to an exercise
-    sess.exercise_scored = True
     _chat(client, "My dad is always tired")
     sess.schutz_ab = len(sess.display)
     _chat(client, "I am very hungry here")
-    assert wortabgleich.gleiche_ab(k, p, sess) == 1
     assert set(p.listen.all()) == {"vokabel|adverb:always"}
 
 
@@ -119,9 +158,9 @@ def test_new_words_of_the_conversation_and_the_demo_do_not_count(welt):
     client, fake, k, p = welt
     start(client)
     sess = k.sessions.offen()[-1]
-    fake.replies = ["EN: Nice!\nWORT: hungry = hungrig"]
+    fake.replies = ["EN: Nice!\nWORT: hungry = hungrig", "EN: Nice!"]
     _chat(client, "I am always so hungry")
+    assert set(p.listen.all()) == {"vokabel|adverb:always"}
     sess.modus = "DEMO"
-    assert wortabgleich.gleiche_ab(k, p, sess) == 0
-    sess.modus = "LERNEN"
-    assert wortabgleich.gleiche_ab(k, p, sess) == 1 and "vokabel|adverb:always" in p.listen.all()
+    _chat(client, "I eat a banana now")
+    assert len(p.listen.all()) == 1

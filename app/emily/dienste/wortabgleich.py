@@ -1,8 +1,8 @@
 """Words the child uses by itself in a conversation, compared with the level lists. Python only: no model, no tokens.
 
-Runs once at the end of a conversation, when the quiet corrections are known. A sure use counts like one right answer
-in Profil.listen: one step a day, so a word sits after three different days, as everywhere. Whatever is not sure
-changes nothing; the word waits until it is practised in the lists. Not sure is:
+Runs during the conversation: each message counts once, as soon as its quiet correction is known. A sure use counts
+like one right answer in Profil.listen: one step a day, so a word sits after three different days, as everywhere.
+Whatever is not sure changes nothing; the word waits until it is practised in the lists. Not sure is:
 
 * a word the lists know more than once ("book": Buch, buchen; "March", "march") or that looks the same in German;
 * a word the figure said right before (an echo), a word that is new in this conversation or was asked for;
@@ -88,9 +88,17 @@ def sichere_woerter(verzeichnis: dict[str, list[dict]], text: str, vorher: str =
 
 
 def gleiche_ab(k: Kontext, p: Profil, sess: Session) -> int:
-    """Count the child's own words of this conversation. Returns how many moved on."""
-    if sess.demo:
+    """Count the child's own words in the messages not looked at yet. Returns how many words moved on."""
+    bereit, n_kind = [], 0
+    for nr, x in enumerate(eintraege(sess)):
+        if x["wer"] == "kind":
+            n_kind += 1  # also the number of its correction (gespraech.korrektur_planen)
+            task = sess.korrektur_tasks.get(n_kind)
+            if nr not in sess.abgeglichen and (task is None or task.done()):
+                bereit.append(nr)
+    if sess.demo or not bereit:
         return 0
+    sess.abgeglichen.update(bereit)
     verzeichnis = _verzeichnis(k)
     if not verzeichnis:
         return 0
@@ -100,7 +108,7 @@ def gleiche_ab(k: Kontext, p: Profil, sess: Session) -> int:
     for nr, x in enumerate(eintraege(sess)):
         if x["wer"] != "kind":
             vorher = " ".join(z["text"] for z in x.get("zeilen", []))
-        elif nr not in sess.ohne_abgleich:
+        elif nr in bereit and nr not in sess.ohne_abgleich:
             falsch = " | ".join(f["gesagt"] for f in x.get("korrektur") or [])
             for e in sichere_woerter(verzeichnis, x["text"], vorher, falsch):
                 if not neu & set(varianten(e["wort"])):
@@ -116,5 +124,6 @@ def gleiche_ab(k: Kontext, p: Profil, sess: Session) -> int:
             continue
         p.listen.ergebnis("vokabel", kennung, "richtig", de=e["de"])
         n += 1
-    log.info("wortabgleich woerter=%d", n)  # never the words themselves
+    log.info("wortabgleich nachrichten=%d erkannt=%d gezaehlt=%d",
+             len(bereit), len(gefunden), n)  # never the words themselves
     return n

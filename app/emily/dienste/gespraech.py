@@ -225,6 +225,9 @@ async def einschaetzen(k: Kontext, sess: Session) -> dict | None:
 def abschluss_planen(k: Kontext, sess: Session) -> None:
     """Write the Lernstand in the background (the session ends now: map, pause, time up, shutdown)."""
     if not braucht_lernstand(sess):
+        p = k.profil(sess.profil)
+        if p is not None and not sess.finalized:  # a single message has no Lernstand, but its words count
+            wortabgleich.gleiche_ab(k, p, sess)
         return
     try:
         task = asyncio.get_running_loop().create_task(abschliessen(k, sess))
@@ -736,7 +739,9 @@ async def zug(k: Kontext, p: Profil, sess: Session, text: str, gesprochen: bool 
     safe_text = re.sub(r"\[\s*laufzeit\w*", "(Laufzeit", safe_text, flags=re.IGNORECASE)
     eintrag: dict = {"wer": "kind", "text": safe_text}
     nr = None if schutz or vorfilter else korrektur_planen(k, p, sess, safe_text, eintrag)
-    beweist_nichts = vorfilter or not sess.exercise_scored  # the answer to an exercise is scored as such
+    # The answer to an exercise is scored as such. Only the message right after it: the model often reports no
+    # result, and exercise_scored stays False until the next exercise.
+    beweist_nichts = vorfilter or (not sess.exercise_scored and sess.turns_since_exercise == 0)
     lines = await frage_emily(k, p, sess, safe_text, vorfilter, schutz)
     sess.child_turns += 1
     reply = {**antwort_merken(sess, lines), "korrektur": None if sess.schutz_folge else nr}
@@ -747,4 +752,5 @@ async def zug(k: Kontext, p: Profil, sess: Session, text: str, gesprochen: bool 
         sess.ohne_abgleich.add(len(sess.display))
     sess.display.append(eintrag)
     sess.display.append({x: v for x, v in reply.items() if x not in ("ton", "korrektur")})
+    wortabgleich.gleiche_ab(k, p, sess)
     return safe_text, reply
